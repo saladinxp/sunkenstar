@@ -13,6 +13,7 @@ import (
 
 	"sunkenstar/internal/auth"
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/reaction"
@@ -96,10 +97,8 @@ func (s *Service) newUser(ctx context.Context, tx *ent.Tx, username, email, hash
 
 // freeName 检查用户名和邮箱有没有人用过。
 func freeName(ctx context.Context, tx *ent.Tx, username, email string) error {
-	if taken, err := tx.User.Query().Where(user.UsernameKey(strings.ToLower(username))).Exist(ctx); err != nil {
+	if err := nameFree(ctx, tx.Client(), username, 0); err != nil {
 		return err
-	} else if taken {
-		return FormError{"username": "err.username_taken"}
 	}
 	if taken, err := tx.User.Query().Where(user.Email(email)).Exist(ctx); err != nil {
 		return err
@@ -132,6 +131,9 @@ func (s *Service) insertUser(ctx context.Context, tx *ent.Tx, n int, username, e
 		return nil, FormError{"username": "err.username_taken"}
 	}
 	if err != nil {
+		return nil, err
+	}
+	if err := nameKept(ctx, tx.Client(), u.UsernameKey, u.ID); err != nil {
 		return nil, err
 	}
 	s.emit(tx, Event{Kind: EventUser, Users: []int{u.ID}})
@@ -230,11 +232,13 @@ func (s *Service) userByLogin(ctx context.Context, login string) (*ent.User, err
 	login = LoginName(login)
 	q := s.db.User.Query().Where(user.Bot(false))
 	if strings.Contains(login, "@") {
-		q = q.Where(user.Email(login))
-	} else {
-		q = q.Where(user.UsernameKey(login))
+		return q.Where(user.Email(login)).Only(ctx)
 	}
-	return q.Only(ctx)
+	u, err := q.Clone().Where(user.UsernameKey(login)).Only(ctx)
+	if ent.IsNotFound(err) { // 改过名的，填老名字也能登录
+		return q.Where(user.HasOldNamesWith(oldname.NameKey(login))).Only(ctx)
+	}
+	return u, err
 }
 
 // CreateSession 创建会话，返回令牌原文（只给 Cookie 用，数据库存哈希）和过期时间。
@@ -284,7 +288,7 @@ func (s *Service) CleanupSessions(ctx context.Context) (int, error) {
 	return s.db.Session.Delete().Where(session.ExpiresAtLT(s.Now())).Exec(ctx)
 }
 
-// UserByName 按用户名查找（不区分大小写）。
+// UserByName 按用户名查找（不区分大小写），改过名的人用老名字也找得到。
 // 注销了的人返回 ErrUserGone（也算 ErrNotFound）：关注、打赏、版务这些地方都当他不在了。
 func (s *Service) UserByName(ctx context.Context, name string) (*ent.User, error) {
 	u, err := s.UserByNameAny(ctx, name)
@@ -298,7 +302,7 @@ func (s *Service) UserByName(ctx context.Context, name string) (*ent.User, error
 func (s *Service) UserByNameAny(ctx context.Context, name string) (*ent.User, error) {
 	u, err := s.db.User.Query().Where(user.UsernameKey(strings.ToLower(name))).Only(ctx)
 	if ent.IsNotFound(err) {
-		return nil, ErrNotFound
+		return s.userByOldName(ctx, name)
 	}
 	return u, err
 }

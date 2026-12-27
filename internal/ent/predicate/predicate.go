@@ -111,6 +111,9 @@ type ModLog func(*sql.Selector)
 // Notification is the predicate function for notification builders.
 type Notification func(*sql.Selector)
 
+// OldName is the predicate function for oldname builders.
+type OldName func(*sql.Selector)
+
 // Passkey is the predicate function for passkey builders.
 type Passkey func(*sql.Selector)
 
@@ -164,6 +167,12 @@ type ShopOrder func(*sql.Selector)
 
 // SiteBadge is the predicate function for sitebadge builders.
 type SiteBadge func(*sql.Selector)
+
+// SiteNote is the predicate function for sitenote builders.
+type SiteNote func(*sql.Selector)
+
+// SiteNoteTo is the predicate function for sitenoteto builders.
+type SiteNoteTo func(*sql.Selector)
 
 // Thread is the predicate function for thread builders.
 type Thread func(*sql.Selector)

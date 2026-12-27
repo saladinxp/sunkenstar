@@ -222,6 +222,13 @@ func (d SettingsData) rows(ctx context.Context, p Page) []settingsRow {
 	if canSetAvatar(p, p.User) {
 		out = append(out, settingsRow{Icon: cameraIcon(18), Label: t("avatar.label"), Text: pick(p.User.Avatar != "", t("avatar.row_on"), t("avatar.row_off")), URL: avatarURL(p.User.Username)})
 	}
+	if !d.Rename.Off {
+		text := p.User.Username
+		if !d.Rename.Next.IsZero() {
+			text += " · " + t("rename.next", dateText(d.Rename.Next, d.Loc))
+		}
+		out = append(out, settingsRow{Icon: lineIcon("M3.5 5.5h17v13h-17zM7 15.5c.5-1.6 1.6-2.4 3-2.4s2.5.8 3 2.4M10 11a1.6 1.6 0 1 0 0-3.2A1.6 1.6 0 0 0 10 11M15.5 9.5h2.5M15.5 13h2.5", 18), Label: t("auth.username"), Text: text, URL: "/settings/username"})
+	}
 	out = append(out,
 		settingsRow{Icon: lockIcon(), Label: t("password.heading"), Text: pick(d.HasPassword, t("settings.set"), t("settings.unset")), URL: settingsURL("password"), Warn: !d.HasPassword},
 	)

@@ -33,6 +33,7 @@ import (
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
 	"sunkenstar/internal/ent/pollvote"
 	"sunkenstar/internal/ent/post"
@@ -42,6 +43,7 @@ import (
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/shoporder"
+	"sunkenstar/internal/ent/sitenoteto"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadwatch"
@@ -652,6 +654,26 @@ func (_u *UserUpdate) SetNillableBot(v *bool) *UserUpdate {
 	return _u
 }
 
+// SetRenamedAt sets the "renamed_at" field.
+func (_u *UserUpdate) SetRenamedAt(v time.Time) *UserUpdate {
+	_u.mutation.SetRenamedAt(v)
+	return _u
+}
+
+// SetNillableRenamedAt sets the "renamed_at" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableRenamedAt(v *time.Time) *UserUpdate {
+	if v != nil {
+		_u.SetRenamedAt(*v)
+	}
+	return _u
+}
+
+// ClearRenamedAt clears the value of the "renamed_at" field.
+func (_u *UserUpdate) ClearRenamedAt() *UserUpdate {
+	_u.mutation.ClearRenamedAt()
+	return _u
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_u *UserUpdate) SetDeletedAt(v time.Time) *UserUpdate {
 	_u.mutation.SetDeletedAt(v)
@@ -1019,6 +1041,36 @@ func (_u *UserUpdate) AddIdentities(v ...*Identity) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddIdentityIDs(ids...)
+}
+
+// AddOldNameIDs adds the "old_names" edge to the OldName entity by IDs.
+func (_u *UserUpdate) AddOldNameIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddOldNameIDs(ids...)
+	return _u
+}
+
+// AddOldNames adds the "old_names" edges to the OldName entity.
+func (_u *UserUpdate) AddOldNames(v ...*OldName) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddOldNameIDs(ids...)
+}
+
+// AddSiteNoteIDs adds the "site_notes" edge to the SiteNoteTo entity by IDs.
+func (_u *UserUpdate) AddSiteNoteIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddSiteNoteIDs(ids...)
+	return _u
+}
+
+// AddSiteNotes adds the "site_notes" edges to the SiteNoteTo entity.
+func (_u *UserUpdate) AddSiteNotes(v ...*SiteNoteTo) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddSiteNoteIDs(ids...)
 }
 
 // AddAPITokenIDs adds the "api_tokens" edge to the APIToken entity by IDs.
@@ -1967,6 +2019,48 @@ func (_u *UserUpdate) RemoveIdentities(v ...*Identity) *UserUpdate {
 	return _u.RemoveIdentityIDs(ids...)
 }
 
+// ClearOldNames clears all "old_names" edges to the OldName entity.
+func (_u *UserUpdate) ClearOldNames() *UserUpdate {
+	_u.mutation.ClearOldNames()
+	return _u
+}
+
+// RemoveOldNameIDs removes the "old_names" edge to OldName entities by IDs.
+func (_u *UserUpdate) RemoveOldNameIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveOldNameIDs(ids...)
+	return _u
+}
+
+// RemoveOldNames removes "old_names" edges to OldName entities.
+func (_u *UserUpdate) RemoveOldNames(v ...*OldName) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveOldNameIDs(ids...)
+}
+
+// ClearSiteNotes clears all "site_notes" edges to the SiteNoteTo entity.
+func (_u *UserUpdate) ClearSiteNotes() *UserUpdate {
+	_u.mutation.ClearSiteNotes()
+	return _u
+}
+
+// RemoveSiteNoteIDs removes the "site_notes" edge to SiteNoteTo entities by IDs.
+func (_u *UserUpdate) RemoveSiteNoteIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveSiteNoteIDs(ids...)
+	return _u
+}
+
+// RemoveSiteNotes removes "site_notes" edges to SiteNoteTo entities.
+func (_u *UserUpdate) RemoveSiteNotes(v ...*SiteNoteTo) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveSiteNoteIDs(ids...)
+}
+
 // ClearAPITokens clears all "api_tokens" edges to the APIToken entity.
 func (_u *UserUpdate) ClearAPITokens() *UserUpdate {
 	_u.mutation.ClearAPITokens()
@@ -2869,6 +2963,12 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Bot(); ok {
 		_spec.SetField(user.FieldBot, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.RenamedAt(); ok {
+		_spec.SetField(user.FieldRenamedAt, field.TypeTime, value)
+	}
+	if _u.mutation.RenamedAtCleared() {
+		_spec.ClearField(user.FieldRenamedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(user.FieldDeletedAt, field.TypeTime, value)
@@ -3888,6 +3988,96 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(identity.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.OldNamesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.OldNamesTable,
+			Columns: []string{user.OldNamesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(oldname.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedOldNamesIDs(); len(nodes) > 0 && !_u.mutation.OldNamesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.OldNamesTable,
+			Columns: []string{user.OldNamesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(oldname.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.OldNamesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.OldNamesTable,
+			Columns: []string{user.OldNamesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(oldname.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.SiteNotesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SiteNotesTable,
+			Columns: []string{user.SiteNotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(sitenoteto.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedSiteNotesIDs(); len(nodes) > 0 && !_u.mutation.SiteNotesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SiteNotesTable,
+			Columns: []string{user.SiteNotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(sitenoteto.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SiteNotesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SiteNotesTable,
+			Columns: []string{user.SiteNotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(sitenoteto.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -5858,6 +6048,26 @@ func (_u *UserUpdateOne) SetNillableBot(v *bool) *UserUpdateOne {
 	return _u
 }
 
+// SetRenamedAt sets the "renamed_at" field.
+func (_u *UserUpdateOne) SetRenamedAt(v time.Time) *UserUpdateOne {
+	_u.mutation.SetRenamedAt(v)
+	return _u
+}
+
+// SetNillableRenamedAt sets the "renamed_at" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableRenamedAt(v *time.Time) *UserUpdateOne {
+	if v != nil {
+		_u.SetRenamedAt(*v)
+	}
+	return _u
+}
+
+// ClearRenamedAt clears the value of the "renamed_at" field.
+func (_u *UserUpdateOne) ClearRenamedAt() *UserUpdateOne {
+	_u.mutation.ClearRenamedAt()
+	return _u
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_u *UserUpdateOne) SetDeletedAt(v time.Time) *UserUpdateOne {
 	_u.mutation.SetDeletedAt(v)
@@ -6225,6 +6435,36 @@ func (_u *UserUpdateOne) AddIdentities(v ...*Identity) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.AddIdentityIDs(ids...)
+}
+
+// AddOldNameIDs adds the "old_names" edge to the OldName entity by IDs.
+func (_u *UserUpdateOne) AddOldNameIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddOldNameIDs(ids...)
+	return _u
+}
+
+// AddOldNames adds the "old_names" edges to the OldName entity.
+func (_u *UserUpdateOne) AddOldNames(v ...*OldName) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddOldNameIDs(ids...)
+}
+
+// AddSiteNoteIDs adds the "site_notes" edge to the SiteNoteTo entity by IDs.
+func (_u *UserUpdateOne) AddSiteNoteIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddSiteNoteIDs(ids...)
+	return _u
+}
+
+// AddSiteNotes adds the "site_notes" edges to the SiteNoteTo entity.
+func (_u *UserUpdateOne) AddSiteNotes(v ...*SiteNoteTo) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddSiteNoteIDs(ids...)
 }
 
 // AddAPITokenIDs adds the "api_tokens" edge to the APIToken entity by IDs.
@@ -7173,6 +7413,48 @@ func (_u *UserUpdateOne) RemoveIdentities(v ...*Identity) *UserUpdateOne {
 	return _u.RemoveIdentityIDs(ids...)
 }
 
+// ClearOldNames clears all "old_names" edges to the OldName entity.
+func (_u *UserUpdateOne) ClearOldNames() *UserUpdateOne {
+	_u.mutation.ClearOldNames()
+	return _u
+}
+
+// RemoveOldNameIDs removes the "old_names" edge to OldName entities by IDs.
+func (_u *UserUpdateOne) RemoveOldNameIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveOldNameIDs(ids...)
+	return _u
+}
+
+// RemoveOldNames removes "old_names" edges to OldName entities.
+func (_u *UserUpdateOne) RemoveOldNames(v ...*OldName) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveOldNameIDs(ids...)
+}
+
+// ClearSiteNotes clears all "site_notes" edges to the SiteNoteTo entity.
+func (_u *UserUpdateOne) ClearSiteNotes() *UserUpdateOne {
+	_u.mutation.ClearSiteNotes()
+	return _u
+}
+
+// RemoveSiteNoteIDs removes the "site_notes" edge to SiteNoteTo entities by IDs.
+func (_u *UserUpdateOne) RemoveSiteNoteIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveSiteNoteIDs(ids...)
+	return _u
+}
+
+// RemoveSiteNotes removes "site_notes" edges to SiteNoteTo entities.
+func (_u *UserUpdateOne) RemoveSiteNotes(v ...*SiteNoteTo) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveSiteNoteIDs(ids...)
+}
+
 // ClearAPITokens clears all "api_tokens" edges to the APIToken entity.
 func (_u *UserUpdateOne) ClearAPITokens() *UserUpdateOne {
 	_u.mutation.ClearAPITokens()
@@ -8105,6 +8387,12 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.Bot(); ok {
 		_spec.SetField(user.FieldBot, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.RenamedAt(); ok {
+		_spec.SetField(user.FieldRenamedAt, field.TypeTime, value)
+	}
+	if _u.mutation.RenamedAtCleared() {
+		_spec.ClearField(user.FieldRenamedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(user.FieldDeletedAt, field.TypeTime, value)
@@ -9124,6 +9412,96 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(identity.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.OldNamesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.OldNamesTable,
+			Columns: []string{user.OldNamesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(oldname.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedOldNamesIDs(); len(nodes) > 0 && !_u.mutation.OldNamesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.OldNamesTable,
+			Columns: []string{user.OldNamesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(oldname.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.OldNamesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.OldNamesTable,
+			Columns: []string{user.OldNamesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(oldname.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.SiteNotesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SiteNotesTable,
+			Columns: []string{user.SiteNotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(sitenoteto.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedSiteNotesIDs(); len(nodes) > 0 && !_u.mutation.SiteNotesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SiteNotesTable,
+			Columns: []string{user.SiteNotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(sitenoteto.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SiteNotesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SiteNotesTable,
+			Columns: []string{user.SiteNotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(sitenoteto.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

@@ -31,11 +31,12 @@ const (
 
 // Rules 是注册规则和发帖限制。
 type Rules struct {
-	Names    []string `json:"names,omitempty"`             // 不让注册的用户名，* 代表任意几个字；看的时候用 BlockedNames
-	NamesSet bool     `json:"names_set,omitempty" log:"-"` // 站长存过这份名单，删空了也算，不再用自带的
-	MailOnly []string `json:"mail_only,omitempty"`         // 只让这些邮箱注册，空的是都行
-	MailDeny []string `json:"mail_deny,omitempty"`         // 不让这些邮箱注册
-	RegPerIP int      `json:"reg_per_ip,omitempty"`        // 同一个 IP 一天最多注册几个账号
+	Names    []string `json:"names,omitempty"`                        // 不让注册的用户名，* 代表任意几个字；看的时候用 BlockedNames
+	NamesSet bool     `json:"names_set,omitempty" log:"-"`            // 站长存过这份名单，删空了也算，不再用自带的
+	MailOnly []string `json:"mail_only,omitempty"`                    // 只让这些邮箱注册，空的是都行
+	MailDeny []string `json:"mail_deny,omitempty"`                    // 不让这些邮箱注册
+	RegPerIP int      `json:"reg_per_ip,omitempty"`                   // 同一个 IP 一天最多注册几个账号
+	Rename   string   `json:"rename,omitempty" log:"word:rename.|90"` // 用户多久能自己改一次名，见 RenameChoices；空的是 RenameDefault
 
 	Wait    int `json:"wait,omitempty"`    // 注册多少分钟以后才能发言
 	Gap     int `json:"gap,omitempty"`     // 两次发言最少隔几秒
@@ -75,6 +76,7 @@ func (s *Service) Rules(ctx context.Context) (r Rules, err error) {
 type RegisterRulesInput struct {
 	Names, MailOnly, MailDeny string
 	RegPerIP                  int
+	Rename                    string // RenameChoices 里的一个，空的算 RenameDefault
 }
 
 // SetRegisterRules 保存注册规则。
@@ -93,6 +95,11 @@ func (s *Service) SetRegisterRules(ctx context.Context, actor *ent.User, in Regi
 	r.MailDeny = ruleLines(fe, "mail_deny", in.MailDeny, mailDomain)
 	r.NamesSet = true
 	r.RegPerIP = ruleNumber(fe, "reg_per_ip", in.RegPerIP)
+	if r.Rename = in.Rename; r.Rename == "" || r.Rename == RenameDefault {
+		r.Rename = ""
+	} else if !slices.Contains(RenameChoices, r.Rename) {
+		return ErrForbidden
+	}
 	if len(fe) > 0 {
 		return fe
 	}
@@ -124,7 +131,7 @@ func (s *Service) SetPostRules(ctx context.Context, actor *ent.User, in PostRule
 }
 
 func (s *Service) saveRules(ctx context.Context, actor *ent.User, page string, old, r Rules) error {
-	empty := !r.NamesSet && len(r.Names)+len(r.MailOnly)+len(r.MailDeny)+r.RegPerIP+r.Wait+r.Gap+r.Threads+r.Replies+r.Edit == 0
+	empty := !r.NamesSet && r.Rename == "" && len(r.Names)+len(r.MailOnly)+len(r.MailDeny)+r.RegPerIP+r.Wait+r.Gap+r.Threads+r.Replies+r.Edit == 0
 	return s.saveJSON(ctx, actor, page, SetDiff("rules", old, r), rulesKey, r, empty)
 }
 

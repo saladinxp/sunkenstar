@@ -33,6 +33,7 @@ import (
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
 	"sunkenstar/internal/ent/pollvote"
 	"sunkenstar/internal/ent/post"
@@ -41,6 +42,7 @@ import (
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/shoporder"
+	"sunkenstar/internal/ent/sitenoteto"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadwatch"
@@ -525,6 +527,20 @@ func (_c *UserCreate) SetNillableBot(v *bool) *UserCreate {
 	return _c
 }
 
+// SetRenamedAt sets the "renamed_at" field.
+func (_c *UserCreate) SetRenamedAt(v time.Time) *UserCreate {
+	_c.mutation.SetRenamedAt(v)
+	return _c
+}
+
+// SetNillableRenamedAt sets the "renamed_at" field if the given value is not nil.
+func (_c *UserCreate) SetNillableRenamedAt(v *time.Time) *UserCreate {
+	if v != nil {
+		_c.SetRenamedAt(*v)
+	}
+	return _c
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_c *UserCreate) SetDeletedAt(v time.Time) *UserCreate {
 	_c.mutation.SetDeletedAt(v)
@@ -886,6 +902,36 @@ func (_c *UserCreate) AddIdentities(v ...*Identity) *UserCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddIdentityIDs(ids...)
+}
+
+// AddOldNameIDs adds the "old_names" edge to the OldName entity by IDs.
+func (_c *UserCreate) AddOldNameIDs(ids ...int) *UserCreate {
+	_c.mutation.AddOldNameIDs(ids...)
+	return _c
+}
+
+// AddOldNames adds the "old_names" edges to the OldName entity.
+func (_c *UserCreate) AddOldNames(v ...*OldName) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddOldNameIDs(ids...)
+}
+
+// AddSiteNoteIDs adds the "site_notes" edge to the SiteNoteTo entity by IDs.
+func (_c *UserCreate) AddSiteNoteIDs(ids ...int) *UserCreate {
+	_c.mutation.AddSiteNoteIDs(ids...)
+	return _c
+}
+
+// AddSiteNotes adds the "site_notes" edges to the SiteNoteTo entity.
+func (_c *UserCreate) AddSiteNotes(v ...*SiteNoteTo) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddSiteNoteIDs(ids...)
 }
 
 // AddAPITokenIDs adds the "api_tokens" edge to the APIToken entity by IDs.
@@ -1803,6 +1849,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 		_spec.SetField(user.FieldBot, field.TypeBool, value)
 		_node.Bot = value
 	}
+	if value, ok := _c.mutation.RenamedAt(); ok {
+		_spec.SetField(user.FieldRenamedAt, field.TypeTime, value)
+		_node.RenamedAt = &value
+	}
 	if value, ok := _c.mutation.DeletedAt(); ok {
 		_spec.SetField(user.FieldDeletedAt, field.TypeTime, value)
 		_node.DeletedAt = &value
@@ -2168,6 +2218,38 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(identity.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.OldNamesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.OldNamesTable,
+			Columns: []string{user.OldNamesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(oldname.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.SiteNotesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SiteNotesTable,
+			Columns: []string{user.SiteNotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(sitenoteto.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -3233,6 +3315,24 @@ func (u *UserUpsert) UpdateBot() *UserUpsert {
 	return u
 }
 
+// SetRenamedAt sets the "renamed_at" field.
+func (u *UserUpsert) SetRenamedAt(v time.Time) *UserUpsert {
+	u.Set(user.FieldRenamedAt, v)
+	return u
+}
+
+// UpdateRenamedAt sets the "renamed_at" field to the value that was provided on create.
+func (u *UserUpsert) UpdateRenamedAt() *UserUpsert {
+	u.SetExcluded(user.FieldRenamedAt)
+	return u
+}
+
+// ClearRenamedAt clears the value of the "renamed_at" field.
+func (u *UserUpsert) ClearRenamedAt() *UserUpsert {
+	u.SetNull(user.FieldRenamedAt)
+	return u
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (u *UserUpsert) SetDeletedAt(v time.Time) *UserUpsert {
 	u.Set(user.FieldDeletedAt, v)
@@ -3888,6 +3988,27 @@ func (u *UserUpsertOne) SetBot(v bool) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateBot() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateBot()
+	})
+}
+
+// SetRenamedAt sets the "renamed_at" field.
+func (u *UserUpsertOne) SetRenamedAt(v time.Time) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetRenamedAt(v)
+	})
+}
+
+// UpdateRenamedAt sets the "renamed_at" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateRenamedAt() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateRenamedAt()
+	})
+}
+
+// ClearRenamedAt clears the value of the "renamed_at" field.
+func (u *UserUpsertOne) ClearRenamedAt() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearRenamedAt()
 	})
 }
 
@@ -4715,6 +4836,27 @@ func (u *UserUpsertBulk) SetBot(v bool) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateBot() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateBot()
+	})
+}
+
+// SetRenamedAt sets the "renamed_at" field.
+func (u *UserUpsertBulk) SetRenamedAt(v time.Time) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetRenamedAt(v)
+	})
+}
+
+// UpdateRenamedAt sets the "renamed_at" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateRenamedAt() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateRenamedAt()
+	})
+}
+
+// ClearRenamedAt clears the value of the "renamed_at" field.
+func (u *UserUpsertBulk) ClearRenamedAt() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearRenamedAt()
 	})
 }
 

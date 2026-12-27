@@ -1,0 +1,166 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// RenamePage 是账号设置里的"改用户名"：左边现在的名字，右边填新的，边填边看能不能用；下面写清改完会怎么样。
+templ RenamePage(p Page, d RenameData) {
+	@Layout(p) {
+		<div class="admin-wrap set-wrap">
+			@sideNav(i18n.T(ctx, "settings.heading"), settingsItems(ctx), string(SetAccount))
+			<div class="admin-main settings">
+				<p class="chip-mono">USERNAME</p>
+				<h1 class="form-title">{ i18n.T(ctx, "rename.heading") }</h1>
+				if d.Done {
+					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "rename.done", p.User.Username) }</p>
+				}
+				if d.locked() {
+					<div class="card nm">
+						<div class="nm-flow nm-stay">
+							@renameNow(p.User)
+						</div>
+						<ul class="mv-then">
+							@moveNote("w", i18n.T(ctx, "rename.wait_head", dateText(d.Rule.Next, d.Loc)), "") {
+								<br/>
+								{ i18n.T(ctx, "rename.wait_more", dateText(*p.User.RenamedAt, d.Loc), d.Rule.Days) }
+							}
+						</ul>
+						<div class="rm-end">
+							<a class="btn btn-ghost" href="/settings">{ i18n.T(ctx, "rename.back") }</a>
+						</div>
+					</div>
+				} else {
+					<form method="post" action="/settings/username" class="card nm">
+						<div class="nm-flow">
+							@renameNow(p.User)
+							<span class="nm-arrow">
+								@lineIcon("M5 12h14M13 6l6 6-6 6", 24)
+							</span>
+							<div class="nm-new">
+								<input
+									id="username"
+									name="username"
+									type="text"
+									value={ d.Name }
+									required
+									maxlength="20"
+									autocomplete="off"
+									autocapitalize="none"
+									spellcheck="false"
+									placeholder={ i18n.T(ctx, "rename.new") }
+									aria-label={ i18n.T(ctx, "rename.new") }
+									aria-describedby="nm-state"
+									hx-get="/settings/username/check"
+									hx-trigger="input changed delay:350ms"
+									hx-target="#nm-state"
+									hx-swap="outerHTML"
+									hx-sync="this:replace"
+								/>
+								@renameState(d)
+							</div>
+						</div>
+						<ul class="mv-then">
+							@moveNote("", i18n.T(ctx, "rename.keep"), i18n.T(ctx, "rename.keep_more"))
+							@moveNote("", i18n.T(ctx, "rename.old", p.User.Username), i18n.T(ctx, "rename.old_more", p.User.Username))
+							@moveNote("", i18n.T(ctx, "rename.login"), i18n.T(ctx, "rename.login_more"))
+							if d.Rule.Days > 0 {
+								@moveNote("w", i18n.T(ctx, "rename.once", d.Rule.Days), i18n.T(ctx, "rename.once_more", dateText(d.Now.AddDate(0, 0, d.Rule.Days), d.Loc)))
+							}
+						</ul>
+						<div class="rm-end">
+							<a class="btn btn-ghost" href="/settings">{ i18n.T(ctx, "bdel.no") }</a>
+							@renameButton(d, false)
+						</div>
+					</form>
+				}
+			</div>
+		</div>
+	}
+}
+
+// renameNow 是头像和现在的名字。
+templ renameNow(u *ent.User) {
+	<div class="nm-old">
+		<span class={ userAv(u) + frameClass(u) } aria-hidden="true">
+			@face(u)
+		</span>
+		<div>
+			<b>{ u.Username }</b>
+			<small>{ i18n.T(ctx, "rename.now") }</small>
+		</div>
+	</div>
+}
+
+// renameState 是输入框里的"✓ 能用"，不能用时是下面一行红字。
+templ renameState(d RenameData) {
+	<p id="nm-state" class={ "nm-state", templ.KV("nm-ok", d.OK), templ.KV("nm-no", d.Err != "") } aria-live="polite">
+		if d.OK {
+			@lineIcon("M5 12.5l4.6 4.6L19 7.5", 15)
+			{ i18n.T(ctx, "rename.ok") }
+		} else if d.Err != "" {
+			{ i18n.T(ctx, d.Err) }
+		}
+	</p>
+}
+
+templ renameButton(d RenameData, oob bool) {
+	<button
+		id="nm-do"
+		class="btn btn-primary"
+		type="submit"
+		if oob {
+			hx-swap-oob="true"
+		}
+	>
+		if d.OK {
+			{ i18n.T(ctx, "rename.to", d.Name) }
+		} else {
+			{ i18n.T(ctx, "rename.do") }
+		}
+	</button>
+}
+
+// RenameCheck 是边填边查的回答：能不能用，按钮上的字跟着换。
+templ RenameCheck(d RenameData) {
+	@renameState(d)
+	@renameButton(d, true)
+}
+
+// renameRow 是版务卡"账号"一栏里的用户名：站长替他改。
+templ renameRow(d UserData) {
+	@modRow("name-row", i18n.T(ctx, "auth.username"), d.Profile.Username, d.NameErr != "") {
+		<form method="post" action={ templ.SafeURL(userURL(d.Profile.Username) + "/rename") } class="mb-form">
+			<input id="admin-name" name="username" type="text" value={ orText(d.NameValue, d.Profile.Username) } required maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label={ i18n.T(ctx, "rename.new") }/>
+			<button class="btn btn-primary btn-sm" type="submit">{ i18n.T(ctx, "rename.do") }</button>
+		</form>
+		if d.NameErr != "" {
+			<p class="field-err" role="alert">{ i18n.T(ctx, d.NameErr) }</p>
+		}
+		<p class="hint">{ i18n.T(ctx, "rename.admin_hint", d.Profile.Username) }</p>
+		if len(d.OldNames) > 0 {
+			<p class="hint">{ i18n.T(ctx, "rename.before", joinNames(ctx, d.OldNames)) }</p>
+		}
+	}
+}
+
+// renameRule 是后台注册规则页上的"用户能不能自己改名"。
+templ renameRule(now string) {
+	<fieldset class="nm-rule">
+		<legend>
+			{ i18n.T(ctx, "rename.rule") }
+			<small>{ i18n.T(ctx, "rename.rule_more") }</small>
+		</legend>
+		<div class="pills">
+			for _, v := range forum.RenameChoices {
+				<label class="pill">
+					<input type="radio" name="rename" value={ v } checked?={ v == now }/>
+					<span>{ i18n.T(ctx, "rename."+v) }</span>
+				</label>
+			}
+		</div>
+		<p class="hint">{ i18n.T(ctx, "rename.rule_hint") }</p>
+	</fieldset>
+}

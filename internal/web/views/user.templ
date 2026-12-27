@@ -38,6 +38,9 @@ templ UserPage(p Page, d UserData) {
 									<span class="badge">{ i18n.T(ctx, roleKey(d.Profile)) }</span>
 								}
 							</h1>
+							if d.Former != "" {
+								<p class="nm-was">{ i18n.T(ctx, "rename.was", d.Former) }</p>
+							}
 							<p class="muted">{ joinedText(ctx, d.Profile.CreatedAt) }</p>
 							@profileModOf(d.ModOf)
 							@FollowBox(d.followData(), false)
@@ -190,7 +193,7 @@ templ userReplyRow(r *ent.Post) {
 // 版主、管理员能看现在的处罚、解除，以及禁言或封禁。
 // 默认收起，正在受罚时展开；从举报队列点"处理作者"过来时地址带 #ban，app.js 会把它展开。
 templ modBox(d UserData) {
-	<details class="card ban-box" id="ban" open?={ d.Ban != nil || d.TitleErr != "" || d.CoinsErr != "" }>
+	<details class="card ban-box" id="ban" open?={ d.Ban != nil || d.TitleErr != "" || d.CoinsErr != "" || d.NameErr != "" }>
 		<summary class="ban-sum">
 			<span class="mod-label">{ i18n.T(ctx, "mod.bar") }</span>
 			if d.Unverified {
@@ -249,6 +252,7 @@ templ modBox(d UserData) {
 					<section class="mb-col">
 						<h3>{ i18n.T(ctx, "mod.account") }</h3>
 						if d.CanRoles && !d.Profile.Bot {
+							@renameRow(d)
 							@modRow("mail-row", i18n.T(ctx, "auth.email"), d.Profile.Email, false) {
 								<form method="post" action={ templ.SafeURL(userURL(d.Profile.Username) + "/email") } class="mb-form">
 									<input id="admin-email" name="email" type="email" value={ d.Profile.Email } required autocomplete="off" aria-label={ i18n.T(ctx, "auth.email") }/>

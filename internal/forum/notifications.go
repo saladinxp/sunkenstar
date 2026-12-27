@@ -11,6 +11,7 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/thread"
@@ -92,6 +93,17 @@ func renderWith(ctx context.Context, c *ent.Client, body string, fn func(string,
 		for _, u := range us {
 			names[u.UsernameKey] = u.Username
 			ids[u.UsernameKey] = u.ID
+		}
+		// @ 的是改名以前的名字：也算他，字照写的，点了到他现在的主页
+		olds, err := c.OldName.Query().Where(oldname.NameKeyIn(markdown.Prefixes(cands)...)).WithUser().All(ctx)
+		if err != nil {
+			return rendered{}, err
+		}
+		for _, o := range olds {
+			if _, ok := names[o.NameKey]; !ok {
+				names[o.NameKey] = o.Edges.User.Username
+				ids[o.NameKey] = o.UserID
+			}
 		}
 	}
 	em, err := emojiFor(ctx, c, body)

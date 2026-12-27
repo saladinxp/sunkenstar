@@ -13,7 +13,8 @@ import (
 type RegisterRulesData struct {
 	Names, MailOnly, MailDeny, PerIP string
 	Errors                           map[string]string
-	Preset                           bool // 名单是自带的那一份，站长还没存过
+	Rename                           string // 用户多久能自己改一次名，forum.RenameChoices 里的一个
+	Preset                           bool   // 名单是自带的那一份，站长还没存过
 	Saved                            bool
 }
 

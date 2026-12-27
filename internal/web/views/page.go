@@ -1071,6 +1071,7 @@ type NotificationsData struct {
 	Me      string              // 看的人的用户名（"全部勋章"的链接）
 	Badges  []forum.EarnedBadge // 顶上的新勋章（只在第一页）
 	Apps    []*ent.AppNote      // 顶上应用发来的（只在第一页）
+	Site    []*ent.SiteNoteTo   // 顶上站长发来的（只在第一页）
 	Orders  []*ent.ShopOrder    // 顶上商城处理好了、还没看过的（只在第一页）
 	VIP     string              // 顶上会员的提醒：开通了、快到期、到期了（只在第一页）
 	Push    bool                // 能开推送、一台设备都还没开，底下提一句
@@ -1443,7 +1444,9 @@ type SettingsData struct {
 	MoreDevices int                  // 太多了没列出来的有几个
 	Device      int                  // 哪个是这台
 	Grants      []*ent.AppGrant      // 同意用论坛账号登录的应用
-	Name        string               // 没开 JS 提交时保留填的 Passkey 名字
+	Rename      forum.RenameRule     // 能不能自己改用户名
+	Loc         *time.Location
+	Name        string // 没开 JS 提交时保留填的 Passkey 名字
 
 	At            string // Notice 和 Errors 属于哪一节：password、twofactor、passkeys、phone、oauth、devices……
 	TwoFactorForm string // 两步验证那一节里填错了验证码的是哪个小表单：recovery、off
@@ -1693,6 +1696,10 @@ type UserData struct {
 	TitleForm   bool               // 看自己的主页，能自己改头衔（到了等级，或者是管理员）
 	TitleValue  string             // 头衔输入框里的值
 	TitleErr    string             // 改头衔出错时的文案键
+	Former      string             // 改名没多久的，写"原来叫什么"
+	OldNames    []string           // 以前用过的名字，站长在版务卡里看
+	NameErr     string             // 站长替他改名出错时的文案键
+	NameValue   string             // 出错时填的新名字
 	CoinsErr    string             // 管理员调星砂出错时的文案键
 	CoinsAmount string             // 出错时数额框里的值
 	CoinsNote   string             // 出错时原因框里的值

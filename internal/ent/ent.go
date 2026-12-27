@@ -42,6 +42,7 @@ import (
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
 	"sunkenstar/internal/ent/pic"
 	"sunkenstar/internal/ent/poll"
@@ -60,6 +61,8 @@ import (
 	"sunkenstar/internal/ent/shopitem"
 	"sunkenstar/internal/ent/shoporder"
 	"sunkenstar/internal/ent/sitebadge"
+	"sunkenstar/internal/ent/sitenote"
+	"sunkenstar/internal/ent/sitenoteto"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadview"
@@ -176,6 +179,7 @@ func checkColumn(t, c string) error {
 			message.Table:      message.ValidColumn,
 			modlog.Table:       modlog.ValidColumn,
 			notification.Table: notification.ValidColumn,
+			oldname.Table:      oldname.ValidColumn,
 			passkey.Table:      passkey.ValidColumn,
 			pic.Table:          pic.ValidColumn,
 			poll.Table:         poll.ValidColumn,
@@ -194,6 +198,8 @@ func checkColumn(t, c string) error {
 			shopitem.Table:     shopitem.ValidColumn,
 			shoporder.Table:    shoporder.ValidColumn,
 			sitebadge.Table:    sitebadge.ValidColumn,
+			sitenote.Table:     sitenote.ValidColumn,
+			sitenoteto.Table:   sitenoteto.ValidColumn,
 			thread.Table:       thread.ValidColumn,
 			threadread.Table:   threadread.ValidColumn,
 			threadview.Table:   threadview.ValidColumn,

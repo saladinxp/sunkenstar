@@ -220,6 +220,11 @@ func Bot(v bool) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldBot, v))
 }
 
+// RenamedAt applies equality check predicate on the "renamed_at" field. It's identical to RenamedAtEQ.
+func RenamedAt(v time.Time) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldRenamedAt, v))
+}
+
 // DeletedAt applies equality check predicate on the "deleted_at" field. It's identical to DeletedAtEQ.
 func DeletedAt(v time.Time) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldDeletedAt, v))
@@ -1790,6 +1795,56 @@ func BotNEQ(v bool) predicate.User {
 	return predicate.User(sql.FieldNEQ(FieldBot, v))
 }
 
+// RenamedAtEQ applies the EQ predicate on the "renamed_at" field.
+func RenamedAtEQ(v time.Time) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldRenamedAt, v))
+}
+
+// RenamedAtNEQ applies the NEQ predicate on the "renamed_at" field.
+func RenamedAtNEQ(v time.Time) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldRenamedAt, v))
+}
+
+// RenamedAtIn applies the In predicate on the "renamed_at" field.
+func RenamedAtIn(vs ...time.Time) predicate.User {
+	return predicate.User(sql.FieldIn(FieldRenamedAt, vs...))
+}
+
+// RenamedAtNotIn applies the NotIn predicate on the "renamed_at" field.
+func RenamedAtNotIn(vs ...time.Time) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldRenamedAt, vs...))
+}
+
+// RenamedAtGT applies the GT predicate on the "renamed_at" field.
+func RenamedAtGT(v time.Time) predicate.User {
+	return predicate.User(sql.FieldGT(FieldRenamedAt, v))
+}
+
+// RenamedAtGTE applies the GTE predicate on the "renamed_at" field.
+func RenamedAtGTE(v time.Time) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldRenamedAt, v))
+}
+
+// RenamedAtLT applies the LT predicate on the "renamed_at" field.
+func RenamedAtLT(v time.Time) predicate.User {
+	return predicate.User(sql.FieldLT(FieldRenamedAt, v))
+}
+
+// RenamedAtLTE applies the LTE predicate on the "renamed_at" field.
+func RenamedAtLTE(v time.Time) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldRenamedAt, v))
+}
+
+// RenamedAtIsNil applies the IsNil predicate on the "renamed_at" field.
+func RenamedAtIsNil() predicate.User {
+	return predicate.User(sql.FieldIsNull(FieldRenamedAt))
+}
+
+// RenamedAtNotNil applies the NotNil predicate on the "renamed_at" field.
+func RenamedAtNotNil() predicate.User {
+	return predicate.User(sql.FieldNotNull(FieldRenamedAt))
+}
+
 // DeletedAtEQ applies the EQ predicate on the "deleted_at" field.
 func DeletedAtEQ(v time.Time) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldDeletedAt, v))
@@ -2361,6 +2416,52 @@ func HasIdentities() predicate.User {
 func HasIdentitiesWith(preds ...predicate.Identity) predicate.User {
 	return predicate.User(func(s *sql.Selector) {
 		step := newIdentitiesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasOldNames applies the HasEdge predicate on the "old_names" edge.
+func HasOldNames() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, OldNamesTable, OldNamesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasOldNamesWith applies the HasEdge predicate on the "old_names" edge with a given conditions (other predicates).
+func HasOldNamesWith(preds ...predicate.OldName) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newOldNamesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasSiteNotes applies the HasEdge predicate on the "site_notes" edge.
+func HasSiteNotes() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, SiteNotesTable, SiteNotesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasSiteNotesWith applies the HasEdge predicate on the "site_notes" edge with a given conditions (other predicates).
+func HasSiteNotesWith(preds ...predicate.SiteNoteTo) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newSiteNotesStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

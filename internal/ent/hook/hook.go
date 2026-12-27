@@ -428,6 +428,18 @@ func (f NotificationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.NotificationMutation", m)
 }
 
+// The OldNameFunc type is an adapter to allow the use of ordinary
+// function as OldName mutator.
+type OldNameFunc func(context.Context, *ent.OldNameMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f OldNameFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.OldNameMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.OldNameMutation", m)
+}
+
 // The PasskeyFunc type is an adapter to allow the use of ordinary
 // function as Passkey mutator.
 type PasskeyFunc func(context.Context, *ent.PasskeyMutation) (ent.Value, error)
@@ -642,6 +654,30 @@ func (f SiteBadgeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SiteBadgeMutation", m)
+}
+
+// The SiteNoteFunc type is an adapter to allow the use of ordinary
+// function as SiteNote mutator.
+type SiteNoteFunc func(context.Context, *ent.SiteNoteMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SiteNoteFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SiteNoteMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SiteNoteMutation", m)
+}
+
+// The SiteNoteToFunc type is an adapter to allow the use of ordinary
+// function as SiteNoteTo mutator.
+type SiteNoteToFunc func(context.Context, *ent.SiteNoteToMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SiteNoteToFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SiteNoteToMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SiteNoteToMutation", m)
 }
 
 // The ThreadFunc type is an adapter to allow the use of ordinary

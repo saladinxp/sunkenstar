@@ -310,12 +310,13 @@ func (s *Service) SuggestUsername(ctx context.Context, login string) (string, er
 			}
 			name = string(r) + suffix
 		}
-		taken, err := s.db.User.Query().Where(user.UsernameKey(strings.ToLower(name))).Exist(ctx)
-		if err != nil {
-			return "", err
-		}
-		if !taken {
+		err := nameFree(ctx, s.db, name, 0)
+		if err == nil {
 			return name, nil
+		}
+		var fe FormError
+		if !errors.As(err, &fe) {
+			return "", err
 		}
 	}
 	return "", nil

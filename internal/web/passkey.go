@@ -366,6 +366,11 @@ func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 		s.serverError(w, r, err)
 		return
 	}
+	if d.Rename, err = s.svc.RenameRule(ctx, u); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	d.Loc = s.svc.Zone()
 	if d.Passkeys, err = s.svc.Passkeys(ctx, u.ID); err != nil {
 		s.serverError(w, r, err)
 		return

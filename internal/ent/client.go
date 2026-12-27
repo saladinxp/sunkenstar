@@ -46,6 +46,7 @@ import (
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
 	"sunkenstar/internal/ent/pic"
 	"sunkenstar/internal/ent/poll"
@@ -64,6 +65,8 @@ import (
 	"sunkenstar/internal/ent/shopitem"
 	"sunkenstar/internal/ent/shoporder"
 	"sunkenstar/internal/ent/sitebadge"
+	"sunkenstar/internal/ent/sitenote"
+	"sunkenstar/internal/ent/sitenoteto"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadview"
@@ -164,6 +167,8 @@ type Client struct {
 	ModLog *ModLogClient
 	// Notification is the client for interacting with the Notification builders.
 	Notification *NotificationClient
+	// OldName is the client for interacting with the OldName builders.
+	OldName *OldNameClient
 	// Passkey is the client for interacting with the Passkey builders.
 	Passkey *PasskeyClient
 	// Pic is the client for interacting with the Pic builders.
@@ -200,6 +205,10 @@ type Client struct {
 	ShopOrder *ShopOrderClient
 	// SiteBadge is the client for interacting with the SiteBadge builders.
 	SiteBadge *SiteBadgeClient
+	// SiteNote is the client for interacting with the SiteNote builders.
+	SiteNote *SiteNoteClient
+	// SiteNoteTo is the client for interacting with the SiteNoteTo builders.
+	SiteNoteTo *SiteNoteToClient
 	// Thread is the client for interacting with the Thread builders.
 	Thread *ThreadClient
 	// ThreadRead is the client for interacting with the ThreadRead builders.
@@ -278,6 +287,7 @@ func (c *Client) init() {
 	c.Message = NewMessageClient(c.config)
 	c.ModLog = NewModLogClient(c.config)
 	c.Notification = NewNotificationClient(c.config)
+	c.OldName = NewOldNameClient(c.config)
 	c.Passkey = NewPasskeyClient(c.config)
 	c.Pic = NewPicClient(c.config)
 	c.Poll = NewPollClient(c.config)
@@ -296,6 +306,8 @@ func (c *Client) init() {
 	c.ShopItem = NewShopItemClient(c.config)
 	c.ShopOrder = NewShopOrderClient(c.config)
 	c.SiteBadge = NewSiteBadgeClient(c.config)
+	c.SiteNote = NewSiteNoteClient(c.config)
+	c.SiteNoteTo = NewSiteNoteToClient(c.config)
 	c.Thread = NewThreadClient(c.config)
 	c.ThreadRead = NewThreadReadClient(c.config)
 	c.ThreadView = NewThreadViewClient(c.config)
@@ -439,6 +451,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Message:      NewMessageClient(cfg),
 		ModLog:       NewModLogClient(cfg),
 		Notification: NewNotificationClient(cfg),
+		OldName:      NewOldNameClient(cfg),
 		Passkey:      NewPasskeyClient(cfg),
 		Pic:          NewPicClient(cfg),
 		Poll:         NewPollClient(cfg),
@@ -457,6 +470,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ShopItem:     NewShopItemClient(cfg),
 		ShopOrder:    NewShopOrderClient(cfg),
 		SiteBadge:    NewSiteBadgeClient(cfg),
+		SiteNote:     NewSiteNoteClient(cfg),
+		SiteNoteTo:   NewSiteNoteToClient(cfg),
 		Thread:       NewThreadClient(cfg),
 		ThreadRead:   NewThreadReadClient(cfg),
 		ThreadView:   NewThreadViewClient(cfg),
@@ -527,6 +542,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Message:      NewMessageClient(cfg),
 		ModLog:       NewModLogClient(cfg),
 		Notification: NewNotificationClient(cfg),
+		OldName:      NewOldNameClient(cfg),
 		Passkey:      NewPasskeyClient(cfg),
 		Pic:          NewPicClient(cfg),
 		Poll:         NewPollClient(cfg),
@@ -545,6 +561,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ShopItem:     NewShopItemClient(cfg),
 		ShopOrder:    NewShopOrderClient(cfg),
 		SiteBadge:    NewSiteBadgeClient(cfg),
+		SiteNote:     NewSiteNoteClient(cfg),
+		SiteNoteTo:   NewSiteNoteToClient(cfg),
 		Thread:       NewThreadClient(cfg),
 		ThreadRead:   NewThreadReadClient(cfg),
 		ThreadView:   NewThreadViewClient(cfg),
@@ -595,12 +613,12 @@ func (c *Client) Use(hooks ...Hook) {
 		c.CoinLog, c.Comment, c.Conversation, c.DayStat, c.DiceRoll, c.Digest, c.Draft,
 		c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost,
 		c.Identity, c.Invite, c.LinkCard, c.MailNote, c.Message, c.ModLog,
-		c.Notification, c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote, c.Post,
-		c.PostRevision, c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section,
+		c.Notification, c.OldName, c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote,
+		c.Post, c.PostRevision, c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section,
 		c.Session, c.Setting, c.ShopCode, c.ShopItem, c.ShopOrder, c.SiteBadge,
-		c.Thread, c.ThreadRead, c.ThreadView, c.ThreadWatch, c.Tip, c.TopupBatch,
-		c.TopupCode, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame,
-		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
+		c.SiteNote, c.SiteNoteTo, c.Thread, c.ThreadRead, c.ThreadView, c.ThreadWatch,
+		c.Tip, c.TopupBatch, c.TopupCode, c.TwoFactor, c.Upload, c.User, c.UserBadge,
+		c.UserFrame, c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
 	} {
 		n.Use(hooks...)
 	}
@@ -615,12 +633,12 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.CoinLog, c.Comment, c.Conversation, c.DayStat, c.DiceRoll, c.Digest, c.Draft,
 		c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost,
 		c.Identity, c.Invite, c.LinkCard, c.MailNote, c.Message, c.ModLog,
-		c.Notification, c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote, c.Post,
-		c.PostRevision, c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section,
+		c.Notification, c.OldName, c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote,
+		c.Post, c.PostRevision, c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section,
 		c.Session, c.Setting, c.ShopCode, c.ShopItem, c.ShopOrder, c.SiteBadge,
-		c.Thread, c.ThreadRead, c.ThreadView, c.ThreadWatch, c.Tip, c.TopupBatch,
-		c.TopupCode, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame,
-		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
+		c.SiteNote, c.SiteNoteTo, c.Thread, c.ThreadRead, c.ThreadView, c.ThreadWatch,
+		c.Tip, c.TopupBatch, c.TopupCode, c.TwoFactor, c.Upload, c.User, c.UserBadge,
+		c.UserFrame, c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -699,6 +717,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ModLog.mutate(ctx, m)
 	case *NotificationMutation:
 		return c.Notification.mutate(ctx, m)
+	case *OldNameMutation:
+		return c.OldName.mutate(ctx, m)
 	case *PasskeyMutation:
 		return c.Passkey.mutate(ctx, m)
 	case *PicMutation:
@@ -735,6 +755,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ShopOrder.mutate(ctx, m)
 	case *SiteBadgeMutation:
 		return c.SiteBadge.mutate(ctx, m)
+	case *SiteNoteMutation:
+		return c.SiteNote.mutate(ctx, m)
+	case *SiteNoteToMutation:
+		return c.SiteNoteTo.mutate(ctx, m)
 	case *ThreadMutation:
 		return c.Thread.mutate(ctx, m)
 	case *ThreadReadMutation:
@@ -6403,6 +6427,155 @@ func (c *NotificationClient) mutate(ctx context.Context, m *NotificationMutation
 	}
 }
 
+// OldNameClient is a client for the OldName schema.
+type OldNameClient struct {
+	config
+}
+
+// NewOldNameClient returns a client for the OldName from the given config.
+func NewOldNameClient(c config) *OldNameClient {
+	return &OldNameClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `oldname.Hooks(f(g(h())))`.
+func (c *OldNameClient) Use(hooks ...Hook) {
+	c.hooks.OldName = append(c.hooks.OldName, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `oldname.Intercept(f(g(h())))`.
+func (c *OldNameClient) Intercept(interceptors ...Interceptor) {
+	c.inters.OldName = append(c.inters.OldName, interceptors...)
+}
+
+// Create returns a builder for creating a OldName entity.
+func (c *OldNameClient) Create() *OldNameCreate {
+	mutation := newOldNameMutation(c.config, OpCreate)
+	return &OldNameCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of OldName entities.
+func (c *OldNameClient) CreateBulk(builders ...*OldNameCreate) *OldNameCreateBulk {
+	return &OldNameCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *OldNameClient) MapCreateBulk(slice any, setFunc func(*OldNameCreate, int)) *OldNameCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &OldNameCreateBulk{err: fmt.Errorf("calling to OldNameClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*OldNameCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &OldNameCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for OldName.
+func (c *OldNameClient) Update() *OldNameUpdate {
+	mutation := newOldNameMutation(c.config, OpUpdate)
+	return &OldNameUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *OldNameClient) UpdateOne(_m *OldName) *OldNameUpdateOne {
+	mutation := newOldNameMutation(c.config, OpUpdateOne, withOldName(_m))
+	return &OldNameUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *OldNameClient) UpdateOneID(id int) *OldNameUpdateOne {
+	mutation := newOldNameMutation(c.config, OpUpdateOne, withOldNameID(id))
+	return &OldNameUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for OldName.
+func (c *OldNameClient) Delete() *OldNameDelete {
+	mutation := newOldNameMutation(c.config, OpDelete)
+	return &OldNameDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *OldNameClient) DeleteOne(_m *OldName) *OldNameDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *OldNameClient) DeleteOneID(id int) *OldNameDeleteOne {
+	builder := c.Delete().Where(oldname.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &OldNameDeleteOne{builder}
+}
+
+// Query returns a query builder for OldName.
+func (c *OldNameClient) Query() *OldNameQuery {
+	return &OldNameQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeOldName},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a OldName entity by its id.
+func (c *OldNameClient) Get(ctx context.Context, id int) (*OldName, error) {
+	return c.Query().Where(oldname.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *OldNameClient) GetX(ctx context.Context, id int) *OldName {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a OldName.
+func (c *OldNameClient) QueryUser(_m *OldName) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(oldname.Table, oldname.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, oldname.UserTable, oldname.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *OldNameClient) Hooks() []Hook {
+	return c.hooks.OldName
+}
+
+// Interceptors returns the client interceptors.
+func (c *OldNameClient) Interceptors() []Interceptor {
+	return c.inters.OldName
+}
+
+func (c *OldNameClient) mutate(ctx context.Context, m *OldNameMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&OldNameCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&OldNameUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&OldNameUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&OldNameDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown OldName mutation op: %q", m.Op())
+	}
+}
+
 // PasskeyClient is a client for the Passkey schema.
 type PasskeyClient struct {
 	config
@@ -9405,6 +9578,320 @@ func (c *SiteBadgeClient) mutate(ctx context.Context, m *SiteBadgeMutation) (Val
 	}
 }
 
+// SiteNoteClient is a client for the SiteNote schema.
+type SiteNoteClient struct {
+	config
+}
+
+// NewSiteNoteClient returns a client for the SiteNote from the given config.
+func NewSiteNoteClient(c config) *SiteNoteClient {
+	return &SiteNoteClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `sitenote.Hooks(f(g(h())))`.
+func (c *SiteNoteClient) Use(hooks ...Hook) {
+	c.hooks.SiteNote = append(c.hooks.SiteNote, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `sitenote.Intercept(f(g(h())))`.
+func (c *SiteNoteClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SiteNote = append(c.inters.SiteNote, interceptors...)
+}
+
+// Create returns a builder for creating a SiteNote entity.
+func (c *SiteNoteClient) Create() *SiteNoteCreate {
+	mutation := newSiteNoteMutation(c.config, OpCreate)
+	return &SiteNoteCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SiteNote entities.
+func (c *SiteNoteClient) CreateBulk(builders ...*SiteNoteCreate) *SiteNoteCreateBulk {
+	return &SiteNoteCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SiteNoteClient) MapCreateBulk(slice any, setFunc func(*SiteNoteCreate, int)) *SiteNoteCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SiteNoteCreateBulk{err: fmt.Errorf("calling to SiteNoteClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SiteNoteCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SiteNoteCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SiteNote.
+func (c *SiteNoteClient) Update() *SiteNoteUpdate {
+	mutation := newSiteNoteMutation(c.config, OpUpdate)
+	return &SiteNoteUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SiteNoteClient) UpdateOne(_m *SiteNote) *SiteNoteUpdateOne {
+	mutation := newSiteNoteMutation(c.config, OpUpdateOne, withSiteNote(_m))
+	return &SiteNoteUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SiteNoteClient) UpdateOneID(id int) *SiteNoteUpdateOne {
+	mutation := newSiteNoteMutation(c.config, OpUpdateOne, withSiteNoteID(id))
+	return &SiteNoteUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SiteNote.
+func (c *SiteNoteClient) Delete() *SiteNoteDelete {
+	mutation := newSiteNoteMutation(c.config, OpDelete)
+	return &SiteNoteDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SiteNoteClient) DeleteOne(_m *SiteNote) *SiteNoteDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SiteNoteClient) DeleteOneID(id int) *SiteNoteDeleteOne {
+	builder := c.Delete().Where(sitenote.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SiteNoteDeleteOne{builder}
+}
+
+// Query returns a query builder for SiteNote.
+func (c *SiteNoteClient) Query() *SiteNoteQuery {
+	return &SiteNoteQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSiteNote},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SiteNote entity by its id.
+func (c *SiteNoteClient) Get(ctx context.Context, id int) (*SiteNote, error) {
+	return c.Query().Where(sitenote.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SiteNoteClient) GetX(ctx context.Context, id int) *SiteNote {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryTos queries the tos edge of a SiteNote.
+func (c *SiteNoteClient) QueryTos(_m *SiteNote) *SiteNoteToQuery {
+	query := (&SiteNoteToClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(sitenote.Table, sitenote.FieldID, id),
+			sqlgraph.To(sitenoteto.Table, sitenoteto.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, sitenote.TosTable, sitenote.TosColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *SiteNoteClient) Hooks() []Hook {
+	return c.hooks.SiteNote
+}
+
+// Interceptors returns the client interceptors.
+func (c *SiteNoteClient) Interceptors() []Interceptor {
+	return c.inters.SiteNote
+}
+
+func (c *SiteNoteClient) mutate(ctx context.Context, m *SiteNoteMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SiteNoteCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SiteNoteUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SiteNoteUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SiteNoteDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SiteNote mutation op: %q", m.Op())
+	}
+}
+
+// SiteNoteToClient is a client for the SiteNoteTo schema.
+type SiteNoteToClient struct {
+	config
+}
+
+// NewSiteNoteToClient returns a client for the SiteNoteTo from the given config.
+func NewSiteNoteToClient(c config) *SiteNoteToClient {
+	return &SiteNoteToClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `sitenoteto.Hooks(f(g(h())))`.
+func (c *SiteNoteToClient) Use(hooks ...Hook) {
+	c.hooks.SiteNoteTo = append(c.hooks.SiteNoteTo, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `sitenoteto.Intercept(f(g(h())))`.
+func (c *SiteNoteToClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SiteNoteTo = append(c.inters.SiteNoteTo, interceptors...)
+}
+
+// Create returns a builder for creating a SiteNoteTo entity.
+func (c *SiteNoteToClient) Create() *SiteNoteToCreate {
+	mutation := newSiteNoteToMutation(c.config, OpCreate)
+	return &SiteNoteToCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SiteNoteTo entities.
+func (c *SiteNoteToClient) CreateBulk(builders ...*SiteNoteToCreate) *SiteNoteToCreateBulk {
+	return &SiteNoteToCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SiteNoteToClient) MapCreateBulk(slice any, setFunc func(*SiteNoteToCreate, int)) *SiteNoteToCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SiteNoteToCreateBulk{err: fmt.Errorf("calling to SiteNoteToClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SiteNoteToCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SiteNoteToCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SiteNoteTo.
+func (c *SiteNoteToClient) Update() *SiteNoteToUpdate {
+	mutation := newSiteNoteToMutation(c.config, OpUpdate)
+	return &SiteNoteToUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SiteNoteToClient) UpdateOne(_m *SiteNoteTo) *SiteNoteToUpdateOne {
+	mutation := newSiteNoteToMutation(c.config, OpUpdateOne, withSiteNoteTo(_m))
+	return &SiteNoteToUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SiteNoteToClient) UpdateOneID(id int) *SiteNoteToUpdateOne {
+	mutation := newSiteNoteToMutation(c.config, OpUpdateOne, withSiteNoteToID(id))
+	return &SiteNoteToUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SiteNoteTo.
+func (c *SiteNoteToClient) Delete() *SiteNoteToDelete {
+	mutation := newSiteNoteToMutation(c.config, OpDelete)
+	return &SiteNoteToDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SiteNoteToClient) DeleteOne(_m *SiteNoteTo) *SiteNoteToDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SiteNoteToClient) DeleteOneID(id int) *SiteNoteToDeleteOne {
+	builder := c.Delete().Where(sitenoteto.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SiteNoteToDeleteOne{builder}
+}
+
+// Query returns a query builder for SiteNoteTo.
+func (c *SiteNoteToClient) Query() *SiteNoteToQuery {
+	return &SiteNoteToQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSiteNoteTo},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SiteNoteTo entity by its id.
+func (c *SiteNoteToClient) Get(ctx context.Context, id int) (*SiteNoteTo, error) {
+	return c.Query().Where(sitenoteto.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SiteNoteToClient) GetX(ctx context.Context, id int) *SiteNoteTo {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryNote queries the note edge of a SiteNoteTo.
+func (c *SiteNoteToClient) QueryNote(_m *SiteNoteTo) *SiteNoteQuery {
+	query := (&SiteNoteClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(sitenoteto.Table, sitenoteto.FieldID, id),
+			sqlgraph.To(sitenote.Table, sitenote.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, sitenoteto.NoteTable, sitenoteto.NoteColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryUser queries the user edge of a SiteNoteTo.
+func (c *SiteNoteToClient) QueryUser(_m *SiteNoteTo) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(sitenoteto.Table, sitenoteto.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, sitenoteto.UserTable, sitenoteto.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *SiteNoteToClient) Hooks() []Hook {
+	return c.hooks.SiteNoteTo
+}
+
+// Interceptors returns the client interceptors.
+func (c *SiteNoteToClient) Interceptors() []Interceptor {
+	return c.inters.SiteNoteTo
+}
+
+func (c *SiteNoteToClient) mutate(ctx context.Context, m *SiteNoteToMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SiteNoteToCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SiteNoteToUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SiteNoteToUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SiteNoteToDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SiteNoteTo mutation op: %q", m.Op())
+	}
+}
+
 // ThreadClient is a client for the Thread schema.
 type ThreadClient struct {
 	config
@@ -11494,6 +11981,38 @@ func (c *UserClient) QueryIdentities(_m *User) *IdentityQuery {
 	return query
 }
 
+// QueryOldNames queries the old_names edge of a User.
+func (c *UserClient) QueryOldNames(_m *User) *OldNameQuery {
+	query := (&OldNameClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(oldname.Table, oldname.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.OldNamesTable, user.OldNamesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySiteNotes queries the site_notes edge of a User.
+func (c *UserClient) QuerySiteNotes(_m *User) *SiteNoteToQuery {
+	query := (&SiteNoteToClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(sitenoteto.Table, sitenoteto.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.SiteNotesTable, user.SiteNotesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryAPITokens queries the api_tokens edge of a User.
 func (c *UserClient) QueryAPITokens(_m *User) *APITokenQuery {
 	query := (&APITokenClient{config: c.config}).Query()
@@ -12996,22 +13515,24 @@ type (
 		Attachment, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment,
 		Conversation, DayStat, DiceRoll, Digest, Draft, Draw, DrawWinner, Emoji,
 		EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, LinkCard, MailNote,
-		Message, ModLog, Notification, Passkey, Pic, Poll, PollOption, PollVote, Post,
-		PostRevision, PushSub, Reaction, Report, Salvage, Section, Session, Setting,
-		ShopCode, ShopItem, ShopOrder, SiteBadge, Thread, ThreadRead, ThreadView,
-		ThreadWatch, Tip, TopupBatch, TopupCode, TwoFactor, Upload, User, UserBadge,
-		UserFrame, UserToken, Wager, WagerBet, WagerOption []ent.Hook
+		Message, ModLog, Notification, OldName, Passkey, Pic, Poll, PollOption,
+		PollVote, Post, PostRevision, PushSub, Reaction, Report, Salvage, Section,
+		Session, Setting, ShopCode, ShopItem, ShopOrder, SiteBadge, SiteNote,
+		SiteNoteTo, Thread, ThreadRead, ThreadView, ThreadWatch, Tip, TopupBatch,
+		TopupCode, TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager,
+		WagerBet, WagerOption []ent.Hook
 	}
 	inters struct {
 		AICheck, APIToken, AnonAlias, App, AppCoin, AppGrant, AppNote, AppVIP,
 		Attachment, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment,
 		Conversation, DayStat, DiceRoll, Digest, Draft, Draw, DrawWinner, Emoji,
 		EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, LinkCard, MailNote,
-		Message, ModLog, Notification, Passkey, Pic, Poll, PollOption, PollVote, Post,
-		PostRevision, PushSub, Reaction, Report, Salvage, Section, Session, Setting,
-		ShopCode, ShopItem, ShopOrder, SiteBadge, Thread, ThreadRead, ThreadView,
-		ThreadWatch, Tip, TopupBatch, TopupCode, TwoFactor, Upload, User, UserBadge,
-		UserFrame, UserToken, Wager, WagerBet, WagerOption []ent.Interceptor
+		Message, ModLog, Notification, OldName, Passkey, Pic, Poll, PollOption,
+		PollVote, Post, PostRevision, PushSub, Reaction, Report, Salvage, Section,
+		Session, Setting, ShopCode, ShopItem, ShopOrder, SiteBadge, SiteNote,
+		SiteNoteTo, Thread, ThreadRead, ThreadView, ThreadWatch, Tip, TopupBatch,
+		TopupCode, TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager,
+		WagerBet, WagerOption []ent.Interceptor
 	}
 )
 

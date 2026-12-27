@@ -84,6 +84,8 @@ type Tx struct {
 	ModLog *ModLogClient
 	// Notification is the client for interacting with the Notification builders.
 	Notification *NotificationClient
+	// OldName is the client for interacting with the OldName builders.
+	OldName *OldNameClient
 	// Passkey is the client for interacting with the Passkey builders.
 	Passkey *PasskeyClient
 	// Pic is the client for interacting with the Pic builders.
@@ -120,6 +122,10 @@ type Tx struct {
 	ShopOrder *ShopOrderClient
 	// SiteBadge is the client for interacting with the SiteBadge builders.
 	SiteBadge *SiteBadgeClient
+	// SiteNote is the client for interacting with the SiteNote builders.
+	SiteNote *SiteNoteClient
+	// SiteNoteTo is the client for interacting with the SiteNoteTo builders.
+	SiteNoteTo *SiteNoteToClient
 	// Thread is the client for interacting with the Thread builders.
 	Thread *ThreadClient
 	// ThreadRead is the client for interacting with the ThreadRead builders.
@@ -318,6 +324,7 @@ func (tx *Tx) init() {
 	tx.Message = NewMessageClient(tx.config)
 	tx.ModLog = NewModLogClient(tx.config)
 	tx.Notification = NewNotificationClient(tx.config)
+	tx.OldName = NewOldNameClient(tx.config)
 	tx.Passkey = NewPasskeyClient(tx.config)
 	tx.Pic = NewPicClient(tx.config)
 	tx.Poll = NewPollClient(tx.config)
@@ -336,6 +343,8 @@ func (tx *Tx) init() {
 	tx.ShopItem = NewShopItemClient(tx.config)
 	tx.ShopOrder = NewShopOrderClient(tx.config)
 	tx.SiteBadge = NewSiteBadgeClient(tx.config)
+	tx.SiteNote = NewSiteNoteClient(tx.config)
+	tx.SiteNoteTo = NewSiteNoteToClient(tx.config)
 	tx.Thread = NewThreadClient(tx.config)
 	tx.ThreadRead = NewThreadReadClient(tx.config)
 	tx.ThreadView = NewThreadViewClient(tx.config)

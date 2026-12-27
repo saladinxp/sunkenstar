@@ -1,0 +1,56 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// siteNotes 是通知页最上面站长发来的那几条。
+templ siteNotes(ns []*ent.SiteNoteTo) {
+	if len(ns) > 0 {
+		<section class="nb card sx-news" aria-labelledby="sn-title">
+			<header class="nb-head">
+				<h2 class="nb-title" id="sn-title">
+					@hornIcon(16)
+					{ i18n.T(ctx, "notif.site") }
+				</h2>
+			</header>
+			<ul class="nb-list">
+				for _, x := range ns {
+					{{ n := x.Edges.Note }}
+					<li class="nb-item">
+						<div class="nb-text">
+							<p class="nb-name">
+								if forum.IsRenameNote(n) {
+									{ i18n.T(ctx, "rename.note") }
+								} else {
+									{ n.Title }
+								}
+								if x.ReadAt == nil {
+									<span class="nb-tag">{ i18n.T(ctx, "badge.new") }</span>
+								}
+							</p>
+							if forum.IsRenameNote(n) {
+								<p class="nb-desc">{ i18n.T(ctx, "rename.note_more", n.Body, n.Title) }</p>
+							} else if n.Body != "" || n.Link != "" {
+								<p class="nb-desc">
+									{ n.Body }
+									if n.Link != "" {
+										<a href={ templ.URL(n.Link) } rel="noopener">{ i18n.T(ctx, "notif.apps_open") }</a>
+									}
+								</p>
+							}
+						</div>
+						<time class="nb-time" datetime={ isoTime(n.CreatedAt) } title={ fullTime(n.CreatedAt) }>{ i18n.RelTime(ctx, n.CreatedAt) }</time>
+					</li>
+				}
+			</ul>
+		</section>
+	}
+}
+
+// hornIcon 是小喇叭。
+templ hornIcon(size int) {
+	@lineIcon("M4 10v4h3l6.5 4V6L7 10zM17 9.2a4 4 0 0 1 0 5.6M19.6 6.8a7.6 7.6 0 0 1 0 10.4", size)
+}

@@ -34,6 +34,7 @@ import (
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
 	"sunkenstar/internal/ent/pollvote"
 	"sunkenstar/internal/ent/post"
@@ -43,6 +44,7 @@ import (
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/shoporder"
+	"sunkenstar/internal/ent/sitenoteto"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadwatch"
@@ -91,6 +93,8 @@ type UserQuery struct {
 	withPasskeys          *PasskeyQuery
 	withTwoFactor         *TwoFactorQuery
 	withIdentities        *IdentityQuery
+	withOldNames          *OldNameQuery
+	withSiteNotes         *SiteNoteToQuery
 	withAPITokens         *APITokenQuery
 	withPosterTokens      *APITokenQuery
 	withBadges            *UserBadgeQuery
@@ -658,6 +662,50 @@ func (_q *UserQuery) QueryIdentities() *IdentityQuery {
 			sqlgraph.From(user.Table, user.FieldID, selector),
 			sqlgraph.To(identity.Table, identity.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, user.IdentitiesTable, user.IdentitiesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryOldNames chains the current query on the "old_names" edge.
+func (_q *UserQuery) QueryOldNames() *OldNameQuery {
+	query := (&OldNameClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(oldname.Table, oldname.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.OldNamesTable, user.OldNamesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QuerySiteNotes chains the current query on the "site_notes" edge.
+func (_q *UserQuery) QuerySiteNotes() *SiteNoteToQuery {
+	query := (&SiteNoteToClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(sitenoteto.Table, sitenoteto.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.SiteNotesTable, user.SiteNotesColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -1562,6 +1610,8 @@ func (_q *UserQuery) Clone() *UserQuery {
 		withPasskeys:          _q.withPasskeys.Clone(),
 		withTwoFactor:         _q.withTwoFactor.Clone(),
 		withIdentities:        _q.withIdentities.Clone(),
+		withOldNames:          _q.withOldNames.Clone(),
+		withSiteNotes:         _q.withSiteNotes.Clone(),
 		withAPITokens:         _q.withAPITokens.Clone(),
 		withPosterTokens:      _q.withPosterTokens.Clone(),
 		withBadges:            _q.withBadges.Clone(),
@@ -1850,6 +1900,28 @@ func (_q *UserQuery) WithIdentities(opts ...func(*IdentityQuery)) *UserQuery {
 		opt(query)
 	}
 	_q.withIdentities = query
+	return _q
+}
+
+// WithOldNames tells the query-builder to eager-load the nodes that are connected to
+// the "old_names" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithOldNames(opts ...func(*OldNameQuery)) *UserQuery {
+	query := (&OldNameClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withOldNames = query
+	return _q
+}
+
+// WithSiteNotes tells the query-builder to eager-load the nodes that are connected to
+// the "site_notes" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithSiteNotes(opts ...func(*SiteNoteToQuery)) *UserQuery {
+	query := (&SiteNoteToClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSiteNotes = query
 	return _q
 }
 
@@ -2272,7 +2344,7 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 	var (
 		nodes       = []*User{}
 		_spec       = _q.querySpec()
-		loadedTypes = [54]bool{
+		loadedTypes = [56]bool{
 			_q.withSessions != nil,
 			_q.withPushSubs != nil,
 			_q.withThreads != nil,
@@ -2296,6 +2368,8 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 			_q.withPasskeys != nil,
 			_q.withTwoFactor != nil,
 			_q.withIdentities != nil,
+			_q.withOldNames != nil,
+			_q.withSiteNotes != nil,
 			_q.withAPITokens != nil,
 			_q.withPosterTokens != nil,
 			_q.withBadges != nil,
@@ -2507,6 +2581,20 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 		if err := _q.loadIdentities(ctx, query, nodes,
 			func(n *User) { n.Edges.Identities = []*Identity{} },
 			func(n *User, e *Identity) { n.Edges.Identities = append(n.Edges.Identities, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withOldNames; query != nil {
+		if err := _q.loadOldNames(ctx, query, nodes,
+			func(n *User) { n.Edges.OldNames = []*OldName{} },
+			func(n *User, e *OldName) { n.Edges.OldNames = append(n.Edges.OldNames, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withSiteNotes; query != nil {
+		if err := _q.loadSiteNotes(ctx, query, nodes,
+			func(n *User) { n.Edges.SiteNotes = []*SiteNoteTo{} },
+			func(n *User, e *SiteNoteTo) { n.Edges.SiteNotes = append(n.Edges.SiteNotes, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -3409,6 +3497,66 @@ func (_q *UserQuery) loadIdentities(ctx context.Context, query *IdentityQuery, n
 	}
 	query.Where(predicate.Identity(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(user.IdentitiesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.UserID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadOldNames(ctx context.Context, query *OldNameQuery, nodes []*User, init func(*User), assign func(*User, *OldName)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(oldname.FieldUserID)
+	}
+	query.Where(predicate.OldName(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.OldNamesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.UserID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadSiteNotes(ctx context.Context, query *SiteNoteToQuery, nodes []*User, init func(*User), assign func(*User, *SiteNoteTo)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(sitenoteto.FieldUserID)
+	}
+	query.Where(predicate.SiteNoteTo(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.SiteNotesColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

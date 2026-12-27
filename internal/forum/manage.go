@@ -13,6 +13,7 @@ import (
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/modlog"
+	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/session"
@@ -156,7 +157,7 @@ func (s *Service) FindUsers(ctx context.Context, actor *ent.User, f UserFilter) 
 		case ipErr == nil:
 			where = append(where, user.HasSessionsWith(session.IP(q)))
 		default:
-			where = append(where, user.Or(user.UsernameKeyContains(q), user.EmailContains(q)))
+			where = append(where, user.Or(user.UsernameKeyContains(q), user.EmailContains(q), user.HasOldNamesWith(oldname.NameKeyContains(q))))
 		}
 	}
 	total, err := s.db.User.Query().Where(where...).Count(ctx)
@@ -352,11 +353,14 @@ func (s *Service) authorID(ctx context.Context, name string) (int, error) {
 	if name == "" {
 		return 0, nil
 	}
-	id, err := s.db.User.Query().Where(user.UsernameKey(strings.ToLower(name))).OnlyID(ctx)
-	if ent.IsNotFound(err) {
+	u, err := s.UserByName(ctx, name)
+	if errors.Is(err, ErrNotFound) {
 		return -1, nil
 	}
-	return id, err
+	if err != nil {
+		return 0, err
+	}
+	return u.ID, nil
 }
 
 // FindThreads 找主题，新的在前；回收站里最近删的在前。带版块和作者。只给全站版主和管理员用。

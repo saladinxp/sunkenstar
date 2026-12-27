@@ -53,6 +53,7 @@ templ RegisterRulesPage(p Page, d RegisterRulesData) {
 							<span>{ i18n.T(ctx, "rules.unit_accounts") }</span>
 						</span>
 					}
+					@renameRule(d.Rename)
 					<div class="form-actions">
 						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
 					</div>

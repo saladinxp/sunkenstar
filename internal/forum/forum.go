@@ -72,6 +72,7 @@ type Service struct {
 	pointsMu sync.Mutex // 存经验和星砂的数值、定时重读一次一个，不会用旧的盖掉刚存的
 	hookMu   sync.Mutex // 群通知存在一起，改一个要整份读出来再存回去，一次一个
 	rulesMu  sync.Mutex // 注册规则和发帖限制存在一起，也是整份读出来再存回去
+	noteMu   sync.Mutex // 站长的通知一条一条地发，见 sitenotes.go
 	packMu   sync.Mutex // 风格包的名单，一样
 
 	visits visits      // 今天有多少人来看（见 visits.go）

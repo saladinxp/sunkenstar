@@ -28,7 +28,7 @@ func (s *Server) avatarUser(w http.ResponseWriter, r *http.Request, can func(act
 
 // avatarPage 是换头像的页面 GET /u/{name}/avatar：自己的，或者（管理员）机器人账号的。
 func (s *Server) avatarPage(w http.ResponseWriter, r *http.Request) {
-	if u := s.avatarUser(w, r, forum.CanSetAvatar); u != nil {
+	if u := s.avatarUser(w, r, forum.CanSetAvatar); u != nil && !oldName(w, r, u, "/avatar") {
 		s.renderAvatar(w, r, http.StatusOK, u, "")
 	}
 }

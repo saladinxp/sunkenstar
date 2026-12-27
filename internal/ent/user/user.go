@@ -85,6 +85,8 @@ const (
 	FieldInviteID = "invite_id"
 	// FieldBot holds the string denoting the bot field in the database.
 	FieldBot = "bot"
+	// FieldRenamedAt holds the string denoting the renamed_at field in the database.
+	FieldRenamedAt = "renamed_at"
 	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
 	FieldDeletedAt = "deleted_at"
 	// EdgeSessions holds the string denoting the sessions edge name in mutations.
@@ -133,6 +135,10 @@ const (
 	EdgeTwoFactor = "two_factor"
 	// EdgeIdentities holds the string denoting the identities edge name in mutations.
 	EdgeIdentities = "identities"
+	// EdgeOldNames holds the string denoting the old_names edge name in mutations.
+	EdgeOldNames = "old_names"
+	// EdgeSiteNotes holds the string denoting the site_notes edge name in mutations.
+	EdgeSiteNotes = "site_notes"
 	// EdgeAPITokens holds the string denoting the api_tokens edge name in mutations.
 	EdgeAPITokens = "api_tokens"
 	// EdgePosterTokens holds the string denoting the poster_tokens edge name in mutations.
@@ -358,6 +364,20 @@ const (
 	IdentitiesInverseTable = "identities"
 	// IdentitiesColumn is the table column denoting the identities relation/edge.
 	IdentitiesColumn = "user_id"
+	// OldNamesTable is the table that holds the old_names relation/edge.
+	OldNamesTable = "old_names"
+	// OldNamesInverseTable is the table name for the OldName entity.
+	// It exists in this package in order to avoid circular dependency with the "oldname" package.
+	OldNamesInverseTable = "old_names"
+	// OldNamesColumn is the table column denoting the old_names relation/edge.
+	OldNamesColumn = "user_id"
+	// SiteNotesTable is the table that holds the site_notes relation/edge.
+	SiteNotesTable = "site_note_tos"
+	// SiteNotesInverseTable is the table name for the SiteNoteTo entity.
+	// It exists in this package in order to avoid circular dependency with the "sitenoteto" package.
+	SiteNotesInverseTable = "site_note_tos"
+	// SiteNotesColumn is the table column denoting the site_notes relation/edge.
+	SiteNotesColumn = "user_id"
 	// APITokensTable is the table that holds the api_tokens relation/edge.
 	APITokensTable = "api_tokens"
 	// APITokensInverseTable is the table name for the APIToken entity.
@@ -615,6 +635,7 @@ var Columns = []string{
 	FieldModBoards,
 	FieldInviteID,
 	FieldBot,
+	FieldRenamedAt,
 	FieldDeletedAt,
 }
 
@@ -930,6 +951,11 @@ func ByInviteID(opts ...sql.OrderTermOption) OrderOption {
 // ByBot orders the results by the bot field.
 func ByBot(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldBot, opts...).ToFunc()
+}
+
+// ByRenamedAt orders the results by the renamed_at field.
+func ByRenamedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRenamedAt, opts...).ToFunc()
 }
 
 // ByDeletedAt orders the results by the deleted_at field.
@@ -1249,6 +1275,34 @@ func ByIdentitiesCount(opts ...sql.OrderTermOption) OrderOption {
 func ByIdentities(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	return func(s *sql.Selector) {
 		sqlgraph.OrderByNeighborTerms(s, newIdentitiesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByOldNamesCount orders the results by old_names count.
+func ByOldNamesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newOldNamesStep(), opts...)
+	}
+}
+
+// ByOldNames orders the results by old_names terms.
+func ByOldNames(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newOldNamesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// BySiteNotesCount orders the results by site_notes count.
+func BySiteNotesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newSiteNotesStep(), opts...)
+	}
+}
+
+// BySiteNotes orders the results by site_notes terms.
+func BySiteNotes(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSiteNotesStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
 
@@ -1830,6 +1884,20 @@ func newIdentitiesStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(IdentitiesInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, IdentitiesTable, IdentitiesColumn),
+	)
+}
+func newOldNamesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(OldNamesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, OldNamesTable, OldNamesColumn),
+	)
+}
+func newSiteNotesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SiteNotesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, SiteNotesTable, SiteNotesColumn),
 	)
 }
 func newAPITokensStep() *sqlgraph.Step {

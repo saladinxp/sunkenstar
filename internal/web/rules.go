@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
 	"net/url"
@@ -111,7 +112,7 @@ func (s *Server) registerAdmin(w http.ResponseWriter, r *http.Request) {
 	names, preset := rules.BlockedNames()
 	s.renderRegisterAdmin(w, r, http.StatusOK, views.RegisterRulesData{
 		Names: strings.Join(names, "\n"), Preset: preset, MailOnly: strings.Join(rules.MailOnly, "\n"), MailDeny: strings.Join(rules.MailDeny, "\n"),
-		PerIP: views.Num(rules.RegPerIP), Saved: r.URL.Query().Get("saved") == "1",
+		PerIP: views.Num(rules.RegPerIP), Rename: cmp.Or(rules.Rename, forum.RenameDefault), Saved: r.URL.Query().Get("saved") == "1",
 	})
 }
 
@@ -124,8 +125,8 @@ func (s *Server) registerRulesSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	d := views.RegisterRulesData{Names: r.PostFormValue("names"), MailOnly: r.PostFormValue("mail_only"), MailDeny: r.PostFormValue("mail_deny"), PerIP: r.PostFormValue("reg_per_ip")}
-	err := s.svc.SetRegisterRules(ctx, currentUser(ctx), forum.RegisterRulesInput{Names: d.Names, MailOnly: d.MailOnly, MailDeny: d.MailDeny, RegPerIP: formNumber(d.PerIP)})
+	d := views.RegisterRulesData{Names: r.PostFormValue("names"), MailOnly: r.PostFormValue("mail_only"), MailDeny: r.PostFormValue("mail_deny"), PerIP: r.PostFormValue("reg_per_ip"), Rename: r.PostFormValue("rename")}
+	err := s.svc.SetRegisterRules(ctx, currentUser(ctx), forum.RegisterRulesInput{Names: d.Names, MailOnly: d.MailOnly, MailDeny: d.MailDeny, RegPerIP: formNumber(d.PerIP), Rename: d.Rename})
 	var fe forum.FormError
 	switch {
 	case errors.As(err, &fe):

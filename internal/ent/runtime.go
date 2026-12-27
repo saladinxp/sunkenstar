@@ -37,6 +37,7 @@ import (
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
 	"sunkenstar/internal/ent/pic"
 	"sunkenstar/internal/ent/poll"
@@ -56,6 +57,8 @@ import (
 	"sunkenstar/internal/ent/shopitem"
 	"sunkenstar/internal/ent/shoporder"
 	"sunkenstar/internal/ent/sitebadge"
+	"sunkenstar/internal/ent/sitenote"
+	"sunkenstar/internal/ent/sitenoteto"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadview"
@@ -1245,6 +1248,48 @@ func init() {
 	notificationDescCreatedAt := notificationFields[9].Descriptor()
 	// notification.DefaultCreatedAt holds the default value on creation for the created_at field.
 	notification.DefaultCreatedAt = notificationDescCreatedAt.Default.(func() time.Time)
+	oldnameFields := schema.OldName{}.Fields()
+	_ = oldnameFields
+	// oldnameDescName is the schema descriptor for name field.
+	oldnameDescName := oldnameFields[1].Descriptor()
+	// oldname.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	oldname.NameValidator = func() func(string) error {
+		validators := oldnameDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// oldnameDescNameKey is the schema descriptor for name_key field.
+	oldnameDescNameKey := oldnameFields[2].Descriptor()
+	// oldname.NameKeyValidator is a validator for the "name_key" field. It is called by the builders before save.
+	oldname.NameKeyValidator = func() func(string) error {
+		validators := oldnameDescNameKey.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name_key string) error {
+			for _, fn := range fns {
+				if err := fn(name_key); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// oldnameDescCreatedAt is the schema descriptor for created_at field.
+	oldnameDescCreatedAt := oldnameFields[3].Descriptor()
+	// oldname.DefaultCreatedAt holds the default value on creation for the created_at field.
+	oldname.DefaultCreatedAt = oldnameDescCreatedAt.Default.(func() time.Time)
 	passkeyFields := schema.Passkey{}.Fields()
 	_ = passkeyFields
 	// passkeyDescCredentialID is the schema descriptor for credential_id field.
@@ -1865,6 +1910,78 @@ func init() {
 	sitebadgeDescCreatedAt := sitebadgeFields[5].Descriptor()
 	// sitebadge.DefaultCreatedAt holds the default value on creation for the created_at field.
 	sitebadge.DefaultCreatedAt = sitebadgeDescCreatedAt.Default.(func() time.Time)
+	sitenoteFields := schema.SiteNote{}.Fields()
+	_ = sitenoteFields
+	// sitenoteDescKind is the schema descriptor for kind field.
+	sitenoteDescKind := sitenoteFields[1].Descriptor()
+	// sitenote.DefaultKind holds the default value on creation for the kind field.
+	sitenote.DefaultKind = sitenoteDescKind.Default.(string)
+	// sitenote.KindValidator is a validator for the "kind" field. It is called by the builders before save.
+	sitenote.KindValidator = sitenoteDescKind.Validators[0].(func(string) error)
+	// sitenoteDescTitle is the schema descriptor for title field.
+	sitenoteDescTitle := sitenoteFields[2].Descriptor()
+	// sitenote.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	sitenote.TitleValidator = func() func(string) error {
+		validators := sitenoteDescTitle.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(title string) error {
+			for _, fn := range fns {
+				if err := fn(title); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// sitenoteDescBody is the schema descriptor for body field.
+	sitenoteDescBody := sitenoteFields[3].Descriptor()
+	// sitenote.DefaultBody holds the default value on creation for the body field.
+	sitenote.DefaultBody = sitenoteDescBody.Default.(string)
+	// sitenote.BodyValidator is a validator for the "body" field. It is called by the builders before save.
+	sitenote.BodyValidator = sitenoteDescBody.Validators[0].(func(string) error)
+	// sitenoteDescLink is the schema descriptor for link field.
+	sitenoteDescLink := sitenoteFields[4].Descriptor()
+	// sitenote.DefaultLink holds the default value on creation for the link field.
+	sitenote.DefaultLink = sitenoteDescLink.Default.(string)
+	// sitenote.LinkValidator is a validator for the "link" field. It is called by the builders before save.
+	sitenote.LinkValidator = sitenoteDescLink.Validators[0].(func(string) error)
+	// sitenoteDescAudience is the schema descriptor for audience field.
+	sitenoteDescAudience := sitenoteFields[5].Descriptor()
+	// sitenote.DefaultAudience holds the default value on creation for the audience field.
+	sitenote.DefaultAudience = sitenoteDescAudience.Default.(string)
+	// sitenote.AudienceValidator is a validator for the "audience" field. It is called by the builders before save.
+	sitenote.AudienceValidator = sitenoteDescAudience.Validators[0].(func(string) error)
+	// sitenoteDescNames is the schema descriptor for names field.
+	sitenoteDescNames := sitenoteFields[6].Descriptor()
+	// sitenote.DefaultNames holds the default value on creation for the names field.
+	sitenote.DefaultNames = sitenoteDescNames.Default.(string)
+	// sitenote.NamesValidator is a validator for the "names" field. It is called by the builders before save.
+	sitenote.NamesValidator = sitenoteDescNames.Validators[0].(func(string) error)
+	// sitenoteDescUpto is the schema descriptor for upto field.
+	sitenoteDescUpto := sitenoteFields[7].Descriptor()
+	// sitenote.DefaultUpto holds the default value on creation for the upto field.
+	sitenote.DefaultUpto = sitenoteDescUpto.Default.(int)
+	// sitenoteDescTotal is the schema descriptor for total field.
+	sitenoteDescTotal := sitenoteFields[8].Descriptor()
+	// sitenote.DefaultTotal holds the default value on creation for the total field.
+	sitenote.DefaultTotal = sitenoteDescTotal.Default.(int)
+	// sitenoteDescSeen is the schema descriptor for seen field.
+	sitenoteDescSeen := sitenoteFields[9].Descriptor()
+	// sitenote.DefaultSeen holds the default value on creation for the seen field.
+	sitenote.DefaultSeen = sitenoteDescSeen.Default.(int)
+	// sitenoteDescCreatedAt is the schema descriptor for created_at field.
+	sitenoteDescCreatedAt := sitenoteFields[12].Descriptor()
+	// sitenote.DefaultCreatedAt holds the default value on creation for the created_at field.
+	sitenote.DefaultCreatedAt = sitenoteDescCreatedAt.Default.(func() time.Time)
+	sitenotetoFields := schema.SiteNoteTo{}.Fields()
+	_ = sitenotetoFields
+	// sitenotetoDescCreatedAt is the schema descriptor for created_at field.
+	sitenotetoDescCreatedAt := sitenotetoFields[3].Descriptor()
+	// sitenoteto.DefaultCreatedAt holds the default value on creation for the created_at field.
+	sitenoteto.DefaultCreatedAt = sitenotetoDescCreatedAt.Default.(func() time.Time)
 	threadMixin := schema.Thread{}.Mixin()
 	threadMixinFields0 := threadMixin[0].Fields()
 	_ = threadMixinFields0

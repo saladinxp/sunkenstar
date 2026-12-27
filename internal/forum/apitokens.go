@@ -2,6 +2,7 @@ package forum
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -128,6 +129,11 @@ func (s *Service) botAccount(ctx context.Context, tx *ent.Tx, name string) (*ent
 		return u, nil
 	}
 	if !ent.IsNotFound(err) {
+		return nil, err
+	}
+	if err := nameKept(ctx, tx.Client(), key, 0); errors.As(err, new(FormError)) {
+		return nil, FormError{"name": "err.api_poster_taken"}
+	} else if err != nil {
 		return nil, err
 	}
 	id, err := auth.NewToken()

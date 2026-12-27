@@ -129,6 +129,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /u/{name}/reset-link", s.requireAdmin(s.confirm("confirm.reset_link", s.resetLink)))
 	mux.HandleFunc("POST /u/{name}/2fa-off", s.requireAdmin(s.confirm("confirm.2fa_off", s.adminTwoFactorOff)))
 	mux.HandleFunc("POST /u/{name}/verify", s.requireAdmin(s.adminVerify))
+	mux.HandleFunc("POST /u/{name}/rename", s.requireAdmin(s.adminRename))
 	mux.HandleFunc("POST /u/{name}/email", s.requireAdmin(s.confirm("confirm.email", s.adminEmail)))
 	mux.HandleFunc("GET /notifications", s.requireUser(s.notifications))
 	mux.HandleFunc("GET /pending", s.requireUser(s.pending))
@@ -172,6 +173,9 @@ func (s *Server) routes() *http.ServeMux {
 	for _, t := range views.SettingsTabs {
 		mux.HandleFunc("GET /settings/"+string(t), s.requireUser(s.settingsPage))
 	}
+	mux.HandleFunc("GET /settings/username", s.requireUser(s.renamePage))
+	mux.HandleFunc("GET /settings/username/check", s.requireUser(s.renameCheck))
+	mux.HandleFunc("POST /settings/username", s.requireUser(s.renameSelf))
 	mux.HandleFunc("POST /settings/passkeys/options", s.requireUser(s.confirmNoPassword("confirm.passkey", s.passkeyOptions)))
 	mux.HandleFunc("POST /settings/passkeys", s.requireUser(s.passkeyAdd))
 	mux.HandleFunc("POST /settings/passkeys/{id}/delete", s.requireUser(s.passkeyDelete))
@@ -1257,6 +1261,9 @@ func (s *Server) userPage(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
+	if oldName(w, r, u, "") {
+		return
+	}
 	if q := r.URL.Query(); q.Get("tab") == "pics" && q.Get("part") == "1" {
 		s.userWallPart(w, r, u)
 		return
@@ -1391,6 +1398,9 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 	// 只有版主能看的版块，别人连名字都看不到。
 	d.ModOf = slices.DeleteFunc(d.ModOf, func(b *ent.Board) bool { return !s.svc.CanView(me, b) })
 	d.Checkin = s.svc.CheckinStateOf(u)
+	if d.Former, err = s.svc.FormerName(ctx, u); err != nil {
+		return d, err
+	}
 	if self {
 		d.IsSelf = true
 		if d.BookmarkCount, err = s.svc.BookmarkCountOf(ctx, u.ID); err != nil {
@@ -1412,6 +1422,9 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 				return d, err
 			}
 			d.TwoFactor = tf != nil
+			if d.OldNames, err = s.svc.OldNames(ctx, u.ID); err != nil {
+				return d, err
+			}
 			if d.Why, err = s.svc.Removable(ctx, me, u); err != nil {
 				return d, err
 			}

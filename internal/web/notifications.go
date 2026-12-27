@@ -70,6 +70,14 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, err)
 			return
 		}
+		if d.Site, err = s.svc.SiteNotesOf(ctx, u.ID, d.Unread); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		if err := s.svc.MarkSiteNotesRead(ctx, u.ID); err != nil && !errors.Is(err, db.ErrFrozen) {
+			s.serverError(w, r, err)
+			return
+		}
 		if d.Orders, err = s.svc.UnseenShopOrders(ctx, u.ID); err != nil {
 			s.serverError(w, r, err)
 			return
@@ -93,6 +101,10 @@ func (s *Server) readAllNotifications(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.svc.MarkAppNotesRead(ctx, currentUser(ctx).ID); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if err := s.svc.MarkSiteNotesRead(ctx, currentUser(ctx).ID); err != nil {
 		s.serverError(w, r, err)
 		return
 	}

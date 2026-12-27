@@ -469,7 +469,7 @@ func (s *Service) UnseenBadges(ctx context.Context, userID int) (int, error) {
 	return s.db.UserBadge.Query().Where(userbadge.UserID(userID), userbadge.SeenAtIsNil()).Count(ctx)
 }
 
-// BellCount 是铃铛上的数字：未读通知，加上没看过的新勋章、应用发来的、商城处理好的和会员的提醒。
+// BellCount 是铃铛上的数字：未读通知，加上没看过的新勋章、应用和站长发来的、商城处理好的和会员的提醒。
 func (s *Service) BellCount(ctx context.Context, userID int) (int, error) {
 	n, err := s.UnreadCount(ctx, userID)
 	if err != nil {
@@ -487,8 +487,12 @@ func (s *Service) BellCount(ctx context.Context, userID int) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	m, err := s.UnreadSiteNotes(ctx, userID)
+	if err != nil {
+		return 0, err
+	}
 	v, err := s.db.User.Query().Where(user.ID(userID), user.VipNoteNEQ("")).Count(ctx)
-	return n + b + a + o + v, err
+	return n + b + a + o + m + v, err
 }
 
 // RecentBadges 是通知页顶上的"新勋章"：没看过的，加上最近 BadgeRecent 里拿到的，最新的在前，最多 limit 枚。

@@ -26,9 +26,11 @@ import (
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/mailnote"
 	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/shoporder"
+	"sunkenstar/internal/ent/sitenoteto"
 	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/twofactor"
@@ -146,6 +148,7 @@ func (s *Service) DeleteAccount(ctx context.Context, u *ent.User, confirm, passw
 			SetVipNote("").
 			SetDmOpen(false).
 			SetNoticeMail(false).
+			ClearRenamedAt().
 			ClearDigestMail().
 			SetDeletedAt(now).
 			SetUpdatedAt(now).
@@ -159,6 +162,8 @@ func clearAccount(ctx context.Context, tx *ent.Tx, id int) error {
 	dels := []func() (int, error){
 		func() (int, error) { return tx.Session.Delete().Where(session.UserID(id)).Exec(ctx) },
 		func() (int, error) { return tx.UserToken.Delete().Where(usertoken.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.OldName.Delete().Where(oldname.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.SiteNoteTo.Delete().Where(sitenoteto.UserID(id)).Exec(ctx) },
 		func() (int, error) { return 0, dropAPITokens(ctx, tx, id) },
 		func() (int, error) { return tx.Passkey.Delete().Where(passkey.UserID(id)).Exec(ctx) },
 		func() (int, error) { return tx.TwoFactor.Delete().Where(twofactor.UserID(id)).Exec(ctx) },

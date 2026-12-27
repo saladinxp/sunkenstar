@@ -58,6 +58,7 @@ type OpenUpload func(key string) (io.ReadCloser, error)
 type exportAccount struct {
 	ID            int        `json:"id"`
 	Username      string     `json:"username"`
+	OldNames      []string   `json:"old_names,omitempty"` // 改名以前用过的
 	Email         string     `json:"email"`
 	EmailVerified *bool      `json:"email_verified"`
 	Role          string     `json:"role"`
@@ -256,6 +257,10 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 		Bio: u.Bio, Title: u.Title, Exp: u.Exp, Level: LevelOf(u.Exp).N, Coins: u.Coins, Frame: u.Frame, Avatar: u.Avatar,
 		CheckinTotal: u.CheckinTotal, CheckinStreak: u.CheckinStreak, DMOpen: u.DmOpen, PicsHidden: u.PicsHidden, NoticeMail: u.NoticeMail, DigestMail: WantsDigest(u), HasPassword: u.PasswordHash != "", VIPUntil: u.VipUntil,
 		CreatedAt: u.CreatedAt, ExportedAt: now,
+	}
+	var err error
+	if acc.OldNames, err = s.OldNames(ctx, u.ID); err != nil {
+		return err
 	}
 	if u.BanKind != nil {
 		acc.Restriction, acc.RestrictUntil, acc.RestrictWhy = string(*u.BanKind), u.BanUntil, u.BanReason

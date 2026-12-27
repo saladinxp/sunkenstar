@@ -1400,6 +1400,35 @@ var (
 			},
 		},
 	}
+	// OldNamesColumns holds the columns for the "old_names" table.
+	OldNamesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "name", Type: field.TypeString, Size: 80},
+		{Name: "name_key", Type: field.TypeString, Unique: true, Size: 80},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// OldNamesTable holds the schema information for the "old_names" table.
+	OldNamesTable = &schema.Table{
+		Name:       "old_names",
+		Columns:    OldNamesColumns,
+		PrimaryKey: []*schema.Column{OldNamesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "old_names_users_old_names",
+				Columns:    []*schema.Column{OldNamesColumns[4]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "oldname_user_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{OldNamesColumns[4], OldNamesColumns[3]},
+			},
+		},
+	}
 	// PasskeysColumns holds the columns for the "passkeys" table.
 	PasskeysColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -2062,6 +2091,81 @@ var (
 		Columns:    SiteBadgesColumns,
 		PrimaryKey: []*schema.Column{SiteBadgesColumns[0]},
 	}
+	// SiteNotesColumns holds the columns for the "site_notes" table.
+	SiteNotesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "actor_id", Type: field.TypeInt},
+		{Name: "kind", Type: field.TypeString, Size: 10, Default: ""},
+		{Name: "title", Type: field.TypeString, Size: 200},
+		{Name: "body", Type: field.TypeString, Size: 1000, Default: ""},
+		{Name: "link", Type: field.TypeString, Size: 1000, Default: ""},
+		{Name: "audience", Type: field.TypeString, Size: 20, Default: ""},
+		{Name: "names", Type: field.TypeString, Size: 4000, Default: ""},
+		{Name: "upto", Type: field.TypeInt, Default: 0},
+		{Name: "total", Type: field.TypeInt, Default: 0},
+		{Name: "seen", Type: field.TypeInt, Default: 0},
+		{Name: "done_at", Type: field.TypeTime, Nullable: true},
+		{Name: "recalled_at", Type: field.TypeTime, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// SiteNotesTable holds the schema information for the "site_notes" table.
+	SiteNotesTable = &schema.Table{
+		Name:       "site_notes",
+		Columns:    SiteNotesColumns,
+		PrimaryKey: []*schema.Column{SiteNotesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "sitenote_kind_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{SiteNotesColumns[2], SiteNotesColumns[13]},
+			},
+		},
+	}
+	// SiteNoteTosColumns holds the columns for the "site_note_tos" table.
+	SiteNoteTosColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "read_at", Type: field.TypeTime, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "note_id", Type: field.TypeInt},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// SiteNoteTosTable holds the schema information for the "site_note_tos" table.
+	SiteNoteTosTable = &schema.Table{
+		Name:       "site_note_tos",
+		Columns:    SiteNoteTosColumns,
+		PrimaryKey: []*schema.Column{SiteNoteTosColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "site_note_tos_site_notes_tos",
+				Columns:    []*schema.Column{SiteNoteTosColumns[3]},
+				RefColumns: []*schema.Column{SiteNotesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "site_note_tos_users_site_notes",
+				Columns:    []*schema.Column{SiteNoteTosColumns[4]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "sitenoteto_note_id_user_id",
+				Unique:  true,
+				Columns: []*schema.Column{SiteNoteTosColumns[3], SiteNoteTosColumns[4]},
+			},
+			{
+				Name:    "sitenoteto_user_id_read_at",
+				Unique:  false,
+				Columns: []*schema.Column{SiteNoteTosColumns[4], SiteNoteTosColumns[1]},
+			},
+			{
+				Name:    "sitenoteto_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{SiteNoteTosColumns[2]},
+			},
+		},
+	}
 	// ThreadsColumns holds the columns for the "threads" table.
 	ThreadsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -2591,6 +2695,7 @@ var (
 		{Name: "mod_boards", Type: field.TypeString, Size: 1000, Default: ""},
 		{Name: "invite_id", Type: field.TypeInt, Nullable: true},
 		{Name: "bot", Type: field.TypeBool, Default: false},
+		{Name: "renamed_at", Type: field.TypeTime, Nullable: true},
 		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 	}
 	// UsersTable holds the schema information for the "users" table.
@@ -2867,6 +2972,7 @@ var (
 		MessagesTable,
 		ModLogsTable,
 		NotificationsTable,
+		OldNamesTable,
 		PasskeysTable,
 		PicsTable,
 		PollsTable,
@@ -2885,6 +2991,8 @@ var (
 		ShopItemsTable,
 		ShopOrdersTable,
 		SiteBadgesTable,
+		SiteNotesTable,
+		SiteNoteTosTable,
 		ThreadsTable,
 		ThreadReadsTable,
 		ThreadViewsTable,
@@ -2972,6 +3080,7 @@ func init() {
 	NotificationsTable.ForeignKeys[1].RefTable = PostsTable
 	NotificationsTable.ForeignKeys[2].RefTable = UsersTable
 	NotificationsTable.ForeignKeys[3].RefTable = UsersTable
+	OldNamesTable.ForeignKeys[0].RefTable = UsersTable
 	PasskeysTable.ForeignKeys[0].RefTable = UsersTable
 	PicsTable.ForeignKeys[0].RefTable = PostsTable
 	PollsTable.ForeignKeys[0].RefTable = ThreadsTable
@@ -2996,6 +3105,8 @@ func init() {
 	ShopCodesTable.ForeignKeys[0].RefTable = ShopItemsTable
 	ShopOrdersTable.ForeignKeys[0].RefTable = ShopItemsTable
 	ShopOrdersTable.ForeignKeys[1].RefTable = UsersTable
+	SiteNoteTosTable.ForeignKeys[0].RefTable = SiteNotesTable
+	SiteNoteTosTable.ForeignKeys[1].RefTable = UsersTable
 	ThreadsTable.ForeignKeys[0].RefTable = BoardsTable
 	ThreadsTable.ForeignKeys[1].RefTable = UsersTable
 	ThreadsTable.ForeignKeys[2].RefTable = UsersTable

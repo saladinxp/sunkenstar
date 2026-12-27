@@ -41,6 +41,7 @@ import (
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
 	"sunkenstar/internal/ent/pic"
 	"sunkenstar/internal/ent/poll"
@@ -60,6 +61,8 @@ import (
 	"sunkenstar/internal/ent/shopitem"
 	"sunkenstar/internal/ent/shoporder"
 	"sunkenstar/internal/ent/sitebadge"
+	"sunkenstar/internal/ent/sitenote"
+	"sunkenstar/internal/ent/sitenoteto"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadview"
@@ -127,6 +130,7 @@ const (
 	TypeMessage      = "Message"
 	TypeModLog       = "ModLog"
 	TypeNotification = "Notification"
+	TypeOldName      = "OldName"
 	TypePasskey      = "Passkey"
 	TypePic          = "Pic"
 	TypePoll         = "Poll"
@@ -145,6 +149,8 @@ const (
 	TypeShopItem     = "ShopItem"
 	TypeShopOrder    = "ShopOrder"
 	TypeSiteBadge    = "SiteBadge"
+	TypeSiteNote     = "SiteNote"
+	TypeSiteNoteTo   = "SiteNoteTo"
 	TypeThread       = "Thread"
 	TypeThreadRead   = "ThreadRead"
 	TypeThreadView   = "ThreadView"
@@ -30602,6 +30608,551 @@ func (m *NotificationMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Notification edge %s", name)
 }
 
+// OldNameMutation represents an operation that mutates the OldName nodes in the graph.
+type OldNameMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	name          *string
+	name_key      *string
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	user          *int
+	cleareduser   bool
+	done          bool
+	oldValue      func(context.Context) (*OldName, error)
+	predicates    []predicate.OldName
+}
+
+var _ ent.Mutation = (*OldNameMutation)(nil)
+
+// oldnameOption allows management of the mutation configuration using functional options.
+type oldnameOption func(*OldNameMutation)
+
+// newOldNameMutation creates new mutation for the OldName entity.
+func newOldNameMutation(c config, op Op, opts ...oldnameOption) *OldNameMutation {
+	m := &OldNameMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeOldName,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withOldNameID sets the ID field of the mutation.
+func withOldNameID(id int) oldnameOption {
+	return func(m *OldNameMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *OldName
+		)
+		m.oldValue = func(ctx context.Context) (*OldName, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().OldName.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withOldName sets the old OldName of the mutation.
+func withOldName(node *OldName) oldnameOption {
+	return func(m *OldNameMutation) {
+		m.oldValue = func(context.Context) (*OldName, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m OldNameMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m OldNameMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *OldNameMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *OldNameMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().OldName.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *OldNameMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *OldNameMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the OldName entity.
+// If the OldName object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OldNameMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *OldNameMutation) ResetUserID() {
+	m.user = nil
+}
+
+// SetName sets the "name" field.
+func (m *OldNameMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *OldNameMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the OldName entity.
+// If the OldName object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OldNameMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *OldNameMutation) ResetName() {
+	m.name = nil
+}
+
+// SetNameKey sets the "name_key" field.
+func (m *OldNameMutation) SetNameKey(s string) {
+	m.name_key = &s
+}
+
+// NameKey returns the value of the "name_key" field in the mutation.
+func (m *OldNameMutation) NameKey() (r string, exists bool) {
+	v := m.name_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNameKey returns the old "name_key" field's value of the OldName entity.
+// If the OldName object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OldNameMutation) OldNameKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNameKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNameKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNameKey: %w", err)
+	}
+	return oldValue.NameKey, nil
+}
+
+// ResetNameKey resets all changes to the "name_key" field.
+func (m *OldNameMutation) ResetNameKey() {
+	m.name_key = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *OldNameMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *OldNameMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the OldName entity.
+// If the OldName object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OldNameMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *OldNameMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *OldNameMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[oldname.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *OldNameMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *OldNameMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *OldNameMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// Where appends a list predicates to the OldNameMutation builder.
+func (m *OldNameMutation) Where(ps ...predicate.OldName) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the OldNameMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *OldNameMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.OldName, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *OldNameMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *OldNameMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (OldName).
+func (m *OldNameMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *OldNameMutation) Fields() []string {
+	fields := make([]string, 0, 4)
+	if m.user != nil {
+		fields = append(fields, oldname.FieldUserID)
+	}
+	if m.name != nil {
+		fields = append(fields, oldname.FieldName)
+	}
+	if m.name_key != nil {
+		fields = append(fields, oldname.FieldNameKey)
+	}
+	if m.created_at != nil {
+		fields = append(fields, oldname.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *OldNameMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case oldname.FieldUserID:
+		return m.UserID()
+	case oldname.FieldName:
+		return m.Name()
+	case oldname.FieldNameKey:
+		return m.NameKey()
+	case oldname.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *OldNameMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case oldname.FieldUserID:
+		return m.OldUserID(ctx)
+	case oldname.FieldName:
+		return m.OldName(ctx)
+	case oldname.FieldNameKey:
+		return m.OldNameKey(ctx)
+	case oldname.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown OldName field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *OldNameMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case oldname.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case oldname.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case oldname.FieldNameKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNameKey(v)
+		return nil
+	case oldname.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown OldName field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *OldNameMutation) AddedFields() []string {
+	var fields []string
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *OldNameMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *OldNameMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown OldName numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *OldNameMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *OldNameMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *OldNameMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown OldName nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *OldNameMutation) ResetField(name string) error {
+	switch name {
+	case oldname.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case oldname.FieldName:
+		m.ResetName()
+		return nil
+	case oldname.FieldNameKey:
+		m.ResetNameKey()
+		return nil
+	case oldname.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown OldName field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *OldNameMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.user != nil {
+		edges = append(edges, oldname.EdgeUser)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *OldNameMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case oldname.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *OldNameMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *OldNameMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *OldNameMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.cleareduser {
+		edges = append(edges, oldname.EdgeUser)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *OldNameMutation) EdgeCleared(name string) bool {
+	switch name {
+	case oldname.EdgeUser:
+		return m.cleareduser
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *OldNameMutation) ClearEdge(name string) error {
+	switch name {
+	case oldname.EdgeUser:
+		m.ClearUser()
+		return nil
+	}
+	return fmt.Errorf("unknown OldName unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *OldNameMutation) ResetEdge(name string) error {
+	switch name {
+	case oldname.EdgeUser:
+		m.ResetUser()
+		return nil
+	}
+	return fmt.Errorf("unknown OldName edge %s", name)
+}
+
 // PasskeyMutation represents an operation that mutates the Passkey nodes in the graph.
 type PasskeyMutation struct {
 	config
@@ -47087,6 +47638,1862 @@ func (m *SiteBadgeMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown SiteBadge edge %s", name)
 }
 
+// SiteNoteMutation represents an operation that mutates the SiteNote nodes in the graph.
+type SiteNoteMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	actor_id      *int
+	addactor_id   *int
+	kind          *string
+	title         *string
+	body          *string
+	link          *string
+	audience      *string
+	names         *string
+	upto          *int
+	addupto       *int
+	total         *int
+	addtotal      *int
+	seen          *int
+	addseen       *int
+	done_at       *time.Time
+	recalled_at   *time.Time
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	tos           map[int]struct{}
+	removedtos    map[int]struct{}
+	clearedtos    bool
+	done          bool
+	oldValue      func(context.Context) (*SiteNote, error)
+	predicates    []predicate.SiteNote
+}
+
+var _ ent.Mutation = (*SiteNoteMutation)(nil)
+
+// sitenoteOption allows management of the mutation configuration using functional options.
+type sitenoteOption func(*SiteNoteMutation)
+
+// newSiteNoteMutation creates new mutation for the SiteNote entity.
+func newSiteNoteMutation(c config, op Op, opts ...sitenoteOption) *SiteNoteMutation {
+	m := &SiteNoteMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeSiteNote,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withSiteNoteID sets the ID field of the mutation.
+func withSiteNoteID(id int) sitenoteOption {
+	return func(m *SiteNoteMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *SiteNote
+		)
+		m.oldValue = func(ctx context.Context) (*SiteNote, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().SiteNote.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withSiteNote sets the old SiteNote of the mutation.
+func withSiteNote(node *SiteNote) sitenoteOption {
+	return func(m *SiteNoteMutation) {
+		m.oldValue = func(context.Context) (*SiteNote, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m SiteNoteMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m SiteNoteMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *SiteNoteMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *SiteNoteMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().SiteNote.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetActorID sets the "actor_id" field.
+func (m *SiteNoteMutation) SetActorID(i int) {
+	m.actor_id = &i
+	m.addactor_id = nil
+}
+
+// ActorID returns the value of the "actor_id" field in the mutation.
+func (m *SiteNoteMutation) ActorID() (r int, exists bool) {
+	v := m.actor_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldActorID returns the old "actor_id" field's value of the SiteNote entity.
+// If the SiteNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SiteNoteMutation) OldActorID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldActorID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldActorID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldActorID: %w", err)
+	}
+	return oldValue.ActorID, nil
+}
+
+// AddActorID adds i to the "actor_id" field.
+func (m *SiteNoteMutation) AddActorID(i int) {
+	if m.addactor_id != nil {
+		*m.addactor_id += i
+	} else {
+		m.addactor_id = &i
+	}
+}
+
+// AddedActorID returns the value that was added to the "actor_id" field in this mutation.
+func (m *SiteNoteMutation) AddedActorID() (r int, exists bool) {
+	v := m.addactor_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetActorID resets all changes to the "actor_id" field.
+func (m *SiteNoteMutation) ResetActorID() {
+	m.actor_id = nil
+	m.addactor_id = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *SiteNoteMutation) SetKind(s string) {
+	m.kind = &s
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *SiteNoteMutation) Kind() (r string, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the SiteNote entity.
+// If the SiteNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SiteNoteMutation) OldKind(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *SiteNoteMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetTitle sets the "title" field.
+func (m *SiteNoteMutation) SetTitle(s string) {
+	m.title = &s
+}
+
+// Title returns the value of the "title" field in the mutation.
+func (m *SiteNoteMutation) Title() (r string, exists bool) {
+	v := m.title
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTitle returns the old "title" field's value of the SiteNote entity.
+// If the SiteNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SiteNoteMutation) OldTitle(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTitle is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTitle requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTitle: %w", err)
+	}
+	return oldValue.Title, nil
+}
+
+// ResetTitle resets all changes to the "title" field.
+func (m *SiteNoteMutation) ResetTitle() {
+	m.title = nil
+}
+
+// SetBody sets the "body" field.
+func (m *SiteNoteMutation) SetBody(s string) {
+	m.body = &s
+}
+
+// Body returns the value of the "body" field in the mutation.
+func (m *SiteNoteMutation) Body() (r string, exists bool) {
+	v := m.body
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBody returns the old "body" field's value of the SiteNote entity.
+// If the SiteNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SiteNoteMutation) OldBody(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBody is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBody requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBody: %w", err)
+	}
+	return oldValue.Body, nil
+}
+
+// ResetBody resets all changes to the "body" field.
+func (m *SiteNoteMutation) ResetBody() {
+	m.body = nil
+}
+
+// SetLink sets the "link" field.
+func (m *SiteNoteMutation) SetLink(s string) {
+	m.link = &s
+}
+
+// Link returns the value of the "link" field in the mutation.
+func (m *SiteNoteMutation) Link() (r string, exists bool) {
+	v := m.link
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLink returns the old "link" field's value of the SiteNote entity.
+// If the SiteNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SiteNoteMutation) OldLink(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLink is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLink requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLink: %w", err)
+	}
+	return oldValue.Link, nil
+}
+
+// ResetLink resets all changes to the "link" field.
+func (m *SiteNoteMutation) ResetLink() {
+	m.link = nil
+}
+
+// SetAudience sets the "audience" field.
+func (m *SiteNoteMutation) SetAudience(s string) {
+	m.audience = &s
+}
+
+// Audience returns the value of the "audience" field in the mutation.
+func (m *SiteNoteMutation) Audience() (r string, exists bool) {
+	v := m.audience
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAudience returns the old "audience" field's value of the SiteNote entity.
+// If the SiteNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SiteNoteMutation) OldAudience(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAudience is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAudience requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAudience: %w", err)
+	}
+	return oldValue.Audience, nil
+}
+
+// ResetAudience resets all changes to the "audience" field.
+func (m *SiteNoteMutation) ResetAudience() {
+	m.audience = nil
+}
+
+// SetNames sets the "names" field.
+func (m *SiteNoteMutation) SetNames(s string) {
+	m.names = &s
+}
+
+// Names returns the value of the "names" field in the mutation.
+func (m *SiteNoteMutation) Names() (r string, exists bool) {
+	v := m.names
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNames returns the old "names" field's value of the SiteNote entity.
+// If the SiteNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SiteNoteMutation) OldNames(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNames is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNames requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNames: %w", err)
+	}
+	return oldValue.Names, nil
+}
+
+// ResetNames resets all changes to the "names" field.
+func (m *SiteNoteMutation) ResetNames() {
+	m.names = nil
+}
+
+// SetUpto sets the "upto" field.
+func (m *SiteNoteMutation) SetUpto(i int) {
+	m.upto = &i
+	m.addupto = nil
+}
+
+// Upto returns the value of the "upto" field in the mutation.
+func (m *SiteNoteMutation) Upto() (r int, exists bool) {
+	v := m.upto
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpto returns the old "upto" field's value of the SiteNote entity.
+// If the SiteNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SiteNoteMutation) OldUpto(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpto is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpto requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpto: %w", err)
+	}
+	return oldValue.Upto, nil
+}
+
+// AddUpto adds i to the "upto" field.
+func (m *SiteNoteMutation) AddUpto(i int) {
+	if m.addupto != nil {
+		*m.addupto += i
+	} else {
+		m.addupto = &i
+	}
+}
+
+// AddedUpto returns the value that was added to the "upto" field in this mutation.
+func (m *SiteNoteMutation) AddedUpto() (r int, exists bool) {
+	v := m.addupto
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUpto resets all changes to the "upto" field.
+func (m *SiteNoteMutation) ResetUpto() {
+	m.upto = nil
+	m.addupto = nil
+}
+
+// SetTotal sets the "total" field.
+func (m *SiteNoteMutation) SetTotal(i int) {
+	m.total = &i
+	m.addtotal = nil
+}
+
+// Total returns the value of the "total" field in the mutation.
+func (m *SiteNoteMutation) Total() (r int, exists bool) {
+	v := m.total
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTotal returns the old "total" field's value of the SiteNote entity.
+// If the SiteNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SiteNoteMutation) OldTotal(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTotal is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTotal requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTotal: %w", err)
+	}
+	return oldValue.Total, nil
+}
+
+// AddTotal adds i to the "total" field.
+func (m *SiteNoteMutation) AddTotal(i int) {
+	if m.addtotal != nil {
+		*m.addtotal += i
+	} else {
+		m.addtotal = &i
+	}
+}
+
+// AddedTotal returns the value that was added to the "total" field in this mutation.
+func (m *SiteNoteMutation) AddedTotal() (r int, exists bool) {
+	v := m.addtotal
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTotal resets all changes to the "total" field.
+func (m *SiteNoteMutation) ResetTotal() {
+	m.total = nil
+	m.addtotal = nil
+}
+
+// SetSeen sets the "seen" field.
+func (m *SiteNoteMutation) SetSeen(i int) {
+	m.seen = &i
+	m.addseen = nil
+}
+
+// Seen returns the value of the "seen" field in the mutation.
+func (m *SiteNoteMutation) Seen() (r int, exists bool) {
+	v := m.seen
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSeen returns the old "seen" field's value of the SiteNote entity.
+// If the SiteNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SiteNoteMutation) OldSeen(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSeen is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSeen requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSeen: %w", err)
+	}
+	return oldValue.Seen, nil
+}
+
+// AddSeen adds i to the "seen" field.
+func (m *SiteNoteMutation) AddSeen(i int) {
+	if m.addseen != nil {
+		*m.addseen += i
+	} else {
+		m.addseen = &i
+	}
+}
+
+// AddedSeen returns the value that was added to the "seen" field in this mutation.
+func (m *SiteNoteMutation) AddedSeen() (r int, exists bool) {
+	v := m.addseen
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSeen resets all changes to the "seen" field.
+func (m *SiteNoteMutation) ResetSeen() {
+	m.seen = nil
+	m.addseen = nil
+}
+
+// SetDoneAt sets the "done_at" field.
+func (m *SiteNoteMutation) SetDoneAt(t time.Time) {
+	m.done_at = &t
+}
+
+// DoneAt returns the value of the "done_at" field in the mutation.
+func (m *SiteNoteMutation) DoneAt() (r time.Time, exists bool) {
+	v := m.done_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDoneAt returns the old "done_at" field's value of the SiteNote entity.
+// If the SiteNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SiteNoteMutation) OldDoneAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDoneAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDoneAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDoneAt: %w", err)
+	}
+	return oldValue.DoneAt, nil
+}
+
+// ClearDoneAt clears the value of the "done_at" field.
+func (m *SiteNoteMutation) ClearDoneAt() {
+	m.done_at = nil
+	m.clearedFields[sitenote.FieldDoneAt] = struct{}{}
+}
+
+// DoneAtCleared returns if the "done_at" field was cleared in this mutation.
+func (m *SiteNoteMutation) DoneAtCleared() bool {
+	_, ok := m.clearedFields[sitenote.FieldDoneAt]
+	return ok
+}
+
+// ResetDoneAt resets all changes to the "done_at" field.
+func (m *SiteNoteMutation) ResetDoneAt() {
+	m.done_at = nil
+	delete(m.clearedFields, sitenote.FieldDoneAt)
+}
+
+// SetRecalledAt sets the "recalled_at" field.
+func (m *SiteNoteMutation) SetRecalledAt(t time.Time) {
+	m.recalled_at = &t
+}
+
+// RecalledAt returns the value of the "recalled_at" field in the mutation.
+func (m *SiteNoteMutation) RecalledAt() (r time.Time, exists bool) {
+	v := m.recalled_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRecalledAt returns the old "recalled_at" field's value of the SiteNote entity.
+// If the SiteNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SiteNoteMutation) OldRecalledAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRecalledAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRecalledAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRecalledAt: %w", err)
+	}
+	return oldValue.RecalledAt, nil
+}
+
+// ClearRecalledAt clears the value of the "recalled_at" field.
+func (m *SiteNoteMutation) ClearRecalledAt() {
+	m.recalled_at = nil
+	m.clearedFields[sitenote.FieldRecalledAt] = struct{}{}
+}
+
+// RecalledAtCleared returns if the "recalled_at" field was cleared in this mutation.
+func (m *SiteNoteMutation) RecalledAtCleared() bool {
+	_, ok := m.clearedFields[sitenote.FieldRecalledAt]
+	return ok
+}
+
+// ResetRecalledAt resets all changes to the "recalled_at" field.
+func (m *SiteNoteMutation) ResetRecalledAt() {
+	m.recalled_at = nil
+	delete(m.clearedFields, sitenote.FieldRecalledAt)
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *SiteNoteMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *SiteNoteMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the SiteNote entity.
+// If the SiteNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SiteNoteMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *SiteNoteMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// AddToIDs adds the "tos" edge to the SiteNoteTo entity by ids.
+func (m *SiteNoteMutation) AddToIDs(ids ...int) {
+	if m.tos == nil {
+		m.tos = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.tos[ids[i]] = struct{}{}
+	}
+}
+
+// ClearTos clears the "tos" edge to the SiteNoteTo entity.
+func (m *SiteNoteMutation) ClearTos() {
+	m.clearedtos = true
+}
+
+// TosCleared reports if the "tos" edge to the SiteNoteTo entity was cleared.
+func (m *SiteNoteMutation) TosCleared() bool {
+	return m.clearedtos
+}
+
+// RemoveToIDs removes the "tos" edge to the SiteNoteTo entity by IDs.
+func (m *SiteNoteMutation) RemoveToIDs(ids ...int) {
+	if m.removedtos == nil {
+		m.removedtos = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.tos, ids[i])
+		m.removedtos[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedTos returns the removed IDs of the "tos" edge to the SiteNoteTo entity.
+func (m *SiteNoteMutation) RemovedTosIDs() (ids []int) {
+	for id := range m.removedtos {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// TosIDs returns the "tos" edge IDs in the mutation.
+func (m *SiteNoteMutation) TosIDs() (ids []int) {
+	for id := range m.tos {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetTos resets all changes to the "tos" edge.
+func (m *SiteNoteMutation) ResetTos() {
+	m.tos = nil
+	m.clearedtos = false
+	m.removedtos = nil
+}
+
+// Where appends a list predicates to the SiteNoteMutation builder.
+func (m *SiteNoteMutation) Where(ps ...predicate.SiteNote) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the SiteNoteMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *SiteNoteMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.SiteNote, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *SiteNoteMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *SiteNoteMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (SiteNote).
+func (m *SiteNoteMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *SiteNoteMutation) Fields() []string {
+	fields := make([]string, 0, 13)
+	if m.actor_id != nil {
+		fields = append(fields, sitenote.FieldActorID)
+	}
+	if m.kind != nil {
+		fields = append(fields, sitenote.FieldKind)
+	}
+	if m.title != nil {
+		fields = append(fields, sitenote.FieldTitle)
+	}
+	if m.body != nil {
+		fields = append(fields, sitenote.FieldBody)
+	}
+	if m.link != nil {
+		fields = append(fields, sitenote.FieldLink)
+	}
+	if m.audience != nil {
+		fields = append(fields, sitenote.FieldAudience)
+	}
+	if m.names != nil {
+		fields = append(fields, sitenote.FieldNames)
+	}
+	if m.upto != nil {
+		fields = append(fields, sitenote.FieldUpto)
+	}
+	if m.total != nil {
+		fields = append(fields, sitenote.FieldTotal)
+	}
+	if m.seen != nil {
+		fields = append(fields, sitenote.FieldSeen)
+	}
+	if m.done_at != nil {
+		fields = append(fields, sitenote.FieldDoneAt)
+	}
+	if m.recalled_at != nil {
+		fields = append(fields, sitenote.FieldRecalledAt)
+	}
+	if m.created_at != nil {
+		fields = append(fields, sitenote.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *SiteNoteMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case sitenote.FieldActorID:
+		return m.ActorID()
+	case sitenote.FieldKind:
+		return m.Kind()
+	case sitenote.FieldTitle:
+		return m.Title()
+	case sitenote.FieldBody:
+		return m.Body()
+	case sitenote.FieldLink:
+		return m.Link()
+	case sitenote.FieldAudience:
+		return m.Audience()
+	case sitenote.FieldNames:
+		return m.Names()
+	case sitenote.FieldUpto:
+		return m.Upto()
+	case sitenote.FieldTotal:
+		return m.Total()
+	case sitenote.FieldSeen:
+		return m.Seen()
+	case sitenote.FieldDoneAt:
+		return m.DoneAt()
+	case sitenote.FieldRecalledAt:
+		return m.RecalledAt()
+	case sitenote.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *SiteNoteMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case sitenote.FieldActorID:
+		return m.OldActorID(ctx)
+	case sitenote.FieldKind:
+		return m.OldKind(ctx)
+	case sitenote.FieldTitle:
+		return m.OldTitle(ctx)
+	case sitenote.FieldBody:
+		return m.OldBody(ctx)
+	case sitenote.FieldLink:
+		return m.OldLink(ctx)
+	case sitenote.FieldAudience:
+		return m.OldAudience(ctx)
+	case sitenote.FieldNames:
+		return m.OldNames(ctx)
+	case sitenote.FieldUpto:
+		return m.OldUpto(ctx)
+	case sitenote.FieldTotal:
+		return m.OldTotal(ctx)
+	case sitenote.FieldSeen:
+		return m.OldSeen(ctx)
+	case sitenote.FieldDoneAt:
+		return m.OldDoneAt(ctx)
+	case sitenote.FieldRecalledAt:
+		return m.OldRecalledAt(ctx)
+	case sitenote.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown SiteNote field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SiteNoteMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case sitenote.FieldActorID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetActorID(v)
+		return nil
+	case sitenote.FieldKind:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case sitenote.FieldTitle:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTitle(v)
+		return nil
+	case sitenote.FieldBody:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBody(v)
+		return nil
+	case sitenote.FieldLink:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLink(v)
+		return nil
+	case sitenote.FieldAudience:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAudience(v)
+		return nil
+	case sitenote.FieldNames:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNames(v)
+		return nil
+	case sitenote.FieldUpto:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpto(v)
+		return nil
+	case sitenote.FieldTotal:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTotal(v)
+		return nil
+	case sitenote.FieldSeen:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSeen(v)
+		return nil
+	case sitenote.FieldDoneAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDoneAt(v)
+		return nil
+	case sitenote.FieldRecalledAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRecalledAt(v)
+		return nil
+	case sitenote.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SiteNote field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *SiteNoteMutation) AddedFields() []string {
+	var fields []string
+	if m.addactor_id != nil {
+		fields = append(fields, sitenote.FieldActorID)
+	}
+	if m.addupto != nil {
+		fields = append(fields, sitenote.FieldUpto)
+	}
+	if m.addtotal != nil {
+		fields = append(fields, sitenote.FieldTotal)
+	}
+	if m.addseen != nil {
+		fields = append(fields, sitenote.FieldSeen)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *SiteNoteMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case sitenote.FieldActorID:
+		return m.AddedActorID()
+	case sitenote.FieldUpto:
+		return m.AddedUpto()
+	case sitenote.FieldTotal:
+		return m.AddedTotal()
+	case sitenote.FieldSeen:
+		return m.AddedSeen()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SiteNoteMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case sitenote.FieldActorID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddActorID(v)
+		return nil
+	case sitenote.FieldUpto:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUpto(v)
+		return nil
+	case sitenote.FieldTotal:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTotal(v)
+		return nil
+	case sitenote.FieldSeen:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSeen(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SiteNote numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *SiteNoteMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(sitenote.FieldDoneAt) {
+		fields = append(fields, sitenote.FieldDoneAt)
+	}
+	if m.FieldCleared(sitenote.FieldRecalledAt) {
+		fields = append(fields, sitenote.FieldRecalledAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *SiteNoteMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *SiteNoteMutation) ClearField(name string) error {
+	switch name {
+	case sitenote.FieldDoneAt:
+		m.ClearDoneAt()
+		return nil
+	case sitenote.FieldRecalledAt:
+		m.ClearRecalledAt()
+		return nil
+	}
+	return fmt.Errorf("unknown SiteNote nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *SiteNoteMutation) ResetField(name string) error {
+	switch name {
+	case sitenote.FieldActorID:
+		m.ResetActorID()
+		return nil
+	case sitenote.FieldKind:
+		m.ResetKind()
+		return nil
+	case sitenote.FieldTitle:
+		m.ResetTitle()
+		return nil
+	case sitenote.FieldBody:
+		m.ResetBody()
+		return nil
+	case sitenote.FieldLink:
+		m.ResetLink()
+		return nil
+	case sitenote.FieldAudience:
+		m.ResetAudience()
+		return nil
+	case sitenote.FieldNames:
+		m.ResetNames()
+		return nil
+	case sitenote.FieldUpto:
+		m.ResetUpto()
+		return nil
+	case sitenote.FieldTotal:
+		m.ResetTotal()
+		return nil
+	case sitenote.FieldSeen:
+		m.ResetSeen()
+		return nil
+	case sitenote.FieldDoneAt:
+		m.ResetDoneAt()
+		return nil
+	case sitenote.FieldRecalledAt:
+		m.ResetRecalledAt()
+		return nil
+	case sitenote.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown SiteNote field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *SiteNoteMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.tos != nil {
+		edges = append(edges, sitenote.EdgeTos)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *SiteNoteMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case sitenote.EdgeTos:
+		ids := make([]ent.Value, 0, len(m.tos))
+		for id := range m.tos {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *SiteNoteMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.removedtos != nil {
+		edges = append(edges, sitenote.EdgeTos)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *SiteNoteMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case sitenote.EdgeTos:
+		ids := make([]ent.Value, 0, len(m.removedtos))
+		for id := range m.removedtos {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *SiteNoteMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedtos {
+		edges = append(edges, sitenote.EdgeTos)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *SiteNoteMutation) EdgeCleared(name string) bool {
+	switch name {
+	case sitenote.EdgeTos:
+		return m.clearedtos
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *SiteNoteMutation) ClearEdge(name string) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown SiteNote unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *SiteNoteMutation) ResetEdge(name string) error {
+	switch name {
+	case sitenote.EdgeTos:
+		m.ResetTos()
+		return nil
+	}
+	return fmt.Errorf("unknown SiteNote edge %s", name)
+}
+
+// SiteNoteToMutation represents an operation that mutates the SiteNoteTo nodes in the graph.
+type SiteNoteToMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	read_at       *time.Time
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	note          *int
+	clearednote   bool
+	user          *int
+	cleareduser   bool
+	done          bool
+	oldValue      func(context.Context) (*SiteNoteTo, error)
+	predicates    []predicate.SiteNoteTo
+}
+
+var _ ent.Mutation = (*SiteNoteToMutation)(nil)
+
+// sitenotetoOption allows management of the mutation configuration using functional options.
+type sitenotetoOption func(*SiteNoteToMutation)
+
+// newSiteNoteToMutation creates new mutation for the SiteNoteTo entity.
+func newSiteNoteToMutation(c config, op Op, opts ...sitenotetoOption) *SiteNoteToMutation {
+	m := &SiteNoteToMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeSiteNoteTo,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withSiteNoteToID sets the ID field of the mutation.
+func withSiteNoteToID(id int) sitenotetoOption {
+	return func(m *SiteNoteToMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *SiteNoteTo
+		)
+		m.oldValue = func(ctx context.Context) (*SiteNoteTo, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().SiteNoteTo.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withSiteNoteTo sets the old SiteNoteTo of the mutation.
+func withSiteNoteTo(node *SiteNoteTo) sitenotetoOption {
+	return func(m *SiteNoteToMutation) {
+		m.oldValue = func(context.Context) (*SiteNoteTo, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m SiteNoteToMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m SiteNoteToMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *SiteNoteToMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *SiteNoteToMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().SiteNoteTo.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetNoteID sets the "note_id" field.
+func (m *SiteNoteToMutation) SetNoteID(i int) {
+	m.note = &i
+}
+
+// NoteID returns the value of the "note_id" field in the mutation.
+func (m *SiteNoteToMutation) NoteID() (r int, exists bool) {
+	v := m.note
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNoteID returns the old "note_id" field's value of the SiteNoteTo entity.
+// If the SiteNoteTo object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SiteNoteToMutation) OldNoteID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNoteID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNoteID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNoteID: %w", err)
+	}
+	return oldValue.NoteID, nil
+}
+
+// ResetNoteID resets all changes to the "note_id" field.
+func (m *SiteNoteToMutation) ResetNoteID() {
+	m.note = nil
+}
+
+// SetUserID sets the "user_id" field.
+func (m *SiteNoteToMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *SiteNoteToMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the SiteNoteTo entity.
+// If the SiteNoteTo object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SiteNoteToMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *SiteNoteToMutation) ResetUserID() {
+	m.user = nil
+}
+
+// SetReadAt sets the "read_at" field.
+func (m *SiteNoteToMutation) SetReadAt(t time.Time) {
+	m.read_at = &t
+}
+
+// ReadAt returns the value of the "read_at" field in the mutation.
+func (m *SiteNoteToMutation) ReadAt() (r time.Time, exists bool) {
+	v := m.read_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReadAt returns the old "read_at" field's value of the SiteNoteTo entity.
+// If the SiteNoteTo object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SiteNoteToMutation) OldReadAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReadAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReadAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReadAt: %w", err)
+	}
+	return oldValue.ReadAt, nil
+}
+
+// ClearReadAt clears the value of the "read_at" field.
+func (m *SiteNoteToMutation) ClearReadAt() {
+	m.read_at = nil
+	m.clearedFields[sitenoteto.FieldReadAt] = struct{}{}
+}
+
+// ReadAtCleared returns if the "read_at" field was cleared in this mutation.
+func (m *SiteNoteToMutation) ReadAtCleared() bool {
+	_, ok := m.clearedFields[sitenoteto.FieldReadAt]
+	return ok
+}
+
+// ResetReadAt resets all changes to the "read_at" field.
+func (m *SiteNoteToMutation) ResetReadAt() {
+	m.read_at = nil
+	delete(m.clearedFields, sitenoteto.FieldReadAt)
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *SiteNoteToMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *SiteNoteToMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the SiteNoteTo entity.
+// If the SiteNoteTo object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SiteNoteToMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *SiteNoteToMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearNote clears the "note" edge to the SiteNote entity.
+func (m *SiteNoteToMutation) ClearNote() {
+	m.clearednote = true
+	m.clearedFields[sitenoteto.FieldNoteID] = struct{}{}
+}
+
+// NoteCleared reports if the "note" edge to the SiteNote entity was cleared.
+func (m *SiteNoteToMutation) NoteCleared() bool {
+	return m.clearednote
+}
+
+// NoteIDs returns the "note" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// NoteID instead. It exists only for internal usage by the builders.
+func (m *SiteNoteToMutation) NoteIDs() (ids []int) {
+	if id := m.note; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetNote resets all changes to the "note" edge.
+func (m *SiteNoteToMutation) ResetNote() {
+	m.note = nil
+	m.clearednote = false
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *SiteNoteToMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[sitenoteto.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *SiteNoteToMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *SiteNoteToMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *SiteNoteToMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// Where appends a list predicates to the SiteNoteToMutation builder.
+func (m *SiteNoteToMutation) Where(ps ...predicate.SiteNoteTo) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the SiteNoteToMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *SiteNoteToMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.SiteNoteTo, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *SiteNoteToMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *SiteNoteToMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (SiteNoteTo).
+func (m *SiteNoteToMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *SiteNoteToMutation) Fields() []string {
+	fields := make([]string, 0, 4)
+	if m.note != nil {
+		fields = append(fields, sitenoteto.FieldNoteID)
+	}
+	if m.user != nil {
+		fields = append(fields, sitenoteto.FieldUserID)
+	}
+	if m.read_at != nil {
+		fields = append(fields, sitenoteto.FieldReadAt)
+	}
+	if m.created_at != nil {
+		fields = append(fields, sitenoteto.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *SiteNoteToMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case sitenoteto.FieldNoteID:
+		return m.NoteID()
+	case sitenoteto.FieldUserID:
+		return m.UserID()
+	case sitenoteto.FieldReadAt:
+		return m.ReadAt()
+	case sitenoteto.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *SiteNoteToMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case sitenoteto.FieldNoteID:
+		return m.OldNoteID(ctx)
+	case sitenoteto.FieldUserID:
+		return m.OldUserID(ctx)
+	case sitenoteto.FieldReadAt:
+		return m.OldReadAt(ctx)
+	case sitenoteto.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown SiteNoteTo field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SiteNoteToMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case sitenoteto.FieldNoteID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNoteID(v)
+		return nil
+	case sitenoteto.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case sitenoteto.FieldReadAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReadAt(v)
+		return nil
+	case sitenoteto.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SiteNoteTo field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *SiteNoteToMutation) AddedFields() []string {
+	var fields []string
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *SiteNoteToMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SiteNoteToMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown SiteNoteTo numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *SiteNoteToMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(sitenoteto.FieldReadAt) {
+		fields = append(fields, sitenoteto.FieldReadAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *SiteNoteToMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *SiteNoteToMutation) ClearField(name string) error {
+	switch name {
+	case sitenoteto.FieldReadAt:
+		m.ClearReadAt()
+		return nil
+	}
+	return fmt.Errorf("unknown SiteNoteTo nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *SiteNoteToMutation) ResetField(name string) error {
+	switch name {
+	case sitenoteto.FieldNoteID:
+		m.ResetNoteID()
+		return nil
+	case sitenoteto.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case sitenoteto.FieldReadAt:
+		m.ResetReadAt()
+		return nil
+	case sitenoteto.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown SiteNoteTo field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *SiteNoteToMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.note != nil {
+		edges = append(edges, sitenoteto.EdgeNote)
+	}
+	if m.user != nil {
+		edges = append(edges, sitenoteto.EdgeUser)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *SiteNoteToMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case sitenoteto.EdgeNote:
+		if id := m.note; id != nil {
+			return []ent.Value{*id}
+		}
+	case sitenoteto.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *SiteNoteToMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *SiteNoteToMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *SiteNoteToMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.clearednote {
+		edges = append(edges, sitenoteto.EdgeNote)
+	}
+	if m.cleareduser {
+		edges = append(edges, sitenoteto.EdgeUser)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *SiteNoteToMutation) EdgeCleared(name string) bool {
+	switch name {
+	case sitenoteto.EdgeNote:
+		return m.clearednote
+	case sitenoteto.EdgeUser:
+		return m.cleareduser
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *SiteNoteToMutation) ClearEdge(name string) error {
+	switch name {
+	case sitenoteto.EdgeNote:
+		m.ClearNote()
+		return nil
+	case sitenoteto.EdgeUser:
+		m.ClearUser()
+		return nil
+	}
+	return fmt.Errorf("unknown SiteNoteTo unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *SiteNoteToMutation) ResetEdge(name string) error {
+	switch name {
+	case sitenoteto.EdgeNote:
+		m.ResetNote()
+		return nil
+	case sitenoteto.EdgeUser:
+		m.ResetUser()
+		return nil
+	}
+	return fmt.Errorf("unknown SiteNoteTo edge %s", name)
+}
+
 // ThreadMutation represents an operation that mutates the Thread nodes in the graph.
 type ThreadMutation struct {
 	config
@@ -57625,6 +60032,7 @@ type UserMutation struct {
 	invite_id                  *int
 	addinvite_id               *int
 	bot                        *bool
+	renamed_at                 *time.Time
 	deleted_at                 *time.Time
 	clearedFields              map[string]struct{}
 	sessions                   map[int]struct{}
@@ -57695,6 +60103,12 @@ type UserMutation struct {
 	identities                 map[int]struct{}
 	removedidentities          map[int]struct{}
 	clearedidentities          bool
+	old_names                  map[int]struct{}
+	removedold_names           map[int]struct{}
+	clearedold_names           bool
+	site_notes                 map[int]struct{}
+	removedsite_notes          map[int]struct{}
+	clearedsite_notes          bool
 	api_tokens                 map[int]struct{}
 	removedapi_tokens          map[int]struct{}
 	clearedapi_tokens          bool
@@ -59428,6 +61842,55 @@ func (m *UserMutation) ResetBot() {
 	m.bot = nil
 }
 
+// SetRenamedAt sets the "renamed_at" field.
+func (m *UserMutation) SetRenamedAt(t time.Time) {
+	m.renamed_at = &t
+}
+
+// RenamedAt returns the value of the "renamed_at" field in the mutation.
+func (m *UserMutation) RenamedAt() (r time.Time, exists bool) {
+	v := m.renamed_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRenamedAt returns the old "renamed_at" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldRenamedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRenamedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRenamedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRenamedAt: %w", err)
+	}
+	return oldValue.RenamedAt, nil
+}
+
+// ClearRenamedAt clears the value of the "renamed_at" field.
+func (m *UserMutation) ClearRenamedAt() {
+	m.renamed_at = nil
+	m.clearedFields[user.FieldRenamedAt] = struct{}{}
+}
+
+// RenamedAtCleared returns if the "renamed_at" field was cleared in this mutation.
+func (m *UserMutation) RenamedAtCleared() bool {
+	_, ok := m.clearedFields[user.FieldRenamedAt]
+	return ok
+}
+
+// ResetRenamedAt resets all changes to the "renamed_at" field.
+func (m *UserMutation) ResetRenamedAt() {
+	m.renamed_at = nil
+	delete(m.clearedFields, user.FieldRenamedAt)
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (m *UserMutation) SetDeletedAt(t time.Time) {
 	m.deleted_at = &t
@@ -60702,6 +63165,114 @@ func (m *UserMutation) ResetIdentities() {
 	m.identities = nil
 	m.clearedidentities = false
 	m.removedidentities = nil
+}
+
+// AddOldNameIDs adds the "old_names" edge to the OldName entity by ids.
+func (m *UserMutation) AddOldNameIDs(ids ...int) {
+	if m.old_names == nil {
+		m.old_names = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.old_names[ids[i]] = struct{}{}
+	}
+}
+
+// ClearOldNames clears the "old_names" edge to the OldName entity.
+func (m *UserMutation) ClearOldNames() {
+	m.clearedold_names = true
+}
+
+// OldNamesCleared reports if the "old_names" edge to the OldName entity was cleared.
+func (m *UserMutation) OldNamesCleared() bool {
+	return m.clearedold_names
+}
+
+// RemoveOldNameIDs removes the "old_names" edge to the OldName entity by IDs.
+func (m *UserMutation) RemoveOldNameIDs(ids ...int) {
+	if m.removedold_names == nil {
+		m.removedold_names = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.old_names, ids[i])
+		m.removedold_names[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedOldNames returns the removed IDs of the "old_names" edge to the OldName entity.
+func (m *UserMutation) RemovedOldNamesIDs() (ids []int) {
+	for id := range m.removedold_names {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// OldNamesIDs returns the "old_names" edge IDs in the mutation.
+func (m *UserMutation) OldNamesIDs() (ids []int) {
+	for id := range m.old_names {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetOldNames resets all changes to the "old_names" edge.
+func (m *UserMutation) ResetOldNames() {
+	m.old_names = nil
+	m.clearedold_names = false
+	m.removedold_names = nil
+}
+
+// AddSiteNoteIDs adds the "site_notes" edge to the SiteNoteTo entity by ids.
+func (m *UserMutation) AddSiteNoteIDs(ids ...int) {
+	if m.site_notes == nil {
+		m.site_notes = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.site_notes[ids[i]] = struct{}{}
+	}
+}
+
+// ClearSiteNotes clears the "site_notes" edge to the SiteNoteTo entity.
+func (m *UserMutation) ClearSiteNotes() {
+	m.clearedsite_notes = true
+}
+
+// SiteNotesCleared reports if the "site_notes" edge to the SiteNoteTo entity was cleared.
+func (m *UserMutation) SiteNotesCleared() bool {
+	return m.clearedsite_notes
+}
+
+// RemoveSiteNoteIDs removes the "site_notes" edge to the SiteNoteTo entity by IDs.
+func (m *UserMutation) RemoveSiteNoteIDs(ids ...int) {
+	if m.removedsite_notes == nil {
+		m.removedsite_notes = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.site_notes, ids[i])
+		m.removedsite_notes[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedSiteNotes returns the removed IDs of the "site_notes" edge to the SiteNoteTo entity.
+func (m *UserMutation) RemovedSiteNotesIDs() (ids []int) {
+	for id := range m.removedsite_notes {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// SiteNotesIDs returns the "site_notes" edge IDs in the mutation.
+func (m *UserMutation) SiteNotesIDs() (ids []int) {
+	for id := range m.site_notes {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetSiteNotes resets all changes to the "site_notes" edge.
+func (m *UserMutation) ResetSiteNotes() {
+	m.site_notes = nil
+	m.clearedsite_notes = false
+	m.removedsite_notes = nil
 }
 
 // AddAPITokenIDs adds the "api_tokens" edge to the APIToken entity by ids.
@@ -62382,7 +64953,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 36)
+	fields := make([]string, 0, 37)
 	if m.created_at != nil {
 		fields = append(fields, user.FieldCreatedAt)
 	}
@@ -62488,6 +65059,9 @@ func (m *UserMutation) Fields() []string {
 	if m.bot != nil {
 		fields = append(fields, user.FieldBot)
 	}
+	if m.renamed_at != nil {
+		fields = append(fields, user.FieldRenamedAt)
+	}
 	if m.deleted_at != nil {
 		fields = append(fields, user.FieldDeletedAt)
 	}
@@ -62569,6 +65143,8 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.InviteID()
 	case user.FieldBot:
 		return m.Bot()
+	case user.FieldRenamedAt:
+		return m.RenamedAt()
 	case user.FieldDeletedAt:
 		return m.DeletedAt()
 	}
@@ -62650,6 +65226,8 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldInviteID(ctx)
 	case user.FieldBot:
 		return m.OldBot(ctx)
+	case user.FieldRenamedAt:
+		return m.OldRenamedAt(ctx)
 	case user.FieldDeletedAt:
 		return m.OldDeletedAt(ctx)
 	}
@@ -62906,6 +65484,13 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetBot(v)
 		return nil
+	case user.FieldRenamedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRenamedAt(v)
+		return nil
 	case user.FieldDeletedAt:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -63069,6 +65654,9 @@ func (m *UserMutation) ClearedFields() []string {
 	if m.FieldCleared(user.FieldInviteID) {
 		fields = append(fields, user.FieldInviteID)
 	}
+	if m.FieldCleared(user.FieldRenamedAt) {
+		fields = append(fields, user.FieldRenamedAt)
+	}
 	if m.FieldCleared(user.FieldDeletedAt) {
 		fields = append(fields, user.FieldDeletedAt)
 	}
@@ -63112,6 +65700,9 @@ func (m *UserMutation) ClearField(name string) error {
 		return nil
 	case user.FieldInviteID:
 		m.ClearInviteID()
+		return nil
+	case user.FieldRenamedAt:
+		m.ClearRenamedAt()
 		return nil
 	case user.FieldDeletedAt:
 		m.ClearDeletedAt()
@@ -63229,6 +65820,9 @@ func (m *UserMutation) ResetField(name string) error {
 	case user.FieldBot:
 		m.ResetBot()
 		return nil
+	case user.FieldRenamedAt:
+		m.ResetRenamedAt()
+		return nil
 	case user.FieldDeletedAt:
 		m.ResetDeletedAt()
 		return nil
@@ -63238,7 +65832,7 @@ func (m *UserMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *UserMutation) AddedEdges() []string {
-	edges := make([]string, 0, 54)
+	edges := make([]string, 0, 56)
 	if m.sessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -63307,6 +65901,12 @@ func (m *UserMutation) AddedEdges() []string {
 	}
 	if m.identities != nil {
 		edges = append(edges, user.EdgeIdentities)
+	}
+	if m.old_names != nil {
+		edges = append(edges, user.EdgeOldNames)
+	}
+	if m.site_notes != nil {
+		edges = append(edges, user.EdgeSiteNotes)
 	}
 	if m.api_tokens != nil {
 		edges = append(edges, user.EdgeAPITokens)
@@ -63544,6 +66144,18 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeOldNames:
+		ids := make([]ent.Value, 0, len(m.old_names))
+		for id := range m.old_names {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeSiteNotes:
+		ids := make([]ent.Value, 0, len(m.site_notes))
+		for id := range m.site_notes {
+			ids = append(ids, id)
+		}
+		return ids
 	case user.EdgeAPITokens:
 		ids := make([]ent.Value, 0, len(m.api_tokens))
 		for id := range m.api_tokens {
@@ -63732,7 +66344,7 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *UserMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 54)
+	edges := make([]string, 0, 56)
 	if m.removedsessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -63798,6 +66410,12 @@ func (m *UserMutation) RemovedEdges() []string {
 	}
 	if m.removedidentities != nil {
 		edges = append(edges, user.EdgeIdentities)
+	}
+	if m.removedold_names != nil {
+		edges = append(edges, user.EdgeOldNames)
+	}
+	if m.removedsite_notes != nil {
+		edges = append(edges, user.EdgeSiteNotes)
 	}
 	if m.removedapi_tokens != nil {
 		edges = append(edges, user.EdgeAPITokens)
@@ -64025,6 +66643,18 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeOldNames:
+		ids := make([]ent.Value, 0, len(m.removedold_names))
+		for id := range m.removedold_names {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeSiteNotes:
+		ids := make([]ent.Value, 0, len(m.removedsite_notes))
+		for id := range m.removedsite_notes {
+			ids = append(ids, id)
+		}
+		return ids
 	case user.EdgeAPITokens:
 		ids := make([]ent.Value, 0, len(m.removedapi_tokens))
 		for id := range m.removedapi_tokens {
@@ -64205,7 +66835,7 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *UserMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 54)
+	edges := make([]string, 0, 56)
 	if m.clearedsessions {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -64274,6 +66904,12 @@ func (m *UserMutation) ClearedEdges() []string {
 	}
 	if m.clearedidentities {
 		edges = append(edges, user.EdgeIdentities)
+	}
+	if m.clearedold_names {
+		edges = append(edges, user.EdgeOldNames)
+	}
+	if m.clearedsite_notes {
+		edges = append(edges, user.EdgeSiteNotes)
 	}
 	if m.clearedapi_tokens {
 		edges = append(edges, user.EdgeAPITokens)
@@ -64421,6 +67057,10 @@ func (m *UserMutation) EdgeCleared(name string) bool {
 		return m.clearedtwo_factor
 	case user.EdgeIdentities:
 		return m.clearedidentities
+	case user.EdgeOldNames:
+		return m.clearedold_names
+	case user.EdgeSiteNotes:
+		return m.clearedsite_notes
 	case user.EdgeAPITokens:
 		return m.clearedapi_tokens
 	case user.EdgePosterTokens:
@@ -64576,6 +67216,12 @@ func (m *UserMutation) ResetEdge(name string) error {
 		return nil
 	case user.EdgeIdentities:
 		m.ResetIdentities()
+		return nil
+	case user.EdgeOldNames:
+		m.ResetOldNames()
+		return nil
+	case user.EdgeSiteNotes:
+		m.ResetSiteNotes()
 		return nil
 	case user.EdgeAPITokens:
 		m.ResetAPITokens()

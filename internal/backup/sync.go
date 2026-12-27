@@ -72,6 +72,7 @@ import (
 	"sunkenstar/internal/ent/migrate"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
 	"sunkenstar/internal/ent/pic"
 	"sunkenstar/internal/ent/poll"
@@ -90,6 +91,8 @@ import (
 	"sunkenstar/internal/ent/shopitem"
 	"sunkenstar/internal/ent/shoporder"
 	"sunkenstar/internal/ent/sitebadge"
+	"sunkenstar/internal/ent/sitenote"
+	"sunkenstar/internal/ent/sitenoteto"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadview"
@@ -158,6 +161,7 @@ var entityTables = map[string]string{
 	ent.TypeMessage:      message.Table,
 	ent.TypeModLog:       modlog.Table,
 	ent.TypeNotification: notification.Table,
+	ent.TypeOldName:      oldname.Table,
 	ent.TypePasskey:      passkey.Table,
 	ent.TypePic:          pic.Table,
 	ent.TypePoll:         poll.Table,
@@ -176,6 +180,8 @@ var entityTables = map[string]string{
 	ent.TypeShopItem:     shopitem.Table,
 	ent.TypeShopOrder:    shoporder.Table,
 	ent.TypeSiteBadge:    sitebadge.Table,
+	ent.TypeSiteNote:     sitenote.Table,
+	ent.TypeSiteNoteTo:   sitenoteto.Table,
 	ent.TypeThread:       thread.Table,
 	ent.TypeThreadRead:   threadread.Table,
 	ent.TypeThreadView:   threadview.Table,
