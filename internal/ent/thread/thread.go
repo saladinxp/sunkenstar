@@ -52,6 +52,16 @@ const (
 	FieldLastPostAt = "last_post_at"
 	// FieldLastPosterID holds the string denoting the last_poster_id field in the database.
 	FieldLastPosterID = "last_poster_id"
+	// FieldBumpedAt holds the string denoting the bumped_at field in the database.
+	FieldBumpedAt = "bumped_at"
+	// FieldBumpPoints holds the string denoting the bump_points field in the database.
+	FieldBumpPoints = "bump_points"
+	// FieldRepliedAt holds the string denoting the replied_at field in the database.
+	FieldRepliedAt = "replied_at"
+	// FieldTint holds the string denoting the tint field in the database.
+	FieldTint = "tint"
+	// FieldTintUntil holds the string denoting the tint_until field in the database.
+	FieldTintUntil = "tint_until"
 	// FieldVideoURL holds the string denoting the video_url field in the database.
 	FieldVideoURL = "video_url"
 	// FieldVideoCover holds the string denoting the video_cover field in the database.
@@ -258,6 +268,11 @@ var Columns = []string{
 	FieldFeaturedBy,
 	FieldLastPostAt,
 	FieldLastPosterID,
+	FieldBumpedAt,
+	FieldBumpPoints,
+	FieldRepliedAt,
+	FieldTint,
+	FieldTintUntil,
 	FieldVideoURL,
 	FieldVideoCover,
 	FieldVideoThumb,
@@ -330,6 +345,12 @@ var (
 	SlowValidator func(int) error
 	// DefaultLastPostAt holds the default value on creation for the "last_post_at" field.
 	DefaultLastPostAt func() time.Time
+	// DefaultBumpPoints holds the default value on creation for the "bump_points" field.
+	DefaultBumpPoints float64
+	// DefaultTint holds the default value on creation for the "tint" field.
+	DefaultTint int
+	// TintValidator is a validator for the "tint" field. It is called by the builders before save.
+	TintValidator func(int) error
 	// DefaultVideoURL holds the default value on creation for the "video_url" field.
 	DefaultVideoURL string
 	// VideoURLValidator is a validator for the "video_url" field. It is called by the builders before save.
@@ -503,6 +524,31 @@ func ByLastPostAt(opts ...sql.OrderTermOption) OrderOption {
 // ByLastPosterID orders the results by the last_poster_id field.
 func ByLastPosterID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLastPosterID, opts...).ToFunc()
+}
+
+// ByBumpedAt orders the results by the bumped_at field.
+func ByBumpedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBumpedAt, opts...).ToFunc()
+}
+
+// ByBumpPoints orders the results by the bump_points field.
+func ByBumpPoints(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBumpPoints, opts...).ToFunc()
+}
+
+// ByRepliedAt orders the results by the replied_at field.
+func ByRepliedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRepliedAt, opts...).ToFunc()
+}
+
+// ByTint orders the results by the tint field.
+func ByTint(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTint, opts...).ToFunc()
+}
+
+// ByTintUntil orders the results by the tint_until field.
+func ByTintUntil(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTintUntil, opts...).ToFunc()
 }
 
 // ByVideoURL orders the results by the video_url field.

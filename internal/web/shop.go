@@ -140,13 +140,18 @@ func (s *Server) shopData(r *http.Request) (views.ShopData, error) {
 				}
 			}
 		}
-		d.Key, _ = auth.NewToken()
-		d.Key = d.Key[:min(len(d.Key), 24)]
+		d.Key = shopKey()
 		if s.svc.NeedsVerify(u) {
 			d.Reason = i18n.T(ctx, "shop.verify")
 		}
 	}
 	return d, nil
+}
+
+// shopKey 是一次"确定"的记号，连点两下只算一次。
+func shopKey() string {
+	k, _ := auth.NewToken()
+	return k[:min(len(k), 24)]
 }
 
 // shopBuy 换一件 POST /shop/{id}。换好了去"我换过的"，兑换码在那里。

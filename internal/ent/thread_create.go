@@ -277,6 +277,76 @@ func (_c *ThreadCreate) SetNillableLastPosterID(v *int) *ThreadCreate {
 	return _c
 }
 
+// SetBumpedAt sets the "bumped_at" field.
+func (_c *ThreadCreate) SetBumpedAt(v time.Time) *ThreadCreate {
+	_c.mutation.SetBumpedAt(v)
+	return _c
+}
+
+// SetNillableBumpedAt sets the "bumped_at" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableBumpedAt(v *time.Time) *ThreadCreate {
+	if v != nil {
+		_c.SetBumpedAt(*v)
+	}
+	return _c
+}
+
+// SetBumpPoints sets the "bump_points" field.
+func (_c *ThreadCreate) SetBumpPoints(v float64) *ThreadCreate {
+	_c.mutation.SetBumpPoints(v)
+	return _c
+}
+
+// SetNillableBumpPoints sets the "bump_points" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableBumpPoints(v *float64) *ThreadCreate {
+	if v != nil {
+		_c.SetBumpPoints(*v)
+	}
+	return _c
+}
+
+// SetRepliedAt sets the "replied_at" field.
+func (_c *ThreadCreate) SetRepliedAt(v time.Time) *ThreadCreate {
+	_c.mutation.SetRepliedAt(v)
+	return _c
+}
+
+// SetNillableRepliedAt sets the "replied_at" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableRepliedAt(v *time.Time) *ThreadCreate {
+	if v != nil {
+		_c.SetRepliedAt(*v)
+	}
+	return _c
+}
+
+// SetTint sets the "tint" field.
+func (_c *ThreadCreate) SetTint(v int) *ThreadCreate {
+	_c.mutation.SetTint(v)
+	return _c
+}
+
+// SetNillableTint sets the "tint" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableTint(v *int) *ThreadCreate {
+	if v != nil {
+		_c.SetTint(*v)
+	}
+	return _c
+}
+
+// SetTintUntil sets the "tint_until" field.
+func (_c *ThreadCreate) SetTintUntil(v time.Time) *ThreadCreate {
+	_c.mutation.SetTintUntil(v)
+	return _c
+}
+
+// SetNillableTintUntil sets the "tint_until" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableTintUntil(v *time.Time) *ThreadCreate {
+	if v != nil {
+		_c.SetTintUntil(*v)
+	}
+	return _c
+}
+
 // SetVideoURL sets the "video_url" field.
 func (_c *ThreadCreate) SetVideoURL(v string) *ThreadCreate {
 	_c.mutation.SetVideoURL(v)
@@ -922,6 +992,14 @@ func (_c *ThreadCreate) defaults() {
 		v := thread.DefaultLastPostAt()
 		_c.mutation.SetLastPostAt(v)
 	}
+	if _, ok := _c.mutation.BumpPoints(); !ok {
+		v := thread.DefaultBumpPoints
+		_c.mutation.SetBumpPoints(v)
+	}
+	if _, ok := _c.mutation.Tint(); !ok {
+		v := thread.DefaultTint
+		_c.mutation.SetTint(v)
+	}
 	if _, ok := _c.mutation.VideoURL(); !ok {
 		v := thread.DefaultVideoURL
 		_c.mutation.SetVideoURL(v)
@@ -1069,6 +1147,17 @@ func (_c *ThreadCreate) check() error {
 	}
 	if _, ok := _c.mutation.LastPostAt(); !ok {
 		return &ValidationError{Name: "last_post_at", err: errors.New(`ent: missing required field "Thread.last_post_at"`)}
+	}
+	if _, ok := _c.mutation.BumpPoints(); !ok {
+		return &ValidationError{Name: "bump_points", err: errors.New(`ent: missing required field "Thread.bump_points"`)}
+	}
+	if _, ok := _c.mutation.Tint(); !ok {
+		return &ValidationError{Name: "tint", err: errors.New(`ent: missing required field "Thread.tint"`)}
+	}
+	if v, ok := _c.mutation.Tint(); ok {
+		if err := thread.TintValidator(v); err != nil {
+			return &ValidationError{Name: "tint", err: fmt.Errorf(`ent: validator failed for field "Thread.tint": %w`, err)}
+		}
 	}
 	if _, ok := _c.mutation.VideoURL(); !ok {
 		return &ValidationError{Name: "video_url", err: errors.New(`ent: missing required field "Thread.video_url"`)}
@@ -1301,6 +1390,26 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.LastPostAt(); ok {
 		_spec.SetField(thread.FieldLastPostAt, field.TypeTime, value)
 		_node.LastPostAt = value
+	}
+	if value, ok := _c.mutation.BumpedAt(); ok {
+		_spec.SetField(thread.FieldBumpedAt, field.TypeTime, value)
+		_node.BumpedAt = &value
+	}
+	if value, ok := _c.mutation.BumpPoints(); ok {
+		_spec.SetField(thread.FieldBumpPoints, field.TypeFloat64, value)
+		_node.BumpPoints = value
+	}
+	if value, ok := _c.mutation.RepliedAt(); ok {
+		_spec.SetField(thread.FieldRepliedAt, field.TypeTime, value)
+		_node.RepliedAt = &value
+	}
+	if value, ok := _c.mutation.Tint(); ok {
+		_spec.SetField(thread.FieldTint, field.TypeInt, value)
+		_node.Tint = value
+	}
+	if value, ok := _c.mutation.TintUntil(); ok {
+		_spec.SetField(thread.FieldTintUntil, field.TypeTime, value)
+		_node.TintUntil = &value
 	}
 	if value, ok := _c.mutation.VideoURL(); ok {
 		_spec.SetField(thread.FieldVideoURL, field.TypeString, value)
@@ -1980,6 +2089,96 @@ func (u *ThreadUpsert) UpdateLastPosterID() *ThreadUpsert {
 // ClearLastPosterID clears the value of the "last_poster_id" field.
 func (u *ThreadUpsert) ClearLastPosterID() *ThreadUpsert {
 	u.SetNull(thread.FieldLastPosterID)
+	return u
+}
+
+// SetBumpedAt sets the "bumped_at" field.
+func (u *ThreadUpsert) SetBumpedAt(v time.Time) *ThreadUpsert {
+	u.Set(thread.FieldBumpedAt, v)
+	return u
+}
+
+// UpdateBumpedAt sets the "bumped_at" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateBumpedAt() *ThreadUpsert {
+	u.SetExcluded(thread.FieldBumpedAt)
+	return u
+}
+
+// ClearBumpedAt clears the value of the "bumped_at" field.
+func (u *ThreadUpsert) ClearBumpedAt() *ThreadUpsert {
+	u.SetNull(thread.FieldBumpedAt)
+	return u
+}
+
+// SetBumpPoints sets the "bump_points" field.
+func (u *ThreadUpsert) SetBumpPoints(v float64) *ThreadUpsert {
+	u.Set(thread.FieldBumpPoints, v)
+	return u
+}
+
+// UpdateBumpPoints sets the "bump_points" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateBumpPoints() *ThreadUpsert {
+	u.SetExcluded(thread.FieldBumpPoints)
+	return u
+}
+
+// AddBumpPoints adds v to the "bump_points" field.
+func (u *ThreadUpsert) AddBumpPoints(v float64) *ThreadUpsert {
+	u.Add(thread.FieldBumpPoints, v)
+	return u
+}
+
+// SetRepliedAt sets the "replied_at" field.
+func (u *ThreadUpsert) SetRepliedAt(v time.Time) *ThreadUpsert {
+	u.Set(thread.FieldRepliedAt, v)
+	return u
+}
+
+// UpdateRepliedAt sets the "replied_at" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateRepliedAt() *ThreadUpsert {
+	u.SetExcluded(thread.FieldRepliedAt)
+	return u
+}
+
+// ClearRepliedAt clears the value of the "replied_at" field.
+func (u *ThreadUpsert) ClearRepliedAt() *ThreadUpsert {
+	u.SetNull(thread.FieldRepliedAt)
+	return u
+}
+
+// SetTint sets the "tint" field.
+func (u *ThreadUpsert) SetTint(v int) *ThreadUpsert {
+	u.Set(thread.FieldTint, v)
+	return u
+}
+
+// UpdateTint sets the "tint" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateTint() *ThreadUpsert {
+	u.SetExcluded(thread.FieldTint)
+	return u
+}
+
+// AddTint adds v to the "tint" field.
+func (u *ThreadUpsert) AddTint(v int) *ThreadUpsert {
+	u.Add(thread.FieldTint, v)
+	return u
+}
+
+// SetTintUntil sets the "tint_until" field.
+func (u *ThreadUpsert) SetTintUntil(v time.Time) *ThreadUpsert {
+	u.Set(thread.FieldTintUntil, v)
+	return u
+}
+
+// UpdateTintUntil sets the "tint_until" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateTintUntil() *ThreadUpsert {
+	u.SetExcluded(thread.FieldTintUntil)
+	return u
+}
+
+// ClearTintUntil clears the value of the "tint_until" field.
+func (u *ThreadUpsert) ClearTintUntil() *ThreadUpsert {
+	u.SetNull(thread.FieldTintUntil)
 	return u
 }
 
@@ -2791,6 +2990,111 @@ func (u *ThreadUpsertOne) UpdateLastPosterID() *ThreadUpsertOne {
 func (u *ThreadUpsertOne) ClearLastPosterID() *ThreadUpsertOne {
 	return u.Update(func(s *ThreadUpsert) {
 		s.ClearLastPosterID()
+	})
+}
+
+// SetBumpedAt sets the "bumped_at" field.
+func (u *ThreadUpsertOne) SetBumpedAt(v time.Time) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetBumpedAt(v)
+	})
+}
+
+// UpdateBumpedAt sets the "bumped_at" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateBumpedAt() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateBumpedAt()
+	})
+}
+
+// ClearBumpedAt clears the value of the "bumped_at" field.
+func (u *ThreadUpsertOne) ClearBumpedAt() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearBumpedAt()
+	})
+}
+
+// SetBumpPoints sets the "bump_points" field.
+func (u *ThreadUpsertOne) SetBumpPoints(v float64) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetBumpPoints(v)
+	})
+}
+
+// AddBumpPoints adds v to the "bump_points" field.
+func (u *ThreadUpsertOne) AddBumpPoints(v float64) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddBumpPoints(v)
+	})
+}
+
+// UpdateBumpPoints sets the "bump_points" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateBumpPoints() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateBumpPoints()
+	})
+}
+
+// SetRepliedAt sets the "replied_at" field.
+func (u *ThreadUpsertOne) SetRepliedAt(v time.Time) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetRepliedAt(v)
+	})
+}
+
+// UpdateRepliedAt sets the "replied_at" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateRepliedAt() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateRepliedAt()
+	})
+}
+
+// ClearRepliedAt clears the value of the "replied_at" field.
+func (u *ThreadUpsertOne) ClearRepliedAt() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearRepliedAt()
+	})
+}
+
+// SetTint sets the "tint" field.
+func (u *ThreadUpsertOne) SetTint(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetTint(v)
+	})
+}
+
+// AddTint adds v to the "tint" field.
+func (u *ThreadUpsertOne) AddTint(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddTint(v)
+	})
+}
+
+// UpdateTint sets the "tint" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateTint() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateTint()
+	})
+}
+
+// SetTintUntil sets the "tint_until" field.
+func (u *ThreadUpsertOne) SetTintUntil(v time.Time) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetTintUntil(v)
+	})
+}
+
+// UpdateTintUntil sets the "tint_until" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateTintUntil() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateTintUntil()
+	})
+}
+
+// ClearTintUntil clears the value of the "tint_until" field.
+func (u *ThreadUpsertOne) ClearTintUntil() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearTintUntil()
 	})
 }
 
@@ -3838,6 +4142,111 @@ func (u *ThreadUpsertBulk) UpdateLastPosterID() *ThreadUpsertBulk {
 func (u *ThreadUpsertBulk) ClearLastPosterID() *ThreadUpsertBulk {
 	return u.Update(func(s *ThreadUpsert) {
 		s.ClearLastPosterID()
+	})
+}
+
+// SetBumpedAt sets the "bumped_at" field.
+func (u *ThreadUpsertBulk) SetBumpedAt(v time.Time) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetBumpedAt(v)
+	})
+}
+
+// UpdateBumpedAt sets the "bumped_at" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateBumpedAt() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateBumpedAt()
+	})
+}
+
+// ClearBumpedAt clears the value of the "bumped_at" field.
+func (u *ThreadUpsertBulk) ClearBumpedAt() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearBumpedAt()
+	})
+}
+
+// SetBumpPoints sets the "bump_points" field.
+func (u *ThreadUpsertBulk) SetBumpPoints(v float64) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetBumpPoints(v)
+	})
+}
+
+// AddBumpPoints adds v to the "bump_points" field.
+func (u *ThreadUpsertBulk) AddBumpPoints(v float64) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddBumpPoints(v)
+	})
+}
+
+// UpdateBumpPoints sets the "bump_points" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateBumpPoints() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateBumpPoints()
+	})
+}
+
+// SetRepliedAt sets the "replied_at" field.
+func (u *ThreadUpsertBulk) SetRepliedAt(v time.Time) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetRepliedAt(v)
+	})
+}
+
+// UpdateRepliedAt sets the "replied_at" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateRepliedAt() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateRepliedAt()
+	})
+}
+
+// ClearRepliedAt clears the value of the "replied_at" field.
+func (u *ThreadUpsertBulk) ClearRepliedAt() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearRepliedAt()
+	})
+}
+
+// SetTint sets the "tint" field.
+func (u *ThreadUpsertBulk) SetTint(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetTint(v)
+	})
+}
+
+// AddTint adds v to the "tint" field.
+func (u *ThreadUpsertBulk) AddTint(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddTint(v)
+	})
+}
+
+// UpdateTint sets the "tint" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateTint() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateTint()
+	})
+}
+
+// SetTintUntil sets the "tint_until" field.
+func (u *ThreadUpsertBulk) SetTintUntil(v time.Time) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetTintUntil(v)
+	})
+}
+
+// UpdateTintUntil sets the "tint_until" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateTintUntil() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateTintUntil()
+	})
+}
+
+// ClearTintUntil clears the value of the "tint_until" field.
+func (u *ThreadUpsertBulk) ClearTintUntil() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearTintUntil()
 	})
 }
 

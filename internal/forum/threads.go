@@ -691,9 +691,9 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 		b := t.Edges.Board
 		t, err = tx.Thread.UpdateOneID(threadID).
 			AddReplyCount(1).
-			SetLastPostAt(now).
+			SetLastPostAt(now).ClearRepliedAt().
 			SetLastPosterID(author.ID).
-			SetHotScore(HotScore(t.ReplyCount+1, t.ReactionCount, t.CreatedAt, now)).
+			SetHotScore(hotOf(t, t.ReplyCount+1, t.ReactionCount, now)).
 			Save(ctx)
 		if err != nil {
 			return err
@@ -786,25 +786,18 @@ const hotBatch = 500
 // 同步转移切换时（写入冻结）跳过。
 func (s *Service) RecomputeHot(ctx context.Context) (int, error) {
 	now := s.Now()
-	var threads []struct {
-		ID            int       `json:"id"`
-		ReplyCount    int       `json:"reply_count"`
-		ReactionCount int       `json:"reaction_count"`
-		CreatedAt     time.Time `json:"created_at"`
-		HotScore      float64   `json:"hot_score"`
-	}
-	err := s.db.Thread.Query().
+	threads, err := s.db.Thread.Query().
 		Where(thread.LastPostAtGT(now.Add(-14*24*time.Hour)), thread.DeletedAtIsNil()).
 		Order(thread.ByID()). // 按 ID 的先后改（锁），见 locks.go
-		Select(thread.FieldID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldCreatedAt, thread.FieldHotScore).
-		Scan(ctx, &threads)
+		Select(thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldCreatedAt, thread.FieldHotScore, thread.FieldBumpedAt, thread.FieldBumpPoints).
+		All(ctx)
 	if err != nil {
 		return 0, err
 	}
 	var ids []int
 	var values []string
 	for _, t := range threads {
-		hot := HotScore(t.ReplyCount, t.ReactionCount, t.CreatedAt, now)
+		hot := hotOf(t, t.ReplyCount, t.ReactionCount, now)
 		if math.Abs(hot-t.HotScore) <= t.HotScore/100 {
 			continue
 		}

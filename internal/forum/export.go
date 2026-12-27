@@ -156,7 +156,8 @@ type exportRef struct {
 type exportOrder struct {
 	Name      string    `json:"name"`
 	Price     int       `json:"price"`
-	Days      int       `json:"days,omitempty"` // 换的是会员时开通了几天
+	Days      int       `json:"days,omitempty"`      // 换的是会员时开通了几天，给标题上颜色时亮几天
+	ThreadID  int       `json:"thread_id,omitempty"` // 道具用在哪个主题上
 	Status    string    `json:"status"`
 	Code      string    `json:"code,omitempty"`
 	Input     string    `json:"input,omitempty"`
@@ -551,7 +552,7 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 	}
 	orders := make([]exportOrder, 0, len(sos))
 	for _, o := range sos {
-		orders = append(orders, exportOrder{Name: o.Name, Price: o.Price, Days: o.Days, Status: string(o.Status), Code: o.Code, Input: o.Input, Reply: o.Reply, CreatedAt: o.CreatedAt})
+		orders = append(orders, exportOrder{Name: o.Name, Price: o.Price, Days: o.Days, ThreadID: o.ThreadID, Status: string(o.Status), Code: o.Code, Input: o.Input, Reply: o.Reply, CreatedAt: o.CreatedAt})
 	}
 	if err := put("orders.json", orders); err != nil {
 		return err

@@ -591,7 +591,7 @@ func (s *Service) softDeletePost(ctx context.Context, tx *ent.Tx, actor *ent.Use
 			return nil, err
 		}
 	}
-	if !p.CreatedAt.Before(t.LastPostAt) {
+	if !p.CreatedAt.Before(LastReplyAt(t)) {
 		if err := s.lastPost(ctx, tx, t); err != nil {
 			return nil, err
 		}
@@ -615,7 +615,13 @@ func (s *Service) lastPost(ctx context.Context, tx *ent.Tx, t *ent.Thread) error
 	if err != nil {
 		return err
 	}
-	return tx.Thread.UpdateOneID(t.ID).SetLastPostAt(p.CreatedAt).SetLastPosterID(p.AuthorID).Exec(ctx)
+	upd := tx.Thread.UpdateOneID(t.ID).SetLastPosterID(p.AuthorID)
+	if t.BumpedAt != nil && p.CreatedAt.Before(*t.BumpedAt) {
+		upd.SetLastPostAt(*t.BumpedAt).SetRepliedAt(p.CreatedAt) // 最后一次发言以后楼主还顶过，还排在顶上去的地方
+	} else {
+		upd.SetLastPostAt(p.CreatedAt).ClearRepliedAt()
+	}
+	return upd.Exec(ctx)
 }
 
 // softDeleteThread 删掉整个主题：版块的主题数减一，主题里所有楼层的举报都算处理了。t 要先锁住（见 threadTx）。

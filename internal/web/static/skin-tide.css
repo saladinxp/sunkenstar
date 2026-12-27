@@ -559,3 +559,15 @@ a.av:hover { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   .tide-row:hover .depth i { transform: none; }
 }
+
+/* 标题右边的"用道具"（app.css 的 .pr）；版主自己的帖子，和右上角的版务排成一行 */
+.tide-op .has-props > .topic-title { padding-right: 118px; }
+.tide-op .has-props > .pr:not([open]) { margin: 0; }
+.tide-op .has-props .pr-open { position: absolute; top: 2px; right: 0; }
+.tide-op .topic-hero:has(> .mod-bar) .has-props > .topic-title { padding-right: 200px; }
+.tide-op .topic-hero:has(> .mod-bar) .has-props .pr-open { top: -14px; right: 65px; }
+@media (max-width: 600px) {
+  .tide-op .topic-hero:has(> .mod-bar) .has-props > .topic-title { padding-right: 48px; }
+  .tide-op .topic-hero:has(> .mod-bar) .has-props .pr-open { position: static; margin-top: 8px; }
+  .tide-op .topic-hero:has(> .mod-bar) .has-props > .pr:not([open]) { margin-bottom: 8px; }
+}

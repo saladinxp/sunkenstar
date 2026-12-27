@@ -71,14 +71,14 @@ func (s *Service) SitemapThreads(ctx context.Context, chunk int) ([]SitemapEntry
 	ts, err := s.db.Thread.Query().
 		Where(append(outside(hidden), thread.DeletedAtIsNil(), thread.IDGT(lo), thread.IDLTE(lo+SitemapChunkSize))...).
 		Order(thread.ByID()).
-		Select(thread.FieldID, thread.FieldLastPostAt).
+		Select(thread.FieldID, thread.FieldLastPostAt, thread.FieldRepliedAt).
 		All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]SitemapEntry, len(ts))
 	for i, t := range ts {
-		out[i] = SitemapEntry{ID: t.ID, Updated: t.LastPostAt}
+		out[i] = SitemapEntry{ID: t.ID, Updated: LastReplyAt(t)}
 	}
 	return out, nil
 }

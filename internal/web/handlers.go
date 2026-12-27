@@ -61,6 +61,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /drafts/{key}", s.putDraft)
 	mux.HandleFunc("POST /drafts/{key}/drop", s.requireUser(s.dropDraft))
 	mux.HandleFunc("GET /t/{id}/poll", s.pollCard)
+	mux.HandleFunc("POST /t/{id}/props", s.requireUser(s.useProp))
 	mux.HandleFunc("POST /t/{id}/poll", s.requireUser(s.vote))
 	mux.HandleFunc("POST /t/{id}/poll/close", s.requireUser(s.closePoll))
 	mux.HandleFunc("POST /t/{id}/wager", s.requireUser(s.bet))
@@ -595,7 +596,7 @@ func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
 	}
 	o.open, o.cpage = atoi(q.Get("open"), 0), atoi(q.Get("cpage"), 1)
 	o.cmForm, o.cmReplyTo = atoi(q.Get("sub"), 0), atoi(q.Get("rc"), 0)
-	o.by = atoi(q.Get("by"), 0)
+	o.by, o.used = atoi(q.Get("by"), 0), q.Get("used")
 	// ?c= 是通知里的评论链接：翻到那一楼所在的页，把楼中楼展开到那条评论所在的页。
 	if cid := atoi(q.Get("c"), 0); cid > 0 {
 		if c, err := s.svc.Comment(r.Context(), cid); err == nil && c.Edges.Post.ThreadID == t.ID {
@@ -625,6 +626,9 @@ type threadOpts struct {
 	cmReplyTo     int    // 评论框回复哪条评论
 
 	by int // 只看写这一层楼的人（1 是楼主），0 表示看全部
+
+	used                string // 刚用好的道具
+	prop, propErr, tint string // 没用成的道具、为什么、选的颜色
 }
 
 // onlyView 是"只看某人"：by 是地址里的楼层号。没有这一层、看不了时返回 nil，照常显示全部。
@@ -737,6 +741,10 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		return
 	}
 	if d.Comments, err = s.commentBlocks(ctx, posts, draft, held); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if d.Props, err = s.propsFor(ctx, t, draft); err != nil {
 		s.serverError(w, r, err)
 		return
 	}

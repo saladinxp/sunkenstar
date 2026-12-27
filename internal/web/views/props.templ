@@ -1,0 +1,110 @@
+package views
+
+import (
+	"time"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// threadProps 是标题旁边的"用道具"，点开是两张卡：顶上去、标题上颜色。没有脚本也能用。
+templ threadProps(d ThreadData) {
+	<details class="pr" id="props" open?={ d.Props.Err != "" }>
+		<summary class="pr-open">
+			<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" focusable="false"><path d="M12 2c1.200 6.800 3.200 8.800 10 10-6.800 1.200-8.800 3.200-10 10-1.200-6.800-3.200-8.800-10-10 6.800-1.200 8.800-3.200 10-10z" fill="currentColor"></path></svg>
+			{ i18n.T(ctx, "prop.use") }
+		</summary>
+		<div class="pr-box">
+			<p class="pr-head">
+				<b>{ i18n.T(ctx, "prop.use") }</b>
+				<a href="/wallet">
+					{ i18n.T(ctx, "prop.have") }
+					@coinGlyph("14")
+					{ fmtNum(ctx, d.Viewer.User.Coins) }
+				</a>
+			</p>
+			<div class="pr-grid">
+				if it := d.Props.Bump; it != nil {
+					@propCard(d, it) {
+						if it.About != "" {
+							<p class="pr-about">{ it.About }</p>
+						}
+					}
+				}
+				if it := d.Props.Tint; it != nil {
+					@propCard(d, it) {
+						<fieldset class="pr-colors">
+							<legend class="sr-only">{ i18n.T(ctx, "prop.color") }</legend>
+							for _, c := range forum.Tints {
+								<label class={ "pr-color", "tt-" + c } title={ i18n.T(ctx, "tint."+c) }>
+									<input type="radio" name="tint" value={ c } checked?={ c == d.pick() }/>
+									<span class="sr-only">{ i18n.T(ctx, "tint."+c) }</span>
+								</label>
+							}
+						</fieldset>
+						<p class="pr-seen">
+							<b>{ d.Thread.Title }</b>
+							for _, c := range forum.Tints {
+								<small class={ "pr-name", "pr-" + c } aria-hidden="true">{ i18n.T(ctx, "tint."+c) }</small>
+							}
+						</p>
+					}
+				}
+			</div>
+		</div>
+	</details>
+}
+
+// propCard 是一样道具：图标、名字、规矩、价钱，下面是它自己的内容和按钮；现在用不了的，按钮的地方说为什么。
+templ propCard(d ThreadData, it *ent.ShopItem) {
+	{{ kind := string(it.Kind) }}
+	<form method="post" action={ templ.SafeURL("/t/" + itoa(d.Thread.ID) + "/props") } class={ "pr-card", "pr-is-" + kind } data-once>
+		<input type="hidden" name="kind" value={ kind }/>
+		<input type="hidden" name="key" value={ d.Props.Key }/>
+		<div class="pr-top">
+			<span class="pr-ico" aria-hidden="true">
+				if it.Image != "" {
+					<img src={ it.Image } alt="" decoding="async"/>
+				} else {
+					@shopKindIcon(kind, "22")
+				}
+			</span>
+			<span class="pr-what">
+				<b>{ it.Name }</b>
+				<small>{ d.propRule(ctx, it) }</small>
+			</span>
+			@shopPrice(it.Price)
+		</div>
+		{ children... }
+		if d.Props.At == kind && d.Props.Err != "" {
+			<p class="form-error" role="alert">{ d.Props.Err }</p>
+		}
+		if lock := d.propLock(ctx, it); lock != "" {
+			<p class="pr-lock">{ lock }</p>
+		} else if n := d.propShort(it); n > 0 {
+			<p class="pr-lock">
+				<progress max={ itoa(it.Price) } value={ itoa(d.Viewer.User.Coins) } aria-hidden="true"></progress>
+				{ i18n.T(ctx, "shop.short", n) }
+			</p>
+		} else {
+			<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "prop."+kind+"_do") }</button>
+		}
+	</form>
+}
+
+// bumpTag 是列表里刚被楼主顶上来的标记。
+templ bumpTag(t *ent.Thread) {
+	if forum.Bumped(t, time.Now()) {
+		<span class="tag tag-bump" title={ i18n.T(ctx, "prop.tag_title", i18n.RelTime(ctx, *t.BumpedAt)) }>
+			@shopKindIcon(forum.ShopBump, "11")
+			{ i18n.T(ctx, "prop.tag") }
+		</span>
+	}
+}
+
+// lastReply 是真正最后一次有人发言的时间，不是顶上去的时间。
+templ lastReply(t *ent.Thread) {
+	{{ at := forum.LastReplyAt(t) }}
+	<time datetime={ isoTime(at) } title={ fullTime(at) }>{ i18n.RelTime(ctx, at) }</time>
+}

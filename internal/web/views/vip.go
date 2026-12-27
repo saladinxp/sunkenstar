@@ -356,7 +356,7 @@ func vipWhen(ctx context.Context, u *ent.User, now time.Time) string {
 	if forum.VIPForever(*u.VipUntil, now) {
 		return i18n.T(ctx, "vip.never")
 	}
-	s := i18n.T(ctx, "vip.ends", niceDate(ctx, *u.VipUntil))
+	s := i18n.T(ctx, "vip.ends", NiceDate(ctx, *u.VipUntil))
 	if u.VipStage > 0 {
 		s = i18n.T(ctx, "vip.warned", s)
 	}

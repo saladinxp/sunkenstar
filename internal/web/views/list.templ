@@ -415,6 +415,7 @@ templ threadCard(t *ent.Thread, showBoard bool) {
 			if t.Locked {
 				<span class="tag tag-lock">{ i18n.T(ctx, "thread.locked") }</span>
 			}
+			@bumpTag(t)
 			@featuredTag(t)
 			@videoTag(t)
 			@helpTag(t)
@@ -427,7 +428,7 @@ templ threadCard(t *ent.Thread, showBoard bool) {
 		</div>
 		<h3 class="n-card-title">
 			@readDot(t)
-			<a href={ openURL(ctx, t) }>{ t.Title }</a>
+			<a href={ openURL(ctx, t) } { tintAttrs(t)... }>{ t.Title }</a>
 		</h3>
 		<p class="n-card-sub">
 			@whoAvatar(who(ctx, t, t.Edges.Author), "av-xs")
@@ -453,7 +454,7 @@ templ threadCard(t *ent.Thread, showBoard bool) {
 			<p class="n-card-foot">
 				<span class="sr-only">{ i18n.T(ctx, "thread.last_reply") }</span>
 				@whoName(who(ctx, t, t.Edges.LastPoster), "n-who")
-				<time datetime={ isoTime(t.LastPostAt) } title={ fullTime(t.LastPostAt) }>{ i18n.RelTime(ctx, t.LastPostAt) }</time>
+				@lastReply(t)
 			</p>
 		}
 	</li>
@@ -764,7 +765,7 @@ templ tideRow(t *ent.Thread, showBoard bool) {
 		<div class="tr-main">
 			<h3 class="t-title">
 				@readDot(t)
-				<a href={ openURL(ctx, t) }>{ t.Title }</a>
+				<a href={ openURL(ctx, t) } { tintAttrs(t)... }>{ t.Title }</a>
 				@readCount(t)
 			</h3>
 			<p class="t-meta">
@@ -774,6 +775,7 @@ templ tideRow(t *ent.Thread, showBoard bool) {
 				if t.Locked {
 					<span class="tag tag-lock">{ i18n.T(ctx, "thread.locked") }</span>
 				}
+				@bumpTag(t)
 				@featuredTag(t)
 				@videoTag(t)
 				@helpTag(t)
@@ -800,7 +802,7 @@ templ tideRow(t *ent.Thread, showBoard bool) {
 		<p class="tr-last">
 			if t.ReplyCount > 0 && t.Edges.LastPoster != nil {
 				@whoName(who(ctx, t, t.Edges.LastPoster), "")
-				<time datetime={ isoTime(t.LastPostAt) } title={ fullTime(t.LastPostAt) }>{ i18n.RelTime(ctx, t.LastPostAt) }</time>
+				@lastReply(t)
 			} else {
 				<span>{ i18n.T(ctx, "tide.no_reply") }</span>
 			}
@@ -957,7 +959,7 @@ templ ThreadRow(t *ent.Thread, showBoard bool) {
 		<div class="t-main">
 			<h3 class="t-title">
 				@readDot(t)
-				<a href={ openURL(ctx, t) }>{ t.Title }</a>
+				<a href={ openURL(ctx, t) } { tintAttrs(t)... }>{ t.Title }</a>
 				@readCount(t)
 			</h3>
 			<p class="t-meta">
@@ -968,6 +970,7 @@ templ ThreadRow(t *ent.Thread, showBoard bool) {
 				if t.Locked {
 					<span class="tag tag-lock">{ i18n.T(ctx, "thread.locked") }</span>
 				}
+				@bumpTag(t)
 				@featuredTag(t)
 				@videoTag(t)
 				@helpTag(t)
@@ -985,7 +988,7 @@ templ ThreadRow(t *ent.Thread, showBoard bool) {
 						<span class="sep">·</span>
 						{ i18n.T(ctx, "thread.last_reply") }
 						@whoName(who(ctx, t, t.Edges.LastPoster), "")
-						<time datetime={ isoTime(t.LastPostAt) } title={ fullTime(t.LastPostAt) }>{ i18n.RelTime(ctx, t.LastPostAt) }</time>
+						@lastReply(t)
 					</span>
 				}
 			</p>

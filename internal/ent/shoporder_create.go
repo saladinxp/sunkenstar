@@ -96,6 +96,20 @@ func (_c *ShopOrderCreate) SetNillableDays(v *int) *ShopOrderCreate {
 	return _c
 }
 
+// SetThreadID sets the "thread_id" field.
+func (_c *ShopOrderCreate) SetThreadID(v int) *ShopOrderCreate {
+	_c.mutation.SetThreadID(v)
+	return _c
+}
+
+// SetNillableThreadID sets the "thread_id" field if the given value is not nil.
+func (_c *ShopOrderCreate) SetNillableThreadID(v *int) *ShopOrderCreate {
+	if v != nil {
+		_c.SetThreadID(*v)
+	}
+	return _c
+}
+
 // SetCode sets the "code" field.
 func (_c *ShopOrderCreate) SetCode(v string) *ShopOrderCreate {
 	_c.mutation.SetCode(v)
@@ -261,6 +275,10 @@ func (_c *ShopOrderCreate) defaults() {
 		v := shoporder.DefaultDays
 		_c.mutation.SetDays(v)
 	}
+	if _, ok := _c.mutation.ThreadID(); !ok {
+		v := shoporder.DefaultThreadID
+		_c.mutation.SetThreadID(v)
+	}
 	if _, ok := _c.mutation.Code(); !ok {
 		v := shoporder.DefaultCode
 		_c.mutation.SetCode(v)
@@ -324,6 +342,9 @@ func (_c *ShopOrderCreate) check() error {
 	}
 	if _, ok := _c.mutation.Days(); !ok {
 		return &ValidationError{Name: "days", err: errors.New(`ent: missing required field "ShopOrder.days"`)}
+	}
+	if _, ok := _c.mutation.ThreadID(); !ok {
+		return &ValidationError{Name: "thread_id", err: errors.New(`ent: missing required field "ShopOrder.thread_id"`)}
 	}
 	if _, ok := _c.mutation.Code(); !ok {
 		return &ValidationError{Name: "code", err: errors.New(`ent: missing required field "ShopOrder.code"`)}
@@ -416,6 +437,10 @@ func (_c *ShopOrderCreate) createSpec() (*ShopOrder, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Days(); ok {
 		_spec.SetField(shoporder.FieldDays, field.TypeInt, value)
 		_node.Days = value
+	}
+	if value, ok := _c.mutation.ThreadID(); ok {
+		_spec.SetField(shoporder.FieldThreadID, field.TypeInt, value)
+		_node.ThreadID = value
 	}
 	if value, ok := _c.mutation.Code(); ok {
 		_spec.SetField(shoporder.FieldCode, field.TypeString, value)
@@ -662,6 +687,9 @@ func (u *ShopOrderUpsertOne) UpdateNewValues() *ShopOrderUpsertOne {
 		}
 		if _, exists := u.create.mutation.Days(); exists {
 			s.SetIgnore(shoporder.FieldDays)
+		}
+		if _, exists := u.create.mutation.ThreadID(); exists {
+			s.SetIgnore(shoporder.FieldThreadID)
 		}
 		if _, exists := u.create.mutation.Code(); exists {
 			s.SetIgnore(shoporder.FieldCode)
@@ -1011,6 +1039,9 @@ func (u *ShopOrderUpsertBulk) UpdateNewValues() *ShopOrderUpsertBulk {
 			}
 			if _, exists := b.mutation.Days(); exists {
 				s.SetIgnore(shoporder.FieldDays)
+			}
+			if _, exists := b.mutation.ThreadID(); exists {
+				s.SetIgnore(shoporder.FieldThreadID)
 			}
 			if _, exists := b.mutation.Code(); exists {
 				s.SetIgnore(shoporder.FieldCode)

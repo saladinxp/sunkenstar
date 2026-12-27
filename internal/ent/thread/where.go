@@ -150,6 +150,31 @@ func LastPosterID(v int) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldLastPosterID, v))
 }
 
+// BumpedAt applies equality check predicate on the "bumped_at" field. It's identical to BumpedAtEQ.
+func BumpedAt(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldBumpedAt, v))
+}
+
+// BumpPoints applies equality check predicate on the "bump_points" field. It's identical to BumpPointsEQ.
+func BumpPoints(v float64) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldBumpPoints, v))
+}
+
+// RepliedAt applies equality check predicate on the "replied_at" field. It's identical to RepliedAtEQ.
+func RepliedAt(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldRepliedAt, v))
+}
+
+// Tint applies equality check predicate on the "tint" field. It's identical to TintEQ.
+func Tint(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldTint, v))
+}
+
+// TintUntil applies equality check predicate on the "tint_until" field. It's identical to TintUntilEQ.
+func TintUntil(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldTintUntil, v))
+}
+
 // VideoURL applies equality check predicate on the "video_url" field. It's identical to VideoURLEQ.
 func VideoURL(v string) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldVideoURL, v))
@@ -1008,6 +1033,236 @@ func LastPosterIDIsNil() predicate.Thread {
 // LastPosterIDNotNil applies the NotNil predicate on the "last_poster_id" field.
 func LastPosterIDNotNil() predicate.Thread {
 	return predicate.Thread(sql.FieldNotNull(FieldLastPosterID))
+}
+
+// BumpedAtEQ applies the EQ predicate on the "bumped_at" field.
+func BumpedAtEQ(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldBumpedAt, v))
+}
+
+// BumpedAtNEQ applies the NEQ predicate on the "bumped_at" field.
+func BumpedAtNEQ(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldBumpedAt, v))
+}
+
+// BumpedAtIn applies the In predicate on the "bumped_at" field.
+func BumpedAtIn(vs ...time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldBumpedAt, vs...))
+}
+
+// BumpedAtNotIn applies the NotIn predicate on the "bumped_at" field.
+func BumpedAtNotIn(vs ...time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldBumpedAt, vs...))
+}
+
+// BumpedAtGT applies the GT predicate on the "bumped_at" field.
+func BumpedAtGT(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldBumpedAt, v))
+}
+
+// BumpedAtGTE applies the GTE predicate on the "bumped_at" field.
+func BumpedAtGTE(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldBumpedAt, v))
+}
+
+// BumpedAtLT applies the LT predicate on the "bumped_at" field.
+func BumpedAtLT(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldBumpedAt, v))
+}
+
+// BumpedAtLTE applies the LTE predicate on the "bumped_at" field.
+func BumpedAtLTE(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldBumpedAt, v))
+}
+
+// BumpedAtIsNil applies the IsNil predicate on the "bumped_at" field.
+func BumpedAtIsNil() predicate.Thread {
+	return predicate.Thread(sql.FieldIsNull(FieldBumpedAt))
+}
+
+// BumpedAtNotNil applies the NotNil predicate on the "bumped_at" field.
+func BumpedAtNotNil() predicate.Thread {
+	return predicate.Thread(sql.FieldNotNull(FieldBumpedAt))
+}
+
+// BumpPointsEQ applies the EQ predicate on the "bump_points" field.
+func BumpPointsEQ(v float64) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldBumpPoints, v))
+}
+
+// BumpPointsNEQ applies the NEQ predicate on the "bump_points" field.
+func BumpPointsNEQ(v float64) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldBumpPoints, v))
+}
+
+// BumpPointsIn applies the In predicate on the "bump_points" field.
+func BumpPointsIn(vs ...float64) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldBumpPoints, vs...))
+}
+
+// BumpPointsNotIn applies the NotIn predicate on the "bump_points" field.
+func BumpPointsNotIn(vs ...float64) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldBumpPoints, vs...))
+}
+
+// BumpPointsGT applies the GT predicate on the "bump_points" field.
+func BumpPointsGT(v float64) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldBumpPoints, v))
+}
+
+// BumpPointsGTE applies the GTE predicate on the "bump_points" field.
+func BumpPointsGTE(v float64) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldBumpPoints, v))
+}
+
+// BumpPointsLT applies the LT predicate on the "bump_points" field.
+func BumpPointsLT(v float64) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldBumpPoints, v))
+}
+
+// BumpPointsLTE applies the LTE predicate on the "bump_points" field.
+func BumpPointsLTE(v float64) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldBumpPoints, v))
+}
+
+// RepliedAtEQ applies the EQ predicate on the "replied_at" field.
+func RepliedAtEQ(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldRepliedAt, v))
+}
+
+// RepliedAtNEQ applies the NEQ predicate on the "replied_at" field.
+func RepliedAtNEQ(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldRepliedAt, v))
+}
+
+// RepliedAtIn applies the In predicate on the "replied_at" field.
+func RepliedAtIn(vs ...time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldRepliedAt, vs...))
+}
+
+// RepliedAtNotIn applies the NotIn predicate on the "replied_at" field.
+func RepliedAtNotIn(vs ...time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldRepliedAt, vs...))
+}
+
+// RepliedAtGT applies the GT predicate on the "replied_at" field.
+func RepliedAtGT(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldRepliedAt, v))
+}
+
+// RepliedAtGTE applies the GTE predicate on the "replied_at" field.
+func RepliedAtGTE(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldRepliedAt, v))
+}
+
+// RepliedAtLT applies the LT predicate on the "replied_at" field.
+func RepliedAtLT(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldRepliedAt, v))
+}
+
+// RepliedAtLTE applies the LTE predicate on the "replied_at" field.
+func RepliedAtLTE(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldRepliedAt, v))
+}
+
+// RepliedAtIsNil applies the IsNil predicate on the "replied_at" field.
+func RepliedAtIsNil() predicate.Thread {
+	return predicate.Thread(sql.FieldIsNull(FieldRepliedAt))
+}
+
+// RepliedAtNotNil applies the NotNil predicate on the "replied_at" field.
+func RepliedAtNotNil() predicate.Thread {
+	return predicate.Thread(sql.FieldNotNull(FieldRepliedAt))
+}
+
+// TintEQ applies the EQ predicate on the "tint" field.
+func TintEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldTint, v))
+}
+
+// TintNEQ applies the NEQ predicate on the "tint" field.
+func TintNEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldTint, v))
+}
+
+// TintIn applies the In predicate on the "tint" field.
+func TintIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldTint, vs...))
+}
+
+// TintNotIn applies the NotIn predicate on the "tint" field.
+func TintNotIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldTint, vs...))
+}
+
+// TintGT applies the GT predicate on the "tint" field.
+func TintGT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldTint, v))
+}
+
+// TintGTE applies the GTE predicate on the "tint" field.
+func TintGTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldTint, v))
+}
+
+// TintLT applies the LT predicate on the "tint" field.
+func TintLT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldTint, v))
+}
+
+// TintLTE applies the LTE predicate on the "tint" field.
+func TintLTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldTint, v))
+}
+
+// TintUntilEQ applies the EQ predicate on the "tint_until" field.
+func TintUntilEQ(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldTintUntil, v))
+}
+
+// TintUntilNEQ applies the NEQ predicate on the "tint_until" field.
+func TintUntilNEQ(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldTintUntil, v))
+}
+
+// TintUntilIn applies the In predicate on the "tint_until" field.
+func TintUntilIn(vs ...time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldTintUntil, vs...))
+}
+
+// TintUntilNotIn applies the NotIn predicate on the "tint_until" field.
+func TintUntilNotIn(vs ...time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldTintUntil, vs...))
+}
+
+// TintUntilGT applies the GT predicate on the "tint_until" field.
+func TintUntilGT(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldTintUntil, v))
+}
+
+// TintUntilGTE applies the GTE predicate on the "tint_until" field.
+func TintUntilGTE(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldTintUntil, v))
+}
+
+// TintUntilLT applies the LT predicate on the "tint_until" field.
+func TintUntilLT(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldTintUntil, v))
+}
+
+// TintUntilLTE applies the LTE predicate on the "tint_until" field.
+func TintUntilLTE(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldTintUntil, v))
+}
+
+// TintUntilIsNil applies the IsNil predicate on the "tint_until" field.
+func TintUntilIsNil() predicate.Thread {
+	return predicate.Thread(sql.FieldIsNull(FieldTintUntil))
+}
+
+// TintUntilNotNil applies the NotNil predicate on the "tint_until" field.
+func TintUntilNotNil() predicate.Thread {
+	return predicate.Thread(sql.FieldNotNull(FieldTintUntil))
 }
 
 // VideoURLEQ applies the EQ predicate on the "video_url" field.

@@ -36,6 +36,7 @@ func (ModLog) Fields() []ent.Field {
 			"thread_slow", "thread_slow_off", "thread_timer", "thread_timer_off", "thread_auto_lock", "thread_auto_unlock",
 			"pics_off", "pics_on",
 			"vip_give", "vip_take",
+			"thread_tint_off",
 		).Immutable(),
 		field.Int("thread_id").Optional().Nillable().Immutable(),
 		field.Int("floor").Optional().Nillable().Immutable(),

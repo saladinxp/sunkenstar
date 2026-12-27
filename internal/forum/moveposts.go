@@ -373,7 +373,7 @@ func (s *Service) retally(ctx context.Context, tx *ent.Tx, threadID int) error {
 		return err
 	}
 	return tx.Thread.UpdateOneID(t.ID).
-		SetHotScore(HotScore(t.ReplyCount, t.ReactionCount, t.CreatedAt, s.Now())).
+		SetHotScore(hotOf(t, t.ReplyCount, t.ReactionCount, s.Now())).
 		SetUpdatedAt(t.UpdatedAt).
 		Exec(ctx)
 }

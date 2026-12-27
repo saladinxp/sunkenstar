@@ -266,3 +266,14 @@ body::before { background: none; }
 
 /* 排行榜 */
 .rk-card-head .en { margin-left: auto; color: var(--ink-3); font: 500 10px var(--mono); letter-spacing: .14em; }
+
+/* 标题右边的"用道具"（app.css 的 .pr）；版主自己的帖子，和右上角的版务排成一行 */
+.has-props > .topic-title { padding-right: 118px; }
+.has-props > .pr:not([open]) { margin: 0; }
+.has-props .pr-open { position: absolute; top: 2px; right: 0; }
+.topic-hero:has(> .mod-bar) .has-props .pr-open { top: -26px; right: 91px; }
+@media (max-width: 600px) {
+  .topic-hero:has(> .mod-bar) .has-props > .topic-title { padding-right: 48px; }
+  .topic-hero:has(> .mod-bar) .has-props .pr-open { position: static; margin-top: 8px; }
+  .topic-hero:has(> .mod-bar) .has-props > .pr:not([open]) { margin-bottom: 8px; }
+}

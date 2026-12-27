@@ -35,8 +35,17 @@ func (Thread) Fields() []ent.Field {
 		// 版块页和首页的"精华"标签按 featured_at 从新到旧排。
 		field.Time("featured_at").Optional().Nillable(),
 		field.Int("featured_by").Optional().Nillable(),
+		// 列表按它排：最后一次有人发言，或者楼主拿道具把它顶上去的时间（见 forum/props.go），哪个晚算哪个。
 		field.Time("last_post_at").Default(now),
 		field.Int("last_poster_id").Optional().Nillable(),
+		// 楼主拿星砂换的两样道具。bumped_at 是上次顶上去的时间，bump_points 是那一下给的热度，跟着时间往下掉。
+		// replied_at 只在顶过以后还没人发言时有：真正最后一次发言的时间，页面上写的是它。
+		field.Time("bumped_at").Optional().Nillable(),
+		field.Float("bump_points").Default(0),
+		field.Time("replied_at").Optional().Nillable(),
+		// 标题的颜色（forum.Tints 里的第几种，0 是没有）和亮到什么时候，过了就当没有。
+		field.Int("tint").Default(0).NonNegative(),
+		field.Time("tint_until").Optional().Nillable(),
 		// 1 楼里第一个变成播放器的视频（规范化以后的地址），有它就是视频帖；发帖、改 1 楼时更新。
 		field.String("video_url").Default("").MaxLen(2048),
 		// 视频封面：服务器从视频网站抓来、存在上传目录（或对象存储、图床）里的两张图，

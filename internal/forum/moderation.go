@@ -422,7 +422,7 @@ func (s *Service) restorePost(ctx context.Context, tx *ent.Tx, actor *ent.User, 
 	if err != nil {
 		return nil, err
 	}
-	if p.CreatedAt.After(t.LastPostAt) {
+	if p.CreatedAt.After(LastReplyAt(t)) {
 		if err := s.lastPost(ctx, tx, t); err != nil {
 			return nil, err
 		}

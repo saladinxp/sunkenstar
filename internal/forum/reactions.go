@@ -101,7 +101,7 @@ func (s *Service) react(ctx context.Context, u *ent.User, postID int, emoji stri
 		}
 		return tx.Thread.UpdateOneID(t.ID).
 			AddReactionCount(delta).
-			SetHotScore(HotScore(t.ReplyCount, max(0, t.ReactionCount+delta), t.CreatedAt, s.Now())).
+			SetHotScore(hotOf(t, t.ReplyCount, max(0, t.ReactionCount+delta), s.Now())).
 			Exec(ctx)
 	})
 	if errors.Is(err, errAlreadyReacted) {

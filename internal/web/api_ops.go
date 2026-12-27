@@ -159,7 +159,7 @@ var apiOps = []apiOp{
 		params: []apiParam{
 			{name: "board", kind: kindString, doc: bi{"只看这个版块：slug 或者编号；不填是全站", "Only this board: slug or ID; all boards by default"}},
 			pTag(bi{"只看这个标签的（写名字），要和 board 一起用", "Only threads with this tag (its name); needs board"}),
-			{name: "sort", kind: kindString, enum: []string{"active", "new", "hot", "featured", "help", "solved"}, doc: bi{"active 最近有人回的在前（默认），new 新发的在前，hot 热门，featured 精华，help 等着解决的求助，solved 解决了的求助", "active: latest reply first (default); new: newest first; hot; featured; help: open help requests; solved"}},
+			{name: "sort", kind: kindString, enum: []string{"active", "new", "hot", "featured", "help", "solved"}, doc: bi{"active 最近有人回、楼主顶上去的在前（默认），new 新发的在前，hot 热门，featured 精华，help 等着解决的求助，solved 解决了的求助", "active: latest reply or bump first (default); new: newest first; hot; featured; help: open help requests; solved"}},
 			pPage,
 		},
 		run: apiListThreads,
@@ -187,7 +187,7 @@ var apiOps = []apiOp{
 	},
 	{
 		name: "get_thread", method: http.MethodGet, path: "/threads/{thread_id}",
-		doc:    bi{"看一个主题和里面的楼层（正文是 Markdown 原文），一页 30 层。每层带着各种表情有几个（reactions，mine 是你点过）、下面有几条楼中楼（comments），楼中楼写了什么用 list_comments 看。匿名主题不写是谁发的。", "Read a thread and its posts (bodies as Markdown source), 30 per page. Each post has its reactions (mine: you reacted) and how many comments are under it; read those with list_comments. Anonymous threads have no author names."},
+		doc:    bi{"看一个主题和里面的楼层（正文是 Markdown 原文），一页 30 层。每层带着各种表情有几个（reactions，mine 是你点过）、下面有几条楼中楼（comments），楼中楼写了什么用 list_comments 看。匿名主题不写是谁发的。楼主用道具给标题上了颜色时有 title_color，刚顶上去时有 bumped_at；last_post_at 一直是最后一次有人发言的时间。", "Read a thread and its posts (bodies as Markdown source), 30 per page. Each post has its reactions (mine: you reacted) and how many comments are under it; read those with list_comments. Anonymous threads have no author names. title_color is there when the author colored the title, bumped_at when they just bumped it; last_post_at is always the last real reply."},
 		params: []apiParam{pThread, pPage},
 		run:    apiGetThread,
 	},
@@ -460,28 +460,30 @@ type boardsJSON struct {
 }
 
 type threadJSON struct {
-	ID         int       `json:"id"`
-	Title      string    `json:"title"`
-	URL        string    `json:"url"`
-	Board      string    `json:"board"`
-	Tag        string    `json:"tag,omitempty"`
-	Author     string    `json:"author,omitempty"`    // 匿名主题不写
-	AuthorID   int       `json:"author_id,omitempty"` // 匿名主题、注销了的人不写
-	Anonymous  bool      `json:"anonymous,omitempty"`
-	CreatedAt  time.Time `json:"created_at"`
-	LastPostAt time.Time `json:"last_post_at"`
-	Replies    int       `json:"replies"`
-	Views      int       `json:"views"` // 看过多少次，升级以前的帖子数不全时是 0
-	Reactions  int       `json:"reactions"`
-	Pinned     bool      `json:"pinned"`
-	Locked     bool      `json:"locked"`
-	Slow       int       `json:"slow,omitempty"`      // 慢速模式：每个人隔几分钟才能再回，没开时不写
-	LockAt     string    `json:"lock_at,omitempty"`   // 什么时候自动锁上
-	UnlockAt   string    `json:"unlock_at,omitempty"` // 什么时候自动解开
-	Featured   bool      `json:"featured"`
-	Help       string    `json:"help,omitempty"` // open、solved、closed，不是求助帖时不写
-	Poll       bool      `json:"poll,omitempty"`
-	Deleted    bool      `json:"deleted,omitempty"`
+	ID         int        `json:"id"`
+	Title      string     `json:"title"`
+	URL        string     `json:"url"`
+	Board      string     `json:"board"`
+	Tag        string     `json:"tag,omitempty"`
+	Author     string     `json:"author,omitempty"`    // 匿名主题不写
+	AuthorID   int        `json:"author_id,omitempty"` // 匿名主题、注销了的人不写
+	Anonymous  bool       `json:"anonymous,omitempty"`
+	CreatedAt  time.Time  `json:"created_at"`
+	LastPostAt time.Time  `json:"last_post_at"`
+	Replies    int        `json:"replies"`
+	Views      int        `json:"views"` // 看过多少次，升级以前的帖子数不全时是 0
+	Reactions  int        `json:"reactions"`
+	Pinned     bool       `json:"pinned"`
+	Locked     bool       `json:"locked"`
+	Slow       int        `json:"slow,omitempty"`      // 慢速模式：每个人隔几分钟才能再回，没开时不写
+	LockAt     string     `json:"lock_at,omitempty"`   // 什么时候自动锁上
+	UnlockAt   string     `json:"unlock_at,omitempty"` // 什么时候自动解开
+	Featured   bool       `json:"featured"`
+	Help       string     `json:"help,omitempty"` // open、solved、closed，不是求助帖时不写
+	Poll       bool       `json:"poll,omitempty"`
+	BumpedAt   *time.Time `json:"bumped_at,omitempty"`   // 楼主上次拿道具顶上去的时间，列表里还标着"顶"时才写
+	TitleColor string     `json:"title_color,omitempty"` // 标题的颜色（forum.Tints 里的一种），没有、到期了不写
+	Deleted    bool       `json:"deleted,omitempty"`
 }
 
 type postJSON struct {
@@ -631,11 +633,14 @@ func authorOf(c *apiCall, t *ent.Thread, u *ent.User) (string, int) {
 func (s *Server) threadOf(c *apiCall, t *ent.Thread) threadJSON {
 	out := threadJSON{
 		ID: t.ID, Title: t.Title, URL: s.absURL(c.r, "/t/"+strconv.Itoa(t.ID)), Anonymous: t.Anonymous,
-		CreatedAt: t.CreatedAt, LastPostAt: t.LastPostAt, Replies: t.ReplyCount, Views: forum.ViewsOf(t), Reactions: t.ReactionCount,
+		CreatedAt: t.CreatedAt, LastPostAt: forum.LastReplyAt(t), Replies: t.ReplyCount, Views: forum.ViewsOf(t), Reactions: t.ReactionCount,
 		Pinned: t.Pinned, Locked: t.Locked, Featured: t.FeaturedAt != nil, Poll: t.IsPoll, Deleted: t.DeletedAt != nil,
 		Help: map[int]string{forum.HelpOpen: "open", forum.HelpSolved: "solved", forum.HelpClosed: "closed"}[t.Help],
 	}
 	out.Author, out.AuthorID = authorOf(c, t, t.Edges.Author)
+	if out.TitleColor = forum.TintOf(t, s.svc.Now()); forum.Bumped(t, s.svc.Now()) {
+		out.BumpedAt = t.BumpedAt
+	}
 	out.Slow = int(forum.SlowGap(t, s.svc.Now()) / time.Minute)
 	if t.TurnAt != nil {
 		if at := t.TurnAt.UTC().Format(time.RFC3339); t.Locked {

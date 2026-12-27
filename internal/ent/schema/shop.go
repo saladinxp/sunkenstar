@@ -14,12 +14,12 @@ type ShopItem struct{ ent.Schema }
 func (ShopItem) Fields() []ent.Field {
 	return []ent.Field{
 		// badge 本站的勋章，换到马上戴上；code 一人一个的兑换码，换到马上给；manual 要管理员动手的（寄东西、改头衔）；
-		// vip 会员，换到马上开通（官方插件，见 forum/vip.go）。
-		field.Enum("kind").Values("badge", "code", "manual", "vip").Immutable(),
+		// vip 会员，换到马上开通（官方插件，见 forum/vip.go）；bump、tint 是用在自己帖子上的道具：顶上去、标题上颜色（见 forum/props.go）。
+		field.Enum("kind").Values("badge", "code", "manual", "vip", "bump", "tint").Immutable(),
 		field.String("name").MaxLen(180).NotEmpty(),
 		field.String("about").MaxLen(1200).Default(""),
 		field.Int("badge").Default(0),     // kind 是 badge 时：site_badges 的 ID，不建外键，勋章删了这件就换不了
-		field.Int("days").Default(0),      // kind 是 vip 时：开通几天
+		field.Int("days").Default(0),      // kind 是 vip 时开通几天，是 tint 时亮几天
 		field.Int("price").Default(0),     // 多少星砂，0 是免费领
 		field.Int("stock").Default(-1),    // 还剩几件，-1 是不限；code 不看它，看还有几个码没发出去
 		field.Int("per_user").Default(0),  // 每人最多换几件，0 是不限（勋章总是一枚）
@@ -71,11 +71,13 @@ func (ShopOrder) Fields() []ent.Field {
 		field.Int("user_id").Immutable(),
 		field.Int("item_id").Optional().Nillable(),
 		field.String("key").MaxLen(40).NotEmpty().Immutable(), // 点一次确定一个，连点两下只算一次
-		field.Enum("kind").Values("badge", "code", "manual", "vip").Immutable(),
+		field.Enum("kind").Values("badge", "code", "manual", "vip", "bump", "tint").Immutable(),
 		field.String("name").MaxLen(180).NotEmpty().Immutable(),
 		field.Int("price").Immutable(),
 		field.Int("badge").Default(0).Immutable(),
-		field.Int("days").Default(0).Immutable(), // 会员开通了几天，退的时候照着减
+		field.Int("days").Default(0).Immutable(), // 会员开通了几天、标题亮几天，退的时候照着减
+		// 道具用在哪个主题上。不建外键，和 badge 一样。
+		field.Int("thread_id").Default(0).Immutable(),
 		field.String("code").MaxLen(800).Default("").Immutable(),
 		field.String("input").MaxLen(1200).Default("").Immutable(), // 换的人填的
 		field.Enum("status").Values("wait", "done", "refunded").Default("done"),

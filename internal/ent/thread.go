@@ -60,6 +60,16 @@ type Thread struct {
 	LastPostAt time.Time `json:"last_post_at,omitempty"`
 	// LastPosterID holds the value of the "last_poster_id" field.
 	LastPosterID *int `json:"last_poster_id,omitempty"`
+	// BumpedAt holds the value of the "bumped_at" field.
+	BumpedAt *time.Time `json:"bumped_at,omitempty"`
+	// BumpPoints holds the value of the "bump_points" field.
+	BumpPoints float64 `json:"bump_points,omitempty"`
+	// RepliedAt holds the value of the "replied_at" field.
+	RepliedAt *time.Time `json:"replied_at,omitempty"`
+	// Tint holds the value of the "tint" field.
+	Tint int `json:"tint,omitempty"`
+	// TintUntil holds the value of the "tint_until" field.
+	TintUntil *time.Time `json:"tint_until,omitempty"`
 	// VideoURL holds the value of the "video_url" field.
 	VideoURL string `json:"video_url,omitempty"`
 	// VideoCover holds the value of the "video_cover" field.
@@ -300,13 +310,13 @@ func (*Thread) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case thread.FieldPinned, thread.FieldLocked, thread.FieldIsPoll, thread.FieldIsWager, thread.FieldAnonymous:
 			values[i] = new(sql.NullBool)
-		case thread.FieldHotScore:
+		case thread.FieldHotScore, thread.FieldBumpPoints:
 			values[i] = new(sql.NullFloat64)
-		case thread.FieldID, thread.FieldBoardID, thread.FieldAuthorID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldBookmarkCount, thread.FieldSlow, thread.FieldTurnBy, thread.FieldFeaturedBy, thread.FieldLastPosterID, thread.FieldVideoDuration, thread.FieldImageCount, thread.FieldImageTodo, thread.FieldHelp, thread.FieldBounty, thread.FieldAnswerID, thread.FieldHelpBy, thread.FieldTag, thread.FieldAnonSeq, thread.FieldDeletedBy, thread.FieldMovedTo:
+		case thread.FieldID, thread.FieldBoardID, thread.FieldAuthorID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldBookmarkCount, thread.FieldSlow, thread.FieldTurnBy, thread.FieldFeaturedBy, thread.FieldLastPosterID, thread.FieldTint, thread.FieldVideoDuration, thread.FieldImageCount, thread.FieldImageTodo, thread.FieldHelp, thread.FieldBounty, thread.FieldAnswerID, thread.FieldHelpBy, thread.FieldTag, thread.FieldAnonSeq, thread.FieldDeletedBy, thread.FieldMovedTo:
 			values[i] = new(sql.NullInt64)
 		case thread.FieldTitle, thread.FieldVideoURL, thread.FieldVideoCover, thread.FieldVideoThumb, thread.FieldVideoTitle, thread.FieldVideoAuthor, thread.FieldVideoCoverFor, thread.FieldImageURL, thread.FieldImageThumb, thread.FieldTopicDay, thread.FieldTopic:
 			values[i] = new(sql.NullString)
-		case thread.FieldCreatedAt, thread.FieldUpdatedAt, thread.FieldSlowUntil, thread.FieldTurnAt, thread.FieldFeaturedAt, thread.FieldLastPostAt, thread.FieldBountyUntil, thread.FieldHelpAt, thread.FieldDeletedAt:
+		case thread.FieldCreatedAt, thread.FieldUpdatedAt, thread.FieldSlowUntil, thread.FieldTurnAt, thread.FieldFeaturedAt, thread.FieldLastPostAt, thread.FieldBumpedAt, thread.FieldRepliedAt, thread.FieldTintUntil, thread.FieldBountyUntil, thread.FieldHelpAt, thread.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -448,6 +458,39 @@ func (_m *Thread) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.LastPosterID = new(int)
 				*_m.LastPosterID = int(value.Int64)
+			}
+		case thread.FieldBumpedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field bumped_at", values[i])
+			} else if value.Valid {
+				_m.BumpedAt = new(time.Time)
+				*_m.BumpedAt = value.Time
+			}
+		case thread.FieldBumpPoints:
+			if value, ok := values[i].(*sql.NullFloat64); !ok {
+				return fmt.Errorf("unexpected type %T for field bump_points", values[i])
+			} else if value.Valid {
+				_m.BumpPoints = value.Float64
+			}
+		case thread.FieldRepliedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field replied_at", values[i])
+			} else if value.Valid {
+				_m.RepliedAt = new(time.Time)
+				*_m.RepliedAt = value.Time
+			}
+		case thread.FieldTint:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field tint", values[i])
+			} else if value.Valid {
+				_m.Tint = int(value.Int64)
+			}
+		case thread.FieldTintUntil:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field tint_until", values[i])
+			} else if value.Valid {
+				_m.TintUntil = new(time.Time)
+				*_m.TintUntil = value.Time
 			}
 		case thread.FieldVideoURL:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -791,6 +834,27 @@ func (_m *Thread) String() string {
 	if v := _m.LastPosterID; v != nil {
 		builder.WriteString("last_poster_id=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.BumpedAt; v != nil {
+		builder.WriteString("bumped_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("bump_points=")
+	builder.WriteString(fmt.Sprintf("%v", _m.BumpPoints))
+	builder.WriteString(", ")
+	if v := _m.RepliedAt; v != nil {
+		builder.WriteString("replied_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("tint=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Tint))
+	builder.WriteString(", ")
+	if v := _m.TintUntil; v != nil {
+		builder.WriteString("tint_until=")
+		builder.WriteString(v.Format(time.ANSIC))
 	}
 	builder.WriteString(", ")
 	builder.WriteString("video_url=")

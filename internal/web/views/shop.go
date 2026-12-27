@@ -93,6 +93,9 @@ func shopFacts(ctx context.Context, r forum.ShopRow) []string {
 	if string(r.Kind) == forum.ShopVIP {
 		out = append(out, i18n.T(ctx, "vip.adds", r.Days))
 	}
+	if x := propFact(ctx, r); x != "" {
+		out = append(out, x)
+	}
 	if r.Left > 0 {
 		out = append(out, i18n.T(ctx, "shop.left", r.Left))
 	}
@@ -103,6 +106,17 @@ func shopFacts(ctx context.Context, r forum.ShopRow) []string {
 		out = append(out, i18n.T(ctx, "shop.min_level", r.MinLevel))
 	}
 	return out
+}
+
+// propFact 是用在帖子上的道具最要紧的一样：一天一次、亮几天。别的商品是空的。
+func propFact(ctx context.Context, r forum.ShopRow) string {
+	switch string(r.Kind) {
+	case forum.ShopBump:
+		return i18n.T(ctx, "prop.fact_bump")
+	case forum.ShopTint:
+		return i18n.T(ctx, "prop.fact_tint", r.Days)
+	}
+	return ""
 }
 
 // ShopOrdersData 是"我换过的"和后台的订单。
@@ -216,7 +230,7 @@ func shopArtClass(r forum.ShopRow) string {
 	return c
 }
 
-// shopLooks 是要画的几种样子：上架新的时还没定是哪一种，四种都画上，选了哪种显示哪种（app.css 的 .sh-only-…）。
+// shopLooks 是要画的几种样子：上架新的时还没定是哪一种，每一种都画上，选了哪种显示哪种（app.css 的 .sh-only-…）。
 func shopLooks(r forum.ShopRow, fresh bool) []forum.ShopRow {
 	if !fresh {
 		return []forum.ShopRow{r}
@@ -282,6 +296,7 @@ func shopFormAttrs(ctx context.Context, r forum.ShopRow) templ.Attributes {
 		"data-kind": string(r.Kind), "data-pic": shopPicOf(r), "data-codes": strconv.Itoa(r.Left),
 		"data-days": i18n.T(ctx, "vip.adds"), "data-left": i18n.T(ctx, "shop.left"),
 		"data-per": i18n.T(ctx, "shop.per_user"), "data-level": i18n.T(ctx, "shop.min_level"),
+		"data-lasts": i18n.T(ctx, "prop.fact_tint"), "data-daily": i18n.T(ctx, "prop.fact_bump"),
 	}
 }
 
@@ -321,6 +336,22 @@ func (d ShopAdminData) form(r *forum.ShopRow) forum.ShopInput {
 		Days: r.Days, Price: r.Price, Stock: r.Stock, PerUser: r.PerUser, MinLevel: r.MinLevel,
 		Image: r.Image, ImageFull: r.ImageFull,
 	}
+}
+
+// has 表示这种已经上架了一件，不能再来一件（只有道具这样）。
+func (d ShopAdminData) has(kind string) bool {
+	return forum.IsProp(kind) && slices.ContainsFunc(d.Rows, func(r forum.ShopRow) bool { return string(r.Kind) == kind })
+}
+
+// shopPreset 是选中这一种时替站长填上的名字、说明、价钱和几天，填过的不动（app.js）。
+func shopPreset(ctx context.Context, kind string) templ.Attributes {
+	switch kind {
+	case forum.ShopBump:
+		return templ.Attributes{"data-name": i18n.T(ctx, "prop.bump_name"), "data-about": i18n.T(ctx, "prop.bump_about"), "data-price": "20"}
+	case forum.ShopTint:
+		return templ.Attributes{"data-name": i18n.T(ctx, "prop.tint_name"), "data-about": i18n.T(ctx, "prop.tint_about"), "data-price": "30", "data-days": "3"}
+	}
+	return nil
 }
 
 func shopID(r *forum.ShopRow) int {
@@ -363,7 +394,11 @@ func shopKindTags(ctx context.Context, r forum.ShopRow) []string {
 		kind += " " + i18n.T(ctx, "vip.adds", r.Days)
 	}
 	out := []string{kind}
+	if x := propFact(ctx, r); x != "" {
+		out = append(out, x)
+	}
 	switch {
+	case forum.IsProp(string(r.Kind)):
 	case r.Left < 0:
 		out = append(out, i18n.T(ctx, "shop.no_limit"))
 	case r.Left > 0:

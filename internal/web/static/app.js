@@ -3309,8 +3309,11 @@
       // 和 shopFacts 一样：几天、还剩几件、每人几件、几级起，最要紧的写在图上
       var left = kind === "code" ? +form.getAttribute("data-codes") : num("stock", -1);
       if (kind === "vip") f.push(say("days", num("days", 0)));
+      if (kind === "tint") f.push(say("lasts", num("days", 0)));
+      if (kind === "bump") f.push(say("daily"));
+      if (kind === "tint" || kind === "bump") left = 0; // 件数那一格藏着，填过的不算
       if (left > 0) f.push(say("left", left));
-      if (kind !== "badge" && num("per_user", 0) > 0) f.push(say("per", num("per_user", 0)));
+      if (!/^(badge|bump|tint)$/.test(kind) && num("per_user", 0) > 0) f.push(say("per", num("per_user", 0)));
       if (num("min_level", 0) > 0) f.push(say("level", num("min_level", 0)));
       text("[data-shop-chip]", f[0] || "");
       each("[data-shop-facts]", function (e) {
@@ -3360,7 +3363,13 @@
       return c.toDataURL();
     }
     form.addEventListener("input", draw);
+    // 选了道具，替他填上名字、说明、价钱和几天；自己改过的不动，换到别的种类时拿掉。
+    var mine = {}, blank = { name: "", about: "", price: "0", days: "30" };
     form.addEventListener("change", function (e) {
+      if (e.target.name === "kind") Object.keys(blank).forEach(function (k) {
+        var i = form.elements[k], v = e.target.getAttribute("data-" + k) || blank[k];
+        if (i && (i.value === "" || i.value === blank[k] || i.value === mine[k])) mine[k] = i.value = v;
+      });
       if (e.target.name === "pic" && file && file.files.length) picked.value = "1";
       if (e.target !== file) draw();
     });

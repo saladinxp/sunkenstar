@@ -79,6 +79,11 @@ templ shopKindIcon(kind, size string) {
 			<path d="M4 6.5h16v3.6a1.9 1.9 0 0 0 0 3.8v3.6H4v-3.6a1.9 1.9 0 0 0 0-3.8zM14 6.5v2M14 11v2M14 15.5v2"></path>
 		} else if kind == forum.ShopVIP {
 			<path d="M12 3.5c1 5.6 3 7.6 8.5 8.5-5.5.9-7.5 2.9-8.5 8.5-1-5.6-3-7.6-8.5-8.5 5.5-.9 7.5-2.9 8.5-8.5z"></path>
+		} else if kind == forum.ShopBump {
+			<path d="M12 20V8M6.500 13.500 12 8l5.500 5.500M5 4h14"></path>
+		} else if kind == forum.ShopTint {
+			<path d="M12 3c4 4.500 6 7.500 6 10.500a6 6 0 0 1-12 0C6 10.500 8 7.500 12 3z"></path>
+			<path d="M9.500 14.500a2.700 2.700 0 0 0 2.500 2.500"></path>
 		} else if kind == forum.ShopBadge {
 			<path d="M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4z"></path>
 			<path d="m12 8 1.2 2.500 2.800.4-2 1.900.500 2.700L12 14.200l-2.500 1.300.500-2.700-2-1.900 2.800-.4z"></path>
@@ -170,7 +175,12 @@ templ shopCard(p Page, d ShopData, r forum.ShopRow) {
 		if d.At == r.ID && d.Err != "" {
 			<p class="form-error" role="alert">{ d.Err }</p>
 		}
-		if d.canBuy(ctx, p.User, r) {
+		if forum.IsProp(string(r.Kind)) {
+			<div class="sh-foot">
+				@shopPrice(r.Price)
+				@shopGoUse(p, d)
+			</div>
+		} else if d.canBuy(ctx, p.User, r) {
 			<details class="sh-buy" open?={ d.At == r.ID && d.Err != "" }>
 				<summary class="sh-foot">
 					@shopPrice(r.Price)
@@ -185,6 +195,15 @@ templ shopCard(p Page, d ShopData, r forum.ShopRow) {
 			</div>
 		}
 	</li>
+}
+
+// shopGoUse 是道具卡片上的按钮：不在商城里换，去自己的帖子里用。
+templ shopGoUse(p Page, d ShopData) {
+	if p.User == nil {
+		<a class="btn btn-sm" href={ loginURL(d.here()) }>{ i18n.T(ctx, "prop.go") }</a>
+	} else {
+		<a class="btn btn-sm" href={ userURL(p.User.Username) }>{ i18n.T(ctx, "prop.go") }</a>
+	}
 }
 
 // shopArt 是一件东西的图：自己传了图的用它，不然勋章画勋章，别的按种类画。
@@ -302,6 +321,7 @@ templ shopOrder(o *ent.ShopOrder, fresh bool) {
 				@apiCopy("#code-"+itoa(o.ID), "api.copy")
 			</div>
 		}
+		@shopWhere(o)
 		if o.Input != "" {
 			<p class="sh-say">
 				<span>{ i18n.T(ctx, "shop.you_wrote") }</span>
@@ -315,6 +335,13 @@ templ shopOrder(o *ent.ShopOrder, fresh bool) {
 			</p>
 		}
 	</li>
+}
+
+// shopWhere 是道具用在哪个帖子上。
+templ shopWhere(o *ent.ShopOrder) {
+	if o.ThreadID > 0 {
+		<p class="sh-say"><a class="link-btn" href={ threadURL(o.ThreadID) }>{ i18n.T(ctx, "prop.where") } →</a></p>
+	}
 }
 
 templ shopTag(o *ent.ShopOrder) {
@@ -484,14 +511,18 @@ templ shopForm(d ShopAdminData, r *forum.ShopRow) {
 				<legend>{ i18n.T(ctx, "shop.kind") }</legend>
 				<div class="sh-kinds">
 					for _, k := range forum.ShopKinds {
-						<label class="ap-can sh-kind">
-							<input type="radio" name="kind" value={ k } checked?={ in.Kind == k } required/>
+						<label class={ "ap-can", "sh-kind", templ.KV("sh-kind-had", d.has(k)) }>
+							<input type="radio" name="kind" value={ k } checked?={ in.Kind == k } disabled?={ d.has(k) } required { shopPreset(ctx, k)... }/>
 							<span class={ "sh-art", "sh-mini", "sh-" + k } aria-hidden="true">
 								@shopKindIcon(k, "24")
 							</span>
 							<span class="ap-what">
 								<b>{ i18n.T(ctx, "shop.kind."+k) }</b>
-								<span class="hint">{ i18n.T(ctx, "shop.kind."+k+"_hint") }</span>
+								if d.has(k) {
+									<span class="hint">{ i18n.T(ctx, "shop.kind.have") }</span>
+								} else {
+									<span class="hint">{ i18n.T(ctx, "shop.kind."+k+"_hint") }</span>
+								}
 							</span>
 						</label>
 					}
@@ -539,9 +570,9 @@ templ shopForm(d ShopAdminData, r *forum.ShopRow) {
 			</div>
 		</div>
 		<div class="sh-nums">
-			if r == nil || in.Kind == forum.ShopVIP {
-				<div class="sh-only-vip">
-					@field(id+"-days", i18n.T(ctx, "vip.item_days"), "", d.errAt(ctx, n, "days")) {
+			if r == nil || in.Kind == forum.ShopVIP || in.Kind == forum.ShopTint {
+				<div class="sh-only-days">
+					@field(id+"-days", i18n.T(ctx, "shop.days"), "", d.errAt(ctx, n, "days")) {
 						<input id={ id + "-days" } name="days" type="number" min="1" max={ itoa(forum.MaxShopVIPDays) } step="1" value={ itoa(in.Days) }/>
 					}
 				</div>
@@ -549,14 +580,14 @@ templ shopForm(d ShopAdminData, r *forum.ShopRow) {
 			@field(id+"-price", i18n.T(ctx, "shop.price"), "", d.errAt(ctx, n, "price")) {
 				<input id={ id + "-price" } name="price" type="number" min="0" max={ itoa(forum.MaxShopPrice) } step="1" required value={ itoa(in.Price) }/>
 			}
-			if in.Kind != forum.ShopCodes || r == nil {
+			if in.Kind != forum.ShopCodes && !forum.IsProp(in.Kind) || r == nil {
 				<div class="sh-not-code">
 					@field(id+"-stock", i18n.T(ctx, "shop.stock"), "", d.errAt(ctx, n, "stock")) {
 						<input id={ id + "-stock" } name="stock" type="number" min="0" max={ itoa(forum.MaxShopStock) } step="1" value={ numOr(in.Stock, -1) } placeholder={ i18n.T(ctx, "shop.any") }/>
 					}
 				</div>
 			}
-			if in.Kind != forum.ShopBadge || r == nil {
+			if in.Kind != forum.ShopBadge && !forum.IsProp(in.Kind) || r == nil {
 				<div class="sh-not-badge">
 					@field(id+"-per", i18n.T(ctx, "shop.per"), "", d.errAt(ctx, n, "per_user")) {
 						<input id={ id + "-per" } name="per_user" type="number" min="1" max={ itoa(forum.MaxShopStock) } step="1" value={ numOr(in.PerUser, 0) } placeholder={ i18n.T(ctx, "shop.any") }/>
@@ -634,8 +665,15 @@ templ shopSeen(r forum.ShopRow, fresh bool) {
 					<b data-shop-price>{ itoa(r.Price) }</b>
 				</span>
 				<span class="sh-price" data-shop-free hidden?={ r.Price > 0 }>{ i18n.T(ctx, "shop.zero") }</span>
-				<span class="btn btn-primary btn-sm" data-shop-paid hidden?={ r.Price <= 0 }>{ i18n.T(ctx, "shop.get") }</span>
-				<span class="btn btn-primary btn-sm" data-shop-free hidden?={ r.Price > 0 }>{ i18n.T(ctx, "shop.take") }</span>
+				if fresh || !forum.IsProp(string(r.Kind)) {
+					<span class="sh-not-prop">
+						<span class="btn btn-primary btn-sm" data-shop-paid hidden?={ r.Price <= 0 }>{ i18n.T(ctx, "shop.get") }</span>
+						<span class="btn btn-primary btn-sm" data-shop-free hidden?={ r.Price > 0 }>{ i18n.T(ctx, "shop.take") }</span>
+					</span>
+				}
+				if fresh || forum.IsProp(string(r.Kind)) {
+					<span class="btn btn-sm sh-only-prop">{ i18n.T(ctx, "prop.go") }</span>
+				}
 			</div>
 		</div>
 	</div>
@@ -760,6 +798,7 @@ templ shopAdminOrder(d ShopOrdersData, o *ent.ShopOrder) {
 			@shopPrice(o.Price)
 		</div>
 		<div class="sh-more">
+			@shopWhere(o)
 			if o.Input != "" {
 				<p class="sh-say">
 					<span>{ i18n.T(ctx, "shop.they_wrote") }</span>

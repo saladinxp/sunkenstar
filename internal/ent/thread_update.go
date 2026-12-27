@@ -371,6 +371,108 @@ func (_u *ThreadUpdate) ClearLastPosterID() *ThreadUpdate {
 	return _u
 }
 
+// SetBumpedAt sets the "bumped_at" field.
+func (_u *ThreadUpdate) SetBumpedAt(v time.Time) *ThreadUpdate {
+	_u.mutation.SetBumpedAt(v)
+	return _u
+}
+
+// SetNillableBumpedAt sets the "bumped_at" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableBumpedAt(v *time.Time) *ThreadUpdate {
+	if v != nil {
+		_u.SetBumpedAt(*v)
+	}
+	return _u
+}
+
+// ClearBumpedAt clears the value of the "bumped_at" field.
+func (_u *ThreadUpdate) ClearBumpedAt() *ThreadUpdate {
+	_u.mutation.ClearBumpedAt()
+	return _u
+}
+
+// SetBumpPoints sets the "bump_points" field.
+func (_u *ThreadUpdate) SetBumpPoints(v float64) *ThreadUpdate {
+	_u.mutation.ResetBumpPoints()
+	_u.mutation.SetBumpPoints(v)
+	return _u
+}
+
+// SetNillableBumpPoints sets the "bump_points" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableBumpPoints(v *float64) *ThreadUpdate {
+	if v != nil {
+		_u.SetBumpPoints(*v)
+	}
+	return _u
+}
+
+// AddBumpPoints adds value to the "bump_points" field.
+func (_u *ThreadUpdate) AddBumpPoints(v float64) *ThreadUpdate {
+	_u.mutation.AddBumpPoints(v)
+	return _u
+}
+
+// SetRepliedAt sets the "replied_at" field.
+func (_u *ThreadUpdate) SetRepliedAt(v time.Time) *ThreadUpdate {
+	_u.mutation.SetRepliedAt(v)
+	return _u
+}
+
+// SetNillableRepliedAt sets the "replied_at" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableRepliedAt(v *time.Time) *ThreadUpdate {
+	if v != nil {
+		_u.SetRepliedAt(*v)
+	}
+	return _u
+}
+
+// ClearRepliedAt clears the value of the "replied_at" field.
+func (_u *ThreadUpdate) ClearRepliedAt() *ThreadUpdate {
+	_u.mutation.ClearRepliedAt()
+	return _u
+}
+
+// SetTint sets the "tint" field.
+func (_u *ThreadUpdate) SetTint(v int) *ThreadUpdate {
+	_u.mutation.ResetTint()
+	_u.mutation.SetTint(v)
+	return _u
+}
+
+// SetNillableTint sets the "tint" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableTint(v *int) *ThreadUpdate {
+	if v != nil {
+		_u.SetTint(*v)
+	}
+	return _u
+}
+
+// AddTint adds value to the "tint" field.
+func (_u *ThreadUpdate) AddTint(v int) *ThreadUpdate {
+	_u.mutation.AddTint(v)
+	return _u
+}
+
+// SetTintUntil sets the "tint_until" field.
+func (_u *ThreadUpdate) SetTintUntil(v time.Time) *ThreadUpdate {
+	_u.mutation.SetTintUntil(v)
+	return _u
+}
+
+// SetNillableTintUntil sets the "tint_until" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableTintUntil(v *time.Time) *ThreadUpdate {
+	if v != nil {
+		_u.SetTintUntil(*v)
+	}
+	return _u
+}
+
+// ClearTintUntil clears the value of the "tint_until" field.
+func (_u *ThreadUpdate) ClearTintUntil() *ThreadUpdate {
+	_u.mutation.ClearTintUntil()
+	return _u
+}
+
 // SetVideoURL sets the "video_url" field.
 func (_u *ThreadUpdate) SetVideoURL(v string) *ThreadUpdate {
 	_u.mutation.SetVideoURL(v)
@@ -1318,6 +1420,11 @@ func (_u *ThreadUpdate) check() error {
 			return &ValidationError{Name: "slow", err: fmt.Errorf(`ent: validator failed for field "Thread.slow": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Tint(); ok {
+		if err := thread.TintValidator(v); err != nil {
+			return &ValidationError{Name: "tint", err: fmt.Errorf(`ent: validator failed for field "Thread.tint": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.VideoURL(); ok {
 		if err := thread.VideoURLValidator(v); err != nil {
 			return &ValidationError{Name: "video_url", err: fmt.Errorf(`ent: validator failed for field "Thread.video_url": %w`, err)}
@@ -1500,6 +1607,36 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.LastPostAt(); ok {
 		_spec.SetField(thread.FieldLastPostAt, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.BumpedAt(); ok {
+		_spec.SetField(thread.FieldBumpedAt, field.TypeTime, value)
+	}
+	if _u.mutation.BumpedAtCleared() {
+		_spec.ClearField(thread.FieldBumpedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.BumpPoints(); ok {
+		_spec.SetField(thread.FieldBumpPoints, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedBumpPoints(); ok {
+		_spec.AddField(thread.FieldBumpPoints, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.RepliedAt(); ok {
+		_spec.SetField(thread.FieldRepliedAt, field.TypeTime, value)
+	}
+	if _u.mutation.RepliedAtCleared() {
+		_spec.ClearField(thread.FieldRepliedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.Tint(); ok {
+		_spec.SetField(thread.FieldTint, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedTint(); ok {
+		_spec.AddField(thread.FieldTint, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.TintUntil(); ok {
+		_spec.SetField(thread.FieldTintUntil, field.TypeTime, value)
+	}
+	if _u.mutation.TintUntilCleared() {
+		_spec.ClearField(thread.FieldTintUntil, field.TypeTime)
 	}
 	if value, ok := _u.mutation.VideoURL(); ok {
 		_spec.SetField(thread.FieldVideoURL, field.TypeString, value)
@@ -2518,6 +2655,108 @@ func (_u *ThreadUpdateOne) ClearLastPosterID() *ThreadUpdateOne {
 	return _u
 }
 
+// SetBumpedAt sets the "bumped_at" field.
+func (_u *ThreadUpdateOne) SetBumpedAt(v time.Time) *ThreadUpdateOne {
+	_u.mutation.SetBumpedAt(v)
+	return _u
+}
+
+// SetNillableBumpedAt sets the "bumped_at" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableBumpedAt(v *time.Time) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetBumpedAt(*v)
+	}
+	return _u
+}
+
+// ClearBumpedAt clears the value of the "bumped_at" field.
+func (_u *ThreadUpdateOne) ClearBumpedAt() *ThreadUpdateOne {
+	_u.mutation.ClearBumpedAt()
+	return _u
+}
+
+// SetBumpPoints sets the "bump_points" field.
+func (_u *ThreadUpdateOne) SetBumpPoints(v float64) *ThreadUpdateOne {
+	_u.mutation.ResetBumpPoints()
+	_u.mutation.SetBumpPoints(v)
+	return _u
+}
+
+// SetNillableBumpPoints sets the "bump_points" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableBumpPoints(v *float64) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetBumpPoints(*v)
+	}
+	return _u
+}
+
+// AddBumpPoints adds value to the "bump_points" field.
+func (_u *ThreadUpdateOne) AddBumpPoints(v float64) *ThreadUpdateOne {
+	_u.mutation.AddBumpPoints(v)
+	return _u
+}
+
+// SetRepliedAt sets the "replied_at" field.
+func (_u *ThreadUpdateOne) SetRepliedAt(v time.Time) *ThreadUpdateOne {
+	_u.mutation.SetRepliedAt(v)
+	return _u
+}
+
+// SetNillableRepliedAt sets the "replied_at" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableRepliedAt(v *time.Time) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetRepliedAt(*v)
+	}
+	return _u
+}
+
+// ClearRepliedAt clears the value of the "replied_at" field.
+func (_u *ThreadUpdateOne) ClearRepliedAt() *ThreadUpdateOne {
+	_u.mutation.ClearRepliedAt()
+	return _u
+}
+
+// SetTint sets the "tint" field.
+func (_u *ThreadUpdateOne) SetTint(v int) *ThreadUpdateOne {
+	_u.mutation.ResetTint()
+	_u.mutation.SetTint(v)
+	return _u
+}
+
+// SetNillableTint sets the "tint" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableTint(v *int) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetTint(*v)
+	}
+	return _u
+}
+
+// AddTint adds value to the "tint" field.
+func (_u *ThreadUpdateOne) AddTint(v int) *ThreadUpdateOne {
+	_u.mutation.AddTint(v)
+	return _u
+}
+
+// SetTintUntil sets the "tint_until" field.
+func (_u *ThreadUpdateOne) SetTintUntil(v time.Time) *ThreadUpdateOne {
+	_u.mutation.SetTintUntil(v)
+	return _u
+}
+
+// SetNillableTintUntil sets the "tint_until" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableTintUntil(v *time.Time) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetTintUntil(*v)
+	}
+	return _u
+}
+
+// ClearTintUntil clears the value of the "tint_until" field.
+func (_u *ThreadUpdateOne) ClearTintUntil() *ThreadUpdateOne {
+	_u.mutation.ClearTintUntil()
+	return _u
+}
+
 // SetVideoURL sets the "video_url" field.
 func (_u *ThreadUpdateOne) SetVideoURL(v string) *ThreadUpdateOne {
 	_u.mutation.SetVideoURL(v)
@@ -3478,6 +3717,11 @@ func (_u *ThreadUpdateOne) check() error {
 			return &ValidationError{Name: "slow", err: fmt.Errorf(`ent: validator failed for field "Thread.slow": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Tint(); ok {
+		if err := thread.TintValidator(v); err != nil {
+			return &ValidationError{Name: "tint", err: fmt.Errorf(`ent: validator failed for field "Thread.tint": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.VideoURL(); ok {
 		if err := thread.VideoURLValidator(v); err != nil {
 			return &ValidationError{Name: "video_url", err: fmt.Errorf(`ent: validator failed for field "Thread.video_url": %w`, err)}
@@ -3677,6 +3921,36 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 	}
 	if value, ok := _u.mutation.LastPostAt(); ok {
 		_spec.SetField(thread.FieldLastPostAt, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.BumpedAt(); ok {
+		_spec.SetField(thread.FieldBumpedAt, field.TypeTime, value)
+	}
+	if _u.mutation.BumpedAtCleared() {
+		_spec.ClearField(thread.FieldBumpedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.BumpPoints(); ok {
+		_spec.SetField(thread.FieldBumpPoints, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedBumpPoints(); ok {
+		_spec.AddField(thread.FieldBumpPoints, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.RepliedAt(); ok {
+		_spec.SetField(thread.FieldRepliedAt, field.TypeTime, value)
+	}
+	if _u.mutation.RepliedAtCleared() {
+		_spec.ClearField(thread.FieldRepliedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.Tint(); ok {
+		_spec.SetField(thread.FieldTint, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedTint(); ok {
+		_spec.AddField(thread.FieldTint, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.TintUntil(); ok {
+		_spec.SetField(thread.FieldTintUntil, field.TypeTime, value)
+	}
+	if _u.mutation.TintUntilCleared() {
+		_spec.ClearField(thread.FieldTintUntil, field.TypeTime)
 	}
 	if value, ok := _u.mutation.VideoURL(); ok {
 		_spec.SetField(thread.FieldVideoURL, field.TypeString, value)

@@ -75,7 +75,7 @@ func (s *Service) TodaySalvage(ctx context.Context) (*Salvaged, error) {
 	if err != nil || t == nil {
 		return nil, err
 	}
-	sunk := int(now.Sub(t.LastPostAt).Hours() / 24)
+	sunk := int(now.Sub(LastReplyAt(t)).Hours() / 24)
 	score := SalvageScore(t)
 	err = s.tx(ctx, func(tx *ent.Tx) error {
 		err := tx.Salvage.Create().SetDay(day).SetThreadID(t.ID).SetScore(score).SetSunkDays(sunk).SetCreatedAt(now).Exec(ctx)

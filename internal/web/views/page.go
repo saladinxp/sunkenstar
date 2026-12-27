@@ -328,6 +328,7 @@ type ThreadData struct {
 	Only        *OnlyView            // 只看某人；看全部时为 nil
 	ReadAt      int                  // 看的人上次读到了第几层，没打开过、没登录时是 0（见 reads.go）
 	More        []*ent.Thread        // 底下"接着看"推荐的帖子（最后一页才挑）
+	Props       PropsData            // 楼主自己能用的道具，别人的是空的
 }
 
 // OnlyView 是帖子页"只看某人"（?by=楼层号，1 是楼主）：Posts、Page、Pages 都只算他写的楼层。
@@ -2007,8 +2008,8 @@ func (d BackupData) migrateCmd(docker bool) string {
 
 func bakTime(t time.Time) string { return t.Local().Format("2006-01-02 15:04") }
 
-// niceDate 是写给人看的哪一天："2027年3月26日"，按站点时区。
-func niceDate(ctx context.Context, t time.Time) string {
+// NiceDate 是写给人看的哪一天："2027年3月26日"，按站点时区。
+func NiceDate(ctx context.Context, t time.Time) string {
 	if z := vipLook(ctx).Zone; z != nil {
 		t = t.In(z)
 	}
@@ -2528,7 +2529,7 @@ func skinEN(s string) string {
 // depthLevel 是潮汐风格里帖子"沉"到的深度：按最后一次有人回（没人回时按发帖）到现在多久，
 // 0 水面（3 小时内）、1 浅水（一天内）、2 中层（一周内）、3 深水（一个月内）、4 沉底。
 func depthLevel(t *ent.Thread, now time.Time) int {
-	last := t.LastPostAt
+	last := forum.LastReplyAt(t)
 	if last.IsZero() {
 		last = t.CreatedAt
 	}
@@ -2603,7 +2604,7 @@ const bumpDays = 30
 
 // sunkDays 是这个帖子多少天没人回了（按最后一次回复，没人回时按发帖）。
 func sunkDays(t *ent.Thread, now time.Time) int {
-	last := t.LastPostAt
+	last := forum.LastReplyAt(t)
 	if last.IsZero() {
 		last = t.CreatedAt
 	}

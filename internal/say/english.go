@@ -1213,6 +1213,7 @@ var english = map[string]string{
 	"管理员打开或者关掉了官方插件": "An admin turned an official plugin on or off",
 	"读插件的开关失败":       "Reading a plugin switch failed",
 	"用户在商城换了东西":      "A member bought something in the shop",
+	"用户在自己的帖子上用了道具":  "A member used an item on their own thread",
 	"管理员上架或者改了商城的东西": "An admin added or changed a shop item",
 	"管理员动了商城的东西":     "An admin changed a shop item",
 	"用户用了一个充值码":      "A member used a top-up code",

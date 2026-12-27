@@ -208,6 +208,8 @@ func (s *Server) moderateThread(w http.ResponseWriter, r *http.Request) {
 		_, err = s.svc.MoveThread(ctx, me, id, atoi(r.PostFormValue("board"), 0))
 	case "tag":
 		_, err = s.svc.SetThreadTag(ctx, me, id, atoi(r.PostFormValue("tag"), 0))
+	case "untint":
+		err = s.svc.ClearTint(ctx, me, id)
 	case "restore":
 		_, err = s.svc.RestoreThread(ctx, me, id)
 	default:

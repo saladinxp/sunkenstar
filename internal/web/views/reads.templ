@@ -65,7 +65,7 @@ templ MoreThreads(d ThreadData) {
 							}
 							@helpTag(t)
 							<span class="more-n">{ fmtNum(ctx, t.ReplyCount) } { i18n.T(ctx, "thread.replies") }</span>
-							<time datetime={ isoTime(t.LastPostAt) } title={ fullTime(t.LastPostAt) }>{ i18n.RelTime(ctx, t.LastPostAt) }</time>
+							@lastReply(t)
 						</p>
 					</li>
 				}

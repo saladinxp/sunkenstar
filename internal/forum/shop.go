@@ -14,17 +14,19 @@ import (
 	"sunkenstar/internal/ent/shopcode"
 	"sunkenstar/internal/ent/shopitem"
 	"sunkenstar/internal/ent/shoporder"
+	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/userbadge"
 	"sunkenstar/internal/i18n"
 )
 
-// 星砂商城（官方插件，默认关闭）：管理员上架东西，大家拿星砂换。四种东西：
+// 星砂商城（官方插件，默认关闭）：管理员上架东西，大家拿星砂换。几种东西：
 //
 //   - 本站的勋章：换到马上戴上；
 //   - 兑换码：先贴进来一批，一人发一个，发完就没了；
 //   - 要管理员动手的：寄东西、改头衔……换的时候能填一句话，管理员处理完写一句回复，铃铛会响；
-//   - 会员：换到马上开通几天，没到期再换就往后加（要打开"会员"插件，见 vip.go）。
+//   - 会员：换到马上开通几天，没到期再换就往后加（要打开"会员"插件，见 vip.go）；
+//   - 用在自己帖子上的两样道具：顶上去、标题上颜色。在帖子页上用，不在商城里换（见 props.go）。
 //
 // 扣星砂、减库存、发东西在一个事务里，不会扣了没给，也不会多卖。
 
@@ -51,7 +53,7 @@ const (
 )
 
 // ShopKinds 是上架时选的先后。
-var ShopKinds = []string{ShopManual, ShopCodes, ShopBadge, ShopVIP}
+var ShopKinds = []string{ShopManual, ShopCodes, ShopBadge, ShopVIP, ShopBump, ShopTint}
 
 var (
 	ErrShopGone  = errors.New("forum: shop item sold out")
@@ -66,7 +68,7 @@ type ShopInput struct {
 	Kind, Name, About string
 	Ask               string // manual：让人填什么，空的是不用填
 	Badge             int
-	Days              int // vip：开通几天
+	Days              int // vip：开通几天；tint：亮几天
 	Price             int
 	Stock             int // -1 是不限；兑换码不看它
 	PerUser, MinLevel int
@@ -250,6 +252,12 @@ func (s *Service) SaveShopItem(ctx context.Context, actor *ent.User, id int, in 
 			return err
 		} else if n >= MaxShopItems {
 			return FormError{"name": withN("err.shop_many", MaxShopItems)}
+		} else if IsProp(kind) {
+			if has, err := tx.ShopItem.Query().Where(shopitem.KindEQ(shopitem.Kind(kind))).Exist(ctx); err != nil {
+				return err
+			} else if has {
+				return FormError{"kind": "err.shop_one"} // 帖子页上一样只放一件
+			}
 		}
 		if kind != ShopManual {
 			in.Ask = ""
@@ -261,10 +269,18 @@ func (s *Service) SaveShopItem(ctx context.Context, actor *ent.User, id int, in 
 		} else if err != nil {
 			return err
 		}
-		if kind != ShopVIP {
+		switch {
+		case kind == ShopTint && (in.Days < 1 || in.Days > MaxTintDays):
+			return FormError{"days": withN("err.vip_days", MaxTintDays)}
+		case kind == ShopVIP:
+			if bad := vipDays(in.Days); bad != "" {
+				return FormError{"days": bad}
+			}
+		case kind != ShopTint:
 			in.Days = 0
-		} else if bad := vipDays(in.Days); bad != "" {
-			return FormError{"days": bad}
+		}
+		if IsProp(kind) {
+			in.Stock, in.PerUser = -1, 0 // 不限件数，一天几次在 props.go 里定
 		}
 		if kind == ShopCodes {
 			in.Stock = -1
@@ -408,7 +424,7 @@ func (s *Service) BuyShopItem(ctx context.Context, u *ent.User, id int, input, k
 		if err == nil || !ent.IsNotFound(err) {
 			return err // 连点了两下：上一下已经换好了
 		}
-		if it.Off || it.Kind == shopitem.KindVip && !vip {
+		if it.Off || it.Kind == shopitem.KindVip && !vip || IsProp(string(it.Kind)) {
 			return ErrNotFound
 		}
 		cur, err := tx.User.Get(ctx, u.ID)
@@ -526,7 +542,7 @@ func (s *Service) FinishShopOrder(ctx context.Context, actor *ent.User, id int, 
 	})
 }
 
-// RefundShopOrder 退掉一单：星砂还给他，库存加回去，勋章收回来，会员减掉那几天。兑换码他已经看到了，不放回去再发给别人。
+// RefundShopOrder 退掉一单：星砂还给他，库存加回去，勋章收回来，会员减掉那几天，用在帖子上的变回去。兑换码他已经看到了，不放回去再发给别人。
 func (s *Service) RefundShopOrder(ctx context.Context, actor *ent.User, id int, reply string) (*ent.ShopOrder, error) {
 	return s.closeShopOrder(ctx, actor, id, reply, func(ctx context.Context, tx *ent.Tx, o *ent.ShopOrder) error {
 		if o.Status == shoporder.StatusRefunded {
@@ -546,6 +562,11 @@ func (s *Service) RefundShopOrder(ctx context.Context, actor *ent.User, id int, 
 		}
 		if o.Kind == shoporder.KindVip {
 			if err := s.shortenVIP(ctx, tx, o.UserID, o.Days, o.CreatedAt, s.Now()); err != nil {
+				return err
+			}
+		}
+		if IsProp(string(o.Kind)) {
+			if err := s.refundProp(ctx, tx, o); err != nil {
 				return err
 			}
 		}
@@ -576,11 +597,16 @@ func (s *Service) closeShopOrder(ctx context.Context, actor *ent.User, id int, r
 	}
 	var o *ent.ShopOrder
 	err := s.tx(ctx, func(tx *ent.Tx) (err error) {
-		// 先看是哪一件、谁的，按"先锁东西、再锁人"锁好了再读一次，免得两个管理员同时退两回。
+		// 先看是哪一件、谁的，按"先锁主题、再锁东西、再锁人"锁好了再读一次，免得两个管理员同时退两回。
 		if o, err = tx.ShopOrder.Get(ctx, id); ent.IsNotFound(err) {
 			return ErrNotFound
 		} else if err != nil {
 			return err
+		}
+		if o.ThreadID > 0 {
+			if err := s.lockRows(ctx, tx, thread.Table, forNoKeyUpdate, o.ThreadID); err != nil {
+				return err
+			}
 		}
 		if o.ItemID != nil {
 			if err := s.lockRows(ctx, tx, shopitem.Table, forNoKeyUpdate, *o.ItemID); err != nil {

@@ -526,3 +526,13 @@ body::after {
 .posts-op .post-body { counter-reset: sec; }
 .posts-op .post-body :is(h1, h2) { counter-increment: sec; }
 .posts-op .post-body :is(h1, h2)::after { content: "// " counter(sec, decimal-leading-zero) / ""; display: block; margin-top: 3px; color: var(--ink-3); font: 11.5px/1.4 var(--mono); letter-spacing: .06em; }
+
+/* 标题右边的"用道具"（app.css 的 .pr） */
+.has-props > .topic-title { padding-right: 118px; }
+.has-props > .pr:not([open]) { margin: 0; }
+.has-props .pr-open { position: absolute; top: 5px; right: 0; }
+@media (max-width: 600px) {
+  .topic-hero:has(> .mod-bar) .has-props > .topic-title { padding-right: 48px; }
+  .topic-hero:has(> .mod-bar) .has-props .pr-open { position: static; margin-top: 8px; }
+  .topic-hero:has(> .mod-bar) .has-props > .pr:not([open]) { margin-bottom: 8px; }
+}

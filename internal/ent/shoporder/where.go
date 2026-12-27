@@ -90,6 +90,11 @@ func Days(v int) predicate.ShopOrder {
 	return predicate.ShopOrder(sql.FieldEQ(FieldDays, v))
 }
 
+// ThreadID applies equality check predicate on the "thread_id" field. It's identical to ThreadIDEQ.
+func ThreadID(v int) predicate.ShopOrder {
+	return predicate.ShopOrder(sql.FieldEQ(FieldThreadID, v))
+}
+
 // Code applies equality check predicate on the "code" field. It's identical to CodeEQ.
 func Code(v string) predicate.ShopOrder {
 	return predicate.ShopOrder(sql.FieldEQ(FieldCode, v))
@@ -443,6 +448,46 @@ func DaysLT(v int) predicate.ShopOrder {
 // DaysLTE applies the LTE predicate on the "days" field.
 func DaysLTE(v int) predicate.ShopOrder {
 	return predicate.ShopOrder(sql.FieldLTE(FieldDays, v))
+}
+
+// ThreadIDEQ applies the EQ predicate on the "thread_id" field.
+func ThreadIDEQ(v int) predicate.ShopOrder {
+	return predicate.ShopOrder(sql.FieldEQ(FieldThreadID, v))
+}
+
+// ThreadIDNEQ applies the NEQ predicate on the "thread_id" field.
+func ThreadIDNEQ(v int) predicate.ShopOrder {
+	return predicate.ShopOrder(sql.FieldNEQ(FieldThreadID, v))
+}
+
+// ThreadIDIn applies the In predicate on the "thread_id" field.
+func ThreadIDIn(vs ...int) predicate.ShopOrder {
+	return predicate.ShopOrder(sql.FieldIn(FieldThreadID, vs...))
+}
+
+// ThreadIDNotIn applies the NotIn predicate on the "thread_id" field.
+func ThreadIDNotIn(vs ...int) predicate.ShopOrder {
+	return predicate.ShopOrder(sql.FieldNotIn(FieldThreadID, vs...))
+}
+
+// ThreadIDGT applies the GT predicate on the "thread_id" field.
+func ThreadIDGT(v int) predicate.ShopOrder {
+	return predicate.ShopOrder(sql.FieldGT(FieldThreadID, v))
+}
+
+// ThreadIDGTE applies the GTE predicate on the "thread_id" field.
+func ThreadIDGTE(v int) predicate.ShopOrder {
+	return predicate.ShopOrder(sql.FieldGTE(FieldThreadID, v))
+}
+
+// ThreadIDLT applies the LT predicate on the "thread_id" field.
+func ThreadIDLT(v int) predicate.ShopOrder {
+	return predicate.ShopOrder(sql.FieldLT(FieldThreadID, v))
+}
+
+// ThreadIDLTE applies the LTE predicate on the "thread_id" field.
+func ThreadIDLTE(v int) predicate.ShopOrder {
+	return predicate.ShopOrder(sql.FieldLTE(FieldThreadID, v))
 }
 
 // CodeEQ applies the EQ predicate on the "code" field.

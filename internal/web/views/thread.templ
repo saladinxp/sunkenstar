@@ -196,23 +196,35 @@ templ topicHero(d ThreadData) {
 			@sunkChip(d.SunkDay)
 			<span class="topic-id">THREAD · #{ itoa(d.Thread.ID) }</span>
 		</p>
-		<h1 class="topic-title">
-			if _, ok := d.Viewer.hidden(1); ok {
-				<span class="tag tag-warn">{ i18n.T(ctx, "reports.hidden") }</span>
-			} else if d.Thread.DeletedAt != nil {
-				<span class="tag tag-warn">{ i18n.T(ctx, "thread.deleted") }</span>
+		<div class={ "topic-head", templ.KV("has-props", d.canProp()) }>
+			<h1 class="topic-title">
+				if _, ok := d.Viewer.hidden(1); ok {
+					<span class="tag tag-warn">{ i18n.T(ctx, "reports.hidden") }</span>
+				} else if d.Thread.DeletedAt != nil {
+					<span class="tag tag-warn">{ i18n.T(ctx, "thread.deleted") }</span>
+				}
+				if d.Thread.Pinned {
+					<span class="tag">{ i18n.T(ctx, "thread.pinned") }</span>
+				}
+				if d.Thread.Locked {
+					<span class="tag">{ i18n.T(ctx, "thread.locked") }</span>
+				}
+				@slowTag(d.Viewer)
+				@featuredTag(d.Thread)
+				@helpTag(d.Thread)
+				if c := tintClass(d.Thread); c != "" {
+					<span class={ c }>{ d.Thread.Title }</span>
+				} else {
+					{ d.Thread.Title }
+				}
+			</h1>
+			if d.canProp() {
+				@threadProps(d)
 			}
-			if d.Thread.Pinned {
-				<span class="tag">{ i18n.T(ctx, "thread.pinned") }</span>
-			}
-			if d.Thread.Locked {
-				<span class="tag">{ i18n.T(ctx, "thread.locked") }</span>
-			}
-			@slowTag(d.Viewer)
-			@featuredTag(d.Thread)
-			@helpTag(d.Thread)
-			{ d.Thread.Title }
-		</h1>
+		</div>
+		if d.Props.Done != "" {
+			<p class="callout pr-done" role="status">{ d.Props.Done }</p>
+		}
 		<div class="topic-meta-row">
 			<p class="topic-meta">
 				if n := forum.ViewsOf(d.Thread); n > 0 {
@@ -530,6 +542,12 @@ templ ModBar(d ThreadData) {
 					<button class="mod-item" type="submit">{ i18n.T(ctx, "mod.lock") }</button>
 				}
 			</form>
+			if tintClass(d.Thread) != "" {
+				<form method="post" action={ modURL(d.Thread.ID) }>
+					<input type="hidden" name="action" value="untint"/>
+					<button class="mod-item" type="submit">{ i18n.T(ctx, "mod.tint_off") }</button>
+				</form>
+			}
 			if d.Thread.DeletedAt == nil {
 				<a class="mod-item" href={ templ.SafeURL(slowURL(d.Thread.ID)) }>{ i18n.T(ctx, "slow.heading") }</a>
 			}

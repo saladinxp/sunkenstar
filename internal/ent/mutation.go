@@ -44726,6 +44726,8 @@ type ShopOrderMutation struct {
 	addbadge      *int
 	days          *int
 	adddays       *int
+	thread_id     *int
+	addthread_id  *int
 	code          *string
 	input         *string
 	status        *shoporder.Status
@@ -45204,6 +45206,62 @@ func (m *ShopOrderMutation) ResetDays() {
 	m.adddays = nil
 }
 
+// SetThreadID sets the "thread_id" field.
+func (m *ShopOrderMutation) SetThreadID(i int) {
+	m.thread_id = &i
+	m.addthread_id = nil
+}
+
+// ThreadID returns the value of the "thread_id" field in the mutation.
+func (m *ShopOrderMutation) ThreadID() (r int, exists bool) {
+	v := m.thread_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldThreadID returns the old "thread_id" field's value of the ShopOrder entity.
+// If the ShopOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopOrderMutation) OldThreadID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldThreadID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldThreadID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldThreadID: %w", err)
+	}
+	return oldValue.ThreadID, nil
+}
+
+// AddThreadID adds i to the "thread_id" field.
+func (m *ShopOrderMutation) AddThreadID(i int) {
+	if m.addthread_id != nil {
+		*m.addthread_id += i
+	} else {
+		m.addthread_id = &i
+	}
+}
+
+// AddedThreadID returns the value that was added to the "thread_id" field in this mutation.
+func (m *ShopOrderMutation) AddedThreadID() (r int, exists bool) {
+	v := m.addthread_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetThreadID resets all changes to the "thread_id" field.
+func (m *ShopOrderMutation) ResetThreadID() {
+	m.thread_id = nil
+	m.addthread_id = nil
+}
+
 // SetCode sets the "code" field.
 func (m *ShopOrderMutation) SetCode(s string) {
 	m.code = &s
@@ -45627,7 +45685,7 @@ func (m *ShopOrderMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ShopOrderMutation) Fields() []string {
-	fields := make([]string, 0, 16)
+	fields := make([]string, 0, 17)
 	if m.user != nil {
 		fields = append(fields, shoporder.FieldUserID)
 	}
@@ -45651,6 +45709,9 @@ func (m *ShopOrderMutation) Fields() []string {
 	}
 	if m.days != nil {
 		fields = append(fields, shoporder.FieldDays)
+	}
+	if m.thread_id != nil {
+		fields = append(fields, shoporder.FieldThreadID)
 	}
 	if m.code != nil {
 		fields = append(fields, shoporder.FieldCode)
@@ -45700,6 +45761,8 @@ func (m *ShopOrderMutation) Field(name string) (ent.Value, bool) {
 		return m.Badge()
 	case shoporder.FieldDays:
 		return m.Days()
+	case shoporder.FieldThreadID:
+		return m.ThreadID()
 	case shoporder.FieldCode:
 		return m.Code()
 	case shoporder.FieldInput:
@@ -45741,6 +45804,8 @@ func (m *ShopOrderMutation) OldField(ctx context.Context, name string) (ent.Valu
 		return m.OldBadge(ctx)
 	case shoporder.FieldDays:
 		return m.OldDays(ctx)
+	case shoporder.FieldThreadID:
+		return m.OldThreadID(ctx)
 	case shoporder.FieldCode:
 		return m.OldCode(ctx)
 	case shoporder.FieldInput:
@@ -45822,6 +45887,13 @@ func (m *ShopOrderMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetDays(v)
 		return nil
+	case shoporder.FieldThreadID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetThreadID(v)
+		return nil
 	case shoporder.FieldCode:
 		v, ok := value.(string)
 		if !ok {
@@ -45895,6 +45967,9 @@ func (m *ShopOrderMutation) AddedFields() []string {
 	if m.adddays != nil {
 		fields = append(fields, shoporder.FieldDays)
 	}
+	if m.addthread_id != nil {
+		fields = append(fields, shoporder.FieldThreadID)
+	}
 	if m.addhandled_by != nil {
 		fields = append(fields, shoporder.FieldHandledBy)
 	}
@@ -45912,6 +45987,8 @@ func (m *ShopOrderMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedBadge()
 	case shoporder.FieldDays:
 		return m.AddedDays()
+	case shoporder.FieldThreadID:
+		return m.AddedThreadID()
 	case shoporder.FieldHandledBy:
 		return m.AddedHandledBy()
 	}
@@ -45943,6 +46020,13 @@ func (m *ShopOrderMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddDays(v)
+		return nil
+	case shoporder.FieldThreadID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddThreadID(v)
 		return nil
 	case shoporder.FieldHandledBy:
 		v, ok := value.(int)
@@ -46022,6 +46106,9 @@ func (m *ShopOrderMutation) ResetField(name string) error {
 		return nil
 	case shoporder.FieldDays:
 		m.ResetDays()
+		return nil
+	case shoporder.FieldThreadID:
+		m.ResetThreadID()
 		return nil
 	case shoporder.FieldCode:
 		m.ResetCode()
@@ -46768,6 +46855,13 @@ type ThreadMutation struct {
 	featured_by         *int
 	addfeatured_by      *int
 	last_post_at        *time.Time
+	bumped_at           *time.Time
+	bump_points         *float64
+	addbump_points      *float64
+	replied_at          *time.Time
+	tint                *int
+	addtint             *int
+	tint_until          *time.Time
 	video_url           *string
 	video_cover         *string
 	video_thumb         *string
@@ -47848,6 +47942,265 @@ func (m *ThreadMutation) LastPosterIDCleared() bool {
 func (m *ThreadMutation) ResetLastPosterID() {
 	m.last_poster = nil
 	delete(m.clearedFields, thread.FieldLastPosterID)
+}
+
+// SetBumpedAt sets the "bumped_at" field.
+func (m *ThreadMutation) SetBumpedAt(t time.Time) {
+	m.bumped_at = &t
+}
+
+// BumpedAt returns the value of the "bumped_at" field in the mutation.
+func (m *ThreadMutation) BumpedAt() (r time.Time, exists bool) {
+	v := m.bumped_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBumpedAt returns the old "bumped_at" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldBumpedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBumpedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBumpedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBumpedAt: %w", err)
+	}
+	return oldValue.BumpedAt, nil
+}
+
+// ClearBumpedAt clears the value of the "bumped_at" field.
+func (m *ThreadMutation) ClearBumpedAt() {
+	m.bumped_at = nil
+	m.clearedFields[thread.FieldBumpedAt] = struct{}{}
+}
+
+// BumpedAtCleared returns if the "bumped_at" field was cleared in this mutation.
+func (m *ThreadMutation) BumpedAtCleared() bool {
+	_, ok := m.clearedFields[thread.FieldBumpedAt]
+	return ok
+}
+
+// ResetBumpedAt resets all changes to the "bumped_at" field.
+func (m *ThreadMutation) ResetBumpedAt() {
+	m.bumped_at = nil
+	delete(m.clearedFields, thread.FieldBumpedAt)
+}
+
+// SetBumpPoints sets the "bump_points" field.
+func (m *ThreadMutation) SetBumpPoints(f float64) {
+	m.bump_points = &f
+	m.addbump_points = nil
+}
+
+// BumpPoints returns the value of the "bump_points" field in the mutation.
+func (m *ThreadMutation) BumpPoints() (r float64, exists bool) {
+	v := m.bump_points
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBumpPoints returns the old "bump_points" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldBumpPoints(ctx context.Context) (v float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBumpPoints is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBumpPoints requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBumpPoints: %w", err)
+	}
+	return oldValue.BumpPoints, nil
+}
+
+// AddBumpPoints adds f to the "bump_points" field.
+func (m *ThreadMutation) AddBumpPoints(f float64) {
+	if m.addbump_points != nil {
+		*m.addbump_points += f
+	} else {
+		m.addbump_points = &f
+	}
+}
+
+// AddedBumpPoints returns the value that was added to the "bump_points" field in this mutation.
+func (m *ThreadMutation) AddedBumpPoints() (r float64, exists bool) {
+	v := m.addbump_points
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBumpPoints resets all changes to the "bump_points" field.
+func (m *ThreadMutation) ResetBumpPoints() {
+	m.bump_points = nil
+	m.addbump_points = nil
+}
+
+// SetRepliedAt sets the "replied_at" field.
+func (m *ThreadMutation) SetRepliedAt(t time.Time) {
+	m.replied_at = &t
+}
+
+// RepliedAt returns the value of the "replied_at" field in the mutation.
+func (m *ThreadMutation) RepliedAt() (r time.Time, exists bool) {
+	v := m.replied_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRepliedAt returns the old "replied_at" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldRepliedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRepliedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRepliedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRepliedAt: %w", err)
+	}
+	return oldValue.RepliedAt, nil
+}
+
+// ClearRepliedAt clears the value of the "replied_at" field.
+func (m *ThreadMutation) ClearRepliedAt() {
+	m.replied_at = nil
+	m.clearedFields[thread.FieldRepliedAt] = struct{}{}
+}
+
+// RepliedAtCleared returns if the "replied_at" field was cleared in this mutation.
+func (m *ThreadMutation) RepliedAtCleared() bool {
+	_, ok := m.clearedFields[thread.FieldRepliedAt]
+	return ok
+}
+
+// ResetRepliedAt resets all changes to the "replied_at" field.
+func (m *ThreadMutation) ResetRepliedAt() {
+	m.replied_at = nil
+	delete(m.clearedFields, thread.FieldRepliedAt)
+}
+
+// SetTint sets the "tint" field.
+func (m *ThreadMutation) SetTint(i int) {
+	m.tint = &i
+	m.addtint = nil
+}
+
+// Tint returns the value of the "tint" field in the mutation.
+func (m *ThreadMutation) Tint() (r int, exists bool) {
+	v := m.tint
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTint returns the old "tint" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldTint(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTint is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTint requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTint: %w", err)
+	}
+	return oldValue.Tint, nil
+}
+
+// AddTint adds i to the "tint" field.
+func (m *ThreadMutation) AddTint(i int) {
+	if m.addtint != nil {
+		*m.addtint += i
+	} else {
+		m.addtint = &i
+	}
+}
+
+// AddedTint returns the value that was added to the "tint" field in this mutation.
+func (m *ThreadMutation) AddedTint() (r int, exists bool) {
+	v := m.addtint
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTint resets all changes to the "tint" field.
+func (m *ThreadMutation) ResetTint() {
+	m.tint = nil
+	m.addtint = nil
+}
+
+// SetTintUntil sets the "tint_until" field.
+func (m *ThreadMutation) SetTintUntil(t time.Time) {
+	m.tint_until = &t
+}
+
+// TintUntil returns the value of the "tint_until" field in the mutation.
+func (m *ThreadMutation) TintUntil() (r time.Time, exists bool) {
+	v := m.tint_until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTintUntil returns the old "tint_until" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldTintUntil(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTintUntil is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTintUntil requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTintUntil: %w", err)
+	}
+	return oldValue.TintUntil, nil
+}
+
+// ClearTintUntil clears the value of the "tint_until" field.
+func (m *ThreadMutation) ClearTintUntil() {
+	m.tint_until = nil
+	m.clearedFields[thread.FieldTintUntil] = struct{}{}
+}
+
+// TintUntilCleared returns if the "tint_until" field was cleared in this mutation.
+func (m *ThreadMutation) TintUntilCleared() bool {
+	_, ok := m.clearedFields[thread.FieldTintUntil]
+	return ok
+}
+
+// ResetTintUntil resets all changes to the "tint_until" field.
+func (m *ThreadMutation) ResetTintUntil() {
+	m.tint_until = nil
+	delete(m.clearedFields, thread.FieldTintUntil)
 }
 
 // SetVideoURL sets the "video_url" field.
@@ -49801,7 +50154,7 @@ func (m *ThreadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ThreadMutation) Fields() []string {
-	fields := make([]string, 0, 46)
+	fields := make([]string, 0, 51)
 	if m.created_at != nil {
 		fields = append(fields, thread.FieldCreatedAt)
 	}
@@ -49858,6 +50211,21 @@ func (m *ThreadMutation) Fields() []string {
 	}
 	if m.last_poster != nil {
 		fields = append(fields, thread.FieldLastPosterID)
+	}
+	if m.bumped_at != nil {
+		fields = append(fields, thread.FieldBumpedAt)
+	}
+	if m.bump_points != nil {
+		fields = append(fields, thread.FieldBumpPoints)
+	}
+	if m.replied_at != nil {
+		fields = append(fields, thread.FieldRepliedAt)
+	}
+	if m.tint != nil {
+		fields = append(fields, thread.FieldTint)
+	}
+	if m.tint_until != nil {
+		fields = append(fields, thread.FieldTintUntil)
 	}
 	if m.video_url != nil {
 		fields = append(fields, thread.FieldVideoURL)
@@ -49986,6 +50354,16 @@ func (m *ThreadMutation) Field(name string) (ent.Value, bool) {
 		return m.LastPostAt()
 	case thread.FieldLastPosterID:
 		return m.LastPosterID()
+	case thread.FieldBumpedAt:
+		return m.BumpedAt()
+	case thread.FieldBumpPoints:
+		return m.BumpPoints()
+	case thread.FieldRepliedAt:
+		return m.RepliedAt()
+	case thread.FieldTint:
+		return m.Tint()
+	case thread.FieldTintUntil:
+		return m.TintUntil()
 	case thread.FieldVideoURL:
 		return m.VideoURL()
 	case thread.FieldVideoCover:
@@ -50087,6 +50465,16 @@ func (m *ThreadMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldLastPostAt(ctx)
 	case thread.FieldLastPosterID:
 		return m.OldLastPosterID(ctx)
+	case thread.FieldBumpedAt:
+		return m.OldBumpedAt(ctx)
+	case thread.FieldBumpPoints:
+		return m.OldBumpPoints(ctx)
+	case thread.FieldRepliedAt:
+		return m.OldRepliedAt(ctx)
+	case thread.FieldTint:
+		return m.OldTint(ctx)
+	case thread.FieldTintUntil:
+		return m.OldTintUntil(ctx)
 	case thread.FieldVideoURL:
 		return m.OldVideoURL(ctx)
 	case thread.FieldVideoCover:
@@ -50282,6 +50670,41 @@ func (m *ThreadMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetLastPosterID(v)
+		return nil
+	case thread.FieldBumpedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBumpedAt(v)
+		return nil
+	case thread.FieldBumpPoints:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBumpPoints(v)
+		return nil
+	case thread.FieldRepliedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRepliedAt(v)
+		return nil
+	case thread.FieldTint:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTint(v)
+		return nil
+	case thread.FieldTintUntil:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTintUntil(v)
 		return nil
 	case thread.FieldVideoURL:
 		v, ok := value.(string)
@@ -50501,6 +50924,12 @@ func (m *ThreadMutation) AddedFields() []string {
 	if m.addfeatured_by != nil {
 		fields = append(fields, thread.FieldFeaturedBy)
 	}
+	if m.addbump_points != nil {
+		fields = append(fields, thread.FieldBumpPoints)
+	}
+	if m.addtint != nil {
+		fields = append(fields, thread.FieldTint)
+	}
 	if m.addvideo_duration != nil {
 		fields = append(fields, thread.FieldVideoDuration)
 	}
@@ -50556,6 +50985,10 @@ func (m *ThreadMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedTurnBy()
 	case thread.FieldFeaturedBy:
 		return m.AddedFeaturedBy()
+	case thread.FieldBumpPoints:
+		return m.AddedBumpPoints()
+	case thread.FieldTint:
+		return m.AddedTint()
 	case thread.FieldVideoDuration:
 		return m.AddedVideoDuration()
 	case thread.FieldImageCount:
@@ -50635,6 +51068,20 @@ func (m *ThreadMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddFeaturedBy(v)
+		return nil
+	case thread.FieldBumpPoints:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBumpPoints(v)
+		return nil
+	case thread.FieldTint:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTint(v)
 		return nil
 	case thread.FieldVideoDuration:
 		v, ok := value.(int)
@@ -50739,6 +51186,15 @@ func (m *ThreadMutation) ClearedFields() []string {
 	if m.FieldCleared(thread.FieldLastPosterID) {
 		fields = append(fields, thread.FieldLastPosterID)
 	}
+	if m.FieldCleared(thread.FieldBumpedAt) {
+		fields = append(fields, thread.FieldBumpedAt)
+	}
+	if m.FieldCleared(thread.FieldRepliedAt) {
+		fields = append(fields, thread.FieldRepliedAt)
+	}
+	if m.FieldCleared(thread.FieldTintUntil) {
+		fields = append(fields, thread.FieldTintUntil)
+	}
 	if m.FieldCleared(thread.FieldBountyUntil) {
 		fields = append(fields, thread.FieldBountyUntil)
 	}
@@ -50791,6 +51247,15 @@ func (m *ThreadMutation) ClearField(name string) error {
 		return nil
 	case thread.FieldLastPosterID:
 		m.ClearLastPosterID()
+		return nil
+	case thread.FieldBumpedAt:
+		m.ClearBumpedAt()
+		return nil
+	case thread.FieldRepliedAt:
+		m.ClearRepliedAt()
+		return nil
+	case thread.FieldTintUntil:
+		m.ClearTintUntil()
 		return nil
 	case thread.FieldBountyUntil:
 		m.ClearBountyUntil()
@@ -50877,6 +51342,21 @@ func (m *ThreadMutation) ResetField(name string) error {
 		return nil
 	case thread.FieldLastPosterID:
 		m.ResetLastPosterID()
+		return nil
+	case thread.FieldBumpedAt:
+		m.ResetBumpedAt()
+		return nil
+	case thread.FieldBumpPoints:
+		m.ResetBumpPoints()
+		return nil
+	case thread.FieldRepliedAt:
+		m.ResetRepliedAt()
+		return nil
+	case thread.FieldTint:
+		m.ResetTint()
+		return nil
+	case thread.FieldTintUntil:
+		m.ResetTintUntil()
 		return nil
 	case thread.FieldVideoURL:
 		m.ResetVideoURL()
