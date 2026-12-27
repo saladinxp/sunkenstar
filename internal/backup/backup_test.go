@@ -111,7 +111,7 @@ func fill(t *testing.T, svc *forum.Service) {
 		t.Fatal(err)
 	}
 	// 版务：删除楼层、锁定、编辑别人的帖子，让软删除字段和管理日志也进备份。
-	mod, err := svc.Register(ctx, "版主", "mod@example.com", "password123", "")
+	mod, err := svc.Register(ctx, "管事的", "mod@example.com", "password123", "")
 	if err != nil {
 		t.Fatal(err)
 	}
