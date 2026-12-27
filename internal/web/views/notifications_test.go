@@ -26,7 +26,7 @@ func TestNotifDays(t *testing.T) {
 	if len(days) != 3 || len(days[0].Items) != 2 || len(days[1].Items) != 1 || len(days[2].Items) != 1 {
 		t.Fatalf("分成了 %+v", days)
 	}
-	if days[0].Items[1] != d.Items[1] || days[0].Label == days[1].Label || days[1].Label == days[2].Label {
+	if days[0].Items[1].n != d.Items[1] || days[0].Label == days[1].Label || days[1].Label == days[2].Label {
 		t.Fatalf("顺序或日子不对：%+v", days)
 	}
 	if got := (NotificationsData{}).days(context.Background()); len(got) != 0 {

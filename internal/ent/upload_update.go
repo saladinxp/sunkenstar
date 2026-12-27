@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/upload"
+	"time"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
@@ -25,6 +26,26 @@ type UploadUpdate struct {
 // Where appends a list predicates to the UploadUpdate builder.
 func (_u *UploadUpdate) Where(ps ...predicate.Upload) *UploadUpdate {
 	_u.mutation.Where(ps...)
+	return _u
+}
+
+// SetAsideAt sets the "aside_at" field.
+func (_u *UploadUpdate) SetAsideAt(v time.Time) *UploadUpdate {
+	_u.mutation.SetAsideAt(v)
+	return _u
+}
+
+// SetNillableAsideAt sets the "aside_at" field if the given value is not nil.
+func (_u *UploadUpdate) SetNillableAsideAt(v *time.Time) *UploadUpdate {
+	if v != nil {
+		_u.SetAsideAt(*v)
+	}
+	return _u
+}
+
+// ClearAsideAt clears the value of the "aside_at" field.
+func (_u *UploadUpdate) ClearAsideAt() *UploadUpdate {
+	_u.mutation.ClearAsideAt()
 	return _u
 }
 
@@ -89,6 +110,12 @@ func (_u *UploadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.TokenIDCleared() {
 		_spec.ClearField(upload.FieldTokenID, field.TypeInt)
 	}
+	if value, ok := _u.mutation.AsideAt(); ok {
+		_spec.SetField(upload.FieldAsideAt, field.TypeTime, value)
+	}
+	if _u.mutation.AsideAtCleared() {
+		_spec.ClearField(upload.FieldAsideAt, field.TypeTime)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -109,6 +136,26 @@ type UploadUpdateOne struct {
 	hooks     []Hook
 	mutation  *UploadMutation
 	modifiers []func(*sql.UpdateBuilder)
+}
+
+// SetAsideAt sets the "aside_at" field.
+func (_u *UploadUpdateOne) SetAsideAt(v time.Time) *UploadUpdateOne {
+	_u.mutation.SetAsideAt(v)
+	return _u
+}
+
+// SetNillableAsideAt sets the "aside_at" field if the given value is not nil.
+func (_u *UploadUpdateOne) SetNillableAsideAt(v *time.Time) *UploadUpdateOne {
+	if v != nil {
+		_u.SetAsideAt(*v)
+	}
+	return _u
+}
+
+// ClearAsideAt clears the value of the "aside_at" field.
+func (_u *UploadUpdateOne) ClearAsideAt() *UploadUpdateOne {
+	_u.mutation.ClearAsideAt()
+	return _u
 }
 
 // Mutation returns the UploadMutation object of the builder.
@@ -201,6 +248,12 @@ func (_u *UploadUpdateOne) sqlSave(ctx context.Context) (_node *Upload, err erro
 	}
 	if _u.mutation.TokenIDCleared() {
 		_spec.ClearField(upload.FieldTokenID, field.TypeInt)
+	}
+	if value, ok := _u.mutation.AsideAt(); ok {
+		_spec.SetField(upload.FieldAsideAt, field.TypeTime, value)
+	}
+	if _u.mutation.AsideAtCleared() {
+		_spec.ClearField(upload.FieldAsideAt, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &Upload{config: _u.config}

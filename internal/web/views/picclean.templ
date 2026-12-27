@@ -1,0 +1,71 @@
+package views
+
+import (
+	"sunkenstar/internal/backup"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// picCleanForm 是"图片和附件"页里"没用上的图"那张卡。
+templ picCleanForm(d StorageData) {
+	<form method="post" action="/admin/storage/clean#pc" class="card sx-card pc" id="pc" data-once>
+		<header class="pc-h">
+			<span class="pg-ico pg-gold">
+				@lineIcon(logIcons["pic"], 17)
+			</span>
+			<div>
+				<h2 id="pc-h">{ i18n.T(ctx, "picclean.title") }</h2>
+				<p id="pc-p">{ i18n.T(ctx, "picclean.intro") }</p>
+			</div>
+			<input class="tgl" type="checkbox" role="switch" name="on" value="1" checked?={ d.Clean.On } aria-labelledby="pc-h" aria-describedby="pc-p"/>
+		</header>
+		if d.Done == "clean" {
+			<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
+		}
+		if d.Clean.counted() && d.Clean.Tally.Stuck {
+			<p class="callout callout-warn">{ i18n.T(ctx, "picclean.stuck") }</p>
+		}
+		if parts := d.Clean.bar(); d.Clean.counted() && len(parts) > 0 {
+			<svg class="pc-bar" width="100%" height="12" aria-hidden="true">
+				for _, b := range parts {
+					<rect class={ b.Class } x={ b.X } y="0" width={ b.W } height="12" rx="4"></rect>
+				}
+			</svg>
+			<p class="pc-key">
+				<span class="pc-used">{ i18n.T(ctx, "picclean.used") }<b>{ backup.Size(d.Clean.Tally.Used.Bytes) }</b></span>
+				<span class="pc-fresh">{ i18n.T(ctx, "picclean.fresh_key") }<b>{ backup.Size(d.Clean.Tally.Fresh.Bytes) }</b></span>
+				<span class="pc-aside">{ i18n.T(ctx, "picclean.aside_key") }<b>{ backup.Size(d.Clean.Tally.Aside.Bytes) }</b></span>
+			</p>
+		}
+		<div class="pc-3">
+			@picStep(d.Clean, i18n.T(ctx, "picclean.fresh"), i18n.T(ctx, "picclean.fresh_hint", wholeDays(forum.PicFresh)), d.Clean.Tally.Fresh.N)
+			@lineIcon("M5 12h14M13 6l6 6-6 6", 18)
+			@picStep(d.Clean, i18n.T(ctx, "picclean.aside"), i18n.T(ctx, "picclean.aside_hint", wholeDays(forum.PicAside)), d.Clean.Tally.Aside.N)
+			@lineIcon("M5 12h14M13 6l6 6-6 6", 18)
+			if d.Clean.Tally.Gone.N > 0 {
+				@picStep(d.Clean, i18n.T(ctx, "picclean.gone"), i18n.T(ctx, "picclean.gone_size", backup.Size(d.Clean.Tally.Gone.Bytes)), d.Clean.Tally.Gone.N)
+			} else {
+				@picStep(d.Clean, i18n.T(ctx, "picclean.gone"), i18n.T(ctx, "picclean.gone_hint"), 0)
+			}
+		</div>
+		<div class="sx-f">
+			<h3 class="sx-h">{ i18n.T(ctx, "picclean.what") }</h3>
+			<p class="hint">{ i18n.T(ctx, "picclean.what_hint") }</p>
+		</div>
+		<div class="sx-end">
+			<p>{ d.Clean.foot(ctx) }</p>
+			<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+		</div>
+	</form>
+}
+
+// picStep 是三步里的一步，没数过时不写数字。
+templ picStep(d PicCleanData, name, hint string, n int) {
+	<div>
+		<span>{ name }</span>
+		if d.counted() {
+			<b>{ fmtNum(ctx, n) }<em>{ i18n.T(ctx, "picclean.unit") }</em></b>
+		}
+		<small>{ hint }</small>
+	</div>
+}

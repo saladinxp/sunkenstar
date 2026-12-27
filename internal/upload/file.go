@@ -137,6 +137,18 @@ func RemoveFile(dir, key string, fresh time.Duration) (bool, error) {
 	return true, os.Remove(p)
 }
 
+// RemoveImage 删掉一张没人用的图片，本来就没有的返回假。
+func RemoveImage(dir, key string) (bool, error) {
+	if !IsImage(key) {
+		return false, say.Errorf("图片路径不对：%q", key)
+	}
+	err := os.Remove(filepath.Join(dir, filepath.FromSlash(key)))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 const maxFileName = 80 // 文件名最多几个字，不算扩展名
 
 // FileName 整理传上来的文件名：只要最后一段，去掉看不见的字符和各个系统文件名里不能有的，太长的截短，扩展名留着。

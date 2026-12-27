@@ -59030,6 +59030,7 @@ type UploadMutation struct {
 	addheight     *int
 	token_id      *int
 	addtoken_id   *int
+	aside_at      *time.Time
 	created_at    *time.Time
 	clearedFields map[string]struct{}
 	user          *int
@@ -59519,6 +59520,55 @@ func (m *UploadMutation) ResetTokenID() {
 	delete(m.clearedFields, upload.FieldTokenID)
 }
 
+// SetAsideAt sets the "aside_at" field.
+func (m *UploadMutation) SetAsideAt(t time.Time) {
+	m.aside_at = &t
+}
+
+// AsideAt returns the value of the "aside_at" field in the mutation.
+func (m *UploadMutation) AsideAt() (r time.Time, exists bool) {
+	v := m.aside_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAsideAt returns the old "aside_at" field's value of the Upload entity.
+// If the Upload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UploadMutation) OldAsideAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAsideAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAsideAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAsideAt: %w", err)
+	}
+	return oldValue.AsideAt, nil
+}
+
+// ClearAsideAt clears the value of the "aside_at" field.
+func (m *UploadMutation) ClearAsideAt() {
+	m.aside_at = nil
+	m.clearedFields[upload.FieldAsideAt] = struct{}{}
+}
+
+// AsideAtCleared returns if the "aside_at" field was cleared in this mutation.
+func (m *UploadMutation) AsideAtCleared() bool {
+	_, ok := m.clearedFields[upload.FieldAsideAt]
+	return ok
+}
+
+// ResetAsideAt resets all changes to the "aside_at" field.
+func (m *UploadMutation) ResetAsideAt() {
+	m.aside_at = nil
+	delete(m.clearedFields, upload.FieldAsideAt)
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (m *UploadMutation) SetCreatedAt(t time.Time) {
 	m.created_at = &t
@@ -59616,7 +59666,7 @@ func (m *UploadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UploadMutation) Fields() []string {
-	fields := make([]string, 0, 9)
+	fields := make([]string, 0, 10)
 	if m.user != nil {
 		fields = append(fields, upload.FieldUserID)
 	}
@@ -59640,6 +59690,9 @@ func (m *UploadMutation) Fields() []string {
 	}
 	if m.token_id != nil {
 		fields = append(fields, upload.FieldTokenID)
+	}
+	if m.aside_at != nil {
+		fields = append(fields, upload.FieldAsideAt)
 	}
 	if m.created_at != nil {
 		fields = append(fields, upload.FieldCreatedAt)
@@ -59668,6 +59721,8 @@ func (m *UploadMutation) Field(name string) (ent.Value, bool) {
 		return m.Height()
 	case upload.FieldTokenID:
 		return m.TokenID()
+	case upload.FieldAsideAt:
+		return m.AsideAt()
 	case upload.FieldCreatedAt:
 		return m.CreatedAt()
 	}
@@ -59695,6 +59750,8 @@ func (m *UploadMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldHeight(ctx)
 	case upload.FieldTokenID:
 		return m.OldTokenID(ctx)
+	case upload.FieldAsideAt:
+		return m.OldAsideAt(ctx)
 	case upload.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	}
@@ -59761,6 +59818,13 @@ func (m *UploadMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetTokenID(v)
+		return nil
+	case upload.FieldAsideAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAsideAt(v)
 		return nil
 	case upload.FieldCreatedAt:
 		v, ok := value.(time.Time)
@@ -59853,6 +59917,9 @@ func (m *UploadMutation) ClearedFields() []string {
 	if m.FieldCleared(upload.FieldTokenID) {
 		fields = append(fields, upload.FieldTokenID)
 	}
+	if m.FieldCleared(upload.FieldAsideAt) {
+		fields = append(fields, upload.FieldAsideAt)
+	}
 	return fields
 }
 
@@ -59869,6 +59936,9 @@ func (m *UploadMutation) ClearField(name string) error {
 	switch name {
 	case upload.FieldTokenID:
 		m.ClearTokenID()
+		return nil
+	case upload.FieldAsideAt:
+		m.ClearAsideAt()
 		return nil
 	}
 	return fmt.Errorf("unknown Upload nullable field %s", name)
@@ -59901,6 +59971,9 @@ func (m *UploadMutation) ResetField(name string) error {
 		return nil
 	case upload.FieldTokenID:
 		m.ResetTokenID()
+		return nil
+	case upload.FieldAsideAt:
+		m.ResetAsideAt()
 		return nil
 	case upload.FieldCreatedAt:
 		m.ResetCreatedAt()

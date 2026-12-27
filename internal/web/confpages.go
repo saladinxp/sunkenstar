@@ -413,6 +413,10 @@ func (s *Server) renderStorage(w http.ResponseWriter, r *http.Request, status in
 		s.serverError(w, r, err)
 		return
 	}
+	if err = s.fillClean(r.Context(), &d.Clean); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	if err = s.fillPics(r.Context(), &d); err != nil {
 		s.serverError(w, r, err)
 		return

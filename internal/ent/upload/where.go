@@ -95,6 +95,11 @@ func TokenID(v int) predicate.Upload {
 	return predicate.Upload(sql.FieldEQ(FieldTokenID, v))
 }
 
+// AsideAt applies equality check predicate on the "aside_at" field. It's identical to AsideAtEQ.
+func AsideAt(v time.Time) predicate.Upload {
+	return predicate.Upload(sql.FieldEQ(FieldAsideAt, v))
+}
+
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v time.Time) predicate.Upload {
 	return predicate.Upload(sql.FieldEQ(FieldCreatedAt, v))
@@ -483,6 +488,56 @@ func TokenIDIsNil() predicate.Upload {
 // TokenIDNotNil applies the NotNil predicate on the "token_id" field.
 func TokenIDNotNil() predicate.Upload {
 	return predicate.Upload(sql.FieldNotNull(FieldTokenID))
+}
+
+// AsideAtEQ applies the EQ predicate on the "aside_at" field.
+func AsideAtEQ(v time.Time) predicate.Upload {
+	return predicate.Upload(sql.FieldEQ(FieldAsideAt, v))
+}
+
+// AsideAtNEQ applies the NEQ predicate on the "aside_at" field.
+func AsideAtNEQ(v time.Time) predicate.Upload {
+	return predicate.Upload(sql.FieldNEQ(FieldAsideAt, v))
+}
+
+// AsideAtIn applies the In predicate on the "aside_at" field.
+func AsideAtIn(vs ...time.Time) predicate.Upload {
+	return predicate.Upload(sql.FieldIn(FieldAsideAt, vs...))
+}
+
+// AsideAtNotIn applies the NotIn predicate on the "aside_at" field.
+func AsideAtNotIn(vs ...time.Time) predicate.Upload {
+	return predicate.Upload(sql.FieldNotIn(FieldAsideAt, vs...))
+}
+
+// AsideAtGT applies the GT predicate on the "aside_at" field.
+func AsideAtGT(v time.Time) predicate.Upload {
+	return predicate.Upload(sql.FieldGT(FieldAsideAt, v))
+}
+
+// AsideAtGTE applies the GTE predicate on the "aside_at" field.
+func AsideAtGTE(v time.Time) predicate.Upload {
+	return predicate.Upload(sql.FieldGTE(FieldAsideAt, v))
+}
+
+// AsideAtLT applies the LT predicate on the "aside_at" field.
+func AsideAtLT(v time.Time) predicate.Upload {
+	return predicate.Upload(sql.FieldLT(FieldAsideAt, v))
+}
+
+// AsideAtLTE applies the LTE predicate on the "aside_at" field.
+func AsideAtLTE(v time.Time) predicate.Upload {
+	return predicate.Upload(sql.FieldLTE(FieldAsideAt, v))
+}
+
+// AsideAtIsNil applies the IsNil predicate on the "aside_at" field.
+func AsideAtIsNil() predicate.Upload {
+	return predicate.Upload(sql.FieldIsNull(FieldAsideAt))
+}
+
+// AsideAtNotNil applies the NotNil predicate on the "aside_at" field.
+func AsideAtNotNil() predicate.Upload {
+	return predicate.Upload(sql.FieldNotNull(FieldAsideAt))
 }
 
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.

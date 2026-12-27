@@ -168,3 +168,6 @@ func (s *Server) WaitPics() {
 
 // BackfillPics 补一轮星图的小图（平时启动时和每小时一次）。
 func (s *Server) BackfillPics(ctx context.Context) { s.backfillPics(ctx) }
+
+// CleanPics 马上清一遍没用上的图（平时每天夜里一次）。
+func (s *Server) CleanPics(ctx context.Context) bool { return s.cleanPics(ctx) }

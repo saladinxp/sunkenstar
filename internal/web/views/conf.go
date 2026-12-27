@@ -91,6 +91,7 @@ type StorageData struct {
 	Done  string
 	// MaxLocked、FileLocked、CoversLocked：这几项是用环境变量设的。
 	MaxLocked, FileLocked, CoversLocked string
+	Clean                               PicCleanData
 	CardsOn                             bool // 网址显示成卡片
 	Pics                                forum.PicSettings
 	PicBoards                           []*ent.Board // 能选参不参加星图的版块

@@ -29,7 +29,7 @@ func TestEntityTables(t *testing.T) {
 	}
 	for _, tb := range migrate.Tables {
 		if !have[tb.Name] {
-			t.Errorf("表 %s 不在 entityTables 里：加了新的实体要在这里加一行", tb.Name)
+			t.Errorf("表 %s 不在 db.EntityTables 里：加了新的实体要在那里加一行", tb.Name)
 		}
 	}
 	for _, tb := range syncTables(migrate.Tables) {

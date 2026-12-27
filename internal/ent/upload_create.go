@@ -79,6 +79,20 @@ func (_c *UploadCreate) SetNillableTokenID(v *int) *UploadCreate {
 	return _c
 }
 
+// SetAsideAt sets the "aside_at" field.
+func (_c *UploadCreate) SetAsideAt(v time.Time) *UploadCreate {
+	_c.mutation.SetAsideAt(v)
+	return _c
+}
+
+// SetNillableAsideAt sets the "aside_at" field if the given value is not nil.
+func (_c *UploadCreate) SetNillableAsideAt(v *time.Time) *UploadCreate {
+	if v != nil {
+		_c.SetAsideAt(*v)
+	}
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *UploadCreate) SetCreatedAt(v time.Time) *UploadCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -253,6 +267,10 @@ func (_c *UploadCreate) createSpec() (*Upload, *sqlgraph.CreateSpec) {
 		_spec.SetField(upload.FieldTokenID, field.TypeInt, value)
 		_node.TokenID = &value
 	}
+	if value, ok := _c.mutation.AsideAt(); ok {
+		_spec.SetField(upload.FieldAsideAt, field.TypeTime, value)
+		_node.AsideAt = &value
+	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(upload.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
@@ -326,6 +344,24 @@ type (
 	}
 )
 
+// SetAsideAt sets the "aside_at" field.
+func (u *UploadUpsert) SetAsideAt(v time.Time) *UploadUpsert {
+	u.Set(upload.FieldAsideAt, v)
+	return u
+}
+
+// UpdateAsideAt sets the "aside_at" field to the value that was provided on create.
+func (u *UploadUpsert) UpdateAsideAt() *UploadUpsert {
+	u.SetExcluded(upload.FieldAsideAt)
+	return u
+}
+
+// ClearAsideAt clears the value of the "aside_at" field.
+func (u *UploadUpsert) ClearAsideAt() *UploadUpsert {
+	u.SetNull(upload.FieldAsideAt)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create.
 // Using this option is equivalent to using:
 //
@@ -393,6 +429,27 @@ func (u *UploadUpsertOne) Update(set func(*UploadUpsert)) *UploadUpsertOne {
 		set(&UploadUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetAsideAt sets the "aside_at" field.
+func (u *UploadUpsertOne) SetAsideAt(v time.Time) *UploadUpsertOne {
+	return u.Update(func(s *UploadUpsert) {
+		s.SetAsideAt(v)
+	})
+}
+
+// UpdateAsideAt sets the "aside_at" field to the value that was provided on create.
+func (u *UploadUpsertOne) UpdateAsideAt() *UploadUpsertOne {
+	return u.Update(func(s *UploadUpsert) {
+		s.UpdateAsideAt()
+	})
+}
+
+// ClearAsideAt clears the value of the "aside_at" field.
+func (u *UploadUpsertOne) ClearAsideAt() *UploadUpsertOne {
+	return u.Update(func(s *UploadUpsert) {
+		s.ClearAsideAt()
+	})
 }
 
 // Exec executes the query.
@@ -628,6 +685,27 @@ func (u *UploadUpsertBulk) Update(set func(*UploadUpsert)) *UploadUpsertBulk {
 		set(&UploadUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetAsideAt sets the "aside_at" field.
+func (u *UploadUpsertBulk) SetAsideAt(v time.Time) *UploadUpsertBulk {
+	return u.Update(func(s *UploadUpsert) {
+		s.SetAsideAt(v)
+	})
+}
+
+// UpdateAsideAt sets the "aside_at" field to the value that was provided on create.
+func (u *UploadUpsertBulk) UpdateAsideAt() *UploadUpsertBulk {
+	return u.Update(func(s *UploadUpsert) {
+		s.UpdateAsideAt()
+	})
+}
+
+// ClearAsideAt clears the value of the "aside_at" field.
+func (u *UploadUpsertBulk) ClearAsideAt() *UploadUpsertBulk {
+	return u.Update(func(s *UploadUpsert) {
+		s.ClearAsideAt()
+	})
 }
 
 // Exec executes the query.

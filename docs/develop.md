@@ -103,7 +103,7 @@ go run ./tools/zhtw
 1. 改 `internal/ent/schema/` 里的文件。老数据没有这个字段，所以新字段要给默认值，或者 `Optional()`。
 2. `make generate`。
 3. 启动时自动改表，**只加不删**：删掉、改名的字段在数据库里还留着，要自己处理。
-4. 加的是新表时，在 `internal/backup/sync.go` 的 `entityTables` 加一行，不停机换服务器才会带上它；备份包自动就有。漏了测试会报错。
+4. 加的是新表时，在 `internal/db/entities.go` 的 `EntityTables` 加一行，不停机换服务器才会带上它；备份包自动就有。漏了测试会报错。
 
 写数据放在事务里：
 

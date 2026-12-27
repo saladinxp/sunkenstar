@@ -332,6 +332,7 @@ templ StorageAdminPage(p Page, d StorageData) {
 			@confFail(d.Form)
 			@confButtons(d.Form, "", i18n.T(ctx, "store.save_hint"), true)
 		</form>
+		@picCleanForm(d)
 		<form method="post" action="/admin/storage/cards#cards" class="card mail-form note-form" id="cards" data-once>
 			<h2>{ i18n.T(ctx, "cards.heading") }</h2>
 			<p class="hint">{ i18n.T(ctx, "cards.intro") }</p>

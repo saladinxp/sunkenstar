@@ -262,6 +262,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/storage", s.requireAdmin(s.confirm("confirm.conf", s.storageSave)))
 	mux.HandleFunc("POST /admin/storage/cards", s.requireAdmin(s.cardsAdmin))
 	mux.HandleFunc("POST /admin/storage/pics", s.requireAdmin(s.picsSave))
+	mux.HandleFunc("POST /admin/storage/clean", s.requireAdmin(s.confirm("confirm.conf", s.picCleanSave)))
 	mux.HandleFunc("GET /admin/site", s.requireAdmin(s.siteAdmin))
 	mux.HandleFunc("POST /admin/site", s.requireAdmin(s.siteSave))
 	mux.HandleFunc("POST /admin/site/url", s.requireAdmin(s.confirm("confirm.base", s.baseSave)))

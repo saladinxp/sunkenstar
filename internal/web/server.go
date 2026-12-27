@@ -84,6 +84,7 @@ type Server struct {
 	covers *coverQueue                       // 后台做列表里的封面：视频封面、图片缩略图
 	cards  *cardHub                          // 去抓网址的标题和图，见 linkcards.go
 	wall   picHub                            // 后台做星图的小图，见 pics.go
+	sweep  picSweep                          // 后台清没用上的图，见 picclean.go
 	hooks  *hookHub                          // 有新帖、有举报时通知别处（见 webhooks.go）
 	push   *pushHub                          // 推送到用户的设备上，见 push.go
 

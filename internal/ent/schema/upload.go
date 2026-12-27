@@ -26,6 +26,8 @@ func (Upload) Fields() []ent.Field {
 		field.Int("height").NonNegative().Immutable(),
 		// token_id 是用哪个 API 令牌传的，外接应用是负的编号（见 forum.AppToken）；网页上传的是空的。用来数它一天传了几张。
 		field.Int("token_id").Optional().Nillable().Immutable(),
+		// aside_at 是从什么时候起放一边等着删（没用上的图自动清，见 forum 包 picclean.go），空的是没放。图还在原来的地方，照样打得开。
+		field.Time("aside_at").Optional().Nillable(),
 		field.Time("created_at").Default(now).Immutable(),
 	}
 }
@@ -40,6 +42,7 @@ func (Upload) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("user_id", "created_at"),
 		index.Fields("hash"),
+		index.Fields("key"), // 自动清图时一张一张地数
 		index.Fields("token_id", "created_at").StorageKey("upload_token").Annotations(entsql.IndexWhere("token_id IS NOT NULL")),
 	}
 }

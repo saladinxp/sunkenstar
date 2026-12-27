@@ -16,7 +16,7 @@ import (
 const UploadsPerDay = 50
 
 // APIUploadsPerDay 是一个 API 令牌、一个外接应用 24 小时内最多能传几张图片。令牌都是管理员的，照人算就等于不限；
-// 没用上的图不会自己清掉，令牌丢了硬盘能被塞满，所以另外数。
+// 没用上的图默认不会自己清掉（见 picclean.go），打开了也要一个多月以后，令牌丢了硬盘能被塞满，所以另外数。
 const APIUploadsPerDay = 200
 
 // ErrUploadQuota 表示 24 小时内传的图片到上限了。

@@ -30,6 +30,8 @@ const (
 	FieldHeight = "height"
 	// FieldTokenID holds the string denoting the token_id field in the database.
 	FieldTokenID = "token_id"
+	// FieldAsideAt holds the string denoting the aside_at field in the database.
+	FieldAsideAt = "aside_at"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// EdgeUser holds the string denoting the user edge name in mutations.
@@ -56,6 +58,7 @@ var Columns = []string{
 	FieldWidth,
 	FieldHeight,
 	FieldTokenID,
+	FieldAsideAt,
 	FieldCreatedAt,
 }
 
@@ -132,6 +135,11 @@ func ByHeight(opts ...sql.OrderTermOption) OrderOption {
 // ByTokenID orders the results by the token_id field.
 func ByTokenID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTokenID, opts...).ToFunc()
+}
+
+// ByAsideAt orders the results by the aside_at field.
+func ByAsideAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAsideAt, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.

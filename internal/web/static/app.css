@@ -2066,6 +2066,31 @@ fieldset > .sx-h { float: left; width: 100%; }
 .sx-hist li > :last-child { justify-self: end; margin: 0; }
 .sx-all { color: var(--ink-3); font-size: 12.5px; white-space: nowrap; }
 
+/* 图片和附件页里"没用上的图"：占硬盘的条，三步 */
+.pc { margin-top: 16px; }
+.pc-h { display: flex; align-items: flex-start; gap: 13px; padding: 20px 20px 18px; }
+.pc-h > div { min-width: 0; }
+.pc-h h2 { margin: 0; font-size: 15px; }
+.pc-h p { margin: 3px 0 0; color: var(--ink-2); font-size: 13px; line-height: 1.6; }
+.pc-h .tgl { margin: 4px 0 0 auto; }
+.pc > .callout { margin: 0 20px 18px; }
+.pc .sx-f, .pc .sx-end { padding-left: 20px; padding-right: 20px; }
+.pc-used { --k: var(--accent); }
+.pc-fresh { --k: var(--p-teal); }
+.pc-aside { --k: var(--p-gold); }
+.pc-bar { display: block; width: calc(100% - 40px); margin: 0 20px 11px; }
+.pc-bar rect { fill: var(--k); }
+.pc-key { display: flex; flex-wrap: wrap; gap: 5px 22px; margin: 0 20px 20px; color: var(--ink-2); font-size: 13px; }
+.pc-key span::before { display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 3px; background: var(--k); content: ""; }
+.pc-key b { margin-left: 6px; color: var(--ink); font: 500 13px var(--mono); }
+.pc-3 { display: grid; grid-template-columns: 1fr 26px 1fr 26px 1fr; align-items: center; margin: 0 20px 22px; }
+.pc-3 > div { align-self: stretch; padding: 16px 17px; border: 1px solid var(--line); border-radius: var(--r); background: var(--soft); }
+.pc-3 span { color: var(--ink); font-size: 13.5px; font-weight: 650; }
+.pc-3 b { display: block; margin: 10px 0 2px; font: 300 28px/1 var(--mono); letter-spacing: -.02em; }
+.pc-3 em { margin-left: 7px; color: var(--ink-3); font: 400 13px/1 var(--sans); letter-spacing: 0; }
+.pc-3 small { display: block; margin-top: 6px; color: var(--ink-3); font-size: 12.5px; line-height: 1.55; }
+.pc-3 svg { justify-self: center; color: var(--ink-3); }
+
 /* 站长发来的那一条：头像是一颗星，写的话都露出来 */
 .notif-site .av { display: grid; place-items: center; background: radial-gradient(circle at 30% 25%, #125a72, #04161f 78%); color: #f3cf6b; }
 .notif-site .notif-title-text { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
@@ -2170,6 +2195,8 @@ fieldset > .sx-h { float: left; width: 100%; }
   .sx-end > p:first-child { flex: 1 0 100%; }
   .sx-end .btn { flex: 1; }
   .sx-art { display: none; }
+  .pc-3 { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .pc-3 svg { transform: rotate(90deg); }
   .sx-hist { display: grid; gap: 12px; }
   .sx-hist.card { border: 0; background: none; box-shadow: none; }
   .sx-hist li, .sx-hist li:first-child { grid-template-columns: minmax(0, 1fr) auto; gap: 18px 16px; padding: 17px 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); box-shadow: 0 8px 20px -18px rgb(6 40 62 / .5); }
