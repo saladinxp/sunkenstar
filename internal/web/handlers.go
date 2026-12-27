@@ -373,6 +373,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /admin/users", s.requireAdmin(s.usersAdmin))
 	mux.HandleFunc("POST /admin/users", s.requireAdmin(s.usersManage))
 	mux.HandleFunc("POST /admin/users/add", s.requireAdmin(s.userAdd))
+	mux.HandleFunc("POST /admin/users/delete", s.requireAdmin(s.confirm("confirm.remove_user", s.usersRemove)))
 	mux.HandleFunc("GET /admin/posts", s.requireMod(s.postsAdmin))
 	mux.HandleFunc("POST /admin/posts", s.requireMod(s.postsManage))
 	mux.HandleFunc("GET /admin/bans", s.requireMod(s.bans))
@@ -1407,6 +1408,9 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 				return d, err
 			}
 			d.TwoFactor = tf != nil
+			if d.Why, err = s.svc.Removable(ctx, me, u); err != nil {
+				return d, err
+			}
 		}
 		d.CanBan = forum.CanRestrict(me, u)
 		d.ShowBan = true

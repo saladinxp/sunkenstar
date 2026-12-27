@@ -1,0 +1,323 @@
+package views
+
+import (
+	"net/url"
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// UsersAdminPage 是后台的用户管理：找人、批量处理、添加用户、删没发过东西的账号。细的（身份、星砂、头像……）点进他的主页改。
+templ UsersAdminPage(p Page, d UsersAdminData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "users")
+			<div class="admin-main">
+				@seaHead(i18n.T(ctx, "members.heading"), i18n.T(ctx, "members.intro"), d.nums()) {
+					<p class="um-new"><a class="sea-btn sea-gold" href="#add">{ i18n.T(ctx, "members.add") }</a></p>
+				}
+				if d.Link != "" {
+					<div class="callout callout-ok mg-added" role="status">
+						<p>{ i18n.T(ctx, "members.added", d.Added) }</p>
+						<input class="reset-link" type="text" value={ d.Link } readonly data-select aria-label={ i18n.T(ctx, "reset.admin_title") }/>
+					</div>
+				}
+				@managed(d.Result)
+				<nav class="sh-tabs um-tabs" aria-label={ i18n.T(ctx, "members.kind") }>
+					for _, k := range d.kinds() {
+						<a href={ templ.SafeURL(d.kindURL(k)) } class={ templ.KV("on", k == d.Filter.Kind) } { currentAttr(k == d.Filter.Kind)... }>
+							{ i18n.T(ctx, "members.kind_"+k) }
+							if n := d.count(k); n != "" {
+								<small>{ n }</small>
+							}
+						</a>
+					}
+				</nav>
+				<div class="card um">
+					<div class="um-top">
+						<form method="get" action="/admin/users" class="um-find" role="search">
+							if d.Filter.Kind != "all" {
+								<input type="hidden" name="kind" value={ d.Filter.Kind }/>
+							}
+							if d.Filter.Sort != "new" {
+								<input type="hidden" name="sort" value={ d.Filter.Sort }/>
+							}
+							<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>
+							<input type="search" name="q" value={ d.Filter.Query } maxlength="100" placeholder={ i18n.T(ctx, "members.find") } aria-label={ i18n.T(ctx, "members.find") }/>
+							<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "manage.find") }</button>
+						</form>
+						<nav class="um-sort" aria-label={ i18n.T(ctx, "members.sort") }>
+							for _, k := range forum.UserSorts {
+								<a href={ templ.SafeURL(d.sortURL(k)) } class={ templ.KV("on", k == d.Filter.Sort) } { currentAttr(k == d.Filter.Sort)... }>{ i18n.T(ctx, "members.sort_"+k) }</a>
+							}
+						</nav>
+					</div>
+					if len(d.Rows) == 0 {
+						<p class="pg-none">{ i18n.T(ctx, "members.none") }</p>
+					} else {
+						<form method="post" action={ templ.SafeURL(d.url(d.Filter.Page)) } class="mg">
+							<ul class="um-list">
+								for _, r := range d.Rows {
+									@userRow(r, d.canPick(r.User))
+								}
+							</ul>
+							<div class="um-foot">
+								@pickAll()
+								<span class="muted">{ i18n.T(ctx, "members.total", d.Total) }</span>
+							</div>
+							@userActBar()
+						</form>
+						<form method="post" action={ templ.SafeURL(usersURL("/admin/users/delete", d.Filter, d.Filter.Page)) } id="um-del"></form>
+					}
+				</div>
+				@Pager(d.prevURL(), d.nextURL(), i18n.T(ctx, "pager.page", d.Filter.Page, d.pages()))
+				<details class="ap-add um-add" id="add" open?={ len(d.Errors) > 0 }>
+					<summary>{ i18n.T(ctx, "members.add") }</summary>
+					<form method="post" action="/admin/users/add" class="ap-form">
+						<div class="mail-login">
+							@field("add-name", i18n.T(ctx, "auth.username"), "", errText(ctx, d.Errors, "username")) {
+								<input id="add-name" name="username" type="text" value={ d.Name } required autocomplete="off" autocapitalize="none" spellcheck="false"/>
+							}
+							@field("add-email", i18n.T(ctx, "auth.email"), "", errText(ctx, d.Errors, "email")) {
+								<input id="add-email" name="email" type="email" value={ d.Email } required autocomplete="off"/>
+							}
+						</div>
+						<div class="mg-add-end">
+							<p class="hint">{ i18n.T(ctx, "members.add_hint") }</p>
+							<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "members.add") }</button>
+						</div>
+					</form>
+				</details>
+			</div>
+		</div>
+	}
+}
+
+// userActBar 是勾了人以后贴着屏幕下面的一条：选了几个、做什么。认 :has 的浏览器里没勾人时收着。
+templ userActBar() {
+	<div class="um-bar">
+		<p class="um-n">
+			{ i18n.T(ctx, "members.picked") }
+			<b data-pick-n hidden></b>
+		</p>
+		<div class="pills um-acts" role="radiogroup" aria-label={ i18n.T(ctx, "manage.action") }>
+			for i, a := range userActs {
+				<label class={ "pill", templ.KV("pill-red", a == "delete") }>
+					<input type="radio" name="action" value={ a } checked?={ i == 0 }/>
+					<span>{ i18n.T(ctx, "members.act_"+a) }</span>
+				</label>
+			}
+		</div>
+		<div class="um-do">
+			<input class="um-why" name="reason" type="text" maxlength="200" placeholder={ i18n.T(ctx, "manage.reason") } aria-label={ i18n.T(ctx, "manage.reason") } autocomplete="off"/>
+			<p class="um-delnote">{ i18n.T(ctx, "members.del_note") }</p>
+			<button class="btn btn-primary" type="submit" data-pick-go>
+				<span class="um-go">{ i18n.T(ctx, "members.go") }</span>
+				<span class="um-go-del">{ i18n.T(ctx, "members.go_delete") }</span>
+			</button>
+		</div>
+	</div>
+}
+
+templ binIcon() {
+	<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7M10.4 10.6v5M13.6 10.6v5"></path></svg>
+}
+
+templ userTags(u *ent.User) {
+	if u.Role != "member" {
+		<span class={ "um-tag", "um-" + string(u.Role) }>{ i18n.T(ctx, roleLabel(u.Role)) }</span>
+	} else if u.ModBoards != "" {
+		<span class="um-tag um-moderator">{ i18n.T(ctx, "members.board_mod") }</span>
+	}
+	if u.Bot {
+		<span class="um-tag">{ i18n.T(ctx, "members.bot") }</span>
+	}
+	if b := banOf(u); b != nil {
+		<span class="um-tag um-bad">{ i18n.T(ctx, banKindKey(b)) }</span>
+	}
+	if v := u.EmailVerified; v != nil && !*v {
+		<span class="um-tag um-warn">{ i18n.T(ctx, "verify.tag") }</span>
+	}
+}
+
+templ userRow(r forum.UserRow, pick bool) {
+	{{ gone, posts := forum.IsDeleted(r.User), r.Threads+r.Replies }}
+	<li class="um-row">
+		<input type="checkbox" name="id" value={ itoa(r.User.ID) } disabled?={ !pick } aria-label={ i18n.T(ctx, "manage.pick", r.User.Username) }/>
+		<span class={ userAv(r.User) + " um-av" } aria-hidden="true">
+			@face(r.User)
+		</span>
+		<div class="um-main">
+			<p class="um-name">
+				if gone {
+					<b>{ i18n.T(ctx, "user.gone") }</b>
+				} else {
+					<a href={ templ.SafeURL(userURL(r.User.Username)) }>{ r.User.Username }</a>
+					if !r.User.Bot {
+						@LevelTag(r.User)
+					}
+				}
+				@userTags(r.User)
+			</p>
+			<p class="um-sub">
+				<span class="um-id">#{ itoa(r.User.ID) }</span>
+				if !r.User.Bot && !gone {
+					<span class="um-mail">{ r.User.Email }</span>
+				}
+				if r.IP != "" {
+					<span class="um-ip">
+						<a href={ templ.SafeURL(usersURL("/admin/users", forum.UserFilter{Query: r.IP, Kind: "all", Sort: "new"}, 1)) } title={ i18n.T(ctx, "members.same_ip") }>{ r.IP }</a>
+						if r.User.Role != user.RoleAdmin {
+							<a class="um-ipban" href={ templ.SafeURL("/admin/ip?net=" + url.QueryEscape(r.IP)) }>{ i18n.T(ctx, "ipban.this") }</a>
+						}
+					</span>
+				}
+			</p>
+		</div>
+		<div class="um-facts">
+			<p class="um-num">
+				if posts > 0 {
+					<a href={ templ.SafeURL(authorPostsURL(r.User.Username)) }>
+						<b>{ fmtNum(ctx, posts) }</b>
+						<small>{ i18n.T(ctx, "members.posts", r.Threads, r.Replies) }</small>
+					</a>
+				} else {
+					<b class="um-zero">0</b>
+					if r.Why == forum.RemoveOK {
+						<small>{ i18n.T(ctx, "members.quiet") }</small>
+					} else {
+						<small>{ i18n.T(ctx, "members.no_posts") }</small>
+					}
+				}
+			</p>
+			<p class="um-num um-coins">
+				if !r.User.Bot && !gone {
+					<b class={ templ.KV("um-zero", r.User.Coins == 0) }>{ fmtNum(ctx, r.User.Coins) }</b>
+					<small>{ i18n.T(ctx, "coins.admin_title") }</small>
+				}
+			</p>
+			<p class="um-when">
+				if !r.LastSeen.IsZero() {
+					<b title={ fullTime(r.LastSeen) }>{ i18n.T(ctx, "members.seen", i18n.RelTime(ctx, r.LastSeen)) }</b>
+				}
+				<small title={ fullTime(r.User.CreatedAt) }>{ i18n.T(ctx, "members.joined", i18n.RelTime(ctx, r.User.CreatedAt)) }</small>
+			</p>
+		</div>
+		<div class="um-end">
+			if r.Why == forum.RemoveOK {
+				@removePop(r.User, "um-del")
+			}
+		</div>
+	</li>
+}
+
+// removePop 是删一个账号的小垃圾桶，点开再确认一次。form 是交到哪张表单（列表本身就是一张表单，里面不能再套）。
+templ removePop(u *ent.User, form string) {
+	<details class="act-menu um-del">
+		<summary class="um-bin" title={ i18n.T(ctx, "remove.title") } aria-label={ i18n.T(ctx, "remove.bin", u.Username) }>
+			@binIcon()
+		</summary>
+		<div class="act-pop um-pop">
+			<div class="um-pop-who">
+				<span class={ userAv(u) + " um-av" } aria-hidden="true">
+					@face(u)
+				</span>
+				<div>
+					<b>{ i18n.T(ctx, "remove.ask", u.Username) }</b>
+					<small>{ u.Email }</small>
+				</div>
+			</div>
+			<p>{ i18n.T(ctx, "remove.note") }</p>
+			<button class="btn btn-danger" type="submit" form={ form } name="id" value={ itoa(u.ID) }>{ i18n.T(ctx, "remove.btn") }</button>
+		</div>
+	</details>
+}
+
+// RemoveUsersPage 是勾了一批要删的，删之前先看名单：删谁、跳过谁。
+templ RemoveUsersPage(p Page, d RemoveUsersData) {
+	{{ ok, skip := d.split() }}
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "users")
+			<div class="admin-main">
+				<section class="card rm" aria-labelledby="rm-h">
+					<header class={ "rm-head", templ.KV("rm-none", len(ok) == 0) }>
+						<span class="rm-ico">
+							@binIcon()
+						</span>
+						<div>
+							<h1 id="rm-h">{ d.title(ctx, ok) }</h1>
+							if len(ok) > 0 {
+								<p>{ i18n.T(ctx, "remove.intro") }</p>
+							} else {
+								<p>{ i18n.T(ctx, "remove.none") }</p>
+							}
+						</div>
+					</header>
+					if len(ok) > 0 {
+						<ul class="rm-list">
+							for _, r := range ok {
+								<li>
+									<span class={ userAv(r.User) + " um-av" } aria-hidden="true">
+										@face(r.User)
+									</span>
+									<div class="um-main">
+										<p class="um-name">
+											<a href={ templ.SafeURL(userURL(r.User.Username)) }>{ r.User.Username }</a>
+											@userTags(r.User)
+										</p>
+										<p class="um-sub">
+											<span class="um-id">#{ itoa(r.User.ID) }</span>
+											<span class="um-mail">{ r.User.Email }</span>
+										</p>
+									</div>
+									<p class="um-when">
+										<small title={ fullTime(r.User.CreatedAt) }>{ i18n.T(ctx, "members.joined", i18n.RelTime(ctx, r.User.CreatedAt)) }</small>
+									</p>
+								</li>
+							}
+						</ul>
+					}
+					if len(skip) > 0 {
+						<div class="rm-skip">
+							<h2>{ i18n.T(ctx, "remove.skip", len(skip)) }</h2>
+							<ul class="rm-list">
+								for _, r := range skip {
+									<li>
+										<span class={ userAv(r.User) + " um-av" } aria-hidden="true">
+											@face(r.User)
+										</span>
+										<p class="um-name">
+											if forum.IsDeleted(r.User) {
+												<b>{ i18n.T(ctx, "user.gone") }</b>
+											} else {
+												<a href={ templ.SafeURL(userURL(r.User.Username)) }>{ r.User.Username }</a>
+											}
+										</p>
+										<p class="rm-why">{ removeWhy(ctx, r.Why) }</p>
+									</li>
+								}
+							</ul>
+						</div>
+					}
+					<form method="post" action={ templ.SafeURL(d.action()) } class="rm-end">
+						for _, r := range ok {
+							<input type="hidden" name="id" value={ itoa(r.User.ID) }/>
+						}
+						<a class="btn btn-ghost" href={ templ.SafeURL(d.back()) }>
+							if len(ok) > 0 {
+								{ i18n.T(ctx, "confirm.cancel") }
+							} else {
+								{ i18n.T(ctx, "remove.back") }
+							}
+						</a>
+						if len(ok) > 0 {
+							<button class="btn btn-danger" type="submit">{ i18n.T(ctx, "remove.go", len(ok)) }</button>
+						}
+					</form>
+				</section>
+			</div>
+		</div>
+	}
+}

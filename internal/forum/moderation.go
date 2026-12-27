@@ -736,3 +736,22 @@ func (s *Service) ModLogs(ctx context.Context, page, limit int) ([]*ent.ModLog, 
 	}
 	return logs, more, nil
 }
+
+// LogsGone 是这些日志说的人里，账号已经没了的（注销了，或者被删了）：不能再链到主页，名字可能被别人注册走了。
+func (s *Service) LogsGone(ctx context.Context, logs []*ent.ModLog) (map[int]bool, error) {
+	gone := map[int]bool{}
+	var ids []int
+	for _, l := range logs {
+		if id := l.TargetUserID; id != nil && l.ThreadID == nil && !gone[*id] {
+			gone[*id], ids = true, append(ids, *id)
+		}
+	}
+	if len(ids) == 0 {
+		return gone, nil
+	}
+	here, err := s.db.User.Query().Where(user.IDIn(ids...), user.DeletedAtIsNil()).IDs(ctx)
+	for _, id := range here {
+		delete(gone, id)
+	}
+	return gone, err
+}

@@ -43,6 +43,10 @@ func (s *Server) renderUsersAdmin(w http.ResponseWriter, r *http.Request, status
 		s.handleErr(w, r, err)
 		return
 	}
+	if d.Counts, err = s.svc.UserCounts(ctx, d.Me); err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
 	if last := (d.Total + forum.ManagePerPage - 1) / forum.ManagePerPage; r.Method == http.MethodGet && len(d.Rows) == 0 && last > 0 {
 		toPage(w, r, last)
 		return
@@ -62,6 +66,10 @@ func (s *Server) usersManage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	action := r.PostFormValue("action")
+	if action == "delete" { // 找不回来，先看一眼名单
+		s.renderRemoveUsers(w, r, ids)
+		return
+	}
 	done, skipped, err := s.svc.ManageUsers(ctx, currentUser(ctx), ids, action, r.PostFormValue("reason"))
 	if action == "ban_purge" {
 		s.forgetShared() // 他们最近发的主题一起删了
@@ -75,6 +83,44 @@ func (s *Server) usersManage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.managedBack(w, r, "/admin/users", done, skipped)
+}
+
+// renderRemoveUsers 是删账号前的名单：删谁，跳过谁、为什么。
+func (s *Server) renderRemoveUsers(w http.ResponseWriter, r *http.Request, ids []int) {
+	ctx := r.Context()
+	rows, err := s.svc.RemoveList(ctx, currentUser(ctx), ids)
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	s.render(w, r, http.StatusOK, views.RemoveUsersPage(s.page(r, i18n.T(ctx, "remove.title")), views.RemoveUsersData{Rows: rows, Filter: userFilter(r.URL.Query())}))
+}
+
+// usersRemove 删掉没发过东西的账号：列表里的垃圾桶、名单页、他主页上的版务卡都交到这里。
+func (s *Server) usersRemove(w http.ResponseWriter, r *http.Request) {
+	if !s.parseForm(w, r) {
+		return
+	}
+	ctx := r.Context()
+	ids := pickedIDs(r)
+	if len(ids) == 0 {
+		s.renderUsersAdmin(w, r, http.StatusUnprocessableEntity, views.UsersAdminData{Result: views.Managed{Err: "err.manage_none"}})
+		return
+	}
+	got, err := s.svc.RemoveUsers(ctx, currentUser(ctx), ids)
+	for _, key := range got.Files {
+		s.strayFiles.Store(key, true) // 他传了没发出去的附件，下次清理时删
+	}
+	if len(got.Names) > 0 {
+		s.log.Info("删掉了没发过东西的账号", "by", currentUser(ctx).Username, "names", got.Names)
+		s.forgetShared() // 一共几个人变了
+	}
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	s.managedBack(w, r, "/admin/users", len(got.Names), got.Skipped, "removed")
 }
 
 // userAdd 添加一个用户，再给他生成一个设密码的链接，只在这一页显示一次。
@@ -264,8 +310,11 @@ func formKey(err error) string {
 }
 
 // managedBack 回到处理之前的那个筛选，顶上说做成了几个。
-func (s *Server) managedBack(w http.ResponseWriter, r *http.Request, path string, done, skipped int) {
+func (s *Server) managedBack(w http.ResponseWriter, r *http.Request, path string, done, skipped int, flags ...string) {
 	q := r.URL.Query()
+	for _, f := range flags {
+		q.Set(f, "1")
+	}
 	q.Set("done", strconv.Itoa(done))
 	q.Set("skipped", strconv.Itoa(skipped))
 	redirect(w, r, path+"?"+q.Encode())
@@ -279,5 +328,5 @@ func toPage(w http.ResponseWriter, r *http.Request, page int) {
 }
 
 func managedOf(q url.Values) views.Managed {
-	return views.Managed{Did: q.Has("done"), Done: max(atoi(q.Get("done"), 0), 0), Skipped: max(atoi(q.Get("skipped"), 0), 0)}
+	return views.Managed{Did: q.Has("done"), Removed: q.Has("removed"), Done: max(atoi(q.Get("done"), 0), 0), Skipped: max(atoi(q.Get("skipped"), 0), 0)}
 }

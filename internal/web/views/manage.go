@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"sunkenstar/internal/ent"
-	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
 )
 
@@ -14,57 +13,8 @@ import (
 type Managed struct {
 	Did           bool
 	Done, Skipped int
+	Removed       bool // 做的是删账号
 	Err           string
-}
-
-// UsersAdminData 是后台的用户管理。
-type UsersAdminData struct {
-	Rows   []forum.UserRow
-	Total  int
-	Filter forum.UserFilter
-	Result Managed
-	Me     *ent.User
-
-	// 添加用户
-	Name, Email string
-	Errors      map[string]string
-	Added, Link string // 刚添加的人，和让他自己设密码的链接（只显示这一次）
-}
-
-func (d UsersAdminData) pages() int {
-	return max((d.Total+forum.ManagePerPage-1)/forum.ManagePerPage, 1)
-}
-
-// url 是同样的筛选、第 page 页的地址。
-func (d UsersAdminData) url(page int) string {
-	q := url.Values{}
-	put(q, "q", d.Filter.Query)
-	if d.Filter.Kind != "all" {
-		put(q, "kind", d.Filter.Kind)
-	}
-	if d.Filter.Sort != "new" {
-		put(q, "sort", d.Filter.Sort)
-	}
-	return withPage("/admin/users", q, page)
-}
-
-func (d UsersAdminData) prevURL() string {
-	if d.Filter.Page > 1 {
-		return d.url(d.Filter.Page - 1)
-	}
-	return ""
-}
-
-func (d UsersAdminData) nextURL() string {
-	if d.Filter.Page < d.pages() {
-		return d.url(d.Filter.Page + 1)
-	}
-	return ""
-}
-
-// 批量处理不了自己、别的管理员和注销了的人，不给勾。
-func (d UsersAdminData) canPick(u *ent.User) bool {
-	return u.ID != d.Me.ID && u.Role != user.RoleAdmin && !forum.IsDeleted(u)
 }
 
 // PostsAdminData 是后台的帖子管理：四个标签，主题、回复和各自的回收站。

@@ -37,6 +37,7 @@ func (ModLog) Fields() []ent.Field {
 			"pics_off", "pics_on",
 			"vip_give", "vip_take",
 			"thread_tint_off",
+			"user_delete",
 		).Immutable(),
 		field.Int("thread_id").Optional().Nillable().Immutable(),
 		field.Int("floor").Optional().Nillable().Immutable(),

@@ -318,19 +318,9 @@ templ vipNote(p Page, text string) {
 // vipSection 是个人主页版务卡里会员的那一格：到什么时候，去后台开通或者收回。
 templ vipSection(u *ent.User) {
 	if vipLook(ctx).On || forum.IsVIP(u, time.Now()) {
-		<div class="ban-sec">
-			<p class="ban-sec-title">{ VIPName(ctx) }</p>
-			<div class="reset-row">
-				<p class="hint">
-					if forum.IsVIP(u, time.Now()) {
-						{ VIPUntil(ctx, *u.VipUntil, time.Now()) }
-					} else {
-						{ i18n.T(ctx, "vip.not_yet") }
-					}
-				</p>
-				<a class="btn btn-ghost btn-sm" href={ templ.SafeURL(vipGiveURL(u.Username)) }>{ i18n.T(ctx, "vip.manage") }</a>
-			</div>
-		</div>
+		@modLine(VIPName(ctx), vipNow(ctx, u), !forum.IsVIP(u, time.Now())) {
+			<a class="btn btn-ghost btn-sm" href={ templ.SafeURL(vipGiveURL(u.Username)) }>{ i18n.T(ctx, "vip.manage") }</a>
+		}
 	}
 }
 

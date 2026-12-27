@@ -4,6 +4,7 @@ import (
 	"net/url"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 )
 
@@ -205,101 +206,142 @@ templ modBox(d UserData) {
 			}
 			<span class="ban-sum-caret" aria-hidden="true"></span>
 		</summary>
-		<div class="ban-body">
-			if d.CanRoles {
-				<form method="post" action={ roleURL(d.Profile.Username) } class="role-form">
-					<label for="role">{ i18n.T(ctx, "user.role") }</label>
-					<select id="role" name="role">
-						for _, r := range roleOptions() {
-							<option value={ string(r) } selected?={ r == d.Profile.Role }>{ i18n.T(ctx, roleLabel(r)) }</option>
-						}
-					</select>
-					<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "user.role_save") }</button>
-				</form>
-			}
-			if d.CanRoles {
-				<div class="ban-sec" id="title">
-					<p class="ban-sec-title">{ i18n.T(ctx, "title.label") }</p>
-					@titleForm(d)
-				</div>
-			}
-			if d.CanRoles {
-				@coinsSection(d)
-			}
-			if d.CanRoles {
-				@vipSection(d.Profile)
-			}
-			if d.CanRoles {
-				<div class="ban-sec">
-					<p class="ban-sec-title">{ i18n.T(ctx, "badge.heading") }</p>
-					<div class="reset-row">
-						<p class="hint">{ i18n.T(ctx, "sitebadge.mod_hint") }</p>
-						<a class="btn btn-ghost btn-sm" href={ templ.SafeURL("/admin/badges?to=" + url.QueryEscape(d.Profile.Username)) }>{ i18n.T(ctx, "sitebadge.mod_btn") }</a>
-					</div>
-				</div>
-			}
-			if d.CanBan && d.Profile.Avatar != "" {
-				<div class="ban-sec">
-					<p class="ban-sec-title">{ i18n.T(ctx, "avatar.label") }</p>
-					<div class="reset-row">
-						<p class="hint">{ i18n.T(ctx, "avatar.mod_hint") }</p>
-						<form method="post" action={ templ.SafeURL(avatarURL(d.Profile.Username) + "/remove") } class="inline">
-							<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "avatar.remove") }</button>
-						</form>
-					</div>
-				</div>
-			}
+		<div class="mb">
 			if d.showBan() {
 				@banSection(d)
 			}
-			if d.Unverified {
-				<div class="ban-sec">
-					<p class="ban-sec-title">{ i18n.T(ctx, "verify.tag") }</p>
-					<div class="reset-row">
-						<p class="hint">{ i18n.T(ctx, "verify.admin_hint") }</p>
+			<div class="mb-cols">
+				if d.CanRoles || d.CanBan && d.Profile.Avatar != "" {
+					<section class="mb-col">
+						<h3>{ i18n.T(ctx, "mod.about") }</h3>
 						if d.CanRoles {
-							<form method="post" action={ templ.SafeURL(verifyUserURL(d.Profile.Username)) } class="inline">
-								<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "verify.admin_btn") }</button>
-							</form>
+							@modRow("role-row", i18n.T(ctx, "user.role"), i18n.T(ctx, roleLabel(d.Profile.Role)), false) {
+								<form method="post" action={ roleURL(d.Profile.Username) } class="mb-form">
+									<select id="role" name="role" aria-label={ i18n.T(ctx, "user.role") }>
+										for _, r := range roleOptions() {
+											<option value={ string(r) } selected?={ r == d.Profile.Role }>{ i18n.T(ctx, roleLabel(r)) }</option>
+										}
+									</select>
+									<button class="btn btn-primary btn-sm" type="submit">{ i18n.T(ctx, "user.role_save") }</button>
+								</form>
+							}
+							@modRow("title", i18n.T(ctx, "title.label"), orText(d.Profile.Title, i18n.T(ctx, "mod.none")), d.TitleErr != "") {
+								@titleForm(d)
+							}
+							@modRow("coins", i18n.T(ctx, "coins.admin_title"), fmtNum(ctx, d.Profile.Coins), d.CoinsErr != "") {
+								@coinsForm(d)
+							}
+							@vipSection(d.Profile)
+							@modLine(i18n.T(ctx, "badge.heading"), i18n.T(ctx, "mod.badges", len(d.Badges)), false) {
+								<a class="btn btn-ghost btn-sm" href={ templ.SafeURL("/admin/badges?to=" + url.QueryEscape(d.Profile.Username)) } title={ i18n.T(ctx, "sitebadge.mod_hint") }>{ i18n.T(ctx, "mod.give") }</a>
+							}
 						}
-					</div>
-				</div>
-			}
-			if d.CanRoles && !d.Profile.Bot {
-				<div class="ban-sec">
-					<p class="ban-sec-title"><label for="admin-email">{ i18n.T(ctx, "auth.email") }</label></p>
-					<form method="post" action={ templ.SafeURL(userURL(d.Profile.Username) + "/email") } class="mail-row">
-						<input id="admin-email" name="email" type="email" value={ d.Profile.Email } required autocomplete="off"/>
-						<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "members.email_do") }</button>
-					</form>
-					<p class="hint">{ i18n.T(ctx, "members.email_hint") }</p>
-				</div>
-			}
+						if d.CanBan && d.Profile.Avatar != "" {
+							@modLine(i18n.T(ctx, "avatar.label"), i18n.T(ctx, "mod.avatar"), true) {
+								<form method="post" action={ templ.SafeURL(avatarURL(d.Profile.Username) + "/remove") } class="inline">
+									<button class="btn btn-ghost btn-sm" type="submit" title={ i18n.T(ctx, "avatar.mod_hint") }>{ i18n.T(ctx, "avatar.remove") }</button>
+								</form>
+							}
+						}
+					</section>
+				}
+				if d.CanRoles || d.Unverified {
+					<section class="mb-col">
+						<h3>{ i18n.T(ctx, "mod.account") }</h3>
+						if d.CanRoles && !d.Profile.Bot {
+							@modRow("mail-row", i18n.T(ctx, "auth.email"), d.Profile.Email, false) {
+								<form method="post" action={ templ.SafeURL(userURL(d.Profile.Username) + "/email") } class="mb-form">
+									<input id="admin-email" name="email" type="email" value={ d.Profile.Email } required autocomplete="off" aria-label={ i18n.T(ctx, "auth.email") }/>
+									<button class="btn btn-primary btn-sm" type="submit">{ i18n.T(ctx, "members.email_do") }</button>
+								</form>
+								<p class="hint">{ i18n.T(ctx, "members.email_hint") }</p>
+							}
+						}
+						if d.Unverified {
+							@modLine(i18n.T(ctx, "mod.verify"), i18n.T(ctx, "mod.unverified"), true) {
+								if d.CanRoles {
+									<form method="post" action={ templ.SafeURL(verifyUserURL(d.Profile.Username)) } class="inline">
+										<button class="btn btn-ghost btn-sm" type="submit" aria-describedby="mb-verify">{ i18n.T(ctx, "verify.admin_btn") }</button>
+									</form>
+								}
+							}
+							<p class="hint mb-note" id="mb-verify">{ i18n.T(ctx, "verify.admin_hint") }</p>
+						}
+						if d.CanRoles {
+							@modLine(i18n.T(ctx, "auth.password"), i18n.T(ctx, "mod.password"), true) {
+								<form method="post" action={ templ.SafeURL(resetLinkURL(d.Profile.Username)) } hx-post={ resetLinkURL(d.Profile.Username) } hx-target="#reset-link" hx-swap="innerHTML" class="inline">
+									<button class="btn btn-ghost btn-sm" type="submit" title={ i18n.T(ctx, "reset.admin_hint") }>{ i18n.T(ctx, "reset.admin_btn") }</button>
+								</form>
+							}
+							<div id="reset-link"></div>
+						}
+						if d.TwoFactor {
+							@modRow("tf-row", i18n.T(ctx, "2fa.heading"), i18n.T(ctx, "mod.on"), false) {
+								<p class="hint">{ i18n.T(ctx, "2fa.admin_hint") }</p>
+								<form method="post" action={ templ.SafeURL(userURL(d.Profile.Username) + "/2fa-off") } class="mb-form">
+									<button class="btn btn-danger-ghost btn-sm" type="submit">{ i18n.T(ctx, "2fa.admin_btn") }</button>
+								</form>
+							}
+						}
+					</section>
+				}
+			</div>
 			if d.CanRoles {
-				<div class="ban-sec">
-					<p class="ban-sec-title">{ i18n.T(ctx, "reset.admin_title") }</p>
-					<div class="reset-row">
-						<p class="hint">{ i18n.T(ctx, "reset.admin_hint") }</p>
-						<form method="post" action={ templ.SafeURL(resetLinkURL(d.Profile.Username)) } hx-post={ resetLinkURL(d.Profile.Username) } hx-target="#reset-link" hx-swap="innerHTML" class="inline">
-							<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "reset.admin_btn") }</button>
-						</form>
-					</div>
-					<div id="reset-link"></div>
-				</div>
-			}
-			if d.TwoFactor {
-				<div class="ban-sec">
-					<p class="ban-sec-title">{ i18n.T(ctx, "2fa.heading") }</p>
-					<div class="reset-row">
-						<p class="hint">{ i18n.T(ctx, "2fa.admin_hint") }</p>
-						<form method="post" action={ templ.SafeURL(userURL(d.Profile.Username) + "/2fa-off") } class="inline">
-							<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "2fa.admin_btn") }</button>
-						</form>
-					</div>
-				</div>
+				@modRemove(d)
 			}
 		</div>
 	</details>
+}
+
+// modRow 是版务卡里能点开改的一行：叫什么、现在是什么，点"改"展开下面的表单。
+templ modRow(id, label, value string, open bool) {
+	<details class="mb-row" id={ id } open?={ open }>
+		<summary>
+			<span class="mb-k">{ label }</span>
+			<span class="mb-v">{ value }</span>
+			@pgEdit()
+		</summary>
+		<div class="mb-open">
+			{ children... }
+		</div>
+	</details>
+}
+
+// modLine 是不用展开的一行，右边直接是按钮。soft 是写的是一句说明，不是现在的值。
+templ modLine(label, value string, soft bool) {
+	<div class="mb-row mb-line">
+		<span class="mb-k">{ label }</span>
+		<span class={ "mb-v", templ.KV("mb-soft", soft) }>{ value }</span>
+		{ children... }
+	</div>
+}
+
+// modRemove 是版务卡最下面的"删账号"：没发过东西的能删，发过的写明为什么不能。
+templ modRemove(d UserData) {
+	<div class={ "mb-del", templ.KV("mb-del-no", d.Why != forum.RemoveOK) }>
+		<span class="mb-del-ico">
+			@binIcon()
+		</span>
+		<div>
+			<b>{ i18n.T(ctx, "remove.title") }</b>
+			if d.Why == forum.RemoveOK {
+				<p>{ i18n.T(ctx, "remove.note") }</p>
+			} else {
+				<p>{ d.removeNo(ctx) }</p>
+			}
+		</div>
+		if d.Why == forum.RemoveOK {
+			<details class="act-menu um-del">
+				<summary class="btn btn-danger-ghost btn-sm">{ i18n.T(ctx, "remove.title") }</summary>
+				<form method="post" action="/admin/users/delete" class="act-pop um-pop">
+					<input type="hidden" name="id" value={ itoa(d.Profile.ID) }/>
+					<b>{ i18n.T(ctx, "remove.ask", d.Profile.Username) }</b>
+					<p>{ i18n.T(ctx, "remove.sure") }</p>
+					<button class="btn btn-danger" type="submit">{ i18n.T(ctx, "remove.btn") }</button>
+				</form>
+			</details>
+		}
+	</div>
 }
 
 // ResetLink 是管理员生成的重置密码链接，点一下输入框就全选，方便复制。
@@ -322,8 +364,8 @@ templ ResetLinkPage(p Page, name, link string) {
 
 // banSection 是版务卡里处罚的部分：现在的处罚和解除按钮，以及禁言或封禁的表单。
 templ banSection(d UserData) {
-	<div class="ban-sec">
-		<p class="ban-sec-title">{ i18n.T(ctx, "ban.heading") }</p>
+	<section class="mb-ban">
+		<h3>{ i18n.T(ctx, "ban.heading") }</h3>
 		if d.Ban != nil {
 			<div class="ban-now">
 				<dl class="ban-facts">
@@ -365,20 +407,18 @@ templ banSection(d UserData) {
 							<span>{ i18n.T(ctx, "ban.kind.ban") }</span>
 						</label>
 					</fieldset>
-					<select name="duration" aria-label={ i18n.T(ctx, "ban.duration_label") }>
+					<div class="pills" role="radiogroup" aria-label={ i18n.T(ctx, "ban.duration_label") }>
 						for _, dur := range banDurations() {
-							<option value={ dur } selected?={ dur == "3d" }>{ i18n.T(ctx, "ban.dur."+dur) }</option>
+							<label class="pill">
+								<input type="radio" name="duration" value={ dur } checked?={ dur == "3d" }/>
+								<span>{ i18n.T(ctx, "ban.dur."+dur) }</span>
+							</label>
 						}
-					</select>
+					</div>
 				</div>
-				<input type="text" name="reason" maxlength="200" placeholder={ i18n.T(ctx, "ban.reason_ph") } aria-label={ i18n.T(ctx, "ban.reason_label") }/>
-				<label class="check">
-					<input type="checkbox" name="purge" value="1"/>
-					<span>{ i18n.T(ctx, "ban.purge") }</span>
-				</label>
-				<p class="hint">{ i18n.T(ctx, "ban.help") }</p>
-				<div class="form-btns">
-					<button class="btn btn-danger btn-sm" type="submit">
+				<div class="mb-why">
+					<input type="text" name="reason" maxlength="200" placeholder={ i18n.T(ctx, "ban.reason_ph") } aria-label={ i18n.T(ctx, "ban.reason_label") }/>
+					<button class="btn btn-danger" type="submit">
 						if d.Ban != nil {
 							{ i18n.T(ctx, "ban.update") }
 						} else {
@@ -386,7 +426,12 @@ templ banSection(d UserData) {
 						}
 					</button>
 				</div>
+				<label class="check">
+					<input type="checkbox" name="purge" value="1"/>
+					<span>{ i18n.T(ctx, "ban.purge") }</span>
+				</label>
+				<p class="hint">{ i18n.T(ctx, "ban.help") }</p>
 			</form>
 		}
-	</div>
+	</section>
 }

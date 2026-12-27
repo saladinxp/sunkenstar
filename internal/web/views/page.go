@@ -978,6 +978,7 @@ type EditData struct {
 // ModLogData 是管理日志页。
 type ModLogData struct {
 	Logs    []*ent.ModLog
+	Gone    map[int]bool // 日志说的人里账号已经没了的
 	Page    int
 	HasMore bool
 }
@@ -1023,8 +1024,8 @@ func logDetail(ctx context.Context, l *ent.ModLog) string {
 	return l.Detail
 }
 
-// logTarget 是一条日志指向的东西：主题（和楼层）或用户。
-func logTarget(l *ent.ModLog) (text, href string) {
+// logTarget 是一条日志指向的东西：主题（和楼层）或用户。gone 是账号已经没了的人，见 forum.LogsGone。
+func logTarget(l *ent.ModLog, gone map[int]bool) (text, href string) {
 	switch {
 	case l.ThreadID != nil:
 		floor := 1
@@ -1032,16 +1033,13 @@ func logTarget(l *ent.ModLog) (text, href string) {
 			floor = *l.Floor
 		}
 		return l.Subject, floorURL(*l.ThreadID, floor)
-	case l.Action == modlog.ActionReviewReject:
-		return l.Subject, "" // 驳回的新主题没发出来过，没有地址
+	case l.Action == modlog.ActionReviewReject, l.Action == modlog.ActionUserDelete, l.TargetUserID != nil && gone[*l.TargetUserID]:
+		return l.Subject, "" // 驳回的新主题没发出来过；账号没了就没有主页，名字还可能被别人注册走
 	case l.Subject != "":
 		return l.Subject, userURL(l.Subject)
 	}
 	return "", ""
 }
-
-func logTargetText(l *ent.ModLog) string { t, _ := logTarget(l); return t }
-func logTargetURL(l *ent.ModLog) string  { _, h := logTarget(l); return h }
 
 // logFloor 是日志里的楼层号（1 楼不单独写）。
 func logFloor(l *ent.ModLog) int {
@@ -1789,6 +1787,8 @@ type UserData struct {
 	Unverified bool // 这个人还没验证邮箱（只对版主和管理员有值）
 	TwoFactor  bool // 这个人打开了两步验证（只对管理员有值）
 
+	Why forum.RemoveWhy // 管理员为什么不能删掉这个账号，空的是能删（只对管理员有值）
+
 	Checkin     forum.CheckinState // 签到情况
 	CanCheckin  bool               // 看自己的主页，今天还能签到
 	GiftFrames  []forum.Frame      // 看自己的主页，到了等级、还没领的头像框
@@ -1845,6 +1845,7 @@ type AdminData struct {
 	People  []*ent.User       // 最近注册的几个人
 	Checks  []AdminCheck      // 运行状况
 	Logs    []*ent.ModLog     // 最近的管理日志
+	Gone    map[int]bool      // 日志说的人里账号已经没了的
 	Welcome bool              // 刚装好：顶部显示接下来可以做什么
 	Orders  int               // 商城有几单等着处理
 }

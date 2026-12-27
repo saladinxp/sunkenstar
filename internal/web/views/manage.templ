@@ -1,10 +1,8 @@
 package views
 
 import (
-	"net/url"
 	"strings"
 	"sunkenstar/internal/ent"
-	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 )
@@ -13,6 +11,13 @@ import (
 templ managed(m Managed) {
 	if m.Err != "" {
 		<p class="callout callout-warn" role="alert">{ i18n.T(ctx, m.Err) }</p>
+	} else if m.Did && m.Removed {
+		<p class="callout callout-ok" role="status">
+			{ i18n.T(ctx, "remove.done", m.Done) }
+			if m.Skipped > 0 {
+				{ i18n.T(ctx, "remove.skipped", m.Skipped) }
+			}
+		</p>
 	} else if m.Did {
 		<p class="callout callout-ok" role="status">
 			{ i18n.T(ctx, "manage.done", m.Done) }
@@ -29,137 +34,6 @@ templ pickAll() {
 		<input type="checkbox"/>
 		{ i18n.T(ctx, "manage.all") }
 	</label>
-}
-
-// UsersAdminPage 是后台的用户管理：找人、批量处理、添加用户。细的（身份、星砂、头像……）点进他的主页改。
-templ UsersAdminPage(p Page, d UsersAdminData) {
-	@Layout(p) {
-		<div class="admin-wrap">
-			@adminNav(p, "users")
-			<div class="admin-main">
-				<p class="chip-mono">MEMBERS</p>
-				<h1 class="form-title">{ i18n.T(ctx, "members.heading") }</h1>
-				<p class="inv-intro">{ i18n.T(ctx, "members.intro") }</p>
-				if d.Link != "" {
-					<div class="callout callout-ok mg-added" role="status">
-						<p>{ i18n.T(ctx, "members.added", d.Added) }</p>
-						<input class="reset-link" type="text" value={ d.Link } readonly data-select aria-label={ i18n.T(ctx, "reset.admin_title") }/>
-					</div>
-				}
-				@managed(d.Result)
-				<form method="get" action="/admin/users" class="card mg-find" role="search">
-					<input type="search" name="q" value={ d.Filter.Query } maxlength="100" placeholder={ i18n.T(ctx, "members.find") } aria-label={ i18n.T(ctx, "members.find") }/>
-					<select name="kind" aria-label={ i18n.T(ctx, "members.kind") }>
-						for _, k := range forum.UserKinds {
-							<option value={ k } selected?={ k == d.Filter.Kind }>{ i18n.T(ctx, "members.kind_"+k) }</option>
-						}
-					</select>
-					<select name="sort" aria-label={ i18n.T(ctx, "members.sort") }>
-						for _, k := range forum.UserSorts {
-							<option value={ k } selected?={ k == d.Filter.Sort }>{ i18n.T(ctx, "members.sort_"+k) }</option>
-						}
-					</select>
-					<button class="btn btn-ghost" type="submit">{ i18n.T(ctx, "manage.find") }</button>
-				</form>
-				if len(d.Rows) == 0 {
-					<p class="empty">{ i18n.T(ctx, "members.none") }</p>
-				} else {
-					<form method="post" action={ templ.SafeURL(d.url(d.Filter.Page)) } class="card mg">
-						<div class="mg-top">
-							@pickAll()
-							<span class="muted">{ i18n.T(ctx, "members.total", d.Total) }</span>
-						</div>
-						<ul class="mg-list">
-							for _, r := range d.Rows {
-								@userRow(r, d.canPick(r.User))
-							}
-						</ul>
-						<div class="mg-act">
-							<select name="action" aria-label={ i18n.T(ctx, "manage.action") }>
-								for _, a := range forum.UserActions {
-									<option value={ a }>{ i18n.T(ctx, "members.act_"+a) }</option>
-								}
-							</select>
-							<input class="mg-why" name="reason" type="text" maxlength="200" placeholder={ i18n.T(ctx, "manage.reason") } aria-label={ i18n.T(ctx, "manage.reason") } autocomplete="off"/>
-							<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "manage.go") }</button>
-						</div>
-					</form>
-					@Pager(d.prevURL(), d.nextURL(), i18n.T(ctx, "pager.page", d.Filter.Page, d.pages()))
-				}
-				<details class="card mg-add" id="add" open?={ len(d.Errors) > 0 }>
-					<summary>{ i18n.T(ctx, "members.add") }</summary>
-					<form method="post" action="/admin/users/add">
-						<div class="mail-login">
-							@field("add-name", i18n.T(ctx, "auth.username"), "", errText(ctx, d.Errors, "username")) {
-								<input id="add-name" name="username" type="text" value={ d.Name } required autocomplete="off" autocapitalize="none" spellcheck="false"/>
-							}
-							@field("add-email", i18n.T(ctx, "auth.email"), "", errText(ctx, d.Errors, "email")) {
-								<input id="add-email" name="email" type="email" value={ d.Email } required autocomplete="off"/>
-							}
-						</div>
-						<div class="mg-add-end">
-							<p class="hint">{ i18n.T(ctx, "members.add_hint") }</p>
-							<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "members.add") }</button>
-						</div>
-					</form>
-				</details>
-			</div>
-		</div>
-	}
-}
-
-templ userRow(r forum.UserRow, pick bool) {
-	<li class={ "mg-row", templ.KV("mg-user", true) }>
-		<input type="checkbox" name="id" value={ itoa(r.User.ID) } disabled?={ !pick } aria-label={ i18n.T(ctx, "manage.pick", r.User.Username) }/>
-		<span class={ userAv(r.User) + " av-sm" } aria-hidden="true">
-			@face(r.User)
-		</span>
-		<div class="mg-main">
-			<p class="mg-name">
-				if forum.IsDeleted(r.User) {
-					<b>{ i18n.T(ctx, "user.gone") }</b>
-				} else {
-					<a href={ templ.SafeURL(userURL(r.User.Username)) }>{ r.User.Username }</a>
-				}
-				if r.User.Role != "member" {
-					<span class="tag">{ i18n.T(ctx, roleLabel(r.User.Role)) }</span>
-				} else if r.User.ModBoards != "" {
-					<span class="tag">{ i18n.T(ctx, "members.board_mod") }</span>
-				}
-				if r.User.Bot {
-					<span class="tag">{ i18n.T(ctx, "members.bot") }</span>
-				}
-				if b := banOf(r.User); b != nil {
-					<span class="tag tag-warn">{ i18n.T(ctx, banKindKey(b)) }</span>
-				}
-				if v := r.User.EmailVerified; v != nil && !*v {
-					<span class="tag">{ i18n.T(ctx, "verify.tag") }</span>
-				}
-			</p>
-			<p class="mg-sub">
-				<span>#{ itoa(r.User.ID) }</span>
-				if !r.User.Bot && !forum.IsDeleted(r.User) {
-					<span class="mg-mail">{ r.User.Email }</span>
-				}
-				if r.IP != "" {
-					<a href={ templ.SafeURL(UsersAdminData{Filter: forum.UserFilter{Query: r.IP, Kind: "all", Sort: "new"}}.url(1)) } title={ i18n.T(ctx, "members.same_ip") }>{ r.IP }</a>
-					if r.User.Role != user.RoleAdmin {
-						<a href={ templ.SafeURL("/admin/ip?net=" + url.QueryEscape(r.IP)) }>{ i18n.T(ctx, "ipban.this") }</a>
-					}
-				}
-			</p>
-		</div>
-		<p class="mg-nums">
-			<a href={ templ.SafeURL(authorPostsURL(r.User.Username)) }>{ i18n.T(ctx, "members.posts", r.Threads, r.Replies) }</a>
-			<span>Lv.{ itoa(forum.LevelOf(r.User.Exp).N) } · { i18n.T(ctx, "members.coins", r.User.Coins) }</span>
-		</p>
-		<p class="mg-when">
-			<span title={ fullTime(r.User.CreatedAt) }>{ i18n.T(ctx, "members.joined", i18n.RelTime(ctx, r.User.CreatedAt)) }</span>
-			if !r.LastSeen.IsZero() {
-				<span title={ fullTime(r.LastSeen) }>{ i18n.T(ctx, "members.seen", i18n.RelTime(ctx, r.LastSeen)) }</span>
-			}
-		</p>
-	</li>
 }
 
 // PostsAdminPage 是帖子管理：全站版主和管理员都能用。

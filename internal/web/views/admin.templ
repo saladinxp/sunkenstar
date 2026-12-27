@@ -130,7 +130,7 @@ templ AdminPage(p Page, d AdminData) {
 						<a class="section-more" href="/admin/log">{ i18n.T(ctx, "admin.modlog_all") } →</a>
 					}
 				</div>
-				@modLogTable(d.Logs)
+				@modLogTable(d.Logs, d.Gone)
 			</div>
 		</div>
 	}
@@ -1230,13 +1230,13 @@ templ BansPage(p Page, d BansData) {
 templ ModLogPage(p Page, d ModLogData) {
 	@modFrame(p, TabLog) {
 		<p class="muted mod-intro">{ i18n.T(ctx, "log.intro") }</p>
-		@modLogTable(d.Logs)
+		@modLogTable(d.Logs, d.Gone)
 		@Pager(logPrev(d), logNext(d), "")
 	}
 }
 
 // modLogTable 是管理日志的表格，管理页显示最近几条，管理日志页显示一整页。
-templ modLogTable(logs []*ent.ModLog) {
+templ modLogTable(logs []*ent.ModLog, gone map[int]bool) {
 	if len(logs) == 0 {
 		<p class="empty">{ i18n.T(ctx, "log.empty") }</p>
 	} else {
@@ -1258,10 +1258,10 @@ templ modLogTable(logs []*ent.ModLog) {
 							<td>@userLink(l.Edges.Actor)</td>
 							<td class="bak-nowrap">{ i18n.T(ctx, logKey(l)) }</td>
 							<td class="modlog-target">
-								if logTargetURL(l) != "" {
-									<a href={ templ.SafeURL(logTargetURL(l)) }>{ logTargetText(l) }</a>
-								} else if logTargetText(l) != "" {
-									<span>{ logTargetText(l) }</span>
+								if text, href := logTarget(l, gone); href != "" {
+									<a href={ templ.SafeURL(href) }>{ text }</a>
+								} else if text != "" {
+									<span>{ text }</span>
 								}
 								if logFloor(l) > 0 {
 									<span class="muted">· { floorLabel(ctx, logFloor(l)) }</span>

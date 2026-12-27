@@ -577,10 +577,10 @@
     if (x) pop.style.translate = Math.round(x / pageZoom()) + "px";
   }, true);
 
-  // "提醒我"的框往下弹，展开"自己选时间"还会长一截：底下露不出来时跟着滚一点。
+  // "提醒我"、删账号的框往下弹（"自己选时间"展开还会长一截）：底下露不出来时跟着滚一点。
   document.addEventListener("toggle", function (e) {
-    var menu = e.target.open && e.target.closest && e.target.closest(".remind-menu[open]");
-    if (menu) menu.querySelector(".remind-pop").scrollIntoView({ block: "nearest", behavior: "smooth" });
+    var menu = e.target.open && e.target.closest && e.target.closest(".remind-menu[open], .um-del[open]");
+    if (menu) menu.querySelector(".remind-pop, .um-pop").scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, true);
 
   showUploadButtons();
@@ -2942,10 +2942,10 @@
   }
   document.querySelectorAll("[data-captcha-pic]").forEach(captchaPic);
 
-  // 后台批量处理：全选这一页；勾了几个，按钮上写几个。
+  // 后台批量处理：全选这一页；勾了几个，按钮上（用户管理是按钮前面）写几个。
   document.querySelectorAll("form.mg").forEach(function (form) {
     var all = form.querySelector("[data-pick-all]");
-    var go = form.querySelector(".mg-act button");
+    var go = form.querySelector(".mg-act button, [data-pick-go]"), num = form.querySelector("[data-pick-n]");
     if (!all || !go) return;
     var word = go.textContent;
     var boxes = Array.prototype.slice.call(form.querySelectorAll("input[name=id]:not(:disabled)"));
@@ -2955,7 +2955,7 @@
       box.checked = n > 0 && n === boxes.length;
       box.indeterminate = n > 0 && n < boxes.length;
       go.disabled = n === 0;
-      go.textContent = n ? word + " (" + n + ")" : word;
+      if (num) { num.textContent = n; num.hidden = n === 0; } else go.textContent = n ? word + " (" + n + ")" : word;
     };
     all.hidden = boxes.length === 0;
     box.addEventListener("change", function () {

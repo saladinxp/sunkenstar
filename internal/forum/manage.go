@@ -28,8 +28,8 @@ const ManagePerPage = 50
 
 // ---- 用户 ----
 
-// UserKinds 是用户管理里能筛的几类，"all" 不含注销了的。
-var UserKinds = []string{"all", "staff", "restricted", "unverified", "bot", "gone"}
+// UserKinds 是用户管理里能筛的几类，"all" 不含注销了的，"empty" 是没发过东西、能删的（见 removeuser.go）。
+var UserKinds = []string{"all", "staff", "restricted", "unverified", "empty", "bot", "gone"}
 
 // UserSorts 是用户管理的几种排法。
 var UserSorts = []string{"new", "old", "exp", "coins"}
@@ -46,6 +46,72 @@ type UserRow struct {
 	Threads, Replies int
 	LastSeen         time.Time // 最近一次打开网站，登录设备都退出了的不知道，是零值
 	IP               string    // 那次的 IP
+	Why              RemoveWhy // 为什么不能删，空的是能删
+}
+
+// CountCap 是"没发过东西的"最多数到几个：大站要一个一个人去找，数到这么多就不接着数了。
+const CountCap = 1000
+
+// countPatience 是数"没发过东西的"最多花多久。几百万人的站数不完就不写数字，别让整页等它。
+const countPatience = 700 * time.Millisecond
+
+// UserCounts 是各类各有几个人（见 UserKinds），"week" 是最近七天新来的。"empty" 最多数到 CountCap，来不及数的是 -1。
+func (s *Service) UserCounts(ctx context.Context, actor *ent.User) (map[string]int, error) {
+	if actor == nil || actor.Role != user.RoleAdmin {
+		return nil, ErrForbidden
+	}
+	now := s.Now()
+	ph := func(n int) string {
+		if s.dialect == "postgres" {
+			return "$" + strconv.Itoa(n)
+		}
+		return "?"
+	}
+	kinds := []string{"all", "week", "staff", "restricted", "unverified", "bot", "gone"}
+	conds := []string{
+		"deleted_at IS NULL",
+		"deleted_at IS NULL AND bot = false AND created_at > " + ph(1),
+		"deleted_at IS NULL AND (role <> 'member' OR mod_boards <> '')",
+		"deleted_at IS NULL AND ban_kind IS NOT NULL AND (ban_until IS NULL OR ban_until > " + ph(2) + ")",
+		"deleted_at IS NULL AND email_verified = false",
+		"deleted_at IS NULL AND bot = true",
+		"deleted_at IS NOT NULL",
+	}
+	for i, c := range conds {
+		conds[i] = "COUNT(CASE WHEN " + c + " THEN 1 END)"
+	}
+	rows, err := s.db.QueryContext(ctx, "SELECT "+strings.Join(conds, ", ")+" FROM "+user.Table, now.Add(-7*24*time.Hour), now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ns := make([]int, len(kinds))
+	to := make([]any, len(kinds))
+	for i := range ns {
+		to[i] = &ns[i]
+	}
+	if rows.Next() {
+		if err := rows.Scan(to...); err != nil {
+			return nil, err
+		}
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, err
+	}
+	out := map[string]int{}
+	for i, k := range kinds {
+		out[k] = ns[i]
+	}
+	quick, stop := context.WithTimeout(ctx, countPatience)
+	defer stop()
+	ids, err := s.db.User.Query().Where(user.DeletedAtIsNil(), s.untouched()).Limit(CountCap).IDs(quick)
+	if out["empty"] = len(ids); err != nil {
+		if quick.Err() == nil || ctx.Err() != nil {
+			return nil, err
+		}
+		out["empty"] = -1
+	}
+	return out, nil
 }
 
 // LatestThreads 是最新的 n 个主题，不管置顶，每个版块的都有。给管理员看的。
@@ -71,6 +137,8 @@ func (s *Service) FindUsers(ctx context.Context, actor *ent.User, f UserFilter) 
 		where = append(where, user.BanKindNotNil(), user.Or(user.BanUntilIsNil(), user.BanUntilGT(s.Now())))
 	case "unverified":
 		where = append(where, user.EmailVerified(false))
+	case "empty":
+		where = append(where, s.untouched())
 	case "bot":
 		where = append(where, user.Bot(true))
 	}
@@ -151,7 +219,11 @@ func (s *Service) FindUsers(ctx context.Context, actor *ent.User, f UserFilter) 
 			r.LastSeen, r.IP = seen, x.IP
 		}
 	}
-	return rows, total, nil
+	whys, err := s.removeWhys(ctx, actor, us)
+	for i := range rows {
+		rows[i].Why = whys[rows[i].User.ID]
+	}
+	return rows, total, err
 }
 
 // AddUser 由管理员添加一个用户：不看注册是不是关着，不用邀请码，邮箱当作确认过。

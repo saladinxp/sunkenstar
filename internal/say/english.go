@@ -1001,6 +1001,9 @@ var english = map[string]string{
 	"测试邮件发送失败":  "Sending a test email failed",
 	"发了测试邮件":    "Test email sent",
 
+	// internal/web/manage.go
+	"删掉了没发过东西的账号": "Accounts that never posted were deleted",
+
 	// internal/web/middleware.go
 	"读取会话失败":        "Reading a session failed",
 	"记录登录设备的上次活动失败": "Recording a device's last activity failed",

@@ -30,6 +30,10 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 		Stats: *stats, Logs: logs, Checks: s.adminChecks(r),
 		Welcome: r.URL.Query().Get("welcome") == "1",
 	}
+	if d.Gone, err = s.svc.LogsGone(ctx, logs); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	if d.Days, err = s.statistics(ctx, forum.Span30Days); err != nil {
 		s.log.Warn("数后台概况的走势失败", "err", err) // 数字那一排不显示，别的照常
 	}

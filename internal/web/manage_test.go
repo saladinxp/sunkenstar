@@ -76,6 +76,119 @@ func TestUsersAdmin(t *testing.T) {
 	expect(t, res, http.StatusUnprocessableEntity)
 }
 
+// TestRemoveUsersPages：后台删掉没发过东西的账号，列表、名单页、个人主页三处都能点。
+func TestRemoveUsersPages(t *testing.T) {
+	e, admin, alice, guest := lookEnv(t)
+	bob, eve := regUser(t, e, "bob"), regUser(t, e, "eve")
+	regUser(t, e, "空号一")
+	regUser(t, e, "空号二")
+	manageThread(e, bob, "鲍勃的帖子")
+	id := func(name string) string {
+		t.Helper()
+		u, err := e.svc.UserByName(t.Context(), name)
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		return strconv.Itoa(u.ID)
+	}
+	gone := func(name string) bool {
+		t.Helper()
+		_, err := e.svc.UserByName(t.Context(), name)
+		return err != nil
+	}
+	bin := func(name string) string { return `aria-label="删掉 ` + name + ` 的账号"` }
+
+	// 列表：没发过东西的那几行有垃圾桶，发过的、管理员没有
+	_, html := e.do(admin, "GET", "/admin/users", nil, nil)
+	contains(t, "列表", html, bin("alice"), bin("eve"), bin("空号一"), `href="/admin/users?kind=empty"`)
+	notContains(t, "列表", html, bin("bob"), bin("阿猫"))
+	_, html = e.do(admin, "GET", "/admin/users?kind=empty", nil, nil)
+	contains(t, "没发过东西的", html, "alice@example.com", "eve@example.com")
+	notContains(t, "没发过东西的", html, "bob@example.com", "cat@example.com")
+
+	// 主页：能删的有按钮，不能删的写着为什么；别人看不到
+	_, html = e.do(admin, "GET", "/u/eve", nil, nil)
+	contains(t, "eve 的主页", html, `action="/admin/users/delete"`, "删掉 eve？")
+	_, html = e.do(admin, "GET", "/u/bob", nil, nil)
+	contains(t, "bob 的主页", html, "TA 发过 1 个主题、0 条回复")
+	notContains(t, "bob 的主页", html, `action="/admin/users/delete"`)
+	for who, c := range map[string]*http.Client{"普通用户": alice, "访客": guest} {
+		_, html = e.do(c, "GET", "/u/eve", nil, nil)
+		notContains(t, who+"看 eve 的主页", html, "/admin/users/delete", "eve@example.com")
+	}
+
+	// 普通用户、访客删不了
+	res, _ := e.do(alice, "POST", "/admin/users/delete", url.Values{"id": {id("eve")}}, nil)
+	expect(t, res, http.StatusForbidden)
+	res, _ = e.do(guest, "POST", "/admin/users/delete", url.Values{"id": {id("eve")}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	if gone("eve") {
+		t.Fatal("他们删不了")
+	}
+
+	// 勾一批：先看名单，还没删
+	batch := url.Values{"action": {"delete"}, "id": {id("空号一"), id("空号二"), id("bob"), id("阿猫")}}
+	res, html = e.do(admin, "POST", "/admin/users?q=o&sort=old", batch, nil)
+	expect(t, res, http.StatusOK)
+	contains(t, "名单", html, "删掉这 2 个账号？", "这 2 个跳过", "发过帖子或者评论", "你自己", `name="id" value="`+id("空号一")+`"`, `action="/admin/users/delete?q=o&amp;sort=old"`)
+	notContains(t, "名单", html, `name="id" value="`+id("bob")+`"`, `name="id" value="`+id("阿猫")+`"`)
+	if res.Header.Get("Cache-Control") != "no-store" {
+		t.Fatal("有邮箱的页面不该留在缓存里")
+	}
+	if gone("空号一") {
+		t.Fatal("看名单时还不该删")
+	}
+	_, html = e.do(admin, "POST", "/admin/users", url.Values{"action": {"delete"}, "id": {id("bob")}}, nil)
+	contains(t, "都不能删", html, "选中的都不能删", "发过帖子或者评论")
+	notContains(t, "都不能删", html, "删掉 0 个")
+
+	// 隔久了没输过密码：先再输一次，勾的人带着走
+	e.web.ForgetProofs()
+	two := url.Values{"id": {id("空号一"), id("空号二"), id("bob")}}
+	res, html = e.do(admin, "POST", "/admin/users/delete?q=o&sort=old", two, nil)
+	expect(t, res, http.StatusForbidden)
+	contains(t, "再输一次密码", html, `name="id" value="`+id("空号一")+`"`, `name="id" value="`+id("空号二")+`"`)
+	if gone("空号一") {
+		t.Fatal("还没输密码，不该删")
+	}
+	two.Set("confirm_password", "password-1")
+	res, _ = e.do(admin, "POST", "/admin/users/delete?q=o&sort=old", two, nil)
+	expect(t, res, http.StatusSeeOther)
+	to := res.Header.Get("Location")
+	contains(t, "删完回去", to, "/admin/users?", "q=o", "sort=old", "done=2", "skipped=1", "removed=1")
+	if !gone("空号一") || !gone("空号二") || gone("bob") {
+		t.Fatal("该删的删，发过东西的留着")
+	}
+	_, html = e.do(admin, "GET", to, nil, nil)
+	contains(t, "删完", html, "删掉了 2 个账号", "跳过了 1 个")
+
+	// 从主页删；他马上退出登录，名字别人能再注册
+	res, _ = e.do(admin, "POST", "/u/eve/email", url.Values{"email": {"eve2@example.com"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	_, html = e.do(admin, "GET", "/admin/log", nil, nil)
+	contains(t, "还在的时候", html, `href="/u/eve"`)
+	res, _ = e.do(admin, "POST", "/admin/users/delete", url.Values{"id": {id("eve")}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	if res, _ = e.do(eve, "GET", "/settings", nil, nil); res.StatusCode == http.StatusOK {
+		t.Fatal("删了以后应该退出登录")
+	}
+	if res, _ = e.do(admin, "GET", "/u/eve", nil, nil); res.StatusCode != http.StatusNotFound {
+		t.Fatal("主页应该没了", res.StatusCode)
+	}
+	res, _ = e.do(admin, "POST", "/admin/users/delete", url.Values{}, nil)
+	expect(t, res, http.StatusUnprocessableEntity)
+
+	// 管理日志记着，名字不给链接：主页没了，名字被别人注册走了也不能链过去。他以前的那几条也一样。
+	regUser(t, e, "eve")
+	for _, page := range []string{"/admin/log", "/admin"} {
+		_, html = e.do(admin, "GET", page, nil, nil)
+		_, html, _ = strings.Cut(html, `class="table modlog"`)
+		html, _, _ = strings.Cut(html, "</table>")
+		contains(t, page, html, "删账号", "eve", "空号二")
+		notContains(t, page, html, `href="/u/eve"`)
+	}
+}
+
 // manageThread 发一个主题，返回它的编号。
 func manageThread(e *env, c *http.Client, title string) string {
 	e.t.Helper()

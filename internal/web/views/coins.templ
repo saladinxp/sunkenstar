@@ -264,18 +264,15 @@ templ coinLogRow(d WalletData, l *ent.CoinLog) {
 	</li>
 }
 
-// coinsSection 是版务卡里管理员调整星砂的表单。
-templ coinsSection(d UserData) {
-	<div class="ban-sec" id="coins">
-		<p class="ban-sec-title">{ i18n.T(ctx, "coins.admin_title") }</p>
-		<p class="hint">{ i18n.T(ctx, "coins.admin_hint", d.Profile.Coins) }</p>
-		<form method="post" action={ templ.SafeURL(coinsURL(d.Profile.Username)) } class="title-form coins-form">
-			<input type="number" name="amount" step="1" min={ itoa(-forum.AdminCoinsMax) } max={ itoa(forum.AdminCoinsMax) } required value={ d.CoinsAmount } aria-label={ i18n.T(ctx, "coins.amount") } placeholder={ i18n.T(ctx, "coins.amount") }/>
-			<input type="text" name="note" maxlength="100" value={ d.CoinsNote } aria-label={ i18n.T(ctx, "coins.note") } placeholder={ i18n.T(ctx, "coins.note") }/>
-			<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "coins.save") }</button>
-		</form>
-		if d.CoinsErr != "" {
-			<p class="form-error" role="alert">{ i18n.T(ctx, d.CoinsErr) }</p>
-		}
-	</div>
+// coinsForm 是版务卡里给人加、扣星砂。
+templ coinsForm(d UserData) {
+	<form method="post" action={ templ.SafeURL(coinsURL(d.Profile.Username)) } class="mb-form mb-coins">
+		<input type="number" name="amount" step="1" min={ itoa(-forum.AdminCoinsMax) } max={ itoa(forum.AdminCoinsMax) } required value={ d.CoinsAmount } aria-label={ i18n.T(ctx, "coins.amount") } placeholder={ i18n.T(ctx, "coins.amount") }/>
+		<input type="text" name="note" maxlength="100" value={ d.CoinsNote } aria-label={ i18n.T(ctx, "coins.note") } placeholder={ i18n.T(ctx, "coins.note") }/>
+		<button class="btn btn-primary btn-sm" type="submit">{ i18n.T(ctx, "coins.save") }</button>
+	</form>
+	if d.CoinsErr != "" {
+		<p class="form-error" role="alert">{ i18n.T(ctx, d.CoinsErr) }</p>
+	}
+	<p class="hint">{ i18n.T(ctx, "coins.admin_hint", d.Profile.Coins) }</p>
 }

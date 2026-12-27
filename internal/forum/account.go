@@ -111,44 +111,8 @@ func (s *Service) DeleteAccount(ctx context.Context, u *ent.User, confirm, passw
 			}
 		}
 		id := u.ID
-		dels := []func() (int, error){
-			func() (int, error) { return tx.Session.Delete().Where(session.UserID(id)).Exec(ctx) },
-			func() (int, error) { return tx.UserToken.Delete().Where(usertoken.UserID(id)).Exec(ctx) },
-			func() (int, error) { return 0, dropAPITokens(ctx, tx, id) },
-			func() (int, error) { return tx.Passkey.Delete().Where(passkey.UserID(id)).Exec(ctx) },
-			func() (int, error) { return tx.TwoFactor.Delete().Where(twofactor.UserID(id)).Exec(ctx) },
-			func() (int, error) { return tx.Identity.Delete().Where(identity.UserID(id)).Exec(ctx) },
-			func() (int, error) { return tx.Bookmark.Delete().Where(bookmark.UserID(id)).Exec(ctx) },
-			func() (int, error) { return tx.ThreadWatch.Delete().Where(threadwatch.UserID(id)).Exec(ctx) },
-			func() (int, error) { return tx.ThreadRead.Delete().Where(threadread.UserID(id)).Exec(ctx) },
-			func() (int, error) { return tx.Draft.Delete().Where(draft.UserID(id)).Exec(ctx) },
-			func() (int, error) {
-				return tx.Follow.Delete().Where(follow.Or(follow.FollowerID(id), follow.FolloweeID(id))).Exec(ctx)
-			},
-			func() (int, error) {
-				return tx.Block.Delete().Where(block.Or(block.UserID(id), block.BlockedID(id))).Exec(ctx)
-			},
-			func() (int, error) {
-				return tx.Notification.Delete().Where(notification.Or(notification.UserID(id), notification.ActorID(id))).Exec(ctx)
-			},
-			func() (int, error) { return tx.Checkin.Delete().Where(checkin.UserID(id)).Exec(ctx) },
-			func() (int, error) { return tx.ExpLog.Delete().Where(explog.UserID(id)).Exec(ctx) },
-			func() (int, error) { return tx.CoinLog.Delete().Where(coinlog.UserID(id)).Exec(ctx) },
-			func() (int, error) { return tx.UserBadge.Delete().Where(userbadge.UserID(id)).Exec(ctx) },
-			func() (int, error) { return tx.UserFrame.Delete().Where(userframe.UserID(id)).Exec(ctx) },
-			func() (int, error) { return tx.HeldPost.Delete().Where(heldpost.AuthorID(id)).Exec(ctx) },
-			func() (int, error) { return tx.MailNote.Delete().Where(mailnote.UserID(id)).Exec(ctx) },
-			func() (int, error) { return tx.Digest.Delete().Where(digest.UserID(id)).Exec(ctx) },
-			func() (int, error) { return tx.AppNote.Delete().Where(appnote.UserID(id)).Exec(ctx) },
-			func() (int, error) { return tx.AppCoin.Delete().Where(appcoin.UserID(id)).Exec(ctx) },
-			func() (int, error) { return tx.AppVIP.Delete().Where(appvip.UserID(id)).Exec(ctx) },
-			func() (int, error) { return tx.AppGrant.Delete().Where(appgrant.UserID(id)).Exec(ctx) },
-			func() (int, error) { return tx.ShopOrder.Delete().Where(shoporder.UserID(id)).Exec(ctx) },
-		}
-		for _, del := range dels {
-			if _, err := del(); err != nil {
-				return err
-			}
+		if err := clearAccount(ctx, tx, id); err != nil {
+			return err
 		}
 		name := DeletedPrefix + strconv.Itoa(id)
 		now := s.Now()
@@ -187,6 +151,51 @@ func (s *Service) DeleteAccount(ctx context.Context, u *ent.User, confirm, passw
 			SetUpdatedAt(now).
 			Exec(ctx)
 	})
+}
+
+// clearAccount 删掉只跟这个人自己有关的东西：登录用的、收藏和关注、通知、签到、经验和星砂流水、勋章、还没通过的帖子……
+// 注销（上面）和管理员删账号（removeuser.go）都用它，以后加了记着用户的表，两边一起想到。
+func clearAccount(ctx context.Context, tx *ent.Tx, id int) error {
+	dels := []func() (int, error){
+		func() (int, error) { return tx.Session.Delete().Where(session.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.UserToken.Delete().Where(usertoken.UserID(id)).Exec(ctx) },
+		func() (int, error) { return 0, dropAPITokens(ctx, tx, id) },
+		func() (int, error) { return tx.Passkey.Delete().Where(passkey.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.TwoFactor.Delete().Where(twofactor.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.Identity.Delete().Where(identity.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.Bookmark.Delete().Where(bookmark.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.ThreadWatch.Delete().Where(threadwatch.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.ThreadRead.Delete().Where(threadread.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.Draft.Delete().Where(draft.UserID(id)).Exec(ctx) },
+		func() (int, error) {
+			return tx.Follow.Delete().Where(follow.Or(follow.FollowerID(id), follow.FolloweeID(id))).Exec(ctx)
+		},
+		func() (int, error) {
+			return tx.Block.Delete().Where(block.Or(block.UserID(id), block.BlockedID(id))).Exec(ctx)
+		},
+		func() (int, error) {
+			return tx.Notification.Delete().Where(notification.Or(notification.UserID(id), notification.ActorID(id))).Exec(ctx)
+		},
+		func() (int, error) { return tx.Checkin.Delete().Where(checkin.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.ExpLog.Delete().Where(explog.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.CoinLog.Delete().Where(coinlog.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.UserBadge.Delete().Where(userbadge.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.UserFrame.Delete().Where(userframe.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.HeldPost.Delete().Where(heldpost.AuthorID(id)).Exec(ctx) },
+		func() (int, error) { return tx.MailNote.Delete().Where(mailnote.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.Digest.Delete().Where(digest.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.AppNote.Delete().Where(appnote.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.AppCoin.Delete().Where(appcoin.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.AppVIP.Delete().Where(appvip.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.AppGrant.Delete().Where(appgrant.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.ShopOrder.Delete().Where(shoporder.UserID(id)).Exec(ctx) },
+	}
+	for _, del := range dels {
+		if _, err := del(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // deletedUsers 是 ids 里注销了的人。

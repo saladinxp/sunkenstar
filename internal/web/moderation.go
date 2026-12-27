@@ -272,6 +272,10 @@ func (s *Server) modLog(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	if d.Gone, err = s.svc.LogsGone(ctx, d.Logs); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	s.render(w, r, http.StatusOK, views.ModLogPage(s.page(r, i18n.T(ctx, "log.heading")), d))
 }
 

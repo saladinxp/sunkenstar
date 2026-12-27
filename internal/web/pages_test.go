@@ -52,10 +52,14 @@ func TestAdminMenu(t *testing.T) {
 	for _, p := range pages {
 		res, html := e.do(admin, "GET", p, nil, nil)
 		expect(t, res, http.StatusOK)
-		if n := strings.Count(html, `<a href="`+p+`" class="on" aria-current="page">`); n != 2 { // 宽屏和窄屏各一份
+		menu, _, ok := strings.Cut(html, `<div class="admin-main`) // 正文里的标签（按类、按排法）也会标自己在哪，不算
+		if !ok {
+			t.Errorf("%s 不是后台的样子", p)
+		}
+		if n := strings.Count(menu, `<a href="`+p+`" class="on" aria-current="page">`); n != 2 { // 宽屏和窄屏各一份
 			t.Errorf("%s 在菜单里标了 %d 次", p, n)
 		}
-		if n := strings.Count(html, `" aria-current="true">`); n != 2 || !strings.Contains(html, `<a href="`+of[p]+`" class="on`) {
+		if n := strings.Count(menu, `" aria-current="true">`); n != 2 || !strings.Contains(menu, `<a href="`+of[p]+`" class="on`) {
 			t.Errorf("%s 所在的大类标了 %d 次", p, n)
 		}
 		notContains(t, p+" 没翻译的文案", html, "admin.group", "admin.check", "side.all", "find.", "ov.")
