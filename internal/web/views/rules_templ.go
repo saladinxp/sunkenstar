@@ -335,7 +335,7 @@ func RegisterRulesPage(p Page, d RegisterRulesData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = lineList("names", d.Names, i18n.T(ctx, "rules.names"), i18n.T(ctx, "rules.names_hint"), "admin*\n*客服*", errText(ctx, d.Errors, "names")).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = lineList("names", d.Names, i18n.T(ctx, "rules.names"), d.namesHint(ctx), "admin*\n*客服*", errText(ctx, d.Errors, "names")).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

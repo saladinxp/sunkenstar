@@ -261,7 +261,7 @@ func TestVIPBoard(t *testing.T) {
 		e.must(err)
 		b, other := boards[0], boards[1]
 		cat, dog, owl := register(t, s, "阿猫"), register(t, s, "阿狗"), register(t, s, "猫头鹰")
-		mod, err := s.SetBoardMod(ctx, e.admin, b.ID, register(t, s, "版主"), true)
+		mod, err := s.SetBoardMod(ctx, e.admin, b.ID, register(t, s, "管事的"), true)
 		e.must(err)
 
 		// 插件关着时设不了；本来就是的，改别的不受影响。

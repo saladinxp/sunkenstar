@@ -209,6 +209,59 @@ func TestBump(t *testing.T) {
 	})
 }
 
+// 求助、关注和关注着的主题照真正有人回的时间排：花星砂顶的不能占住求助的前排。
+func TestBumpElsewhere(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		e := newProps(t, s)
+		var ths []*ent.Thread
+		for _, title := range []string{"先问的", "中间问的", "后问的"} {
+			th, err := s.CreateThreadIn(e.ctx, e.cat, forum.ThreadInput{BoardID: e.board.ID, Title: title, Body: "怎么办", Help: &forum.HelpInput{}})
+			e.must(err)
+			e.must(s.SetWatch(e.ctx, e.dog, th.ID, true))
+			ths = append(ths, th)
+			e.now = e.now.Add(time.Minute)
+		}
+		e.must(s.SetFollow(e.ctx, e.dog, e.cat, true))
+		a, b, c := ths[0], ths[1], ths[2]
+		check := func(what string, want ...*ent.Thread) {
+			t.Helper()
+			var exp []string
+			for _, th := range want {
+				exp = append(exp, th.Title)
+			}
+			for _, o := range []forum.ListOptions{{Sort: forum.SortHelp}, {Sort: forum.SortHelp, BoardID: e.board.ID}, {Sort: forum.SortFollow, Viewer: e.dog.ID}} {
+				ts, _, err := s.ListThreads(e.ctx, o)
+				e.must(err)
+				var got []string
+				for _, th := range ts {
+					got = append(got, th.Title)
+				}
+				if !slices.Equal(got, exp) {
+					t.Errorf("%s（%s，版块 %d）：%q，应为 %q", what, o.Sort, o.BoardID, got, exp)
+				}
+			}
+			ws, _, err := s.UserWatches(e.ctx, e.dog.ID, 1)
+			e.must(err)
+			var got []string
+			for _, w := range ws {
+				got = append(got, w.Edges.Thread.Title)
+			}
+			if !slices.Equal(got, exp) {
+				t.Errorf("%s（关注着的）：%q，应为 %q", what, got, exp)
+			}
+		}
+		check("没顶以前", c, b, a)
+		_, err := e.use(e.cat, a, forum.ShopBump, 0)
+		e.must(err)
+		e.order("最新回复里顶上去了", forum.SortActive, a, c, b)
+		check("顶了也不动", c, b, a)
+		e.now = e.now.Add(time.Minute)
+		_, err = s.Reply(e.ctx, e.admin, a.ID, "试试重启", 0)
+		e.must(err)
+		check("真有人回了才往前", a, c, b)
+	})
+}
+
 func TestBumpNo(t *testing.T) {
 	forEachDB(t, func(t *testing.T, s *forum.Service) {
 		e := newProps(t, s)

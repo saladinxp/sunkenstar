@@ -42,7 +42,7 @@ templ RegisterRulesPage(p Page, d RegisterRulesData) {
 					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "rules.saved") }</p>
 				}
 				<form method="post" action="/admin/register" class="card rules-form">
-					@lineList("names", d.Names, i18n.T(ctx, "rules.names"), i18n.T(ctx, "rules.names_hint"), "admin*\n*客服*", errText(ctx, d.Errors, "names"))
+					@lineList("names", d.Names, i18n.T(ctx, "rules.names"), d.namesHint(ctx), "admin*\n*客服*", errText(ctx, d.Errors, "names"))
 					<div class="rules-two">
 						@lineList("mail_deny", d.MailDeny, i18n.T(ctx, "rules.mail_deny"), i18n.T(ctx, "rules.mail_deny_hint"), "mailinator.com", errText(ctx, d.Errors, "mail_deny"))
 						@lineList("mail_only", d.MailOnly, i18n.T(ctx, "rules.mail_only"), i18n.T(ctx, "rules.mail_only_hint"), "qq.com\ngmail.com", errText(ctx, d.Errors, "mail_only"))

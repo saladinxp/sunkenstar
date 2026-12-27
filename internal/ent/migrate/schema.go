@@ -2190,22 +2190,6 @@ var (
 				},
 			},
 			{
-				Name:    "thread_help_open",
-				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[16], ThreadsColumns[0]},
-				Annotation: &entsql.IndexAnnotation{
-					Where: "help = 1",
-				},
-			},
-			{
-				Name:    "thread_help_board",
-				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[49], ThreadsColumns[46], ThreadsColumns[16], ThreadsColumns[0]},
-				Annotation: &entsql.IndexAnnotation{
-					Where: "help = 1",
-				},
-			},
-			{
 				Name:    "thread_solved",
 				Unique:  false,
 				Columns: []*schema.Column{ThreadsColumns[40], ThreadsColumns[0]},

@@ -297,6 +297,9 @@ func (s *Service) SuggestUsername(ctx context.Context, login string) (string, er
 	if n < 2 || reservedName(base) {
 		return "", nil
 	}
+	if r, err := s.Rules(ctx); err != nil || r.nameTaken(base) {
+		return "", err
+	}
 	for i := 1; i < 20; i++ {
 		name := base
 		if i > 1 {

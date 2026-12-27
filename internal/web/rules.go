@@ -108,8 +108,9 @@ func (s *Server) registerAdmin(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	names, preset := rules.BlockedNames()
 	s.renderRegisterAdmin(w, r, http.StatusOK, views.RegisterRulesData{
-		Names: strings.Join(rules.Names, "\n"), MailOnly: strings.Join(rules.MailOnly, "\n"), MailDeny: strings.Join(rules.MailDeny, "\n"),
+		Names: strings.Join(names, "\n"), Preset: preset, MailOnly: strings.Join(rules.MailOnly, "\n"), MailDeny: strings.Join(rules.MailDeny, "\n"),
 		PerIP: views.Num(rules.RegPerIP), Saved: r.URL.Query().Get("saved") == "1",
 	})
 }

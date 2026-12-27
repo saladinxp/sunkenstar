@@ -142,11 +142,9 @@ func (Thread) Indexes() []ent.Index {
 		index.Fields("board_id", "pinned", "hot_score", "id").StorageKey("thread_board_hot").Annotations(entsql.IndexWhere("deleted_at IS NULL")),
 		index.Fields("board_id", "pinned", "last_post_at", "id").StorageKey("thread_board_active").Annotations(entsql.IndexWhere("deleted_at IS NULL")),
 		index.Fields("board_id", "pinned", "created_at", "id").StorageKey("thread_board_new").Annotations(entsql.IndexWhere("deleted_at IS NULL")),
-		// "待解决"：只收还没解决的求助帖，别的主题不占地方，回帖时也不用跟着改。第二个给单个版块用，
+		// "已解决"：只收解决了的求助帖，按解决的时间，别的主题不占地方，回帖时也不用跟着改。第二个给单个版块用，
 		// 带上删除时间，数据库才会挑它：不带的话 SQLite 会去用别的按版块的索引，把整个版块翻一遍。
-		index.Fields("last_post_at", "id").StorageKey("thread_help_open").Annotations(entsql.IndexWhere("help = 1")),
-		index.Fields("board_id", "deleted_at", "last_post_at", "id").StorageKey("thread_help_board").Annotations(entsql.IndexWhere("help = 1")),
-		// "已解决"也一样，按解决的时间：回帖不会改它。
+		// "待解决"的两个按算出来的时间排，这里写不了，在 db.Migrate 里建。
 		index.Fields("help_at", "id").StorageKey("thread_solved").Annotations(entsql.IndexWhere("help = 2")),
 		index.Fields("board_id", "deleted_at", "help_at", "id").StorageKey("thread_solved_board").Annotations(entsql.IndexWhere("help = 2")),
 		// 定了时间要锁上、解开的，每分钟看一眼，一般是空的。

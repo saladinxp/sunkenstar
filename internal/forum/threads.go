@@ -126,8 +126,10 @@ func (s *Service) ListThreads(ctx context.Context, o ListOptions) ([]*ent.Thread
 		q = q.Order(thread.ByFeaturedAt(entsql.OrderDesc()))
 	case SortSolved:
 		q = q.Order(thread.ByHelpAt(entsql.OrderDesc()))
-	case SortActive, SortFollow, SortHelp:
+	case SortActive:
 		q = q.Order(thread.ByLastPostAt(entsql.OrderDesc()))
+	case SortFollow, SortHelp:
+		q = q.Order(byLastReply) // 拿道具顶的不算：花星砂不能占住求助的前排
 	case SortNew:
 		q = q.Order(thread.ByCreatedAt(entsql.OrderDesc()))
 	default:

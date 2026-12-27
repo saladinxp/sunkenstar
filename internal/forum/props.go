@@ -7,6 +7,8 @@ import (
 	"slices"
 	"time"
 
+	entsql "entgo.io/ent/dialect/sql"
+
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/modlog"
@@ -18,6 +20,7 @@ import (
 // 道具：星砂商城里用在自己帖子上的两种商品，站长在商城后台上架了才有。在帖子页上点了当场扣星砂、当场生效，不用先买了存着。
 //
 //   - 顶上去：排到"热门"和"最新回复"的最前面（置顶的下面），以后和别的帖子一样慢慢往下走。
+//     "求助""关注"和关注着的主题照真正有人回的时间排，顶了也不动。
 //     同一个帖子一天一次，一个人一天最多 BumpPerDay 次，免得列表被几个人占住。
 //   - 标题上颜色：标题亮几天，到期自己变回来，没有后台任务：过了 tint_until 就当没有。
 //
@@ -59,6 +62,11 @@ func LastReplyAt(t *ent.Thread) time.Time {
 		return *t.RepliedAt
 	}
 	return t.LastPostAt
+}
+
+// byLastReply 按真正最后一次有人发言的时间排，新的在前，和 LastReplyAt 一样。求助列表有给它的索引（db.Migrate 里建）。
+func byLastReply(s *entsql.Selector) {
+	s.OrderExpr(entsql.Expr("COALESCE(" + s.C(thread.FieldRepliedAt) + ", " + s.C(thread.FieldLastPostAt) + ") DESC"))
 }
 
 // TintOf 是标题现在的颜色（Tints 里的一种），没有或者到期了是空的。

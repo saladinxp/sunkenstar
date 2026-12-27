@@ -1643,6 +1643,7 @@ var tw = map[string]string{
 	"rules.saved":                  "儲存好了，馬上生效。",
 	"rules.names":                  "不讓註冊的使用者名稱",
 	"rules.names_hint":             "每行一個，不分大小寫。* 代表任意幾個字，比如 *客服* 是名字裡帶「客服」的都不行。",
+	"rules.names_preset":           "現在這幾個是自帶的，都是容易讓人當成管理員的名字，可以改，也可以全刪掉。",
 	"rules.mail_deny":              "不收哪些信箱",
 	"rules.mail_deny_hint":         "每行一個網域，子網域也算。臨時信箱可以寫在這裡。",
 	"rules.mail_only":              "只收哪些信箱",

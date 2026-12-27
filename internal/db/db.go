@@ -195,7 +195,22 @@ func sqliteURI(path string, q url.Values) string {
 // Migrate 自动迁移数据结构。Ent 默认只加不删（不删列、不删索引），符合"迁移只加不删"的约定。
 // PostgreSQL 和 SQLite 的表结构变更都在事务里执行，失败会整体回滚。
 func Migrate(ctx context.Context, client *ent.Client) error {
-	return client.Schema.Create(ctx, migrate.WithForeignKeys(true))
+	if err := client.Schema.Create(ctx, migrate.WithForeignKeys(true)); err != nil {
+		return err
+	}
+	for _, q := range exprIndexes {
+		if _, err := client.ExecContext(ctx, q); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// exprIndexes 是按算出来的值建的索引，Ent 的表结构里写不了，在这里补上，SQLite 和 PostgreSQL 都是这么写。
+// 求助列表按真正最后一次有人发言的时间排（forum 里的 byLastReply），没有它，没解决的求助多了每次都要全看一遍。
+var exprIndexes = []string{
+	`CREATE INDEX IF NOT EXISTS thread_help_reply ON threads (COALESCE(replied_at, last_post_at), id) WHERE help = 1`,
+	`CREATE INDEX IF NOT EXISTS thread_help_reply_board ON threads (board_id, deleted_at, COALESCE(replied_at, last_post_at), id) WHERE help = 1`,
 }
 
 // BackupSQLite 用 VACUUM INTO 把 SQLite 数据库复制到 dest。

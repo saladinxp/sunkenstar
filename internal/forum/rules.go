@@ -2,6 +2,7 @@ package forum
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -30,7 +31,8 @@ const (
 
 // Rules 是注册规则和发帖限制。
 type Rules struct {
-	Names    []string `json:"names,omitempty"`      // 不让注册的用户名，* 代表任意几个字
+	Names    []string `json:"names,omitempty"`      // 不让注册的用户名，* 代表任意几个字；看的时候用 BlockedNames
+	NamesSet bool     `json:"names_set,omitempty"`  // 站长存过这份名单，删空了也算，不再用自带的
 	MailOnly []string `json:"mail_only,omitempty"`  // 只让这些邮箱注册，空的是都行
 	MailDeny []string `json:"mail_deny,omitempty"`  // 不让这些邮箱注册
 	RegPerIP int      `json:"reg_per_ip,omitempty"` // 同一个 IP 一天最多注册几个账号
@@ -40,6 +42,27 @@ type Rules struct {
 	Threads int `json:"threads,omitempty"` // 每天最多发几个主题
 	Replies int `json:"replies,omitempty"` // 每天最多回几次，楼中楼也算
 	Edit    int `json:"edit,omitempty"`    // 发出去多少分钟以后不能再改
+}
+
+// staffNames 是自带的不让注册的用户名，都是容易让人当成管理员的。站长没存过名单时用这一份，第一个注册的人（站长自己）和后台加的人不受限制。
+var staffNames = []string{
+	"admin*", "*_admin", "*-admin", "root", "webmaster", "moderator*", "support", "official*",
+	"*管理员*", "*管理員*", "*站长*", "*站長*", "*版主*", "*客服*", "*官方*",
+}
+
+// BlockedNames 是不让注册的用户名，站长没存过名单时是自带的那一份（preset 为真）。
+func (r Rules) BlockedNames() (names []string, preset bool) {
+	if r.NamesSet || len(r.Names) > 0 {
+		return r.Names, false
+	}
+	return staffNames, true
+}
+
+// nameTaken 表示这个用户名在不让注册的名单里。
+func (r Rules) nameTaken(username string) bool {
+	names, _ := r.BlockedNames()
+	name := strings.ToLower(username)
+	return slices.ContainsFunc(names, func(p string) bool { return wild(p, name) })
 }
 
 // Rules 读注册规则和发帖限制。
@@ -66,6 +89,7 @@ func (s *Service) SetRegisterRules(ctx context.Context, actor *ent.User, in Regi
 	r.Names = ruleLines(fe, "names", in.Names, func(v string) bool { return strings.Trim(v, "*") != "" })
 	r.MailOnly = ruleLines(fe, "mail_only", in.MailOnly, mailDomain)
 	r.MailDeny = ruleLines(fe, "mail_deny", in.MailDeny, mailDomain)
+	r.NamesSet = true
 	r.RegPerIP = ruleNumber(fe, "reg_per_ip", in.RegPerIP)
 	if len(fe) > 0 {
 		return fe
@@ -97,7 +121,7 @@ func (s *Service) SetPostRules(ctx context.Context, actor *ent.User, in PostRule
 }
 
 func (s *Service) saveRules(ctx context.Context, actor *ent.User, r Rules) error {
-	empty := len(r.Names)+len(r.MailOnly)+len(r.MailDeny)+r.RegPerIP+r.Wait+r.Gap+r.Threads+r.Replies+r.Edit == 0
+	empty := !r.NamesSet && len(r.Names)+len(r.MailOnly)+len(r.MailDeny)+r.RegPerIP+r.Wait+r.Gap+r.Threads+r.Replies+r.Edit == 0
 	return s.saveJSON(ctx, actor, rulesKey, r, empty)
 }
 
@@ -175,17 +199,17 @@ func inDomain(list []string, email string) bool {
 // 站里还没有人的时候不看：第一个人是站长自己。
 func (s *Service) checkRegisterRules(ctx context.Context, fe FormError, username, email string) error {
 	r, err := s.Rules(ctx)
-	if err != nil || len(r.Names)+len(r.MailOnly)+len(r.MailDeny) == 0 {
+	if err != nil {
 		return err
+	}
+	if !r.nameTaken(username) && len(r.MailOnly)+len(r.MailDeny) == 0 {
+		return nil
 	}
 	if first, err := s.IsFirstUser(ctx); err != nil || first {
 		return err
 	}
-	name := strings.ToLower(username)
-	for _, p := range r.Names {
-		if fe["username"] == "" && wild(p, name) {
-			fe["username"] = "err.name_reserved"
-		}
+	if fe["username"] == "" && r.nameTaken(username) {
+		fe["username"] = "err.name_reserved"
 	}
 	r.checkMail(fe, email)
 	return nil

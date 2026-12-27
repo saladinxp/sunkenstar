@@ -65,6 +65,7 @@ func TestQueryPlans(t *testing.T) {
 		"版块 新帖 翻页": list(forum.ListOptions{BoardID: b.ID, Sort: forum.SortNew, Page: 9}),
 		"版块 屏蔽了人":  list(forum.ListOptions{BoardID: b.ID, Sort: forum.SortHot, Hide: []int{77, 78}}),
 		"版块 求助":    list(forum.ListOptions{BoardID: b.ID, Sort: forum.SortHelp}),
+		"首页 求助":    list(forum.ListOptions{Sort: forum.SortHelp}),
 		"版块 精华":    list(forum.ListOptions{BoardID: b.ID, Sort: forum.SortFeatured}),
 		"首页 热门":    list(forum.ListOptions{Sort: forum.SortHot}),
 		"首页 最新回复":  list(forum.ListOptions{Sort: forum.SortActive}),

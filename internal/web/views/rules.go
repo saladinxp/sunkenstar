@@ -13,7 +13,16 @@ import (
 type RegisterRulesData struct {
 	Names, MailOnly, MailDeny, PerIP string
 	Errors                           map[string]string
+	Preset                           bool // 名单是自带的那一份，站长还没存过
 	Saved                            bool
+}
+
+// namesHint 是用户名名单底下的说明，还是自带的那一份时多说一句。
+func (d RegisterRulesData) namesHint(ctx context.Context) string {
+	if d.Preset {
+		return i18n.T(ctx, "rules.names_hint") + i18n.T(ctx, "rules.names_preset")
+	}
+	return i18n.T(ctx, "rules.names_hint")
 }
 
 // NumbersData 是一页都是数字的表单（发帖限制、经验和星砂）。

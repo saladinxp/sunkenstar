@@ -3,12 +3,14 @@ package forum_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/explog"
+	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 )
@@ -92,6 +94,68 @@ func TestRegisterRules(t *testing.T) {
 		}
 		if r, _ := s.Rules(ctx); r.Gap != 5 || len(r.MailOnly) != 2 {
 			t.Fatal(r)
+		}
+	})
+}
+
+// 站长没存过名单时用自带的：容易让人当成管理员的名字不让注册，第一个注册的站长自己叫什么都行。
+func TestStaffNames(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		admin, err := s.Register(ctx, "admin", "boss@example.com", "password123", "")
+		if err != nil || admin.Role != user.RoleAdmin {
+			t.Fatal("站长自己可以叫 admin", err)
+		}
+		n := 0
+		try := func(name string) string {
+			n++
+			_, err := s.Register(ctx, name, fmt.Sprintf("n%d@example.com", n), "password123", "")
+			if msg := fieldErr(err, "username"); msg != "" {
+				return msg
+			}
+			if err != nil {
+				t.Fatal(name, err)
+			}
+			return ""
+		}
+		for _, name := range []string{"Admin2", "Administrator", "site_admin", "网站管理员", "论坛站長", "官方客服", "ROOT", "Moderator1"} {
+			if try(name) == "" {
+				t.Errorf("%s 注册上了", name)
+			}
+		}
+		for _, name := range []string{"badminton", "羽毛球", "rooter", "supporter", "小站"} {
+			if msg := try(name); msg != "" {
+				t.Errorf("%s 不该拦：%s", name, msg)
+			}
+		}
+		// 第三方注册不推荐这种名字，后台加的人不受限制
+		if name, err := s.SuggestUsername(ctx, "admin-zhang"); err != nil || name != "" {
+			t.Errorf("推荐了 %q %v", name, err)
+		}
+		if _, err := s.AddUser(ctx, admin, "客服小王", "kf@example.com"); err != nil {
+			t.Error("站长自己加的客服", err)
+		}
+		// 只改发帖限制，名单还是自带的；存过名单以后听站长的，删空了就是不拦
+		if err := s.SetPostRules(ctx, admin, forum.PostRulesInput{Gap: 5}); err != nil {
+			t.Fatal(err)
+		}
+		if r, err := s.Rules(ctx); err != nil || len(r.Names) != 0 || try("admin3") == "" {
+			t.Errorf("改了发帖限制以后：%v %v", r, err)
+		}
+		if err := s.SetRegisterRules(ctx, admin, forum.RegisterRulesInput{}); err != nil {
+			t.Fatal(err)
+		}
+		if r, _ := s.Rules(ctx); r.Gap != 5 {
+			t.Error("发帖限制丢了", r)
+		}
+		if msg := try("admin4"); msg != "" {
+			t.Error("名单删空了还拦", msg)
+		}
+		if err := s.SetPostRules(ctx, admin, forum.PostRulesInput{}); err != nil {
+			t.Fatal(err)
+		}
+		if msg := try("admin5"); msg != "" {
+			t.Error("别的都清零以后，删空的名单又变回自带的了", msg)
 		}
 	})
 }

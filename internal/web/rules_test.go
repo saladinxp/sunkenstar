@@ -22,6 +22,8 @@ func TestRulesPages(t *testing.T) {
 			t.Fatal(p, res.StatusCode)
 		}
 	}
+	_, html := e.do(admin, "GET", "/admin/register", nil, nil)
+	contains(t, "自带的名单", html, "*管理员*\n", "这几个是自带的")
 	res, html := e.do(admin, "POST", "/admin/register", url.Values{"names": {"*管理*"}, "mail_deny": {"不是域名"}, "reg_per_ip": {"abc"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
 	contains(t, "填错了", html, "这一行不对：不是域名", "要填 0 到 100000 的整数", "*管理*</textarea>", `value="abc"`)

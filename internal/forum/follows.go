@@ -102,6 +102,11 @@ func (s *Service) Watching(ctx context.Context, userID, threadID int) (bool, err
 	return s.db.ThreadWatch.Query().Where(threadwatch.UserID(userID), threadwatch.ThreadID(threadID)).Exist(ctx)
 }
 
+// watchedReply 按关注的主题真正最后一次有人发言的时间排，新的在前（见 byLastReply）。
+func watchedReply(s *entsql.Selector) {
+	s.OrderExpr(entsql.Expr("(SELECT COALESCE(t.replied_at, t.last_post_at) FROM threads t WHERE t.id = " + s.C(threadwatch.FieldThreadID) + ") DESC"))
+}
+
 // UserWatches 返回一个人关注的主题，最近有回复的在前，带版块、作者和最后回复的人。
 // 关注以后被删掉的、自己看不到的版块里的主题不显示。第二个值表示后面还有没有。
 func (s *Service) UserWatches(ctx context.Context, userID, page int) ([]*ent.ThreadWatch, bool, error) {
@@ -113,7 +118,7 @@ func (s *Service) UserWatches(ctx context.Context, userID, page int) ([]*ent.Thr
 	ws, err := s.db.ThreadWatch.Query().
 		Where(threadwatch.UserID(userID), threadwatch.HasThreadWith(append(outside(hidden), thread.DeletedAtIsNil())...)).
 		WithThread(func(q *ent.ThreadQuery) { q.WithBoard().WithAuthor().WithLastPoster().WithView() }).
-		Order(threadwatch.ByThreadField(thread.FieldLastPostAt, entsql.OrderDesc()), threadwatch.ByID(entsql.OrderDesc())).
+		Order(watchedReply, threadwatch.ByID(entsql.OrderDesc())).
 		Offset((page - 1) * WatchesPerPage).
 		Limit(WatchesPerPage + 1).
 		All(ctx)
