@@ -123,7 +123,7 @@ a.av:hover { color: var(--accent); }
 .with-checkin > .tide-side { grid-column: 2; grid-row: 2; }
 .tide-main { min-width: 0; }
 .tide-panel { border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: var(--r); background: var(--card); box-shadow: var(--lift); }
-.tide-main > .tide-panel { overflow: hidden; }
+.tide-list > .tide-panel { overflow: hidden; }
 
 .tide-board { display: flex; align-items: center; gap: 14px; padding: 22px 24px 8px; }
 .tide-board-ico { display: grid; flex: none; place-items: center; width: 50px; height: 50px; border-radius: 45% 55% 50% 45%; background: color-mix(in srgb, var(--bc) 13%, var(--card)); }
@@ -570,4 +570,29 @@ a.av:hover { color: var(--accent); }
   .tide-op .topic-hero:has(> .mod-bar) .has-props > .topic-title { padding-right: 48px; }
   .tide-op .topic-hero:has(> .mod-bar) .has-props .pr-open { position: static; margin-top: 8px; }
   .tide-op .topic-hero:has(> .mod-bar) .has-props > .pr:not([open]) { margin-bottom: 8px; }
+}
+
+/* ---------- 三栏（见 app.css） ---------- */
+
+@supports (zoom: 1.2) {
+  @media (min-width: 2300px) {
+    .main > .tri { grid-template-rows: repeat(4, auto) 1fr; }
+    .tri > :is(.tide-main, .tide-side) { display: contents; }
+    .tide-list { grid-area: 1 / 2 / -1 / auto; min-width: 0; }
+    /* 右栏一块一行，用外边距隔开（没有的那块不留空）；最后的本周热议停在页头下面 */
+    .tri > .tide-checkin, .tri .tide-post { grid-area: 1 / 3; margin-bottom: 18px; }
+    .tri .today { position: static; grid-area: 2 / 3; gap: 18px; margin-bottom: 18px; }
+    .tri .tide-sea { grid-area: 3 / 3; }
+    .tri .tide-side-stats { grid-area: 4 / 3; margin-bottom: 18px; }
+    .tri .tide-side-hot { position: sticky; top: calc(var(--head-h) + 22px); grid-area: 5 / 3; }
+    /* 夜海：鲸鱼在上面游，字在下面的深水里 */
+    .tri .today > :is(.today-sunk, :only-child), .tri .tide-sea {
+      background: linear-gradient(var(--sea-tint), var(--sea-tint)), linear-gradient(transparent 96px, color-mix(in srgb, var(--sea) 84%, transparent) 176px, var(--sea) 236px), url("tide-whale.webp") 100% 0 / auto 246px no-repeat, var(--sea);
+      background-blend-mode: color, normal, normal, normal;
+    }
+    .tri .today > :is(.today-sunk, :only-child) { min-height: 0; padding: 162px 22px 20px; }
+    .tri .tide-sea { align-content: end; min-height: 236px; padding: 150px 22px 20px; }
+    .tri .today > :only-child .today-quote { -webkit-line-clamp: 4; }
+    .tri .sunk-go { grid-column: 2; justify-self: start; }
+  }
 }

@@ -556,10 +556,10 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board, lock
 		if d.Art, err = s.svc.HeroArt(ctx); err != nil {
 			s.log.Error("读首屏插画设置失败", "err", err)
 		}
-		// "今日看点"也一样，读不出来就不显示。
-		if d.Today, err = s.cachedToday(ctx); err != nil {
-			s.log.Warn("读今日看点失败", "err", err)
-		}
+	}
+	// "今日看点"也一样，读不出来就不显示。版块页也要：窗口够宽时排成三栏，右边放的就是它。
+	if d.Today, err = s.cachedToday(ctx); err != nil {
+		s.log.Warn("读今日看点失败", "err", err)
 	}
 	p := s.page(r, title)
 	p.Canonical = pagedURL("/", d.Page)

@@ -193,6 +193,35 @@ body::before, body::after { content: ""; position: fixed; inset: 0; z-index: -1;
   @media (min-width: 3400px) and (min-height: 1800px) { :root { --z: 1.5; } }
 }
 
+/* 三栏：首页和版块页在 2300 像素以上的窗口里放宽到八成左右，版块在左、列表在中间、今日看点叠在右边。
+   HTML 和窄一点时是同一份，列表那一层拆开（display: contents），每一块按 grid-area 摆到各自那一栏；
+   左右两栏占满所有行，多出来的高度给最后一行（1fr），列表短的时候几块之间不会被撑开。各风格自己的部分在 skin-*.css 最后。 */
+.today.today-wide, .n-side { display: none; }
+@supports (zoom: 1.2) {
+  @media (min-width: 2300px) {
+    /* 页头、页脚每一页都一样宽，在首页和帖子之间来回点，站名和按钮不会左右跳；别的页面正文还是 1320，一行太长不好读 */
+    .wrap:not(.main), .main:has(> .tri) { max-width: clamp(1660px, calc(82vw / var(--z)), 1960px); }
+    .main > .tri { display: grid; grid-template-rows: repeat(11, auto) 1fr; grid-template-columns: 276px minmax(0, 1fr) 340px; gap: 0 22px; align-items: start; }
+    .tri > :is(.m-main, .content) { display: contents; }
+    :is(.m-main, .content, .n-list) > * { grid-column: 2; }
+    /* 左右两栏跟着滚动停在页头下面，翻到后面两边也不空；版块多得一屏放不下时那一栏自己能滚 */
+    .tri :is(.m-side, .side, .n-side, .tide-side-boards), .tri .today { position: sticky; top: calc(var(--head-h) + 22px); }
+    .tri :is(.m-side, .side, .n-side, .tide-side-boards) { grid-area: 1 / 1 / -1 / auto; max-height: calc(100vh / var(--z) - var(--head-h) - 44px); overflow-y: auto; scrollbar-width: thin; }
+    .tri .today { display: grid; grid-area: 1 / 3 / -1 / auto; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 0; }
+    /* 三张卡在窄栏里：聊话题的帖子标题占满一行，最佳楼层的出处单独一行，按钮放到右下角 */
+    .tri .today-foot { flex-wrap: wrap; justify-content: flex-end; }
+    .tri .today-who:has(.today-threads) { flex-basis: 100%; }
+    .tri .today > .today-card:only-child { display: flex; align-items: stretch; }
+    .tri .today-quote { max-width: none; -webkit-line-clamp: 4; }
+    .tri .today-by { grid-template-areas: "av name rx" "at at at"; grid-template-columns: auto minmax(0, 1fr) auto; gap: 5px 7px; }
+    .tri .today-name { max-width: none; }
+    .tri .today-at { margin: 0; }
+    .tri .sunk-body { grid-template-columns: auto minmax(0, 1fr); gap: 12px 16px; }
+    .tri .sunk-title { -webkit-line-clamp: 2; }
+    .tri .sunk-go { grid-column: 1 / -1; justify-self: end; }
+  }
+}
+
 a { color: inherit; text-decoration: none; }
 a:hover { color: var(--accent); }
 h1, h2, h3 { line-height: 1.3; }

@@ -536,3 +536,12 @@ body::after {
   .topic-hero:has(> .mod-bar) .has-props .pr-open { position: static; margin-top: 8px; }
   .topic-hero:has(> .mod-bar) .has-props > .pr:not([open]) { margin-bottom: 8px; }
 }
+
+/* ---------- 三栏（见 app.css） ---------- */
+
+@supports (zoom: 1.2) {
+  @media (min-width: 2300px) {
+    .tri .today-card { padding: 16px 18px 18px; }
+    .tri .today-best:only-child .today-quote { max-width: none; -webkit-line-clamp: 4; }
+  }
+}

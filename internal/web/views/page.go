@@ -225,13 +225,17 @@ type ListData struct {
 	Hot     []*ent.Thread      // 潮汐风格侧栏的本周热议（一分钟缓存），别的风格是空
 	Checkin forum.CheckinState // 潮汐风格侧栏签到卡用的签到情况，没登录时是零值
 
-	Today *TodayData // 首页第一页顶上的"今日看点"（一分钟缓存），没有话题也没有最佳楼层时为 nil
+	Today *TodayData // "今日看点"（一分钟缓存），没有话题也没有最佳楼层时为 nil。首页第一页放在顶上，别的页只在三栏时放在右边
 
 	LoggedIn bool // 登录了：排序多一个"关注"
 	HelpTab  bool // 这里有求助帖，或者是求助版：排序多一个"求助"
 
 	Denied *forum.BoardDenied // 版块页：看的人为什么不能在这个版块发主题，能发时为 nil
 }
+
+// tri 是窗口够宽时排不排三栏：右边那栏是今日看点，没有可放的就照窄一点时的样子排，不空着一栏。
+// 潮汐的右栏还有签到、社区概况和本周热议，一直有东西。
+func (d ListData) tri(skin string) bool { return d.Today != nil || skin == "tide" }
 
 // sorts 是列表上的排序标签：有求助帖的地方多一个"求助"，登录了多一个"关注"。
 func (d ListData) sorts() []forum.Sort { return forum.SortsFor(d.LoggedIn, d.HelpTab) }

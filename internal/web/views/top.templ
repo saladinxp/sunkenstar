@@ -120,9 +120,10 @@ templ topCardHead(id, key, en, icon string) {
 
 // todayStrip 是首页第一页顶上的"今日看点"：左边今日话题（"聊两句"去发帖，下面列今天的几个话题帖），
 // 右边最近 24 小时的最佳楼层（没有就是近期的），只有一样时占满一行；下面一整行是今日沉星。
-templ todayStrip(p Page, d *TodayData) {
+// 窗口够宽排成三栏时竖着叠在右边（见 app.css 的"三栏"）；版块页和首页后面几页（home 是 false）只在那时候显示。
+templ todayStrip(p Page, d *TodayData, home bool) {
 	if d != nil {
-		<section class={ "today", templ.KV("today-both", d.HasTopic && d.Best != nil), templ.KV("today-has-sunk", d.Sunk != nil) } aria-label={ i18n.T(ctx, "today.heading") }>
+		<section class={ "today", templ.KV("today-wide", !home), templ.KV("today-both", d.HasTopic && d.Best != nil), templ.KV("today-has-sunk", d.Sunk != nil) } aria-label={ i18n.T(ctx, "today.heading") }>
 			if d.HasTopic {
 				<article class="today-card today-topic">
 					<p class="today-kicker">

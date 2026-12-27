@@ -382,7 +382,7 @@ func TestThemeSwitch(t *testing.T) {
 	if !strings.Contains(html, `data-skin="tide"`) || !strings.Contains(html, `data-theme="ice"`) || !strings.Contains(html, `data-mode="auto"`) {
 		t.Fatal("默认应是潮汐风格、冰蓝配色、跟随系统")
 	}
-	if !strings.Contains(html, "skin-tide.css") || !strings.Contains(html, `class="tide-grid"`) {
+	if !strings.Contains(html, "skin-tide.css") || !strings.Contains(html, `class="tide-grid tri"`) {
 		t.Fatal("潮汐风格应加载 skin-tide.css 并显示潮汐的首页")
 	}
 	res, html = e.do(c, "GET", "/skin/muse?next=/", nil, nil)
@@ -412,7 +412,7 @@ func TestThemeSwitch(t *testing.T) {
 	}
 	res, html = e.do(c, "GET", "/skin/clean?next=/", nil, nil)
 	expect(t, res, 200)
-	if !strings.Contains(html, `data-skin="clean"`) || !strings.Contains(html, `class="layout"`) {
+	if !strings.Contains(html, `data-skin="clean"`) || !strings.Contains(html, `class="layout tri"`) {
 		t.Fatal("换成简约风格后应是左边版块导航的布局")
 	}
 
@@ -719,7 +719,7 @@ func TestTideSidebar(t *testing.T) {
 	// 签到卡在 HTML 里排在列表前面（窄屏放在列表上面，键盘和读屏的顺序跟看到的一样），
 	// 版块按钮那一排在列表的那一栏里；侧栏各张卡有自己的 class，窄屏按它决定显示哪几张。
 	card, main, side := strings.Index(html, `id="tide-checkin"`), strings.Index(html, `class="tide-main"`), strings.Index(html, `class="tide-side"`)
-	if !strings.Contains(html, `class="tide-grid with-checkin"`) || card < 0 || card > main || main > side {
+	if !strings.Contains(html, `class="tide-grid tri with-checkin"`) || card < 0 || card > main || main > side {
 		t.Fatal("登录后签到卡应排在列表前面，网格带 with-checkin")
 	}
 	if strip := strings.Index(html, `class="board-strip"`); strip < main || strip > side {
@@ -734,7 +734,7 @@ func TestTideSidebar(t *testing.T) {
 	// 游客：没有签到卡，有本周热议。
 	guest := e.client(true)
 	_, html = e.do(guest, "GET", "/skin/tide?next=/b/"+boards[0].Slug, nil, nil)
-	if strings.Contains(html, `id="tide-checkin"`) || !strings.Contains(html, `class="tide-hot"`) || !strings.Contains(html, `<div class="tide-grid">`) {
+	if strings.Contains(html, `id="tide-checkin"`) || !strings.Contains(html, `class="tide-hot"`) || !strings.Contains(html, `<div class="tide-grid tri">`) {
 		t.Fatal("游客没有签到卡，但能看到本周热议")
 	}
 	if !strings.Contains(html, `<a class="btn btn-primary btn-block tide-post" href="/new?board=`+boards[0].Slug+`">`) {

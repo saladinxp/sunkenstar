@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,6 +17,49 @@ import (
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 )
+
+// 宽屏三栏：首页、后面几页和版块页最外层带 tri，今日看点在首页第一页一直显示，别的页带 today-wide（窗口够宽才显示）；
+// 没有今日看点时右边没东西可放，就不排三栏，潮汐右边还有签到、概况，一直排。
+func TestWideList(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	admin := e.signup(t, "alice")
+	boards, _ := e.svc.Boards(ctx)
+	board := "/b/" + boards[0].Slug
+	res, _ := e.do(admin, "POST", "/new", url.Values{"board": {strconv.Itoa(boards[0].ID)}, "title": {"第一帖"}, "body": {"正文"}}, nil)
+	expect(t, res, http.StatusOK)
+	thread := res.Request.URL.Path
+	page := func(skin, path string) string {
+		t.Helper()
+		res, html := e.do(admin, "GET", "/skin/"+skin+"?next="+path, nil, nil)
+		expect(t, res, http.StatusOK)
+		return html
+	}
+	tri := regexp.MustCompile(`class="[^"]*\btri\b[^"]*"`)
+	for _, skin := range []string{"muse", "nano", "clean", "tide"} {
+		for _, path := range []string{"/", "/?page=2", board, thread} {
+			html, list := page(skin, path), path != thread
+			if tri.MatchString(html) != list || strings.Contains(html, "today-topic") != list {
+				t.Errorf("%s %s：列表页才排三栏、才有今日看点", skin, path)
+			}
+			if strings.Contains(html, "today-wide") != (list && path != "/") {
+				t.Errorf("%s %s：首页第一页以外的今日看点只在宽屏显示", skin, path)
+			}
+			if strings.Contains(html, `<aside class="n-side">`) != (list && skin == "nano") {
+				t.Errorf("%s %s：纳米的列表页才有左边的版块", skin, path)
+			}
+		}
+	}
+	res, _ = e.do(admin, "POST", "/admin/topics", url.Values{"topics": {" "}}, nil)
+	expect(t, res, http.StatusOK)
+	for _, skin := range []string{"muse", "nano", "clean", "tide"} {
+		for _, path := range []string{"/", board} {
+			if html := page(skin, path); tri.MatchString(html) != (skin == "tide") || strings.Contains(html, "today-card") || strings.Contains(html, "n-side") {
+				t.Errorf("%s %s：没有今日看点，只有潮汐排三栏", skin, path)
+			}
+		}
+	}
+}
 
 // 每日话题和排行榜：后台写话题、首页的今日看点、从话题去发帖、帖子页的话题小标、排行榜三个时间段、英文界面。
 func TestTopicsAndRankings(t *testing.T) {

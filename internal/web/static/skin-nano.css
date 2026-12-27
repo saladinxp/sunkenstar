@@ -403,3 +403,50 @@ a.n-who:hover { color: var(--accent-ink); }
 .posts-op .post-body { counter-reset: sec; }
 .posts-op .post-body :is(h1, h2) { counter-increment: sec; }
 .posts-op .post-body :is(h1, h2)::after { content: "// " counter(sec, decimal-leading-zero) / ""; display: block; margin-top: 3px; color: var(--ink-3); font: 11.5px/1.4 var(--mono); letter-spacing: .06em; }
+
+/* ---------- 三栏（见 app.css） ---------- */
+
+@supports (zoom: 1.2) {
+  @media (min-width: 2300px) {
+    .n-top + .tri { margin-top: 22px; }
+    .tri .n-boards { display: none; }
+    .tri .n-dir-board { padding: 0; border: 0; }
+    .tri .today-best:only-child { gap: 10px; padding: 14px 20px 15px; }
+    .tri .today-best:only-child .today-kicker { display: flex; }
+    .tri .today-best:only-child .today-more { margin-left: auto; }
+    .tri .today-best:only-child .today-quote { padding: 0; border: 0; font-size: 14px; }
+    .tri .today-best:only-child .today-by { max-width: none; margin: auto 0 0; }
+    /* 聊今日话题的几个帖子：窄栏里竖着放得下，写回标题 */
+    .tri .today-foot { align-items: flex-end; }
+    .tri .today-who { display: block; }
+    .tri .today-threads { flex-direction: column; gap: 5px; margin: 8px 0 0; }
+    .tri .today-threads li + li { margin: 0; }
+    .tri .today-threads .today-t { position: static; width: auto; height: auto; clip-path: none; }
+    .tri .today-sunk .sunk-stats { display: flex; }
+    .tri .today-sunk .sunk-go { display: inline-flex; }
+    /* 左边的版块：每个版块一颗自己颜色的小星球 */
+    .tri .n-side { display: block; padding: 18px 12px 14px; border-radius: var(--card-r); background: var(--card); box-shadow: var(--lift); }
+    .n-side h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px 9px; font: 700 17px/1.4 var(--sans); letter-spacing: .04em; }
+    .n-side h2::before { content: ""; width: 15px; height: 19px; background: var(--accent); clip-path: polygon(50% 0, 61% 36%, 100% 50%, 61% 62%, 50% 100%, 39% 62%, 0 50%, 39% 36%); }
+    .n-side nav { display: grid; gap: 3px; }
+    .n-side a { display: flex; align-items: center; gap: 11px; padding: 7px 13px 7px 8px; border-radius: 24px; color: var(--ink); font-size: 14.5px; }
+    .n-side a:hover { background: var(--accent-soft); color: var(--accent-ink); }
+    .n-side a.on { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+    .ns-ico {
+      display: grid;
+      flex: none;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background:
+        radial-gradient(ellipse 85% 75% at 25% 22%, rgb(255 255 255 / .45), transparent 70%),
+        linear-gradient(140deg, color-mix(in srgb, var(--bc, var(--accent)) 62%, white), var(--bc, var(--accent)) 60%, color-mix(in srgb, var(--bc, var(--accent)) 60%, #122052));
+      box-shadow: inset -2px -3px 7px rgb(29 25 93 / .16);
+    }
+    .ns-ico .b-ico { width: 16px; height: 16px; stroke: color-mix(in srgb, #0c1836 calc(var(--dark) * 100%), #ffffff); stroke-width: 1.9; } /* 黑夜里版块色是亮的，图标用深色 */
+    .ns-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ns-num { color: var(--mute); font: 12px var(--mono); font-variant-numeric: tabular-nums; }
+    .n-side a.on .ns-num { color: inherit; }
+  }
+}
