@@ -63,7 +63,11 @@ func (s *Service) InstallPack(ctx context.Context, actor *ent.User, raw string) 
 	} else {
 		ps.Items = append(ps.Items, p)
 	}
-	return p, old, s.savePacks(ctx, ps, p.ID, css)
+	ch := SetChange{Kind: SetDid, Key: "packs.add", New: p.Name + " " + p.Version}
+	if old != nil {
+		ch.Old = old.Name + " " + old.Version
+	}
+	return p, old, s.savePacks(ctx, actor, ch, ps, p.ID, css)
 }
 
 // DeletePack 删掉一个风格包。拿它当默认风格的话，换回自带的。
@@ -86,7 +90,7 @@ func (s *Service) DeletePack(ctx context.Context, actor *ent.User, id string) (t
 	if ps.Default == id {
 		ps.Default = ""
 	}
-	return gone, s.savePacks(ctx, ps, id, "")
+	return gone, s.savePacks(ctx, actor, SetChange{Kind: SetDid, Key: "packs.delete", Old: gone.Name}, ps, id, "")
 }
 
 // SetDefaultPack 拿一个风格包当默认风格，id 是空的就不用了。
@@ -100,26 +104,22 @@ func (s *Service) SetDefaultPack(ctx context.Context, actor *ent.User, id string
 	if id != "" && theme.FindPack(ps.Items, id) == nil {
 		return ErrNotFound
 	}
+	name := func(id string) string {
+		if p := theme.FindPack(ps.Items, id); p != nil {
+			return p.Name
+		}
+		return ""
+	}
+	ch := []SetChange{{Key: "packs.default", Old: name(ps.Default), New: name(id)}}
 	ps.Default = id
-	return s.saveJSON(ctx, actor, packsKey, ps, len(ps.Items) == 0)
+	return s.saveJSON(ctx, actor, "site", ch, packsKey, ps, len(ps.Items) == 0)
 }
 
 // savePacks 把名单和 id 这个包的样式一起存（样式是空的就是删掉）。
-func (s *Service) savePacks(ctx context.Context, ps Packs, id, css string) error {
+func (s *Service) savePacks(ctx context.Context, actor *ent.User, ch SetChange, ps Packs, id, css string) error {
 	list, err := encodeJSON(ps, len(ps.Items) == 0)
 	if err != nil {
 		return err
 	}
-	err = s.tx(ctx, func(tx *ent.Tx) error {
-		if err := s.putSetting(ctx, tx, packsKey, list); err != nil {
-			return err
-		}
-		return s.putSetting(ctx, tx, packCSSKey+id, css)
-	})
-	if err != nil {
-		return err
-	}
-	s.forgetSetting(packsKey)
-	s.forgetSetting(packCSSKey + id)
-	return nil
+	return s.saveSettings(ctx, actor, "site", []SetChange{ch}, packsKey, list, packCSSKey+id, css)
 }

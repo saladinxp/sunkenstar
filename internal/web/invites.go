@@ -175,6 +175,7 @@ func (s *Server) inviteCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("管理员生成了邀请码", "user", u.Username, "count", len(made))
+	s.noted(r, "invites", did("invites.add", strconv.Itoa(len(made))))
 	http.Redirect(w, r, "/admin/invites?made="+strconv.Itoa(len(made)), http.StatusSeeOther)
 }
 
@@ -191,6 +192,7 @@ func (s *Server) inviteRevoke(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("管理员作废了邀请码", "user", u.Username, "invite", id)
+	s.noted(r, "invites", undid("invites.delete", "#"+strconv.Itoa(id)))
 	to := "/admin/invites?done=revoked"
 	if p, _ := strconv.Atoi(r.PostFormValue("page")); p > 1 {
 		to += "&page=" + strconv.Itoa(p)

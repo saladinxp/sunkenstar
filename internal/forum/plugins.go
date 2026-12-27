@@ -45,9 +45,13 @@ func (s *Service) SetPlugin(ctx context.Context, actor *ent.User, key string, on
 	if on {
 		v = "1"
 	}
-	if err := s.tx(ctx, func(tx *ent.Tx) error { return s.putSetting(ctx, tx, pluginKey+key, v) }); err != nil {
+	was, err := s.PluginOn(ctx, key)
+	if err != nil {
 		return err
 	}
-	s.forgetSetting(pluginKey + key)
-	return nil
+	var ch []SetChange
+	if was != on {
+		ch = []SetChange{OnOff("plugin."+key, was, on)}
+	}
+	return s.saveSettings(ctx, actor, "plugins", ch, pluginKey+key, v)
 }

@@ -46,7 +46,7 @@ var CaptchaKinds = []string{CaptchaAuto, CaptchaImage, CaptchaTurnstile}
 
 // CaptchaSettings 是打开了人机验证的地方，和用哪种。
 type CaptchaSettings struct {
-	Kind     string `json:"kind,omitempty"`
+	Kind     string `json:"kind,omitempty" log:"word:captcha.kind.|auto"`
 	Register bool   `json:"register"`
 	Forgot   bool   `json:"forgot"`
 	Login    bool   `json:"login"`
@@ -123,9 +123,6 @@ func (s *Service) SetCaptchaSettings(ctx context.Context, actor *ent.User, c Cap
 		}
 		value = string(b)
 	}
-	if err := s.tx(ctx, func(tx *ent.Tx) error { return s.putSetting(ctx, tx, captchaKey, value) }); err != nil {
-		return err
-	}
-	s.forgetSetting(captchaKey)
-	return nil
+	old, _ := s.CaptchaSettings(ctx)
+	return s.saveSettings(ctx, actor, "captcha", SetDiff("captcha", old, c), captchaKey, value)
 }

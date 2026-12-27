@@ -11,7 +11,6 @@ import (
 	"unicode/utf8"
 
 	"sunkenstar/internal/ent"
-	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/theme"
 )
 
@@ -43,20 +42,13 @@ func (s *Service) loadJSON(ctx context.Context, key string, v any) error {
 	return json.Unmarshal([]byte(raw), v)
 }
 
-// saveJSON 保存一个设置，只有管理员能改。empty 为真时删掉这一行。
-func (s *Service) saveJSON(ctx context.Context, actor *ent.User, key string, v any, empty bool) error {
-	if actor == nil || actor.Role != user.RoleAdmin {
-		return ErrForbidden
-	}
+// saveJSON 保存一个设置，只有管理员能改。empty 为真时删掉这一行。page 和 ch 是记进管理日志的，见 saveSettings。
+func (s *Service) saveJSON(ctx context.Context, actor *ent.User, page string, ch []SetChange, key string, v any, empty bool) error {
 	value, err := encodeJSON(v, empty)
 	if err != nil {
 		return err
 	}
-	if err := s.tx(ctx, func(tx *ent.Tx) error { return s.putSetting(ctx, tx, key, value) }); err != nil {
-		return err
-	}
-	s.forgetSetting(key)
-	return nil
+	return s.saveSettings(ctx, actor, page, ch, key, value)
 }
 
 // encodeJSON 把设置写成 JSON，empty 时是空的（那一行会删掉）。
@@ -70,11 +62,11 @@ func encodeJSON(v any, empty bool) (string, error) {
 
 // Look 是站长自己配的外观。
 type Look struct {
-	Color    string `json:"color,omitempty"`     // 自选颜色 #rrggbb，空的是没选过
-	Logo     string `json:"logo,omitempty"`      // 页头的 logo，空的用沉星的站标
-	LogoOnly bool   `json:"logo_only,omitempty"` // logo 里已经有站名了，旁边不再写
-	Icon     string `json:"icon,omitempty"`      // 浏览器标签上的小图标
-	CSS      string `json:"css,omitempty"`       // 自定义样式
+	Color    string `json:"color,omitempty"`           // 自选颜色 #rrggbb，空的是没选过
+	Logo     string `json:"logo,omitempty" log:"long"` // 页头的 logo，空的用沉星的站标
+	LogoOnly bool   `json:"logo_only,omitempty"`       // logo 里已经有站名了，旁边不再写
+	Icon     string `json:"icon,omitempty" log:"long"` // 浏览器标签上的小图标
+	CSS      string `json:"css,omitempty" log:"long"`  // 自定义样式
 }
 
 // Look 读站长配的外观。
@@ -106,7 +98,8 @@ func (s *Service) SetLook(ctx context.Context, actor *ent.User, l Look) error {
 	if len(fe) > 0 {
 		return fe
 	}
-	return s.saveJSON(ctx, actor, lookKey, l, l == Look{})
+	old, _ := s.Look(ctx)
+	return s.saveJSON(ctx, actor, "site", SetDiff("look", old, l), lookKey, l, l == Look{})
 }
 
 // SiteLink 是导航、页脚、友情链接里的一个链接。
@@ -190,7 +183,8 @@ func (s *Service) SetSiteLinks(ctx context.Context, actor *ent.User, in LinksInp
 		return fe
 	}
 	empty := len(l.Nav)+len(l.Foot)+len(l.Friends) == 0 && l.ICP+l.Police+l.Copyright == ""
-	return s.saveJSON(ctx, actor, linksKey, l, empty)
+	old, _ := s.SiteLinks(ctx)
+	return s.saveJSON(ctx, actor, "links", SetDiff("links", old, l), linksKey, l, empty)
 }
 
 // parseLinks 读每行一个的"文字 | 网址"。竖线全角的也认；errKey 不为空时有写错的。
@@ -287,7 +281,8 @@ func (s *Service) SetNotice(ctx context.Context, actor *ent.User, n Notice) erro
 	if len(fe) > 0 {
 		return fe
 	}
-	return s.saveJSON(ctx, actor, noticeKey, n, n == Notice{})
+	old, _ := s.Notice(ctx)
+	return s.saveJSON(ctx, actor, "notice", SetDiff("notice", old, n), noticeKey, n, n == Notice{})
 }
 
 // Closed 是关站维护：只有管理员能进，别人看到一页说明。
@@ -308,5 +303,6 @@ func (s *Service) SetClosed(ctx context.Context, actor *ent.User, c Closed) erro
 	if utf8.RuneCountInString(c.Text) > MaxNoticeRunes {
 		return FormError{"closed_text": "err.notice_long"}
 	}
-	return s.saveJSON(ctx, actor, closedKey, c, c == Closed{})
+	old, _ := s.Closed(ctx)
+	return s.saveJSON(ctx, actor, "notice", SetDiff("closed", old, c), closedKey, c, c == Closed{})
 }

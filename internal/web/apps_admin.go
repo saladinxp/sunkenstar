@@ -85,9 +85,11 @@ func (s *Server) appSave(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 	case id == 0:
 		s.log.Info("管理员接了一个外接应用", "user", u.Username, "app", a.Name, "scopes", a.Scopes, "coin_cap", a.CoinCap, "vip_cap", a.VipCap)
+		s.noted(r, "apps", did("apps.add", a.Name))
 		s.appKeyPage(w, r, key, a)
 	default:
 		s.log.Info("管理员改了外接应用", "user", u.Username, "app", a.Name, "scopes", a.Scopes, "coin_cap", a.CoinCap, "vip_cap", a.VipCap)
+		s.noted(r, "apps", did("apps.edit", a.Name))
 		redirect(w, r, "/admin/apps?done=save&app="+r.PathValue("id")+"#app-"+r.PathValue("id"))
 	}
 }
@@ -122,6 +124,7 @@ func (s *Server) appKey(w http.ResponseWriter, r *http.Request, a *ent.App) {
 		return
 	}
 	s.log.Info("管理员给外接应用换了密钥", "user", u.Username, "app", a.Name)
+	s.noted(r, "apps", did("apps.key", a.Name))
 	s.appKeyPage(w, r, key, a)
 }
 
@@ -132,6 +135,9 @@ func (s *Server) appToggle(w http.ResponseWriter, r *http.Request, a *ent.App) {
 		return
 	}
 	s.log.Info("管理员停用或者启用了外接应用", "user", u.Username, "app", a.Name, "off", !a.Disabled)
+	c := forum.OnOff("apps.on", !a.Disabled, a.Disabled)
+	c.Of = a.Name
+	s.noted(r, "apps", c)
 	redirect(w, r, "/admin/apps?done=toggle&app="+r.PathValue("id")+"#app-"+r.PathValue("id"))
 }
 
@@ -142,6 +148,7 @@ func (s *Server) appDelete(w http.ResponseWriter, r *http.Request, a *ent.App) {
 		return
 	}
 	s.log.Info("管理员删了外接应用", "user", u.Username, "app", a.Name)
+	s.noted(r, "apps", undid("apps.delete", a.Name))
 	redirect(w, r, "/admin/apps?done=deleted")
 }
 

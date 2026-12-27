@@ -1,9 +1,12 @@
 package config
 
 import (
+	"context"
 	"errors"
 	"os"
+	"reflect"
 	"strings"
+	"sunkenstar/internal/i18n"
 	"testing"
 )
 
@@ -183,5 +186,30 @@ func TestLiveLocked(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(c.File); strings.Contains(string(b), "env-") || strings.Contains(string(b), "UPDATE") || !strings.Contains(string(b), "SUNKENSTAR_LANG=en") {
 		t.Errorf("文件：\n%s", b)
+	}
+}
+
+// 后台能改的每一项都会记进管理日志（web/setlog.go），日志里要有名字。
+func TestSetLogWords(t *testing.T) {
+	ctx := i18n.WithLang(context.Background(), i18n.EN)
+	need := func(key string) {
+		t.Helper()
+		if i18n.T(ctx, key) == key {
+			t.Errorf("文案里没有 %s", key)
+		}
+	}
+	for k := range liveFields {
+		k = strings.ToLower(strings.TrimPrefix(k, "SUNKENSTAR_"))
+		if v, ok := strings.CutPrefix(k, "oauth_"); ok {
+			_, field, _ := strings.Cut(v, "_")
+			k = "oauth_" + field
+		}
+		need("setlog.conf." + k)
+	}
+	for prefix, v := range map[string]any{"smtp": MailSettings{}, "aiconn": AISettings{}, "site": SiteSettings{}} {
+		typ := reflect.TypeOf(v)
+		for i := range typ.NumField() {
+			need("setlog." + prefix + "." + strings.ToLower(typ.Field(i).Name))
+		}
 	}
 }

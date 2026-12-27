@@ -72,7 +72,7 @@ func (s *Server) boardTags(w http.ResponseWriter, r *http.Request) {
 	for line := range strings.Lines(d.TagNew) {
 		in.List = append(in.List, forum.BoardTag{Name: line})
 	}
-	_, err = s.svc.SetBoardTags(ctx, b.ID, in)
+	_, err = s.svc.SetBoardTags(forum.By(ctx, currentUser(ctx)), b.ID, in)
 	var fe forum.FormError
 	if errors.As(err, &fe) {
 		d.TagErr = fe["tags"]

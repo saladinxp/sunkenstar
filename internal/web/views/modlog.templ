@@ -1,0 +1,231 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// ModLogPage 是管理日志页，全站版主和管理员都能看；后台设置那一类只有管理员看得到。
+templ ModLogPage(p Page, d ModLogData) {
+	@Layout(p) {
+		if p.IsAdmin() {
+			<div class="admin-wrap">
+				@adminNav(p, "log")
+				<div class="admin-main">
+					@seaHead(i18n.T(ctx, "log.heading"), i18n.T(ctx, "log.intro"), d.nums())
+					@modLogBody(d)
+				</div>
+			</div>
+		} else {
+			<div class="narrow">
+				@modHead(p, TabLog)
+				<p class="muted mod-intro">{ i18n.T(ctx, "log.intro_mod") }</p>
+				@modLogBody(d)
+			</div>
+		}
+	}
+}
+
+templ modLogBody(d ModLogData) {
+	<nav class="sh-tabs um-tabs" aria-label={ i18n.T(ctx, "log.kind") }>
+		for _, k := range d.kinds() {
+			<a href={ templ.SafeURL(d.url(k, 0)) } class={ templ.KV("on", k == d.Filter.Kind) } { currentAttr(k == d.Filter.Kind)... }>
+				{ i18n.T(ctx, "log.kind_"+k) }
+				<small>{ itoa(d.Counts[k]) }</small>
+			</a>
+		}
+	</nav>
+	<form method="get" action="/admin/log" class="card lg-tools" role="search">
+		if d.Filter.Kind != forum.LogAll {
+			<input type="hidden" name="kind" value={ d.Filter.Kind }/>
+		}
+		<div class="um-find">
+			<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>
+			<input type="search" name="q" value={ d.Filter.Query } maxlength="100" placeholder={ i18n.T(ctx, "log.find") } aria-label={ i18n.T(ctx, "log.find") }/>
+			<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "manage.find") }</button>
+		</div>
+		<div class="lg-by">
+			<select name="by" data-auto-submit aria-label={ i18n.T(ctx, "log.by") }>
+				<option value="">{ i18n.T(ctx, "log.by") }</option>
+				for _, u := range d.Actors {
+					<option value={ itoa(u.ID) } selected?={ u.ID == d.Filter.By }>{ who(ctx, nil, u).Name }</option>
+				}
+			</select>
+			<select name="days" data-auto-submit aria-label={ i18n.T(ctx, "log.when") }>
+				for _, n := range LogDays {
+					<option value={ itoa(n) } selected?={ n == d.Days }>{ i18n.T(ctx, "log.days_"+itoa(n)) }</option>
+				}
+			</select>
+		</div>
+	</form>
+	if len(d.Logs) == 0 {
+		if d.filtered() || d.Filter.Before > 0 {
+			<p class="card pg-none">
+				{ i18n.T(ctx, "log.none") }
+				<a href={ templ.SafeURL(ModLogData{}.url(d.Filter.Kind, 0)) }>{ i18n.T(ctx, "log.clear") }</a>
+			</p>
+		} else {
+			<p class="card pg-none">{ i18n.T(ctx, "log.empty") }</p>
+		}
+	}
+	for _, day := range d.days() {
+		<h2 class="lg-day">
+			{ dmDayLabel(ctx, day.At, d.Loc) }
+			<time datetime={ dmDay(day.At, d.Loc) }>{ logWeek(ctx, day.At, d.Loc) }</time>
+			<small>{ i18n.T(ctx, "log.count", day.N) }</small>
+		</h2>
+		<ul class="card lg">
+			for _, r := range day.Rows {
+				@modLogRow(r, d.Gone, dmClock(r.one().CreatedAt, d.Loc))
+			}
+		</ul>
+	}
+	if d.More || d.Filter.Before > 0 {
+		<p class="lg-more">
+			if d.Filter.Before > 0 {
+				<a class="btn btn-ghost" href={ templ.SafeURL(d.url(d.Filter.Kind, 0)) }>{ i18n.T(ctx, "log.newest") }</a>
+			}
+			if d.More {
+				<a class="btn btn-ghost" href={ templ.SafeURL(d.olderURL()) } rel="next">{ i18n.T(ctx, "log.older") }</a>
+			}
+		</p>
+	}
+}
+
+// modLogLatest 是后台首页上最近的几条，不分天，时间写上日子。
+templ modLogLatest(logs []*ent.ModLog, gone map[int]bool) {
+	if len(logs) == 0 {
+		<p class="card pg-none">{ i18n.T(ctx, "log.empty") }</p>
+	} else {
+		<ul class="card lg lg-latest">
+			for _, r := range joinLogs(logs) {
+				@modLogRow(r, gone, i18n.RelTime(ctx, r.one().CreatedAt))
+			}
+		</ul>
+	}
+}
+
+// modLogRow 是一条：图标、做了什么、对着谁、从什么改成了什么或者为什么、谁做的、几点。
+templ modLogRow(r logRow, gone map[int]bool, clock string) {
+	{{ l := r.one() }}
+	{{ color, icon := logLook(l.Action) }}
+	{{ text, href := r.target(ctx, gone) }}
+	<li>
+		<span class={ "lg-i", "lg-" + color }>
+			@lineIcon(logIcons[icon], 20)
+		</span>
+		<div class="lg-t">
+			<small>{ r.title(ctx) }</small>
+			<b>
+				if href != "" {
+					<a href={ templ.SafeURL(href) }>{ text }</a>
+				} else {
+					{ text }
+				}
+				if len(r) == 1 && logFloor(l) > 0 {
+					<span class="lg-floor">{ floorLabel(ctx, logFloor(l)) }</span>
+				}
+			</b>
+		</div>
+		<div class="lg-x">
+			if ch := r.changes(ctx); len(ch) > 0 {
+				@logDiff(ch)
+			}
+			if tags := r.tags(gone); len(tags) > 0 {
+				@logTags(tags)
+			}
+			if f := r.floors(); f != "" {
+				<p class="lg-floors">{ f }</p>
+			}
+			if why := r.why(ctx); why != "" {
+				<p class="lg-why">{ why }</p>
+			}
+			if logLongText(l) {
+				<details class="lg-old">
+					<summary>{ i18n.T(ctx, logLongKey(l)) }</summary>
+					<p>{ l.Detail }</p>
+				</details>
+			}
+		</div>
+		@logWho(l.Edges.Actor)
+		<time datetime={ isoTime(l.CreatedAt) } title={ fullTime(l.CreatedAt) }>{ clock }</time>
+	</li>
+}
+
+templ logDiff(ch []logChange) {
+	<dl class="lg-diff">
+		for _, c := range ch {
+			<div>
+				<dt>{ c.Name }</dt>
+				if len(c.Old)+len(c.New) > 0 {
+					<dd>
+						for _, v := range c.Old {
+							<s>{ v }</s>
+						}
+						if c.Arrow {
+							@lineIcon("M5 12h14M13 6l6 6-6 6", 14)
+						}
+						for _, v := range c.New {
+							<b>{ v }</b>
+						}
+					</dd>
+				}
+			</div>
+		}
+	</dl>
+}
+
+templ logTags(tags []logTag) {
+	<p class="lg-names">
+		for _, t := range tags {
+			if t.URL != "" {
+				<a href={ templ.SafeURL(t.URL) }>
+					@logTagFace(t)
+					{ t.Name }
+					if t.Note != "" {
+						<small>{ t.Note }</small>
+					}
+				</a>
+			} else {
+				<span>
+					@logTagFace(t)
+					{ t.Name }
+					if t.Note != "" {
+						<small>{ t.Note }</small>
+					}
+				</span>
+			}
+		}
+	</p>
+}
+
+templ logTagFace(t logTag) {
+	if t.Person {
+		<span class={ avatarClass(t.Name) } aria-hidden="true">{ initial(t.Name) }</span>
+	}
+}
+
+// logWho 是谁做的。小头像不带头像框，这一栏放不下。
+templ logWho(u *ent.User) {
+	if forum.IsDeleted(u) {
+		<span class="lg-w">
+			<span class={ userAv(u) } aria-hidden="true">
+				@face(u)
+			</span>
+			<span>{ i18n.T(ctx, "user.gone") }</span>
+		</span>
+	} else {
+		<a class="lg-w" href={ templ.SafeURL(userURL(authorName(u))) }>
+			<span class={ userAv(u) } aria-hidden="true">
+				@face(u)
+			</span>
+			<span>{ authorName(u) }</span>
+		</a>
+	}
+}
+
+// lineIcon 是一个细线条的小图标。
+templ lineIcon(d string, size int) {
+	<svg viewBox="0 0 24 24" width={ itoa(size) } height={ itoa(size) } fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={ d }></path></svg>
+}

@@ -142,7 +142,7 @@ func (s *Service) AddIPBan(ctx context.Context, actor *ent.User, in IPBanInput) 
 		return fe
 	}
 	b := IPBan{Net: netText(p), Read: in.Read, Note: note, Until: until, At: now, By: actor.ID}
-	return s.editIPBans(ctx, actor, func(bans []IPBan) ([]IPBan, error) {
+	return s.editIPBans(ctx, actor, SetChange{Kind: SetDid, Key: "ip.add", New: b.Net}, func(bans []IPBan) ([]IPBan, error) {
 		bans = slices.DeleteFunc(bans, func(x IPBan) bool {
 			return x.Net == b.Net || x.Until != nil && !now.Before(*x.Until)
 		})
@@ -158,12 +158,12 @@ func (s *Service) RemoveIPBan(ctx context.Context, actor *ent.User, net string) 
 	if actor == nil || actor.Role != user.RoleAdmin {
 		return ErrForbidden
 	}
-	return s.editIPBans(ctx, actor, func(bans []IPBan) ([]IPBan, error) {
+	return s.editIPBans(ctx, actor, SetChange{Kind: SetDid, Key: "ip.delete", Old: net}, func(bans []IPBan) ([]IPBan, error) {
 		return slices.DeleteFunc(bans, func(x IPBan) bool { return x.Net == net }), nil
 	})
 }
 
-func (s *Service) editIPBans(ctx context.Context, actor *ent.User, edit func([]IPBan) ([]IPBan, error)) error {
+func (s *Service) editIPBans(ctx context.Context, actor *ent.User, ch SetChange, edit func([]IPBan) ([]IPBan, error)) error {
 	s.ipMu.Lock() // 两个管理员同时改时一个一个来
 	defer s.ipMu.Unlock()
 	bans, err := s.IPBans(ctx)
@@ -173,7 +173,7 @@ func (s *Service) editIPBans(ctx context.Context, actor *ent.User, edit func([]I
 	if bans, err = edit(bans); err != nil {
 		return err
 	}
-	if err := s.saveJSON(ctx, actor, ipBansKey, bans, len(bans) == 0); err != nil {
+	if err := s.saveJSON(ctx, actor, "ip", []SetChange{ch}, ipBansKey, bans, len(bans) == 0); err != nil {
 		return err
 	}
 	s.setIPBans(bans)

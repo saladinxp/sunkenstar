@@ -421,8 +421,17 @@ func (s *Server) shopSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("管理员上架或者改了商城的东西", "user", u.Username, "item", it.Name, "price", it.Price, "codes", n)
+	s.noted(r, "shop", did(shopLogKey(id), it.Name))
 	x := strconv.Itoa(it.ID)
 	redirect(w, r, "/admin/plugins/shop?done=save&item="+x+"&n="+strconv.Itoa(n)+"#item-"+x)
+}
+
+// shopLogKey 是存商品时记进管理日志的代号：新上架，还是改了一样。
+func shopLogKey(id int) string {
+	if id == 0 {
+		return "shop.add"
+	}
+	return "shop.edit"
 }
 
 // shopItemDo 是卡片上的几个按钮 POST /admin/plugins/shop/items/{id}/{do}：上架下架、清掉没发出去的码、删掉。
@@ -437,15 +446,22 @@ func (s *Server) shopItemDo(w http.ResponseWriter, r *http.Request) {
 	to, n := "/admin/plugins/shop?done=save&item="+x+"#item-"+x, 0
 	var it *ent.ShopItem
 	var err error
+	if it, err = s.svc.DB().ShopItem.Get(ctx, id); err != nil {
+		s.notFound(w, r)
+		return
+	}
+	var c forum.SetChange
 	switch do {
 	case "toggle":
-		if it, err = s.svc.DB().ShopItem.Get(ctx, id); err == nil {
-			_, err = s.svc.SetShopItemOff(ctx, u, id, !it.Off)
-		}
+		c = forum.OnOff("shop.on", !it.Off, it.Off)
+		c.Of = it.Name
+		_, err = s.svc.SetShopItemOff(ctx, u, id, !it.Off)
 	case "clear":
+		c = undid("shop.clear", it.Name)
 		n, err = s.svc.ClearShopCodes(ctx, u, id)
 		to = "/admin/plugins/shop?done=clear&item=" + x + "&n=" + strconv.Itoa(n) + "#item-" + x
 	case "delete":
+		c = undid("shop.delete", it.Name)
 		_, err = s.svc.DeleteShopItem(ctx, u, id)
 		to = "/admin/plugins/shop?done=deleted"
 	default:
@@ -456,6 +472,7 @@ func (s *Server) shopItemDo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("管理员动了商城的东西", "user", u.Username, "item", id, "do", do, "codes", n)
+	s.noted(r, "shop", c)
 	redirect(w, r, to)
 }
 

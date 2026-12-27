@@ -70,11 +70,11 @@ func (s *Service) tellLevel(tx *ent.Tx, userID, was, now int) {
 
 // Webhook 是一个要通知的地方。
 type Webhook struct {
-	ID     string   `json:"id"`
+	ID     string   `json:"id" log:"-"`
 	Name   string   `json:"name"`
-	URL    string   `json:"url"`
-	Secret string   `json:"secret"` // 签名用的密钥，新建时生成
-	Events []string `json:"events"`
+	URL    string   `json:"url" log:"secret"` // 群机器人的网址里带着令牌
+	Secret string   `json:"secret" log:"-"`   // 签名用的密钥，新建时生成
+	Events []string `json:"events" log:"long"`
 	Off    bool     `json:"off,omitempty"`
 }
 
@@ -121,6 +121,7 @@ func (s *Service) SaveWebhook(ctx context.Context, actor *ent.User, w Webhook) (
 		return w, fe
 	}
 	ws = slices.Clone(ws)
+	ch := []SetChange{{Kind: SetDid, Key: "hooks.add", New: w.Name}}
 	if w.ID == "" {
 		w.ID, w.Secret = randomHex(6), randomHex(24)
 		ws = append(ws, w)
@@ -130,9 +131,12 @@ func (s *Service) SaveWebhook(ctx context.Context, actor *ent.User, w Webhook) (
 			return w, ErrNotFound
 		}
 		w.Secret = ws[i].Secret
+		if ch = SetDiff("hooks", ws[i], w); len(ch) > 0 && ch[0].Key != "hooks.name" {
+			ch = append([]SetChange{{Kind: SetDid, Key: "hooks.edit", New: w.Name}}, ch...)
+		}
 		ws[i] = w
 	}
-	return w, s.saveJSON(ctx, actor, webhooksKey, ws, false)
+	return w, s.saveJSON(ctx, actor, "hooks", ch, webhooksKey, ws, false)
 }
 
 // DeleteWebhook 删掉一个。
@@ -147,7 +151,8 @@ func (s *Service) DeleteWebhook(ctx context.Context, actor *ent.User, id string)
 	if len(left) == len(ws) {
 		return ErrNotFound
 	}
-	return s.saveJSON(ctx, actor, webhooksKey, left, len(left) == 0)
+	name := ws[slices.IndexFunc(ws, func(x Webhook) bool { return x.ID == id })].Name
+	return s.saveJSON(ctx, actor, "hooks", []SetChange{{Kind: SetDid, Key: "hooks.delete", Old: name}}, webhooksKey, left, len(left) == 0)
 }
 
 func randomHex(n int) string {

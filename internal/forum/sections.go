@@ -9,6 +9,7 @@ import (
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/board"
+	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/section"
 )
 
@@ -92,7 +93,10 @@ func (s *Service) CreateSection(ctx context.Context, name string, position int) 
 		}
 		now := s.Now()
 		x, err = tx.Section.Create().SetName(name).SetPosition(position).SetCreatedAt(now).SetUpdatedAt(now).Save(ctx)
-		return err
+		if err != nil {
+			return err
+		}
+		return s.logBy(ctx, tx, modLog{action: modlog.ActionSectionAdd, subject: x.Name})
 	})
 	return x, err
 }
@@ -108,8 +112,14 @@ func (s *Service) UpdateSection(ctx context.Context, id int, name string, positi
 		if err := sectionNameFree(ctx, tx, name, id); err != nil {
 			return err
 		}
-		x, err = tx.Section.UpdateOneID(id).SetName(name).SetPosition(position).SetUpdatedAt(s.Now()).Save(ctx)
-		return err
+		old, err := tx.Section.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if x, err = tx.Section.UpdateOneID(id).SetName(name).SetPosition(position).SetUpdatedAt(s.Now()).Save(ctx); err != nil || old.Name == name {
+			return err
+		}
+		return s.logBy(ctx, tx, modLog{action: modlog.ActionSectionEdit, subject: name, detail: old.Name + " → " + name})
 	})
 	if ent.IsNotFound(err) {
 		return nil, ErrNotFound
@@ -132,7 +142,14 @@ func (s *Service) DeleteSection(ctx context.Context, id int) error {
 		if err := tx.Board.Update().Where(board.SectionID(id)).SetSectionID(0).SetUpdatedAt(s.Now()).Exec(ctx); err != nil {
 			return err
 		}
-		return tx.Section.DeleteOneID(id).Exec(ctx)
+		x, err := tx.Section.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := tx.Section.DeleteOne(x).Exec(ctx); err != nil {
+			return err
+		}
+		return s.logBy(ctx, tx, modLog{action: modlog.ActionSectionDelete, subject: x.Name})
 	})
 	if ent.IsNotFound(err) {
 		return ErrNotFound

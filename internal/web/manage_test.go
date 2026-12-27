@@ -182,8 +182,8 @@ func TestRemoveUsersPages(t *testing.T) {
 	regUser(t, e, "eve")
 	for _, page := range []string{"/admin/log", "/admin"} {
 		_, html = e.do(admin, "GET", page, nil, nil)
-		_, html, _ = strings.Cut(html, `class="table modlog"`)
-		html, _, _ = strings.Cut(html, "</table>")
+		_, html, _ = strings.Cut(html, `<ul class="card lg`)
+		html, _, _ = strings.Cut(html, `</main>`)
 		contains(t, page, html, "删账号", "eve", "空号二")
 		notContains(t, page, html, `href="/u/eve"`)
 	}

@@ -9,9 +9,9 @@ import (
 // AISettings 是接哪一家 AI。启动时从配置里来（Config.AI），后台的"AI 审查"页改的也是这几项。
 // 查哪些人、一天查几条这些不在这里，存在数据库里（见 forum.AISettings）。
 type AISettings struct {
-	Provider string // 留空表示不用
+	Provider string `log:"word:ai.p."` // 留空表示不用
 	URL      string // 只有选 other 时才有
-	Key      string
+	Key      string `log:"secret"`
 	Model    string // 留空用那一家默认的
 }
 

@@ -31,11 +31,11 @@ const (
 
 // Rules 是注册规则和发帖限制。
 type Rules struct {
-	Names    []string `json:"names,omitempty"`      // 不让注册的用户名，* 代表任意几个字；看的时候用 BlockedNames
-	NamesSet bool     `json:"names_set,omitempty"`  // 站长存过这份名单，删空了也算，不再用自带的
-	MailOnly []string `json:"mail_only,omitempty"`  // 只让这些邮箱注册，空的是都行
-	MailDeny []string `json:"mail_deny,omitempty"`  // 不让这些邮箱注册
-	RegPerIP int      `json:"reg_per_ip,omitempty"` // 同一个 IP 一天最多注册几个账号
+	Names    []string `json:"names,omitempty"`             // 不让注册的用户名，* 代表任意几个字；看的时候用 BlockedNames
+	NamesSet bool     `json:"names_set,omitempty" log:"-"` // 站长存过这份名单，删空了也算，不再用自带的
+	MailOnly []string `json:"mail_only,omitempty"`         // 只让这些邮箱注册，空的是都行
+	MailDeny []string `json:"mail_deny,omitempty"`         // 不让这些邮箱注册
+	RegPerIP int      `json:"reg_per_ip,omitempty"`        // 同一个 IP 一天最多注册几个账号
 
 	Wait    int `json:"wait,omitempty"`    // 注册多少分钟以后才能发言
 	Gap     int `json:"gap,omitempty"`     // 两次发言最少隔几秒
@@ -85,6 +85,8 @@ func (s *Service) SetRegisterRules(ctx context.Context, actor *ent.User, in Regi
 	if err != nil {
 		return err
 	}
+	old := r
+	old.Names, _ = r.BlockedNames()
 	fe := FormError{}
 	r.Names = ruleLines(fe, "names", in.Names, func(v string) bool { return strings.Trim(v, "*") != "" })
 	r.MailOnly = ruleLines(fe, "mail_only", in.MailOnly, mailDomain)
@@ -94,7 +96,7 @@ func (s *Service) SetRegisterRules(ctx context.Context, actor *ent.User, in Regi
 	if len(fe) > 0 {
 		return fe
 	}
-	return s.saveRules(ctx, actor, r)
+	return s.saveRules(ctx, actor, "register", old, r)
 }
 
 // PostRulesInput 是后台发帖限制的表单。
@@ -108,6 +110,7 @@ func (s *Service) SetPostRules(ctx context.Context, actor *ent.User, in PostRule
 	if err != nil {
 		return err
 	}
+	old := r
 	fe := FormError{}
 	r.Wait = ruleNumber(fe, "wait", in.Wait)
 	r.Gap = ruleNumber(fe, "gap", in.Gap)
@@ -117,12 +120,12 @@ func (s *Service) SetPostRules(ctx context.Context, actor *ent.User, in PostRule
 	if len(fe) > 0 {
 		return fe
 	}
-	return s.saveRules(ctx, actor, r)
+	return s.saveRules(ctx, actor, "pace", old, r)
 }
 
-func (s *Service) saveRules(ctx context.Context, actor *ent.User, r Rules) error {
+func (s *Service) saveRules(ctx context.Context, actor *ent.User, page string, old, r Rules) error {
 	empty := !r.NamesSet && len(r.Names)+len(r.MailOnly)+len(r.MailDeny)+r.RegPerIP+r.Wait+r.Gap+r.Threads+r.Replies+r.Edit == 0
-	return s.saveJSON(ctx, actor, rulesKey, r, empty)
+	return s.saveJSON(ctx, actor, page, SetDiff("rules", old, r), rulesKey, r, empty)
 }
 
 func ruleNumber(fe FormError, field string, n int) int {

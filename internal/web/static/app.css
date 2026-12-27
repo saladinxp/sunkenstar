@@ -2012,6 +2012,82 @@ a.mod-item { display: block; }
   .rm-end .btn { flex: 1; }
 }
 
+/* 管理日志：横幅下面一排分类，一张卡里找，下面一天一段。电脑上一条一行，手机上一条一张卡 */
+.lg-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 26px; padding: 12px 14px; }
+.lg-by { display: flex; gap: 10px; margin-left: auto; }
+.lg-by select { width: auto; min-width: 0; max-width: 190px; padding: 8px 30px 8px 14px; border-radius: 99px; background-color: var(--soft); font-size: 13.5px; }
+.lg-day { display: flex; align-items: baseline; gap: 10px; margin: 30px 4px 12px; font-size: 16px; font-weight: 700; }
+.lg-tools + .lg-day { margin-top: 0; }
+.lg-day time { color: var(--ink-3); font-size: 13px; font-weight: 400; }
+.lg-day small { margin-left: auto; color: var(--ink-3); font-size: 13px; font-weight: 400; }
+.lg { margin: 0; padding: 0; list-style: none; }
+.lg li { display: grid; grid-template-columns: 42px minmax(0, 190px) minmax(0, 1fr) minmax(0, 112px) 44px; align-items: center; gap: 0 18px; padding: 19px 22px; border-top: 1px solid var(--line); transition: background-color .15s; }
+.lg li:first-child { border-top: 0; }
+.lg-latest li { grid-template-columns: 42px minmax(0, 190px) minmax(0, 1fr) minmax(0, 112px) 76px; padding: 15px 20px; }
+.lg-i { --k: var(--ink-3); display: grid; place-items: center; width: 42px; height: 42px; border-radius: min(var(--r), 13px); background: color-mix(in srgb, var(--k) 14%, var(--card)); color: var(--k); }
+.lg-red { --k: var(--p-red); }
+.lg-blue { --k: var(--p-blue); }
+.lg-gold { --k: var(--p-gold); }
+.lg-green { --k: var(--p-green); }
+.lg-purple { --k: var(--p-plum); }
+.lg-t { min-width: 0; }
+.lg-t small { display: block; margin-bottom: 4px; color: var(--ink-3); font-size: 12.5px; line-height: 1.4; }
+.lg-t b { display: block; color: var(--ink); font-size: 15.5px; font-weight: 650; line-height: 1.45; overflow-wrap: anywhere; }
+.lg-t b a { color: inherit; }
+.lg-t b a:hover { color: var(--accent); }
+.lg-t .lg-floor { margin-left: 4px; color: var(--ink-3); font-size: 12.5px; font-weight: 400; white-space: nowrap; }
+.lg-w { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--ink-2); font-size: 13px; }
+a.lg-w:hover { color: var(--accent); }
+.lg-w > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-w .av { flex: none; width: 26px; height: 26px; font-size: 11.5px; }
+.lg li > time { color: var(--ink-3); font: 13px var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.lg-latest li > time { font-family: inherit; font-size: 12.5px; }
+.lg-x { display: grid; min-width: 0; gap: 9px; color: var(--ink-2); font-size: 13.5px; line-height: 1.6; }
+.lg-x:empty { display: block; }
+.lg-x p { margin: 0; overflow-wrap: anywhere; }
+.lg-floors { color: var(--ink-3); font-size: 12.5px; }
+.lg-diff { display: grid; grid-template-columns: fit-content(46%) minmax(0, 1fr); align-items: center; gap: 9px 16px; margin: 0; }
+.lg-diff > div { display: contents; }
+.lg-diff dt { min-width: 0; color: var(--ink-2); font-weight: 400; overflow-wrap: anywhere; }
+.lg-diff dd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; margin: 0; }
+.lg-diff dt:last-child { grid-column: 1 / -1; }
+.lg-diff dd svg { flex: none; color: var(--ink-3); }
+.lg-diff s, .lg-diff dd b { min-width: 0; padding: 2px 10px; border-radius: 7px; font-size: 12.5px; font-weight: 500; overflow-wrap: anywhere; }
+.lg-diff s { background: var(--soft); color: var(--ink-3); text-decoration-color: color-mix(in srgb, var(--p-red) 55%, transparent); }
+.lg-diff dd b { background: color-mix(in srgb, var(--p-green) 15%, var(--card)); color: color-mix(in srgb, var(--p-green) 62%, var(--ink)); font-weight: 600; }
+.lg-names { display: flex; flex-wrap: wrap; gap: 8px; }
+.lg-names > * { display: inline-flex; align-items: center; gap: 7px; min-width: 0; min-height: 31px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); color: var(--ink); font-size: 13px; line-height: 1.4; }
+.lg-names > :has(.av) { padding-left: 5px; }
+.lg-names > a:hover { border-color: var(--accent); color: var(--accent); }
+.lg-names small { color: var(--ink-3); font: 12px var(--mono); }
+.lg-names .av { flex: none; width: 21px; height: 21px; font-size: 10px; }
+.lg-old summary { color: var(--ink-3); cursor: pointer; }
+.lg-old summary:hover { color: var(--accent); }
+.lg-old p { max-height: 200px; margin: 8px 0 0; padding: 10px 14px; border-radius: min(var(--r), 11px); background: var(--soft); overflow: auto; font-size: 13px; white-space: pre-wrap; }
+.lg-more { display: flex; justify-content: center; gap: 10px; margin: 24px 0 0; }
+@media (hover: hover) {
+  .lg li:hover { background: color-mix(in srgb, var(--accent) 4%, var(--card)); }
+}
+@media (max-width: 860px) {
+  .lg-tools { margin-bottom: 24px; padding: 14px; }
+  .lg-by { width: 100%; }
+  .lg-by select { flex: 1; max-width: none; }
+  .lg { display: grid; gap: 12px; }
+  .lg.card { border: 0; background: none; box-shadow: none; }
+  .lg li, .lg li:first-child { grid-template-columns: 42px minmax(0, 1fr) auto; gap: 0 13px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); box-shadow: 0 8px 20px -18px rgb(6 40 62 / .5); }
+  .lg-t { grid-area: 1 / 2; }
+  .lg li > time { grid-area: 1 / 3; align-self: start; font-size: 12.5px; line-height: 18px; }
+  .lg-x { grid-area: 2 / 1 / 3 / 4; margin-top: 14px; }
+  .lg-x:empty { display: none; }
+  .lg-w { grid-area: 1 / 3; align-self: end; justify-self: end; gap: 6px; max-width: 112px; font-size: 12.5px; }
+  .lg-w .av { width: 20px; height: 20px; font-size: 10px; }
+  .lg-why, .lg-floors, .lg-diff { padding: 11px 14px; border-radius: min(var(--r), 11px); background: var(--soft); }
+  .lg-diff { display: block; padding: 2px 14px; }
+  .lg-diff > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 11px 0; }
+  .lg-diff > div + div { border-top: 1px solid var(--line); }
+  .lg-diff s { background: var(--card); }
+}
+
 /* 后台都是数字和名单的几页：注册规则、发帖限制、经验和星砂、封 IP */
 .rules-form { padding: 18px 20px; }
 .rules-form h2 { margin: 0 0 14px; font-size: 15px; }
@@ -2645,8 +2721,8 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 
 /* 后台的表单都一个样：一行一件事，左边是名字和说明，右边是要填的；最下面一条放保存。窄屏上叠起来。
    选择器写得重，是为了盖过各个表单自己的排法，又轻过"选了哪家才显示哪几项"的那些规则。 */
-.admin-main form.card:not(.mg, .mg-find) { --pad: 20px; padding: 18px var(--pad) 0; overflow: clip; }
-.admin-main form.card:not(.mg, .mg-find) > .form-actions { flex-wrap: wrap; justify-content: flex-end; gap: 10px 16px; margin: 18px calc(-1 * var(--pad)) 0; padding: 12px var(--pad); border-top: 1px solid var(--line); background: var(--soft); }
+.admin-main form.card:not(.mg, .mg-find, .lg-tools) { --pad: 20px; padding: 18px var(--pad) 0; overflow: clip; }
+.admin-main form.card:not(.mg, .mg-find, .lg-tools) > .form-actions { flex-wrap: wrap; justify-content: flex-end; gap: 10px 16px; margin: 18px calc(-1 * var(--pad)) 0; padding: 12px var(--pad); border-top: 1px solid var(--line); background: var(--soft); }
 .admin-main form.card > .form-actions .hint { display: block; flex: 1 1 240px; margin: 0; font-family: inherit; font-size: 12.5px; line-height: 1.6; overflow-wrap: anywhere; }
 .admin-main form.card > .form-actions > .btn-primary { order: 1; } /* 主要的按钮总在最右边；页面里还是它在前，按回车提交的是它 */
 .admin-main form.card > h2 { margin: 0 0 4px; font: 700 14.5px/1.5 var(--sans); letter-spacing: 0; }
@@ -2672,7 +2748,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .admin-main :is(.hours-switch, .mail-verify, .conf-check, .check:first-child:has(+ .hint)) > input[type="checkbox"]:checked::before { background: var(--on-accent); transform: translateX(16px); }
 .admin-main :is(.hours-switch, .mail-verify, .conf-check, .check:first-child:has(+ .hint)) > input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 760px) {
-  .admin-main form.card:not(.mg, .mg-find) { --pad: 14px; padding-top: 14px; }
+  .admin-main form.card:not(.mg, .mg-find, .lg-tools) { --pad: 14px; padding-top: 14px; }
 }
 
 /* 一览：账号设置首页、后台首页的"运行状况"。每行一件事和它现在的样子，点了去那一页 */
@@ -2784,12 +2860,6 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 
 /* 管理日志 */
 /* 窄屏上表格横着滑，不把每一列挤成一个字一行 */
-.table.modlog { min-width: 620px; }
-.table.modlog td:nth-child(2) { white-space: nowrap; }
-.modlog-target { min-width: 8em; overflow-wrap: anywhere; }
-.modlog-detail { max-width: 280px; color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
-.modlog-detail summary { color: var(--ink-3); cursor: pointer; }
-.modlog-old { max-height: 200px; margin: 6px 0 0; overflow: auto; white-space: pre-wrap; }
 
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 12px; }
 .stat { padding: 16px 20px; background: var(--surface); }

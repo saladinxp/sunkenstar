@@ -87,11 +87,12 @@ func (s *Service) SetDailyTopics(ctx context.Context, actor *ent.User, topics []
 	if len(value) > maxSettingValue {
 		return FormError{"topics": "err.topics_size"}
 	}
-	if err := s.tx(ctx, func(tx *ent.Tx) error { return s.putSetting(ctx, tx, topicsKey, value) }); err != nil {
-		return err
+	old, _, _ := s.DailyTopics(ctx)
+	var ch []SetChange
+	if c, ok := ListChange("topics.list", old, topics); ok {
+		ch = []SetChange{c}
 	}
-	s.forgetSetting(topicsKey)
-	return nil
+	return s.saveSettings(ctx, actor, "front", ch, topicsKey, value)
 }
 
 // Topic 是某一天的话题。

@@ -94,7 +94,7 @@ var apiOps = []apiOp{
 			{name: "position", kind: kindInt, doc: bi{"排序，小的在前；不填排在最后", "Sort order, lower first; last by default"}},
 		},
 		run: func(s *Server, c *apiCall) (any, error) {
-			x, err := s.svc.CreateSection(c.ctx, c.str("name"), c.num("position", 0))
+			x, err := s.svc.CreateSection(forum.By(c.ctx, c.me), c.str("name"), c.num("position", 0))
 			if err != nil {
 				return nil, err
 			}
@@ -118,7 +118,7 @@ var apiOps = []apiOp{
 			if c.has("name") {
 				name = c.str("name")
 			}
-			if x, err = s.svc.UpdateSection(c.ctx, x.ID, name, c.num("position", x.Position)); err != nil {
+			if x, err = s.svc.UpdateSection(forum.By(c.ctx, c.me), x.ID, name, c.num("position", x.Position)); err != nil {
 				return nil, err
 			}
 			return sectionOf(x), nil
@@ -129,7 +129,7 @@ var apiOps = []apiOp{
 		doc:    bi{"删掉分区。里面的版块和帖子都还在，只是不再归在这个分区下面。", "Delete a section. Its boards and threads stay, just ungrouped."},
 		params: []apiParam{pSect},
 		run: func(s *Server, c *apiCall) (any, error) {
-			if err := s.svc.DeleteSection(c.ctx, c.num("section_id", 0)); err != nil {
+			if err := s.svc.DeleteSection(forum.By(c.ctx, c.me), c.num("section_id", 0)); err != nil {
 				return nil, err
 			}
 			return okJSON{OK: true}, nil
@@ -928,7 +928,7 @@ func apiCreateBoard(s *Server, c *apiCall) (any, error) {
 	f.Slug = c.str("slug")
 	in := boardInput(f)
 	in.Tags = boardTagsInput(c, nil)
-	b, err := s.svc.CreateBoardIn(c.ctx, in)
+	b, err := s.svc.CreateBoardIn(forum.By(c.ctx, c.me), in)
 	if err != nil {
 		return nil, err
 	}
@@ -945,7 +945,7 @@ func apiUpdateBoard(s *Server, c *apiCall) (any, error) {
 	}
 	in := boardInput(boardForm(c, boardFormOf(b)))
 	in.Tags = boardTagsInput(c, b)
-	if b, err = s.svc.UpdateBoard(c.ctx, b.ID, in); err != nil {
+	if b, err = s.svc.UpdateBoard(forum.By(c.ctx, c.me), b.ID, in); err != nil {
 		return nil, err
 	}
 	return s.boardOf(c, b), nil

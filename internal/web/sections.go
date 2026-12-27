@@ -36,7 +36,7 @@ func (s *Server) createSection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f, pos := readSection(r)
-	_, err := s.svc.CreateSection(r.Context(), f.Name, pos)
+	_, err := s.svc.CreateSection(forum.By(r.Context(), currentUser(r.Context())), f.Name, pos)
 	s.sectionDone(w, r, f, err)
 }
 
@@ -51,7 +51,7 @@ func (s *Server) updateSection(w http.ResponseWriter, r *http.Request) {
 	}
 	f, pos := readSection(r)
 	f.ID = id
-	_, err := s.svc.UpdateSection(r.Context(), id, f.Name, pos)
+	_, err := s.svc.UpdateSection(forum.By(r.Context(), currentUser(r.Context())), id, f.Name, pos)
 	s.sectionDone(w, r, f, err)
 }
 
@@ -61,5 +61,5 @@ func (s *Server) deleteSection(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r)
 		return
 	}
-	s.sectionDone(w, r, views.SectionForm{}, s.svc.DeleteSection(r.Context(), id))
+	s.sectionDone(w, r, views.SectionForm{}, s.svc.DeleteSection(forum.By(r.Context(), currentUser(r.Context())), id))
 }

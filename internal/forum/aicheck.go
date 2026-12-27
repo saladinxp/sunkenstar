@@ -65,11 +65,11 @@ const (
 
 // AISettings 是后台"AI 审查"里和接哪一家无关的设置，存在数据库里；接哪家、密钥在配置文件里（见 config.AISettings）。
 type AISettings struct {
-	Posts  int    `json:"posts"`   // 发过的帖子少于这么多篇的查，0 表示不看这个
-	Days   int    `json:"days"`    // 注册不满这么多天的查，0 表示不看这个
-	PerDay int    `json:"per_day"` // 一天最多查几条
-	Act    string `json:"act"`     // AIHide 或 AIFlag
-	Notes  string `json:"notes,omitempty"`
+	Posts  int    `json:"posts"`                  // 发过的帖子少于这么多篇的查，0 表示不看这个
+	Days   int    `json:"days"`                   // 注册不满这么多天的查，0 表示不看这个
+	PerDay int    `json:"per_day"`                // 一天最多查几条
+	Act    string `json:"act" log:"word:ai.act_"` // AIHide 或 AIFlag
+	Notes  string `json:"notes,omitempty" log:"long"`
 }
 
 // AIDefaults 是没设置过时用的。
@@ -133,11 +133,8 @@ func (s *Service) SetAISettings(ctx context.Context, actor *ent.User, a AISettin
 		}
 		value = string(b)
 	}
-	if err := s.tx(ctx, func(tx *ent.Tx) error { return s.putSetting(ctx, tx, aiKey, value) }); err != nil {
-		return err
-	}
-	s.forgetSetting(aiKey)
-	return nil
+	old, _ := s.AISettings(ctx)
+	return s.saveSettings(ctx, actor, "ai", SetDiff("ai", old, a), aiKey, value)
 }
 
 // ---- 发帖时：排队 ----

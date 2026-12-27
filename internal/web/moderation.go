@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
+	"time"
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/report"
@@ -266,17 +268,74 @@ func (s *Server) setRole(w http.ResponseWriter, r *http.Request) {
 // modLog 是管理日志页，版主和管理员都能看。
 func (s *Server) modLog(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	d := views.ModLogData{Page: min(max(atoi(r.URL.Query().Get("page"), 1), 1), 10000)}
-	var err error
-	if d.Logs, d.HasMore, err = s.svc.ModLogs(ctx, d.Page, forum.ModLogsPerPage); err != nil {
+	d, err := s.modLogData(ctx, r.URL.Query())
+	if err != nil {
 		s.serverError(w, r, err)
 		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	s.render(w, r, http.StatusOK, views.ModLogPage(s.page(r, i18n.T(ctx, "log.heading")), d))
+}
+
+// modLogData 按地址里的条件找日志，数各类有几条、横幅上的几个数。
+func (s *Server) modLogData(ctx context.Context, q url.Values) (d views.ModLogData, err error) {
+	now, loc := s.svc.Now(), s.svc.Zone()
+	today := dayStart(now, loc)
+	f := forum.LogFilter{
+		Kind: q.Get("kind"), Query: strings.TrimSpace(q.Get("q")), By: max(atoi(q.Get("by"), 0), 0), Before: max(atoi(q.Get("before"), 0), 0),
+		Settings: currentUser(ctx).Role == user.RoleAdmin, // 设置、发通知只给管理员看，版主连有几条都看不到
+	}
+	if !slices.Contains(forum.LogKinds, f.Kind) || f.Kind == forum.LogSetting && !f.Settings {
+		f.Kind = forum.LogAll
+	}
+	if n := atoi(q.Get("days"), 0); slices.Contains(views.LogDays, n) && n > 0 {
+		d.Days, f.Since = n, today.AddDate(0, 0, 1-n)
+	}
+	f.Actions, f.Pages, f.Codes = views.FindLogWords(ctx, f.Query)
+	d.Filter, d.Loc = f, loc
+	if d.Logs, d.More, err = s.svc.FindLogs(ctx, f, forum.ModLogsPerPage); err != nil {
+		return d, err
 	}
 	if d.Gone, err = s.svc.LogsGone(ctx, d.Logs); err != nil {
-		s.serverError(w, r, err)
-		return
+		return d, err
 	}
-	s.render(w, r, http.StatusOK, views.ModLogPage(s.page(r, i18n.T(ctx, "log.heading")), d))
+	if d.Counts, err = s.svc.CountLogs(ctx, f); err != nil {
+		return d, err
+	}
+	if d.Actors, err = s.svc.LogActors(ctx, f.Settings); err != nil {
+		return d, err
+	}
+	all := forum.LogFilter{Settings: f.Settings}
+	week, end := today.AddDate(0, 0, -6), now.AddDate(1, 0, 0)
+	if d.Today, err = s.svc.CountLogsIn(ctx, all, today, end); err != nil {
+		return d, err
+	}
+	if d.Week, err = s.svc.CountLogsIn(ctx, all, week, end); err != nil {
+		return d, err
+	}
+	if f.Settings {
+		all.Kind = forum.LogSetting
+		if d.Sets, err = s.svc.CountLogsIn(ctx, all, week, end); err != nil {
+			return d, err
+		}
+	}
+	if n := len(d.Logs); n > 0 { // 头一天和末一天可能有一部分在别的页上
+		day := dayStart(d.Logs[0].CreatedAt, loc)
+		if d.First, err = s.svc.CountLogsIn(ctx, f, day, day.AddDate(0, 0, 1)); err != nil {
+			return d, err
+		}
+		day = dayStart(d.Logs[n-1].CreatedAt, loc)
+		if d.Last, err = s.svc.CountLogsIn(ctx, f, day, day.AddDate(0, 0, 1)); err != nil {
+			return d, err
+		}
+	}
+	return d, nil
+}
+
+// dayStart 是 t 那一天在 loc 时区的零点。
+func dayStart(t time.Time, loc *time.Location) time.Time {
+	t = t.In(loc)
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, loc)
 }
 
 // viewerFor 准备帖子页的 Viewer：楼层作者的小勋章；普通成员要知道自己举报过哪些楼层，版主要知道删除楼层的人叫什么。

@@ -423,18 +423,11 @@ func (s *Service) SetTopupShop(ctx context.Context, actor *ent.User, t TopupShop
 	if len(fe) > 0 {
 		return fe
 	}
-	err := s.tx(ctx, func(tx *ent.Tx) error {
-		if err := s.putSetting(ctx, tx, topupURLKey, t.URL); err != nil {
-			return err
-		}
-		return s.putSetting(ctx, tx, topupNoteKey, t.Note)
-	})
+	old, err := s.TopupShop(ctx)
 	if err != nil {
 		return err
 	}
-	s.forgetSetting(topupURLKey)
-	s.forgetSetting(topupNoteKey)
-	return nil
+	return s.saveSettings(ctx, actor, "topup", SetDiff("topup", old, t), topupURLKey, t.URL, topupNoteKey, t.Note)
 }
 
 // WagersOff 表示竞猜停用了：星砂能买以后，拿它押输赢就是赌博。

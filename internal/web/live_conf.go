@@ -147,14 +147,16 @@ func (x *external) storedURL(key string) string {
 // usesImageHost 说明用着（或者以前用过）外部图床。
 func (x *external) usesImageHost() bool { return x.cfg.ImgHostURL != "" }
 
-// saveConf 是 changeConf 加上出错时怎么显示：show 把没存成的原因放回那一页。存好了返回 true。
-func (s *Server) saveConf(r *http.Request, what string, set []config.Setting, show func(err string)) bool {
+// saveConf 是 changeConf 加上出错时怎么显示：show 把没存成的原因放回那一页。存好了记进管理日志（page 是后台的哪一页），返回 true。
+func (s *Server) saveConf(r *http.Request, page, what string, set []config.Setting, show func(err string)) bool {
+	old := s.ext().cfg
 	if err := s.changeConf(set); err != nil {
 		s.log.Error("保存设置失败", "what", what, "err", err)
 		show(i18n.T(r.Context(), "mail.save_failed", s.configFile(), err.Error()))
 		return false
 	}
 	s.log.Info("管理员改了设置", "what", what, "user", currentUser(r.Context()).Username)
+	s.noted(r, page, confChanges(old, s.ext().cfg, set)...)
 	return true
 }
 

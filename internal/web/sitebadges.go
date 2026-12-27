@@ -181,6 +181,11 @@ func (s *Server) siteBadgeSave(w http.ResponseWriter, r *http.Request) {
 			done = "new"
 		}
 		s.log.Info("管理员做了或改了勋章", "user", u.Username, "badge", b.Site, "name", b.Name)
+		key := "badges.edit"
+		if id == 0 {
+			key = "badges.add"
+		}
+		s.noted(r, "badges", did(key, b.Name))
 		siteBadgeDone(w, r, b.Site, url.Values{"done": {done}})
 	}
 }
@@ -244,5 +249,6 @@ func (s *Server) siteBadgeDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("管理员删了勋章", "user", currentUser(ctx).Username, "badge", id, "name", b.Name)
+	s.noted(r, "badges", undid("badges.delete", b.Name))
 	siteBadgeDone(w, r, 0, url.Values{"done": {"delete"}})
 }

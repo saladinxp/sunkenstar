@@ -47,9 +47,13 @@ func (s *Service) SetPolicy(ctx context.Context, actor *ent.User, name, body str
 		return FormError{"body": "err.policy_long"}
 	}
 	key := policyKey(name)
-	if err := s.tx(ctx, func(tx *ent.Tx) error { return s.putSetting(ctx, tx, key, body) }); err != nil {
+	old, err := s.Policy(ctx, name)
+	if err != nil {
 		return err
 	}
-	s.forgetSetting(key)
-	return nil
+	var ch []SetChange
+	if old != body {
+		ch = []SetChange{{Key: "policy." + name, Kind: SetLong, Old: filled(old), New: filled(body)}}
+	}
+	return s.saveSettings(ctx, actor, "policies", ch, key, body)
 }

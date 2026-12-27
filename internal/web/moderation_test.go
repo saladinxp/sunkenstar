@@ -124,7 +124,7 @@ func TestEditDeleteModerate(t *testing.T) {
 	}
 	res, html = e.do(bob, "GET", "/admin/log", nil, nil)
 	expect(t, res, 200)
-	for _, want := range []string{"置顶主题", "锁定主题", "修改身份", "member → moderator", "恢复楼层"} {
+	for _, want := range []string{"置顶主题", "锁定主题", "修改身份", "<s>成员</s>", "<b>版主</b>", "恢复楼层"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("管理日志里缺少 %q", want)
 		}
@@ -347,7 +347,7 @@ func TestReportsAndBans(t *testing.T) {
 		t.Fatal("登录页应该说明封禁原因")
 	}
 	_, html = e.do(carol, "GET", "/admin/log", nil, nil)
-	for _, want := range []string{"禁言", "1 天 · 刷屏", "解除处罚", "封禁", "永久 · 屡教不改", "清理帖子"} {
+	for _, want := range []string{"禁言 1 天", "刷屏", "解除处罚", "封禁 永久", "屡教不改", "清理帖子"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("管理日志里缺少 %q", want)
 		}

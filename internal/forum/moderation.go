@@ -123,14 +123,18 @@ type modLog struct {
 	targetUser int
 	subject    string
 	detail     string
+	whole      bool // detail 是程序写的 JSON，不能截短（见 setlog.go）
 }
 
 func (s *Service) writeLog(ctx context.Context, tx *ent.Tx, actor *ent.User, l modLog) error {
+	if !l.whole {
+		l.detail = truncate(excerpt(l.detail, maxLogDetail), 4000)
+	}
 	c := tx.ModLog.Create().
 		SetActorID(actor.ID).
 		SetAction(l.action).
 		SetCreatedAt(s.Now()).
-		SetDetail(truncate(excerpt(l.detail, maxLogDetail), 4000))
+		SetDetail(l.detail)
 	subject := l.subject
 	if l.thread != nil {
 		c.SetThreadID(l.thread.ID)

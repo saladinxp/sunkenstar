@@ -89,7 +89,10 @@ const (
 )
 
 // VIPSettings 是站长设的：叫什么（空的是"会员"），和会员页上写的说明。
-type VIPSettings struct{ Name, About string }
+type VIPSettings struct {
+	Name  string
+	About string `log:"long"`
+}
 
 func (s *Service) VIPSettings(ctx context.Context) (v VIPSettings, err error) {
 	if v.Name, err = s.setting(ctx, vipNameKey); err != nil {
@@ -115,18 +118,11 @@ func (s *Service) SetVIPSettings(ctx context.Context, actor *ent.User, v VIPSett
 	if len(fe) > 0 {
 		return fe
 	}
-	err := s.tx(ctx, func(tx *ent.Tx) error {
-		if err := s.putSetting(ctx, tx, vipNameKey, v.Name); err != nil {
-			return err
-		}
-		return s.putSetting(ctx, tx, vipAboutKey, v.About)
-	})
+	old, err := s.VIPSettings(ctx)
 	if err != nil {
 		return err
 	}
-	s.forgetSetting(vipNameKey)
-	s.forgetSetting(vipAboutKey)
-	return nil
+	return s.saveSettings(ctx, actor, "vip", SetDiff("vip", old, v), vipNameKey, v.Name, vipAboutKey, v.About)
 }
 
 // extendVIP 给 cur（锁住以后读的）加 days 天：没到期从到期那天往后加，不是会员从现在算。note 是要不要告诉他。

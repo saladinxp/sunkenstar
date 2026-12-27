@@ -122,11 +122,11 @@ const (
 // HeroArt 是首页首屏的插画（缪斯和纳米风格显示，简洁风格没有首屏）。Image 为空表示不放插画。
 type HeroArt struct {
 	// Image 是图片地址：论坛自己的图片（/uploads/…）或者 https 外链。
-	Image string `json:"image"`
+	Image string `json:"image" log:"long"`
 	// Layout 是 HeroSide 或 HeroCover。
-	Layout string `json:"layout"`
+	Layout string `json:"layout" log:"word:hero.layout."`
 	// Focus 是图片裁切时保留哪一部分：人物插画一般是脸在上面，默认靠上。
-	Focus string `json:"focus"`
+	Focus string `json:"focus" log:"word:hero.focus."`
 	// Credit 是画师署名，CreditURL 是署名的链接，都可以不填。
 	Credit    string `json:"credit,omitempty"`
 	CreditURL string `json:"credit_url,omitempty"`
@@ -175,11 +175,8 @@ func (s *Service) SetHeroArt(ctx context.Context, actor *ent.User, art HeroArt) 
 		}
 		value = string(b)
 	}
-	if err := s.tx(ctx, func(tx *ent.Tx) error { return s.putSetting(ctx, tx, heroKey, value) }); err != nil {
-		return art, err
-	}
-	s.forgetSetting(heroKey)
-	return art, nil
+	old, _ := s.HeroArt(ctx)
+	return art, s.saveSettings(ctx, actor, "front", SetDiff("hero", old, art), heroKey, value)
 }
 
 func cleanHeroArt(a HeroArt) (HeroArt, FormError) {

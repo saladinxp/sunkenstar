@@ -14,9 +14,9 @@ import (
 type MailSettings struct {
 	Host     string // 留空表示不发邮件
 	Port     int
-	Security string // mail.StartTLS、mail.TLS、mail.None
+	Security string `log:"word:mail.sec."` // mail.StartTLS、mail.TLS、mail.None
 	User     string // 留空表示不登录
-	Password string
+	Password string `log:"secret"`
 	From     string // noreply@example.com 或 "沉星 <noreply@example.com>"
 	Verify   bool   // 新注册的人要先验证邮箱才能发帖
 }

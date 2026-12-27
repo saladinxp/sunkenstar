@@ -50,11 +50,15 @@ func (s *Service) SetPushOn(ctx context.Context, actor *ent.User, on bool) error
 	if on {
 		v = ""
 	}
-	if err := s.tx(ctx, func(tx *ent.Tx) error { return s.putSetting(ctx, tx, pushOffKey, v) }); err != nil {
+	was, err := s.PushOn(ctx)
+	if err != nil {
 		return err
 	}
-	s.forgetSetting(pushOffKey)
-	return nil
+	var ch []SetChange
+	if was != on {
+		ch = []SetChange{OnOff("push.on", was, on)}
+	}
+	return s.saveSettings(ctx, actor, "mail", ch, pushOffKey, v)
 }
 
 // PushKeys 是本站推送用的密钥。换了的话大家都要重新开，所以只在第一次生成。

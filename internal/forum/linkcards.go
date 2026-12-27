@@ -39,11 +39,15 @@ func (s *Service) SetLinkCards(ctx context.Context, actor *ent.User, on bool) er
 	if on {
 		v = "1"
 	}
-	if err := s.tx(ctx, func(tx *ent.Tx) error { return s.putSetting(ctx, tx, linkCardsKey, v) }); err != nil {
+	was, err := s.LinkCardsOn(ctx)
+	if err != nil {
 		return err
 	}
-	s.forgetSetting(linkCardsKey)
-	return nil
+	var ch []SetChange
+	if was != on {
+		ch = []SetChange{OnOff("cards.on", was, on)}
+	}
+	return s.saveSettings(ctx, actor, "storage", ch, linkCardsKey, v)
 }
 
 // LinkHash 是网址在表里的键。

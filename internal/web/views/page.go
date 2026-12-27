@@ -20,7 +20,6 @@ import (
 
 	"sunkenstar/internal/backup"
 	"sunkenstar/internal/ent"
-	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/user"
@@ -973,107 +972,6 @@ type EditData struct {
 	ByMod  bool // 版主在改别人的帖子
 	CanAsk bool // 是自己的普通帖子的 1 楼：最下面能标成求助
 	Errors map[string]string
-}
-
-// ModLogData 是管理日志页。
-type ModLogData struct {
-	Logs    []*ent.ModLog
-	Gone    map[int]bool // 日志说的人里账号已经没了的
-	Page    int
-	HasMore bool
-}
-
-func logKey(l *ent.ModLog) string { return "log." + string(l.Action) }
-
-// logDetail 是日志"说明"一栏：大多数操作直接显示原因，处罚类的把时长、次数翻译成文字。
-func logDetail(ctx context.Context, l *ent.ModLog) string {
-	switch l.Action {
-	case modlog.ActionUserMute, modlog.ActionUserBan:
-		dur, reason, _ := strings.Cut(l.Detail, " · ")
-		if !slices.Contains(forum.BanDurations, dur) {
-			return l.Detail
-		}
-		if reason == "" {
-			return i18n.T(ctx, "ban.dur."+dur)
-		}
-		return i18n.T(ctx, "ban.dur."+dur) + " · " + reason
-	case modlog.ActionUserUnban:
-		if l.Detail == "mute" || l.Detail == "ban" {
-			return i18n.T(ctx, "ban.kind."+l.Detail)
-		}
-	case modlog.ActionUserPurge:
-		if n, err := strconv.Atoi(l.Detail); err == nil {
-			return i18n.T(ctx, "log.purged", n)
-		}
-	case modlog.ActionVipGive, modlog.ActionVipTake:
-		// 外接应用给的、退的，后面跟着是哪个应用。
-		days, app, byApp := strings.Cut(l.Detail, " · ")
-		if n, err := strconv.Atoi(days); err == nil {
-			if byApp {
-				return i18n.T(ctx, "vip.adds", n) + " · " + app
-			}
-			return i18n.T(ctx, "vip.adds", n)
-		}
-	case modlog.ActionThreadSlow, modlog.ActionThreadTimer:
-		return paceLogText(ctx, l)
-	case modlog.ActionReportDismiss:
-		if n, err := strconv.Atoi(l.Detail); err == nil {
-			return i18n.T(ctx, "log.dismissed", n)
-		}
-	}
-	return l.Detail
-}
-
-// logTarget 是一条日志指向的东西：主题（和楼层）或用户。gone 是账号已经没了的人，见 forum.LogsGone。
-func logTarget(l *ent.ModLog, gone map[int]bool) (text, href string) {
-	switch {
-	case l.ThreadID != nil:
-		floor := 1
-		if l.Floor != nil {
-			floor = *l.Floor
-		}
-		return l.Subject, floorURL(*l.ThreadID, floor)
-	case l.Action == modlog.ActionReviewReject, l.Action == modlog.ActionUserDelete, l.TargetUserID != nil && gone[*l.TargetUserID]:
-		return l.Subject, "" // 驳回的新主题没发出来过；账号没了就没有主页，名字还可能被别人注册走
-	case l.Subject != "":
-		return l.Subject, userURL(l.Subject)
-	}
-	return "", ""
-}
-
-// logFloor 是日志里的楼层号（1 楼不单独写）。
-func logFloor(l *ent.ModLog) int {
-	if l.Floor == nil || *l.Floor <= 1 {
-		return 0
-	}
-	return *l.Floor
-}
-
-// logLongText 表示说明是被改掉的原文，比较长，折叠起来显示。
-// logLongKey 是折起来的说明的标题：编辑是被改掉的原文，驳回是理由和原文。
-func logLongKey(l *ent.ModLog) string {
-	if l.Action == modlog.ActionReviewReject {
-		return "log.held_text"
-	}
-	return "log.old_text"
-}
-
-func logLongText(l *ent.ModLog) bool {
-	return (l.Action == modlog.ActionPostEdit || l.Action == modlog.ActionReviewReject) && l.Detail != ""
-}
-
-func logPrev(d ModLogData) string {
-	if d.Page <= 1 {
-		return ""
-	}
-	return "/admin/log?page=" + strconv.Itoa(d.Page-1)
-}
-
-func logNext(d ModLogData) string {
-	if !d.HasMore {
-		return ""
-	}
-	return "/admin/log?page=" + strconv.Itoa(d.Page+1)
 }
 
 // ModTab 是版务页顶部的标签：举报、待审核、封禁名单、管理日志。

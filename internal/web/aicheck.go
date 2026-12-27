@@ -359,6 +359,7 @@ func (s *Server) aiOff(w http.ResponseWriter, r *http.Request) {
 // storeAI 先写配置文件再换上，写不进去就不换，同 storeMail。
 func (s *Server) storeAI(w http.ResponseWriter, r *http.Request, next *aiConn, fill func(*views.AIData)) bool {
 	s.confMu.Lock()
+	was := s.aiNow.Load().set
 	err := s.cfg.SaveAI(next.set)
 	if err == nil {
 		s.useAI(next)
@@ -375,6 +376,7 @@ func (s *Server) storeAI(w http.ResponseWriter, r *http.Request, next *aiConn, f
 		return false
 	}
 	s.log.Info("管理员改了 AI 设置", "user", currentUser(r.Context()).Username, "provider", next.set.Provider)
+	s.noted(r, "ai", forum.SetDiff("aiconn", was, next.set)...)
 	return true
 }
 

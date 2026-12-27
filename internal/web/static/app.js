@@ -79,6 +79,12 @@
     if (t.form.requestSubmit) t.form.requestSubmit(); else t.form.submit();
   });
 
+  // 筛选的下拉框换了就查，不用再点"找"（没开 JS 时点"找"）。
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (t.form && t.hasAttribute("data-auto-submit") && t.form.requestSubmit) t.form.requestSubmit();
+  });
+
   // 换配色、换白天 / 黑夜、换列表密度：直接改 <html> 上的属性并记进 Cookie，不刷新页面。
   function setPref(name, value, attr, sel) {
     var root = document.documentElement;
@@ -1000,7 +1006,7 @@
   })();
 
   // ---- 横着滑的一排标签（版块、排序）：选中的那个先滑出来；哪一头还有没露出来的，那一头淡出去 ----
-  document.querySelectorAll(".m-filter, .n-boards, .tide-tabs, .board-strip, .seg-sort, .tag-bar, .mod-tabs, .mg-tabs, .stats-spans, .site-nav .wrap").forEach(function (row) {
+  document.querySelectorAll(".m-filter, .n-boards, .tide-tabs, .board-strip, .seg-sort, .tag-bar, .mod-tabs, .mg-tabs, .um-tabs, .stats-spans, .site-nav .wrap").forEach(function (row) {
     function mark() {
       var rest = row.scrollWidth - row.clientWidth, x = Math.abs(row.scrollLeft);
       row.classList.toggle("more-l", rest > 1 && x > 1);

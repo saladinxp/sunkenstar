@@ -102,11 +102,32 @@ func (s *Service) SetPics(ctx context.Context, actor *ent.User, p PicSettings) e
 	}
 	slices.Sort(p.Skip)
 	p.Skip = slices.Compact(p.Skip)
-	if err := s.tx(ctx, func(tx *ent.Tx) error { return s.putSetting(ctx, tx, picsKey, p.encode()) }); err != nil {
+	old, err := s.PicSettings(ctx)
+	if err != nil {
 		return err
 	}
-	s.forgetSetting(picsKey)
-	return nil
+	var ch []SetChange
+	if old.On != p.On {
+		ch = append(ch, OnOff("pics.on", old.On, p.On))
+	}
+	if !slices.Equal(old.Skip, p.Skip) {
+		bs, err := s.Boards(ctx)
+		if err != nil {
+			return err
+		}
+		names := func(ids []int) (out []string) {
+			for _, b := range bs {
+				if slices.Contains(ids, b.ID) {
+					out = append(out, b.Name)
+				}
+			}
+			return out
+		}
+		if c, ok := ListChange("pics.skip", names(old.Skip), names(p.Skip)); ok {
+			ch = append(ch, c)
+		}
+	}
+	return s.saveSettings(ctx, actor, "storage", ch, picsKey, p.encode())
 }
 
 // picSrcs 是正文里能放进星图的图，去掉重复的，和一共有几张。地址是不是本站的、图够不够大，做小图时再看。

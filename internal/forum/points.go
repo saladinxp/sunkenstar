@@ -105,7 +105,7 @@ func (s *Service) SetPoints(ctx context.Context, actor *ent.User, p Points) erro
 	}
 	s.pointsMu.Lock()
 	defer s.pointsMu.Unlock()
-	if err := s.saveJSON(ctx, actor, pointsKey, p, p == DefaultPoints); err != nil {
+	if err := s.saveJSON(ctx, actor, "points", SetDiff("points", s.Points(), p), pointsKey, p, p == DefaultPoints); err != nil {
 		return err
 	}
 	s.points.Store(&p)

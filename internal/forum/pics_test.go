@@ -170,7 +170,7 @@ func TestPicsLimits(t *testing.T) {
 		set(r.boss, p.ID, false)
 		r.want("版主放回来", "/uploads/3.jpg", "/uploads/1.jpg", "https://x.example/2.jpg")
 		l := logs(t, s)
-		if len(l) != 2 || l[0].Action != modlog.ActionPicsOn || l[1].Action != modlog.ActionPicsOff || *l[1].TargetUserID != r.dog.ID {
+		if len(l) != 3 || l[2].Action != modlog.ActionSetting || l[0].Action != modlog.ActionPicsOn || l[1].Action != modlog.ActionPicsOff || *l[1].TargetUserID != r.dog.ID {
 			t.Fatalf("管理日志：%+v", l)
 		}
 

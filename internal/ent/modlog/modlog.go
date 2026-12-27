@@ -143,6 +143,16 @@ const (
 	ActionVipTake          Action = "vip_take"
 	ActionThreadTintOff    Action = "thread_tint_off"
 	ActionUserDelete       Action = "user_delete"
+	ActionSetting          Action = "setting"
+	ActionBoardAdd         Action = "board_add"
+	ActionBoardEdit        Action = "board_edit"
+	ActionBoardDelete      Action = "board_delete"
+	ActionSectionAdd       Action = "section_add"
+	ActionSectionEdit      Action = "section_edit"
+	ActionSectionDelete    Action = "section_delete"
+	ActionUserName         Action = "user_name"
+	ActionNoticeSend       Action = "notice_send"
+	ActionNoticeRecall     Action = "notice_recall"
 )
 
 func (a Action) String() string {
@@ -152,7 +162,7 @@ func (a Action) String() string {
 // ActionValidator is a validator for the "action" field enum values. It is called by the builders before save.
 func ActionValidator(a Action) error {
 	switch a {
-	case ActionThreadPin, ActionThreadUnpin, ActionThreadLock, ActionThreadUnlock, ActionThreadMove, ActionThreadDelete, ActionThreadRestore, ActionThreadEdit, ActionPostDelete, ActionPostRestore, ActionPostEdit, ActionUserRole, ActionUserMute, ActionUserBan, ActionUserUnban, ActionUserPurge, ActionReportDismiss, ActionUserResetLink, ActionUserVerify, ActionCommentDelete, ActionUserTitle, ActionPollClose, ActionUserCoins, ActionUser2faOff, ActionWagerClose, ActionWagerSettle, ActionWagerVoid, ActionBoardModAdd, ActionBoardModRemove, ActionThreadFeature, ActionThreadUnfeature, ActionReviewApprove, ActionReviewReject, ActionHelpOpen, ActionHelpAccept, ActionHelpClose, ActionHelpDrop, ActionThreadTag, ActionUserAvatar, ActionUserAvatarOff, ActionUserAdd, ActionUserEmail, ActionBadgeGive, ActionBadgeTake, ActionPostMove, ActionThreadMerge, ActionThreadSlow, ActionThreadSlowOff, ActionThreadTimer, ActionThreadTimerOff, ActionThreadAutoLock, ActionThreadAutoUnlock, ActionPicsOff, ActionPicsOn, ActionVipGive, ActionVipTake, ActionThreadTintOff, ActionUserDelete:
+	case ActionThreadPin, ActionThreadUnpin, ActionThreadLock, ActionThreadUnlock, ActionThreadMove, ActionThreadDelete, ActionThreadRestore, ActionThreadEdit, ActionPostDelete, ActionPostRestore, ActionPostEdit, ActionUserRole, ActionUserMute, ActionUserBan, ActionUserUnban, ActionUserPurge, ActionReportDismiss, ActionUserResetLink, ActionUserVerify, ActionCommentDelete, ActionUserTitle, ActionPollClose, ActionUserCoins, ActionUser2faOff, ActionWagerClose, ActionWagerSettle, ActionWagerVoid, ActionBoardModAdd, ActionBoardModRemove, ActionThreadFeature, ActionThreadUnfeature, ActionReviewApprove, ActionReviewReject, ActionHelpOpen, ActionHelpAccept, ActionHelpClose, ActionHelpDrop, ActionThreadTag, ActionUserAvatar, ActionUserAvatarOff, ActionUserAdd, ActionUserEmail, ActionBadgeGive, ActionBadgeTake, ActionPostMove, ActionThreadMerge, ActionThreadSlow, ActionThreadSlowOff, ActionThreadTimer, ActionThreadTimerOff, ActionThreadAutoLock, ActionThreadAutoUnlock, ActionPicsOff, ActionPicsOn, ActionVipGive, ActionVipTake, ActionThreadTintOff, ActionUserDelete, ActionSetting, ActionBoardAdd, ActionBoardEdit, ActionBoardDelete, ActionSectionAdd, ActionSectionEdit, ActionSectionDelete, ActionUserName, ActionNoticeSend, ActionNoticeRecall:
 		return nil
 	default:
 		return fmt.Errorf("modlog: invalid enum value for action field: %q", a)

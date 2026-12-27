@@ -11,6 +11,7 @@ import (
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/board"
+	"sunkenstar/internal/ent/modlog"
 )
 
 // Palette 是版块可选的颜色。具体色值在 static/app.css 的 .c-* 和 .bg-* 里，深浅色模式各一套。
@@ -186,7 +187,10 @@ func (s *Service) CreateBoardIn(ctx context.Context, in BoardInput) (*ent.Board,
 			SetMinLevel(in.MinLevel).SetMinDays(in.MinDays).SetHours(in.hours).SetTags(tags).
 			SetCreatedAt(now).SetUpdatedAt(now).
 			Save(ctx)
-		return err
+		if err != nil {
+			return err
+		}
+		return s.logBy(ctx, tx, modLog{action: modlog.ActionBoardAdd, subject: b.Name, detail: "/b/" + b.Slug})
 	})
 	return b, err
 }
@@ -211,6 +215,9 @@ func (s *Service) UpdateBoard(ctx context.Context, id int, in BoardInput) (*ent.
 		if err := sectionExists(ctx, tx, in.Section); err != nil {
 			return err
 		}
+		if old, err = tx.Board.Get(ctx, id); err != nil {
+			return err
+		}
 		upd := tx.Board.UpdateOneID(id)
 		if in.Tags != nil {
 			tags, err := s.newTags(ctx, tx, id, *in.Tags)
@@ -226,7 +233,10 @@ func (s *Service) UpdateBoard(ctx context.Context, id int, in BoardInput) (*ent.
 			SetMinLevel(in.MinLevel).SetMinDays(in.MinDays).SetHours(in.hours).
 			SetUpdatedAt(s.Now()).
 			Save(ctx)
-		return err
+		if err != nil {
+			return err
+		}
+		return s.logBoard(ctx, tx, old, b)
 	})
 	if ent.IsNotFound(err) {
 		return nil, ErrNotFound

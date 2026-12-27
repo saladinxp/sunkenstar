@@ -89,6 +89,7 @@ func (s *Server) emojiPackCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("管理员新建了表情包", "user", currentUser(ctx).Username, "pack", p.Name)
+	s.noted(r, "emoji", did("emoji.add", p.Name))
 	http.Redirect(w, r, packTo(p.ID), http.StatusSeeOther)
 }
 
@@ -127,9 +128,20 @@ func (s *Server) emojiPackToggle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	if err := s.svc.SetEmojiPackEnabled(ctx, currentUser(ctx), id, r.PostForm.Get("enabled") == "1"); err != nil {
+	p, err := s.svc.DB().EmojiPack.Get(ctx, id)
+	if err != nil {
+		s.notFound(w, r)
+		return
+	}
+	on := r.PostForm.Get("enabled") == "1"
+	if err := s.svc.SetEmojiPackEnabled(ctx, currentUser(ctx), id, on); err != nil {
 		s.handleErr(w, r, err)
 		return
+	}
+	if p.Enabled != on {
+		c := forum.OnOff("emoji.on", p.Enabled, on)
+		c.Of = p.Name
+		s.noted(r, "emoji", c)
 	}
 	http.Redirect(w, r, packTo(id), http.StatusSeeOther)
 }
@@ -141,11 +153,17 @@ func (s *Server) emojiPackDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	p, err := s.svc.DB().EmojiPack.Get(ctx, id)
+	if err != nil {
+		s.notFound(w, r)
+		return
+	}
 	if err := s.svc.DeleteEmojiPack(ctx, currentUser(ctx), id); err != nil {
 		s.handleErr(w, r, err)
 		return
 	}
 	s.log.Info("管理员删了表情包", "user", currentUser(ctx).Username, "pack", id)
+	s.noted(r, "emoji", undid("emoji.delete", p.Name))
 	http.Redirect(w, r, "/admin/emoji", http.StatusSeeOther)
 }
 
@@ -247,6 +265,7 @@ func (s *Server) emojiUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(added) > 0 {
 		s.log.Info("管理员传了表情", "user", u.Username, "pack", id, "count", len(added))
+		s.noted(r, "emoji", did("emoji.upload", strings.Join(added, " ")))
 	}
 	if len(failed) == 0 {
 		if len(added) == 0 {

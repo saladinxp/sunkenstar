@@ -154,8 +154,14 @@ func (s *Service) SetBoardTags(ctx context.Context, boardID int, in TagsInput) (
 		if err != nil {
 			return err
 		}
-		b, err = tx.Board.UpdateOneID(boardID).SetTags(tags).SetUpdatedAt(s.Now()).Save(ctx)
-		return err
+		old, err := tx.Board.Get(ctx, boardID)
+		if err != nil {
+			return err
+		}
+		if b, err = tx.Board.UpdateOneID(boardID).SetTags(tags).SetUpdatedAt(s.Now()).Save(ctx); err != nil {
+			return err
+		}
+		return s.logBoard(ctx, tx, old, b)
 	})
 	if ent.IsNotFound(err) {
 		return nil, ErrNotFound

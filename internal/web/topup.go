@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -174,6 +175,7 @@ func (s *Server) topupNew(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("管理员生成了一批充值码", "user", u.Username, "batch", b.ID, "coins", b.Amount, "count", b.Count)
+	s.noted(r, "topup", did("topup.add", strings.TrimSpace(fmt.Sprintf("%s %d × %d", b.Name, b.Amount, b.Count))))
 	redirect(w, r, views.TopupAt(b.ID, "done", "new"))
 }
 
@@ -262,6 +264,7 @@ func (s *Server) topupCodes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("管理员下载了充值码", "user", currentUser(ctx).Username, "batch", id, "count", len(cs))
+	s.noted(r, "topup", did("topup.download", topupLogName(b)))
 	h := w.Header()
 	h.Set("Content-Type", "text/plain; charset=utf-8")
 	h.Set("Content-Disposition", `attachment; filename="codes-`+strconv.Itoa(b.Amount)+"-"+strconv.Itoa(id)+`.txt"`)
@@ -269,6 +272,11 @@ func (s *Server) topupCodes(w http.ResponseWriter, r *http.Request) {
 	if len(cs) > 0 {
 		_, _ = w.Write([]byte(strings.Join(cs, "\r\n") + "\r\n"))
 	}
+}
+
+// topupLogName 是一批充值码在管理日志里的名字。
+func topupLogName(b forum.TopupRow) string {
+	return strings.TrimSpace(b.Name + " #" + strconv.Itoa(b.ID))
 }
 
 // topupDo 是一批的两个按钮 POST /admin/plugins/topup/{id}/{do}：停用或者启用、删掉。
@@ -281,9 +289,16 @@ func (s *Server) topupDo(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u, do := currentUser(ctx), r.PathValue("do")
 	to := views.TopupAt(id, "done", do)
-	var err error
+	b, err := s.svc.TopupBatch(ctx, id)
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	c := undid("topup.delete", topupLogName(b))
 	switch do {
 	case "off", "on":
+		c = forum.OnOff("topup.on", do == "off", do == "on")
+		c.Of = topupLogName(b)
 		err = s.svc.SetTopupOff(ctx, u, id, do == "off")
 	case "delete":
 		err = s.svc.DeleteTopupBatch(ctx, u, id)
@@ -300,6 +315,7 @@ func (s *Server) topupDo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("管理员动了一批充值码", "user", u.Username, "batch", id, "do", do)
+	s.noted(r, "topup", c)
 	redirect(w, r, to)
 }
 

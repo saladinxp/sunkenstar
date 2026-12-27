@@ -66,11 +66,15 @@ func (s *Service) SetRegisterMode(ctx context.Context, actor *ent.User, mode str
 	if mode == RegisterOpen {
 		value = "" // 默认值不占一行
 	}
-	if err := s.tx(ctx, func(tx *ent.Tx) error { return s.putSetting(ctx, tx, registerKey, value) }); err != nil {
+	was, err := s.RegisterMode(ctx)
+	if err != nil {
 		return err
 	}
-	s.forgetSetting(registerKey)
-	return nil
+	var ch []SetChange
+	if was != mode {
+		ch = []SetChange{{Key: "register.mode", Kind: SetWord, Old: "inv.mode." + was, New: "inv.mode." + mode}}
+	}
+	return s.saveSettings(ctx, actor, "invites", ch, registerKey, value)
 }
 
 // NormalizeInvite 把用户填的邀请码整理成存的样子：去掉空白和横线，转成大写。

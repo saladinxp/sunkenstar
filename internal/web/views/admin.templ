@@ -3,7 +3,6 @@ package views
 import (
 	"strconv"
 	"sunkenstar/internal/backup"
-	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
@@ -130,7 +129,7 @@ templ AdminPage(p Page, d AdminData) {
 						<a class="section-more" href="/admin/log">{ i18n.T(ctx, "admin.modlog_all") } →</a>
 					}
 				</div>
-				@modLogTable(d.Logs, d.Gone)
+				@modLogLatest(d.Logs, d.Gone)
 			</div>
 		</div>
 	}
@@ -1223,66 +1222,5 @@ templ BansPage(p Page, d BansData) {
 				</table>
 			</div>
 		}
-	}
-}
-
-// ModLogPage 是管理日志页，版主和管理员都能看。
-templ ModLogPage(p Page, d ModLogData) {
-	@modFrame(p, TabLog) {
-		<p class="muted mod-intro">{ i18n.T(ctx, "log.intro") }</p>
-		@modLogTable(d.Logs, d.Gone)
-		@Pager(logPrev(d), logNext(d), "")
-	}
-}
-
-// modLogTable 是管理日志的表格，管理页显示最近几条，管理日志页显示一整页。
-templ modLogTable(logs []*ent.ModLog, gone map[int]bool) {
-	if len(logs) == 0 {
-		<p class="empty">{ i18n.T(ctx, "log.empty") }</p>
-	} else {
-		<div class="card table-wrap">
-			<table class="table modlog">
-				<thead>
-					<tr>
-						<th>{ i18n.T(ctx, "log.time") }</th>
-						<th>{ i18n.T(ctx, "log.actor") }</th>
-						<th>{ i18n.T(ctx, "log.action") }</th>
-						<th>{ i18n.T(ctx, "log.target") }</th>
-						<th>{ i18n.T(ctx, "log.detail") }</th>
-					</tr>
-				</thead>
-				<tbody>
-					for _, l := range logs {
-						<tr>
-							<td class="bak-nowrap muted"><time datetime={ isoTime(l.CreatedAt) } title={ fullTime(l.CreatedAt) }>{ bakTime(l.CreatedAt) }</time></td>
-							<td>@userLink(l.Edges.Actor)</td>
-							<td class="bak-nowrap">{ i18n.T(ctx, logKey(l)) }</td>
-							<td class="modlog-target">
-								if text, href := logTarget(l, gone); href != "" {
-									<a href={ templ.SafeURL(href) }>{ text }</a>
-								} else if text != "" {
-									<span>{ text }</span>
-								}
-								if logFloor(l) > 0 {
-									<span class="muted">· { floorLabel(ctx, logFloor(l)) }</span>
-								}
-							</td>
-							<td class="modlog-detail">
-								if logLongText(l) {
-									<details>
-										<summary>{ i18n.T(ctx, logLongKey(l)) }</summary>
-										<p class="modlog-old">{ l.Detail }</p>
-									</details>
-								} else if l.Action == "thread_edit" {
-									{ i18n.T(ctx, "log.old_title", l.Detail) }
-								} else {
-									{ logDetail(ctx, l) }
-								}
-							</td>
-						</tr>
-					}
-				</tbody>
-			</table>
-		</div>
 	}
 }

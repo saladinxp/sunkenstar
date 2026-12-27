@@ -6,8 +6,8 @@ package config
 type SiteSettings struct {
 	Name  string // 空的按访客语言显示默认名
 	Desc  string
-	Skin  string // 默认风格
-	Theme string // 默认配色
+	Skin  string `log:"word:skin."`  // 默认风格
+	Theme string `log:"word:theme."` // 默认配色
 }
 
 // siteKeys 是表单字段和配置项的对应关系。

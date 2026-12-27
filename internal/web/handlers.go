@@ -1698,7 +1698,7 @@ func (s *Server) createBoard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	form := readBoardForm(r)
-	_, err := s.svc.CreateBoardIn(r.Context(), boardInput(form))
+	_, err := s.svc.CreateBoardIn(forum.By(r.Context(), currentUser(r.Context())), boardInput(form))
 	var fe forum.FormError
 	if errors.As(err, &fe) {
 		s.renderBoardNew(w, r, http.StatusUnprocessableEntity, form, fe)
@@ -1873,7 +1873,7 @@ func (s *Server) boardUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	f := readBoardForm(r)
 	f.Slug = b.Slug
-	_, err = s.svc.UpdateBoard(ctx, b.ID, boardInput(f))
+	_, err = s.svc.UpdateBoard(forum.By(ctx, currentUser(ctx)), b.ID, boardInput(f))
 	var fe forum.FormError
 	if errors.As(err, &fe) {
 		s.renderBoardEdit(w, r, http.StatusUnprocessableEntity, views.BoardEditData{Board: b, Form: f, Errors: fe})
@@ -1930,8 +1930,17 @@ func (s *Server) updateApply(w http.ResponseWriter, r *http.Request) {
 	// 不能升级的原因（没有新版本、正在升级、部署方式不支持）区块里都会显示，这里不另外报错。
 	if err := s.upd.Start(); err == nil {
 		s.log.Info("管理员开始在线升级", "user", currentUser(r.Context()).Username)
+		s.noted(r, "update", did("update.apply", updateTo(s.upd.Status().Latest)))
 	}
 	s.updateDone(w, r)
+}
+
+// updateTo 是要升到哪个版本。
+func updateTo(m *update.Manifest) string {
+	if m == nil {
+		return ""
+	}
+	return m.Version
 }
 
 // updateDone 对 HTMX 请求返回新的区块，对普通表单提交跳回"升级"页。
@@ -1998,6 +2007,7 @@ func (s *Server) backupRun(w http.ResponseWriter, r *http.Request) {
 	uploads := r.PostFormValue("uploads") == "1"
 	if err := s.bak.Start(uploads); err == nil {
 		s.log.Info("管理员开始备份", "user", currentUser(r.Context()).Username, "uploads", uploads)
+		s.noted(r, "backup", did("backup.run", ""))
 	}
 	s.backupDone(w, r, s.backupData(r))
 }
@@ -2016,6 +2026,7 @@ func (s *Server) backupDelete(w http.ResponseWriter, r *http.Request) {
 		s.log.Warn("删除备份失败", "file", name, "err", err)
 	} else {
 		s.log.Info("管理员删除了备份", "user", currentUser(r.Context()).Username, "file", name)
+		s.noted(r, "backup", undid("backup.delete", name))
 	}
 	s.backupDone(w, r, s.backupData(r))
 }
@@ -2026,6 +2037,7 @@ func (s *Server) backupToken(w http.ResponseWriter, r *http.Request) {
 	if d.MigrateOK {
 		d.Token, d.TokenExpires = s.bak.NewToken()
 		s.log.Info("管理员生成了迁移令牌", "user", currentUser(r.Context()).Username, "expires", d.TokenExpires)
+		s.noted(r, "backup", did("backup.token", ""))
 	}
 	s.backupDone(w, r, d)
 }
@@ -2033,6 +2045,7 @@ func (s *Server) backupToken(w http.ResponseWriter, r *http.Request) {
 func (s *Server) backupTokenCancel(w http.ResponseWriter, r *http.Request) {
 	s.bak.CancelToken()
 	s.log.Info("管理员作废了迁移令牌", "user", currentUser(r.Context()).Username)
+	s.noted(r, "backup", undid("backup.token_off", ""))
 	s.backupDone(w, r, s.backupData(r))
 }
 
@@ -2077,6 +2090,7 @@ func (s *Server) backupDownload(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": fi.Name()}))
 	w.Header().Set("Cache-Control", "no-store")
 	s.log.Info("管理员下载了备份", "user", currentUser(r.Context()).Username, "file", fi.Name())
+	s.noted(r, "backup", did("backup.download", fi.Name()))
 	http.ServeContent(w, r, fi.Name(), fi.ModTime(), f)
 }
 

@@ -232,11 +232,11 @@ func (s *Service) SetHoursSettings(ctx context.Context, actor *ent.User, on bool
 		}
 		value = string(b)
 	}
-	if err := s.tx(ctx, func(tx *ent.Tx) error { return s.putSetting(ctx, tx, hoursKey, value) }); err != nil {
+	old, err := s.HoursSettings(ctx)
+	if err != nil {
 		return h, err
 	}
-	s.forgetSetting(hoursKey)
-	return h, nil
+	return h, s.saveSettings(ctx, actor, "hours", SetDiff("hours", old, h), hoursKey, value)
 }
 
 // BoardHours 是版块自己的设置：跟全站一样、一直能发言，还是有自己的时段（这时 w 是它的时段）。

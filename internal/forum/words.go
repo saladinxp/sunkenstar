@@ -182,11 +182,8 @@ func (s *Service) SetWordRules(ctx context.Context, actor *ent.User, r WordRules
 		}
 		value = string(b)
 	}
-	if err := s.tx(ctx, func(tx *ent.Tx) error { return s.putSetting(ctx, tx, wordsKey, value) }); err != nil {
-		return r, err
-	}
-	s.forgetSetting(wordsKey)
-	return r, nil
+	old, _ := s.WordRules(ctx) // 存坏了的当作空的，不挡着重新存
+	return r, s.saveSettings(ctx, actor, "words", SetDiff("words", old, r), wordsKey, value)
 }
 
 // ---- 匹配 ----

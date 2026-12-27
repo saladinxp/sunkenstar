@@ -88,6 +88,7 @@ func (s *Server) siteSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.confMu.Lock()
+	was := *s.siteNow.Load()
 	err := s.cfg.SaveSite(next)
 	if err == nil {
 		s.siteNow.Store(&next)
@@ -102,6 +103,7 @@ func (s *Server) siteSave(w http.ResponseWriter, r *http.Request) {
 		s.renderSiteAdmin(w, r, http.StatusInternalServerError, func(d *views.SiteData) { d.Form, d.Color, d.SaveErr = form, look.Color, err.Error() })
 		return
 	}
+	s.noted(r, "site", forum.SetDiff("site", was, next)...)
 	s.lookMu.Lock()
 	color := look.Color
 	look = s.look(r.Context()) // 重新读一遍：前面检查的时候别人可能刚改了 logo、样式

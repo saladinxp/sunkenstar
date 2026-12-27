@@ -62,6 +62,7 @@ func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("管理员生成了 API 令牌", "user", u.Username, "name", x.Name, "scopes", x.Scopes, "days", days, "own_name", x.PosterID != nil)
+	s.noted(r, "api", did("api.add", x.Name))
 	w.Header().Set("Cache-Control", "no-store")
 	s.renderAPIAdmin(w, r, http.StatusOK, func(d *views.APIData) { d.Token, d.Fresh = token, x })
 }
@@ -78,5 +79,6 @@ func (s *Server) apiDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("管理员作废了 API 令牌", "user", currentUser(r.Context()).Username, "name", x.Name)
+	s.noted(r, "api", undid("api.delete", x.Name))
 	redirect(w, r, "/admin/api?done=deleted")
 }

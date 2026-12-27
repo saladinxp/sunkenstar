@@ -72,6 +72,18 @@ func T(ctx context.Context, key string, args ...any) string {
 	return msg
 }
 
+// Keys 是以 prefix 开头的全部键，按字母排。
+func Keys(prefix string) []string {
+	var out []string
+	for k := range zh {
+		if strings.HasPrefix(k, prefix) {
+			out = append(out, k)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 // ArgSep 隔开键和它带的内容，见 With。
 const ArgSep = "\x1f"
 

@@ -122,17 +122,14 @@ func (s *Service) SetMailNotes(ctx context.Context, actor *ent.User, on bool, li
 		}
 		value = since.UTC().Format(time.RFC3339)
 	}
-	if err := s.tx(ctx, func(tx *ent.Tx) error {
-		if err := s.putSetting(ctx, tx, noteOnKey, value); err != nil {
-			return err
-		}
-		return s.putSetting(ctx, tx, noteLimitKey, strconv.Itoa(limit))
-	}); err != nil {
-		return err
+	var ch []SetChange
+	if now.On != on {
+		ch = append(ch, OnOff("mail_notes.on", now.On, on))
 	}
-	s.forgetSetting(noteOnKey)
-	s.forgetSetting(noteLimitKey)
-	return nil
+	if now.Limit != limit {
+		ch = append(ch, SetChange{Key: "mail_notes.limit", Old: strconv.Itoa(now.Limit), New: strconv.Itoa(limit)})
+	}
+	return s.saveSettings(ctx, actor, "mail", ch, noteOnKey, value, noteLimitKey, strconv.Itoa(limit))
 }
 
 // SetNoticeMail 改一个人要不要提醒邮件。

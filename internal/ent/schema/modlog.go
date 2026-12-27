@@ -11,7 +11,8 @@ import (
 
 // ModLog 是管理日志：版主和管理员对别人内容的每一次操作（置顶、锁定、移动、删除、恢复、编辑、任免版主、
 // 禁言封禁、忽略举报、给别人生成重置密码的链接、关掉别人的两步验证、删别人的楼中楼、先审后发的通过和驳回、
-// 替楼主处理求助帖、给机器人换头像、去掉别人的头像、发和收回站长自己定的勋章、开通和收回会员）。
+// 替楼主处理求助帖、给机器人换头像、去掉别人的头像、发和收回站长自己定的勋章、开通和收回会员），
+// 还有管理员改版块、改后台设置、给大家发通知。
 // 目标只记 ID 和当时的标题或用户名，不建外键：日志要比它指向的东西活得久。
 type ModLog struct{ ent.Schema }
 
@@ -38,11 +39,16 @@ func (ModLog) Fields() []ent.Field {
 			"vip_give", "vip_take",
 			"thread_tint_off",
 			"user_delete",
+			"setting",
+			"board_add", "board_edit", "board_delete", "section_add", "section_edit", "section_delete",
+			"user_name",
+			"notice_send", "notice_recall",
 		).Immutable(),
 		field.Int("thread_id").Optional().Nillable().Immutable(),
 		field.Int("floor").Optional().Nillable().Immutable(),
 		field.Int("target_user_id").Optional().Nillable().Immutable(),
-		// subject 是当时的主题标题或用户名，detail 是原因、改动前后的值或被改掉的原文（截断）。
+		// subject 是当时的主题标题、用户名或版块名，detail 是原因、改动前后的值或被改掉的原文（截断）。
+		// 改设置（setting）的 subject 是后台的哪一页，detail 是改了哪几项（JSON，见 forum/setlog.go）；改版块也是这样记的。
 		field.String("subject").MaxLen(480).Default("").Immutable(),
 		field.String("detail").MaxLen(4000).Default("").Immutable(),
 		field.Time("created_at").Default(now).Immutable(),
@@ -56,5 +62,5 @@ func (ModLog) Edges() []ent.Edge {
 }
 
 func (ModLog) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("created_at"), index.Fields("thread_id")}
+	return []ent.Index{index.Fields("created_at"), index.Fields("thread_id"), index.Fields("action"), index.Fields("actor_id")}
 }

@@ -938,6 +938,7 @@ var english = map[string]string{
 	"跨站防护没记下新的对外网址": "Cross-site protection did not pick up the new public address",
 	"保存设置失败":        "Saving settings failed",
 	"管理员改了设置":       "An admin changed settings",
+	"管理日志没记上":       "Could not write to the moderation log",
 
 	// internal/web/loginlink.go
 	"登录链接的邮件一小时内发得太多，这次不发": "Too many sign-in link emails within an hour, not sent this time",

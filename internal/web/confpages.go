@@ -103,7 +103,7 @@ func (s *Server) oauthSave(w http.ResponseWriter, r *http.Request) {
 		show(http.StatusUnprocessableEntity, func(f *views.ConfForm) { f.Errors = errs })
 		return
 	}
-	if s.saveConf(r, say.T("第三方登录 ")+name, pairs(k, id, secret), func(msg string) {
+	if s.saveConf(r, "signin", say.T("第三方登录 ")+name, pairs(k, id, secret), func(msg string) {
 		show(http.StatusInternalServerError, func(f *views.ConfForm) { f.SaveErr = msg })
 	}) {
 		redirect(w, r, "/admin/signin?done="+name)
@@ -124,7 +124,7 @@ func (s *Server) oauthOff(w http.ResponseWriter, r *http.Request) {
 		redirect(w, r, "/admin/signin#oauth")
 		return
 	}
-	if s.saveConf(r, say.T("关掉第三方登录 ")+name, pairs(k), func(msg string) {
+	if s.saveConf(r, "signin", say.T("关掉第三方登录 ")+name, pairs(k), func(msg string) {
 		s.renderSignin(w, r, http.StatusInternalServerError, func(d *views.SigninData) {
 			for i := range d.OAuth {
 				if d.OAuth[i].Provider == name {
@@ -201,7 +201,7 @@ func (s *Server) oidcSave(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if s.saveConf(r, say.T("第三方登录 ")+forum.OIDC, set, func(msg string) {
+	if s.saveConf(r, "signin", say.T("第三方登录 ")+forum.OIDC, set, func(msg string) {
 		show(http.StatusInternalServerError, func(f *views.ConfForm) { f.SaveErr = msg })
 	}) {
 		redirect(w, r, "/admin/signin?done="+forum.OIDC)
@@ -295,7 +295,7 @@ func (s *Server) smsSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	set := pairs(config.SMSKeys, p, in["key_id"], secret, in["sign"], in["template"], app, params)
-	if s.saveConf(r, say.T("短信 ")+p, set, func(msg string) {
+	if s.saveConf(r, "signin", say.T("短信 ")+p, set, func(msg string) {
 		show(http.StatusInternalServerError, func(f *views.ConfForm) { f.SaveErr = msg })
 	}) {
 		redirect(w, r, "/admin/signin?done=sms#sms")
@@ -307,7 +307,7 @@ func (s *Server) smsOff(w http.ResponseWriter, r *http.Request) {
 		redirect(w, r, "/admin/signin#sms")
 		return
 	}
-	if s.saveConf(r, say.T("关掉短信"), pairs(config.SMSKeys), func(msg string) {
+	if s.saveConf(r, "signin", say.T("关掉短信"), pairs(config.SMSKeys), func(msg string) {
 		s.renderSignin(w, r, http.StatusInternalServerError, func(d *views.SigninData) { d.SMS.Conf.SaveErr = msg })
 	}) {
 		redirect(w, r, "/admin/signin?done=off")
@@ -367,7 +367,7 @@ func (s *Server) turnstileSave(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if s.saveConf(r, "Turnstile", set, func(msg string) {
+	if s.saveConf(r, "captcha", "Turnstile", set, func(msg string) {
 		show(http.StatusInternalServerError, func(f *views.ConfForm) { f.SaveErr = msg })
 	}) {
 		redirect(w, r, "/admin/captcha?done=turnstile")
@@ -379,7 +379,7 @@ func (s *Server) turnstileOff(w http.ResponseWriter, r *http.Request) {
 		redirect(w, r, "/admin/captcha")
 		return
 	}
-	if s.saveConf(r, say.T("去掉 Turnstile"), pairs(config.TurnstileKeys), func(msg string) {
+	if s.saveConf(r, "captcha", say.T("去掉 Turnstile"), pairs(config.TurnstileKeys), func(msg string) {
 		s.showCaptchaAdmin(w, r, http.StatusInternalServerError, func(d *views.CaptchaAdminData) { d.Turnstile.SaveErr = msg })
 	}) {
 		redirect(w, r, "/admin/captcha?done=off")
@@ -534,7 +534,7 @@ func (s *Server) storageSave(w http.ResponseWriter, r *http.Request) {
 		}
 		done = "tested"
 	}
-	if s.saveConf(r, say.T("图片存储 ")+in["kind"], set, func(msg string) {
+	if s.saveConf(r, "storage", say.T("图片存储 ")+in["kind"], set, func(msg string) {
 		show(http.StatusInternalServerError, func(f *views.ConfForm) { f.SaveErr = msg })
 	}) {
 		redirect(w, r, "/admin/storage?done="+done)
@@ -754,7 +754,7 @@ func (s *Server) backupSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		done = "tested"
 	}
-	if s.saveConf(r, say.T("备份"), set, func(msg string) {
+	if s.saveConf(r, "backup", say.T("备份"), set, func(msg string) {
 		show(http.StatusInternalServerError, func(f *views.ConfForm) { f.SaveErr = msg })
 	}) {
 		redirect(w, r, "/admin/backup?done="+done+"#bak-set")
@@ -849,7 +849,7 @@ func (s *Server) localeSave(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	if s.saveConf(r, say.T("语言和时区"), set, func(msg string) {
+	if s.saveConf(r, "site", say.T("语言和时区"), set, func(msg string) {
 		s.renderSiteAdmin(w, r, http.StatusInternalServerError, func(d *views.SiteData) { d.Locale.Form.V, d.Locale.Form.SaveErr = in, msg })
 	}) {
 		redirect(w, r, "/admin/site?done=1")
@@ -868,7 +868,7 @@ func (s *Server) updateMode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	was := s.ext().cfg.Update
-	if s.saveConf(r, say.T("在线升级 ")+mode, []config.Setting{{Key: config.KeyUpdate, Value: mode}}, func(msg string) {
+	if s.saveConf(r, "update", say.T("在线升级 ")+mode, []config.Setting{{Key: config.KeyUpdate, Value: mode}}, func(msg string) {
 		d := s.updateData()
 		d.Mode, d.ModeErr = mode, msg
 		s.render(w, r, http.StatusInternalServerError, views.UpdatePage(s.page(r, i18n.T(r.Context(), "admin.update_page")), d))

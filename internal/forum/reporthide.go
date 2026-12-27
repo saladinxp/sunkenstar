@@ -78,11 +78,8 @@ func (s *Service) SetReportHide(ctx context.Context, actor *ent.User, h ReportHi
 		}
 		value = string(b)
 	}
-	if err := s.tx(ctx, func(tx *ent.Tx) error { return s.putSetting(ctx, tx, reportHideKey, value) }); err != nil {
-		return err
-	}
-	s.forgetSetting(reportHideKey)
-	return nil
+	old, _ := s.ReportHide(ctx)
+	return s.saveSettings(ctx, actor, "rephide", SetDiff("report_hide", old, h), reportHideKey, value)
 }
 
 // hideReported 在楼层 p 刚收到一条举报以后，看看举报的人够不够多，够了就先藏起来。t 要先锁住。

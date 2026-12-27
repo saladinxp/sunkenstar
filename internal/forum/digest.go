@@ -81,6 +81,9 @@ func (s *Service) SetDigest(ctx context.Context, actor *ent.User, days int) erro
 		value = strconv.Itoa(days)
 	}
 	if err := s.tx(ctx, func(tx *ent.Tx) error {
+		if err := s.logSetting(ctx, tx, actor, "mail", []SetChange{{Key: "digest.days", Old: strconv.Itoa(old), New: strconv.Itoa(days)}}); err != nil {
+			return err
+		}
 		if err := s.putSetting(ctx, tx, digestKey, value); err != nil || old > 0 && days > 0 {
 			return err
 		}

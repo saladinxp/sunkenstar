@@ -78,7 +78,7 @@ func (e *HeldError) Unwrap() error { return ErrHeld }
 
 // ReviewSettings 是后台"先审后发"的设置。
 type ReviewSettings struct {
-	Mode    string `json:"mode"`
+	Mode    string `json:"mode" log:"word:review.mode."`
 	Posts   int    `json:"posts"`             // 只审新人：发过的帖子（主题、回帖和楼中楼，没删的）少于这么多篇的先审，0 表示不看这个
 	Days    int    `json:"days"`              // 只审新人：注册不满这么多天的先审，0 表示不看这个
 	Flagged bool   `json:"flagged,omitempty"` // 命中"标记"敏感词的帖子先审
@@ -130,11 +130,8 @@ func (s *Service) SetReviewSettings(ctx context.Context, actor *ent.User, r Revi
 		}
 		value = string(b)
 	}
-	if err := s.tx(ctx, func(tx *ent.Tx) error { return s.putSetting(ctx, tx, reviewKey, value) }); err != nil {
-		return r, err
-	}
-	s.forgetSetting(reviewKey)
-	return r, nil
+	old, _ := s.ReviewSettings(ctx)
+	return r, s.saveSettings(ctx, actor, "review", SetDiff("review", old, r), reviewKey, value)
 }
 
 // ---- 发帖时 ----

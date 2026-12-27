@@ -195,6 +195,7 @@ func (s *Server) storeMail(w http.ResponseWriter, r *http.Request, set config.Ma
 		return false
 	}
 	s.confMu.Lock()
+	was := s.mailNow.Load().set
 	if err = save(); err == nil {
 		s.useMail(next)
 	}
@@ -210,6 +211,7 @@ func (s *Server) storeMail(w http.ResponseWriter, r *http.Request, set config.Ma
 		return false
 	}
 	s.log.Info("管理员改了邮件设置", "user", currentUser(r.Context()).Username, "server", set.Host, "verify", set.Verify)
+	s.noted(r, "mail", forum.SetDiff("smtp", was, set)...)
 	return true
 }
 

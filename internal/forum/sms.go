@@ -64,11 +64,15 @@ func (s *Service) SetSMSLimit(ctx context.Context, actor *ent.User, n int) error
 	if n < 1 || n > SMSLimitMax {
 		return FormError{"limit": "err.sms_limit"}
 	}
-	if err := s.tx(ctx, func(tx *ent.Tx) error { return s.putSetting(ctx, tx, smsLimitKey, strconv.Itoa(n)) }); err != nil {
+	_, was, err := s.SMSQuota(ctx)
+	if err != nil {
 		return err
 	}
-	s.forgetSetting(smsLimitKey)
-	return nil
+	var ch []SetChange
+	if was != n {
+		ch = []SetChange{{Key: "sms.limit", Old: strconv.Itoa(was), New: strconv.Itoa(n)}}
+	}
+	return s.saveSettings(ctx, actor, "signin", ch, smsLimitKey, strconv.Itoa(n))
 }
 
 // TakeSMS 在发短信以前记一条，返回记在哪天；今天的发完了返回 ErrSMSLimit。没发出去的用 ReturnSMS 退掉。
