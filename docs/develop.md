@@ -182,7 +182,7 @@ X-SunkenStar-Signature: sha256=…
 | `post.accepted` | 求助帖采纳了一层 | `thread`、`post`（采纳的那一层）、`by` |
 | `user.checkin` | 有人签到 | `user`、`streak`：连续几天 |
 | `user.level` | 有人升级 | `user`、`level` |
-| `shop.ordered` | 有人在商城换东西 | `user`、`order`：`id`、`name`、`kind`（`badge` `code` `manual` `vip`）、`price`、`status`（`wait` 是等管理员处理）、`url`。不带兑换码和用户填的话 |
+| `shop.ordered` | 有人在商城换东西 | `user`、`order`：`id`、`name`、`kind`（`badge` `code` `manual` `vip`）、`price`、`status`（`wait` 是等管理员处理）、`url`。不带兑换码和用户填的话。顶帖、标题颜色这两样道具当场就用掉了，不发 |
 | `held.created` | 有帖子等审核 | `held`：`id`、`kind`（`thread` `reply` `comment`）、`url`；是回帖时还有 `thread` |
 | `ping` | 点了“发一条试试” | `ping`：一句话 |
 
