@@ -62,9 +62,12 @@ type visitDay struct {
 	dirty        bool
 }
 
+// newSalt 填一份新的盐。测试里换成固定的。
+var newSalt = func(b []byte) { _, _ = rand.Read(b) } // 不会失败
+
 func newVisitDay(day string) *visitDay {
 	d := &visitDay{day: day}
-	_, _ = rand.Read(d.salt[:]) // 不会失败
+	newSalt(d.salt[:])
 	return d
 }
 

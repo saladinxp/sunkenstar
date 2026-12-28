@@ -27,6 +27,7 @@ func dayRow(t *testing.T, s *forum.Service, day string) *ent.DayStat {
 
 func TestVisits(t *testing.T) {
 	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		forum.FixVisitSalt(t)
 		ctx := context.Background()
 		now := time.Date(2026, 12, 20, 15, 0, 0, 0, time.UTC)
 		s.Now, s.Loc = func() time.Time { return now }, time.UTC
