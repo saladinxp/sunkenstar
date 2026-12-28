@@ -1,6 +1,7 @@
 package views
 
 import (
+	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 )
@@ -10,13 +11,12 @@ templ APIAdminPage(p Page, d APIData) {
 	@Layout(p) {
 		<div class="admin-wrap">
 			@adminNav(p, "api")
-			<div class="admin-main api-admin">
-				<p class="chip-mono">API</p>
-				<h1 class="form-title">{ i18n.T(ctx, "api.heading") }</h1>
-				<p class="inv-intro">
-					{ i18n.T(ctx, "api.intro") }
-					<a href="/api/v1" class="link-btn" target="_blank" rel="noopener">{ i18n.T(ctx, "api.doc") }</a>
-				</p>
+			<div class="admin-main">
+				@pageHead(i18n.T(ctx, "api.heading"), i18n.T(ctx, "api.intro"), d.nums()) {
+					<p class="pg-act">
+						<a href="/api/v1" class="btn btn-ghost btn-sm" target="_blank" rel="noopener">{ i18n.T(ctx, "api.doc") }</a>
+					</p>
+				}
 				if d.Msg != "" {
 					<p class="callout callout-ok" role="status">{ d.Msg }</p>
 				}
@@ -24,165 +24,380 @@ templ APIAdminPage(p Page, d APIData) {
 					<p class="callout callout-warn">{ i18n.T(ctx, "api.no_https") }</p>
 				}
 				if d.Token != "" {
-					@apiFresh(d)
+					@apiFresh(p, d)
 				}
-				<section id="new">
-					<div class="section-title">
-						@label("api.new", "NEW TOKEN")
-					</div>
-					<form method="post" action="/admin/api" class="card inv-new">
-						<div class="api-new-top">
-							@field("api-name", i18n.T(ctx, "api.name"), i18n.T(ctx, "api.name_hint"), errText(ctx, d.Errors, "name")) {
-								<input id="api-name" name="name" type="text" value={ d.Form.Name } maxlength={ itoa(forum.MaxAPITokenName) } required autocomplete="off"/>
-							}
-							@field("api-days", i18n.T(ctx, "api.expiry"), i18n.T(ctx, "api.expiry_hint"), errText(ctx, d.Errors, "days")) {
-								<select id="api-days" name="days">
-									for _, n := range forum.APITokenDays {
-										<option value={ itoa(n) } selected?={ n == d.Form.Days }>{ apiDaysText(ctx, n) }</option>
-									}
-								</select>
-							}
-						</div>
-						<fieldset class="api-scopes">
-							<legend>{ i18n.T(ctx, "api.scopes") }</legend>
-							for _, k := range forum.APIScopes {
-								<label class="api-scope">
-									<input type="checkbox" name="scope" value={ k } checked?={ d.Form.on(k) }/>
-									<span>
-										<b>{ i18n.T(ctx, "api.scope." + k) }</b>
-										<span class="hint">{ i18n.T(ctx, "api.scope." + k + "_hint") }</span>
-									</span>
-								</label>
-							}
-							<p class="hint">{ i18n.T(ctx, "api.scopes_hint") }</p>
-						</fieldset>
-						<fieldset class="api-scopes api-as">
-							<legend>{ i18n.T(ctx, "api.as") }</legend>
-							<label class="api-scope">
-								<input type="radio" name="as" value="own" checked?={ d.Form.OwnName }/>
-								<span>
-									<b>{ i18n.T(ctx, "api.as.own") }</b>
-									<span class="hint">{ i18n.T(ctx, "api.as.own_hint") }</span>
-								</span>
-							</label>
-							<label class="api-scope">
-								<input type="radio" name="as" value="me" checked?={ !d.Form.OwnName }/>
-								<span>
-									<b>{ i18n.T(ctx, "api.as.me", p.User.Username) }</b>
-									<span class="hint">{ i18n.T(ctx, "api.as.me_hint") }</span>
-								</span>
-							</label>
-						</fieldset>
-						<div class="form-actions">
-							<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "api.create") }</button>
-						</div>
-					</form>
-				</section>
-				<section id="list">
-					<div class="section-title">
-						@label("api.list", "TOKENS")
-						if len(d.Rows) > 0 {
-							<span class="inv-total">{ itoa(len(d.Rows)) }</span>
+				if len(d.Rows) > 0 {
+					<ul class="hk-list ak-list" id="list">
+						for _, x := range d.Rows {
+							@apiCard(p, d, x)
 						}
-					</div>
-					if len(d.Rows) == 0 {
-						<p class="empty">{ i18n.T(ctx, "api.empty") }</p>
-					} else {
-						<div class="card table-wrap">
-							<table class="table api-table">
-								<thead>
-									<tr>
-										<th>{ i18n.T(ctx, "api.name") }</th>
-										<th>{ i18n.T(ctx, "api.scopes") }</th>
-										<th>{ i18n.T(ctx, "api.used") }</th>
-										<th>{ i18n.T(ctx, "api.expiry") }</th>
-										<th></th>
-									</tr>
-								</thead>
-								<tbody>
-									for _, x := range d.Rows {
-										<tr class={ templ.KV("api-expired", forum.APITokenExpired(x, d.Now)) }>
-											<td>
-												<b class="api-name">{ x.Name }</b>
-												<code class="api-tail">…{ x.Tail }</code>
-												<span class="inv-meta">{ userName(ctx, x.Edges.User) } · { bakTime(x.CreatedAt) }</span>
-												if x.Edges.Poster != nil {
-													<span class="inv-meta api-poster">
-														<span class={ userAv(x.Edges.Poster) + " av-xs" } aria-hidden="true">
-															@face(x.Edges.Poster)
-														</span>
-														{ i18n.T(ctx, "api.as_row", x.Edges.Poster.Username) }
-														if canSetAvatar(p, x.Edges.Poster) {
-															<a href={ templ.SafeURL(avatarURL(x.Edges.Poster.Username)) }>{ i18n.T(ctx, "avatar.heading") }</a>
-														}
-													</span>
-												}
-											</td>
-											<td>
-												<span class="api-tags">
-													for _, k := range forum.TokenScopes(x) {
-														<span class="tag">{ i18n.T(ctx, "api.scope." + k + "_tag") }</span>
-													}
-													if len(forum.TokenScopes(x)) == 0 {
-														<span class="tag">{ i18n.T(ctx, "api.scope.read") }</span>
-													}
-												</span>
-											</td>
-											<td class="bak-nowrap">
-												if x.LastUsedAt == nil {
-													<span class="muted">{ i18n.T(ctx, "api.unused") }</span>
-												} else {
-													{ bakTime(*x.LastUsedAt) }
-													<span class="inv-meta">{ x.LastIP }</span>
-												}
-											</td>
-											<td class="bak-nowrap">
-												if x.ExpiresAt == nil {
-													{ i18n.T(ctx, "inv.never") }
-												} else {
-													{ x.ExpiresAt.Local().Format("2006-01-02") }
-													if forum.APITokenExpired(x, d.Now) {
-														<span class="inv-meta">{ i18n.T(ctx, "inv.status.expired") }</span>
-													}
-												}
-											</td>
-											<td>
-												<form method="post" action={ templ.SafeURL(deleteAPIURL(x.ID)) } hx-post={ deleteAPIURL(x.ID) } hx-confirm={ i18n.T(ctx, "api.delete_confirm", x.Name) } hx-disabled-elt="find button" class="bak-act">
-													<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "inv.revoke") }</button>
-												</form>
-											</td>
-										</tr>
-									}
-								</tbody>
-							</table>
-						</div>
-					}
-				</section>
+					</ul>
+				}
+				@apiNew(p, d)
 			</div>
 		</div>
 	}
 }
 
-// apiFresh 是刚生成的令牌，只显示这一次。最上面是整段能直接发给 AI 的话。
-templ apiFresh(d APIData) {
-	<section class="card inv-fresh" aria-labelledby="api-fresh-title">
-		<div class="inv-fresh-head">
-			<h2 id="api-fresh-title">{ i18n.T(ctx, "api.fresh") }</h2>
-			@apiCopy("#api-handoff", "api.copy_msg")
+// apiCard 是一个令牌：头像外面那一圈是还剩多久，下面是能做什么、上次谁在哪用的。
+templ apiCard(p Page, d APIData, x *ent.APIToken) {
+	{{ left := d.left(ctx, x) }}
+	<li class={ "card", "ak-card", d.tone(x) }>
+		<span class="si-ghost" aria-hidden="true">
+			@apiIcon("key", 108)
+		</span>
+		<div class="ak-top">
+			if x.Edges.Poster != nil && canSetAvatar(p, x.Edges.Poster) {
+				<a class="ak-ring" href={ templ.SafeURL(avatarURL(x.Edges.Poster.Username)) } title={ i18n.T(ctx, "avatar.heading") } aria-label={ i18n.T(ctx, "avatar.heading") }>
+					@apiRing(d.life(x))
+					@apiFace(x)
+					<span class="av-cam">
+						@cameraIcon(12)
+					</span>
+				</a>
+			} else {
+				<span class="ak-ring">
+					@apiRing(d.life(x))
+					@apiFace(x)
+				</span>
+			}
+			<div class="ak-who">
+				<b>{ x.Name }</b>
+				<small>{ apiSpeaks(ctx, x) }</small>
+				<small><code>…{ x.Tail }</code> · { apiMade(ctx, x) }</small>
+			</div>
+			<p class={ "ak-left", templ.KV("ak-word", left.Unit == "") }>
+				<b>
+					{ left.Big }
+					if left.Unit != "" {
+						<span>{ left.Unit }</span>
+					}
+				</b>
+				<small>{ left.Small }</small>
+			</p>
 		</div>
-		<textarea id="api-handoff" class="inv-fresh-links api-handoff" rows="6" readonly data-select spellcheck="false" aria-label={ i18n.T(ctx, "api.fresh") }>{ d.handoff(ctx) }</textarea>
-		<p class="hint">{ i18n.T(ctx, "api.fresh_hint") }</p>
-		<div class="api-one">
-			<label for="api-token">{ i18n.T(ctx, "api.only_token") }</label>
-			<input id="api-token" type="text" value={ d.Token } readonly data-select spellcheck="false" autocomplete="off"/>
-			@apiCopy("#api-token", "api.copy")
+		<p class="ak-can">
+			@apiTag("read")
+			for _, k := range forum.TokenScopes(x) {
+				@apiTag(k)
+			}
+		</p>
+		<div class="si-foot">
+			<i class={ "ap-dot", templ.KV("ap-dot-idle", x.LastUsedAt == nil || forum.APITokenExpired(x, d.Now)) } aria-hidden="true"></i>
+			if x.LastUsedAt == nil {
+				<span>{ i18n.T(ctx, "api.unused") }</span>
+			} else {
+				<span>{ apiLast(ctx, x) }</span>
+			}
+			<form method="post" action={ templ.SafeURL(deleteAPIURL(x.ID)) } hx-post={ deleteAPIURL(x.ID) } hx-confirm={ i18n.T(ctx, "api.delete_confirm", x.Name) } hx-disabled-elt="find button">
+				<button class="btn btn-ghost btn-sm" type="submit">
+					if forum.APITokenExpired(x, d.Now) {
+						{ i18n.T(ctx, "api.drop") }
+					} else {
+						{ i18n.T(ctx, "inv.revoke") }
+					}
+				</button>
+			</form>
 		</div>
-		<div class="api-one">
-			<label for="api-mcp">{ i18n.T(ctx, "api.mcp") }</label>
-			<input id="api-mcp" type="text" value={ d.mcpCommand() } readonly data-select spellcheck="false" autocomplete="off"/>
-			@apiCopy("#api-mcp", "api.copy")
+	</li>
+}
+
+// apiRing 是头像外面那一圈，n 是还剩百分之几。
+templ apiRing(n int) {
+	<svg viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+		<circle cx="18" cy="18" r="16.6"></circle>
+		if n > 0 {
+			<circle class="on" cx="18" cy="18" r="16.6" pathLength="100" stroke-dasharray={ itoa(n) + " 100" }></circle>
+		}
+	</svg>
+}
+
+// apiFace 是令牌的头像：有自己账号的用那个账号的，没有的是名字的第一个字。
+templ apiFace(x *ent.APIToken) {
+	if x.Edges.Poster != nil {
+		<span class={ userAv(x.Edges.Poster) } aria-hidden="true">
+			@face(x.Edges.Poster)
+		</span>
+	} else {
+		<span class={ avatarClass(x.Name) } aria-hidden="true">{ initial(x.Name) }</span>
+	}
+}
+
+// apiTag 是能做的一样事，各有各的颜色。
+templ apiTag(k string) {
+	<span class={ "ak-tag", "ak-c-" + k }>
+		@apiIcon(k, 13)
+		{ i18n.T(ctx, "api.scope."+k+"_tag") }
+	</span>
+}
+
+templ apiIcon(k string, size int) {
+	switch k {
+		case "read":
+			@lineIcon("M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 14.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z", size)
+		case forum.ScopeBoards:
+			@lineIcon("M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z", size)
+		case forum.ScopePost:
+			@lineIcon("M4 20l1-4L16 5l3 3L8 19z", size)
+		case forum.ScopeModerate:
+			@lineIcon("M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4", size)
+		case "chat":
+			@lineIcon("M4 5h16v11H9l-5 4zM8.500 10.500h7", size)
+		case "code":
+			@lineIcon("M8 7l-5 5 5 5M16 7l5 5-5 5", size)
+		case "yes":
+			@lineIcon("M5 12.500l4.600 4.600L19 7.500", size)
+		case "no":
+			@lineIcon("M7 7l10 10M17 7L7 17", size)
+		default:
+			@lineIcon("M12 9.500a4.200 4.200 0 1 0 0 5h2v-1.800l1.600 1.800 1.600-1.800 1.600 1.800 2.200-2.500-2-2.500zM8 12v.1", size)
+	}
+}
+
+// apiNew 是生成一个：四步。右边是它发的帖子长什么样、拿着它能做什么不能做什么，跟着选的变（app.js 的 data-api-form）。
+templ apiNew(p Page, d APIData) {
+	<h2 class="pg-h" id="new">
+		if len(d.Rows) == 0 {
+			{ i18n.T(ctx, "api.first") }
+			<small>{ i18n.T(ctx, "api.empty") }</small>
+		} else {
+			{ i18n.T(ctx, "api.more") }
+			<small>{ i18n.T(ctx, "api.more_hint") }</small>
+		}
+	</h2>
+	<div class="card ak-new">
+		<form method="post" action="/admin/api" class="hk-ed" data-api-form>
+			<div class="hk-l">
+				<div class="si-steps">
+					@siStep(1, i18n.T(ctx, "api.s_name"), i18n.T(ctx, "api.name_hint")) {
+						<input id="api-name" name="name" type="text" value={ d.Form.Name } maxlength={ itoa(forum.MaxAPITokenName) } required autocomplete="off" aria-label={ i18n.T(ctx, "api.name") }/>
+						if msg := errText(ctx, d.Errors, "name"); msg != "" {
+							<p class="field-err">{ msg }</p>
+						}
+					}
+					@siStep(2, i18n.T(ctx, "api.s_can"), "") {
+						<div class="ap-cans">
+							<div class="ap-can ak-always ak-c-read">
+								<div class="ak-row">
+									<span class="ap-ico" aria-hidden="true">
+										@apiIcon("read", 18)
+									</span>
+									<span class="ap-what">
+										<b>{ i18n.T(ctx, "api.scope.read") }</b>
+										<span class="hint">{ i18n.T(ctx, "api.scope.read_hint") }</span>
+									</span>
+								</div>
+							</div>
+							for _, k := range forum.APIScopes {
+								<div class={ "ap-can", "ak-c-" + k }>
+									<label>
+										<span class="ap-ico" aria-hidden="true">
+											@apiIcon(k, 18)
+										</span>
+										<span class="ap-what">
+											<b>{ i18n.T(ctx, "api.scope."+k) }</b>
+											<span class="hint">{ i18n.T(ctx, "api.scope."+k+"_hint") }</span>
+										</span>
+										<input class="tgl" type="checkbox" name="scope" value={ k } checked?={ d.Form.on(k) }/>
+									</label>
+								</div>
+							}
+						</div>
+						<p class="hint">{ i18n.T(ctx, "api.scopes_hint") }</p>
+					}
+					@siStep(3, i18n.T(ctx, "api.s_days"), i18n.T(ctx, "api.expiry_hint")) {
+						<div class="pills" role="radiogroup" aria-label={ i18n.T(ctx, "api.expiry") }>
+							for _, n := range forum.APITokenDays {
+								<label class="pill">
+									<input type="radio" name="days" value={ itoa(n) } checked?={ n == d.Form.Days }/>
+									<span>{ apiDaysText(ctx, n) }</span>
+								</label>
+							}
+						</div>
+						if msg := errText(ctx, d.Errors, "days"); msg != "" {
+							<p class="field-err">{ msg }</p>
+						}
+					}
+					<div class="ak-as-step">
+						@siStep(4, i18n.T(ctx, "api.as"), "") {
+							<div class="ak-as">
+								<label>
+									<input type="radio" name="as" value="own" checked?={ d.Form.OwnName }/>
+									<span class={ avatarClass(d.Form.Name) } aria-hidden="true" data-ak-av>{ initial(d.Form.Name) }</span>
+									<span>
+										<b data-ak-name>{ d.Form.Name }</b>
+										@apiBot()
+										<small>{ i18n.T(ctx, "api.as.own_hint") }</small>
+									</span>
+								</label>
+								<label>
+									<input type="radio" name="as" value="me" checked?={ !d.Form.OwnName }/>
+									<span class={ userAv(p.User) } aria-hidden="true">
+										@face(p.User)
+									</span>
+									<span>
+										<b>{ p.User.Username }</b>
+										<small>{ i18n.T(ctx, "api.as.me_hint") }</small>
+									</span>
+								</label>
+							</div>
+						}
+					</div>
+				</div>
+				<div class="si-end">
+					<button class="btn btn-primary si-glow" type="submit">{ i18n.T(ctx, "api.create") }</button>
+				</div>
+			</div>
+			<div class="hk-r">
+				<div class="si-stick">
+					<div class="ak-see" aria-hidden="true">
+						<p class="hint">{ i18n.T(ctx, "api.see") }</p>
+						<div class="ak-post ak-post-own">
+							<span class={ avatarClass(d.Form.Name) } data-ak-av>{ initial(d.Form.Name) }</span>
+							<div>
+								<p>
+									<b data-ak-name>{ d.Form.Name }</b>
+									@apiBot()
+									<small>{ i18n.T(ctx, "time.just_now") }</small>
+								</p>
+								@apiHello(d.Form.Name)
+							</div>
+						</div>
+						<div class="ak-post ak-post-me">
+							<span class={ userAv(p.User) }>
+								@face(p.User)
+							</span>
+							<div>
+								<p>
+									<b>{ p.User.Username }</b>
+									<small>{ i18n.T(ctx, "time.just_now") }</small>
+								</p>
+								@apiHello(d.Form.Name)
+							</div>
+						</div>
+					</div>
+					<p class="hint">{ i18n.T(ctx, "api.with_it") }</p>
+					<ul class="ak-yes">
+						@apiMay("read", true, i18n.T(ctx, "api.scope.read"))
+						for _, k := range forum.APIScopes {
+							@apiMay(k, true, i18n.T(ctx, "api.scope."+k))
+						}
+						for _, k := range forum.APIScopes {
+							@apiMay(k, false, i18n.T(ctx, "api.cant."+k))
+						}
+						@apiMay("never", false, i18n.T(ctx, "api.cant.people"))
+						@apiMay("never", false, i18n.T(ctx, "api.cant.site"))
+					</ul>
+				</div>
+				@seaDeco()
+			</div>
+		</form>
+	</div>
+}
+
+templ apiBot() {
+	<span class="ak-bot">{ i18n.T(ctx, "role.bot") }</span>
+}
+
+// apiHello 是预览里那条帖子的正文和表情。
+templ apiHello(name string) {
+	{{ a, b := around(ctx, "api.hello") }}
+	<p>{ a }<span data-ak-name>{ name }</span>{ b }</p>
+	<p class="ak-rx"><span>👋 6</span><span>🌟 3</span></p>
+}
+
+// apiMay 是右边清单的一行：能做（yes）或者不能做的一样。跟着开关的几行两种都写着，样式按开没开露出一种。
+templ apiMay(k string, yes bool, text string) {
+	<li class={ templ.KV("ak-may-"+k, yes), templ.KV("ak-cant ak-cant-"+k, !yes) }>
+		<i aria-hidden="true">
+			if yes {
+				@apiIcon("yes", 13)
+			} else {
+				@apiIcon("no", 13)
+			}
+		</i>
+		<span>{ text }</span>
+	</li>
+}
+
+// apiFresh 是刚生成的令牌，只显示这一次：整段发给 AI、只要令牌、接进 Claude Code，点上面的标签换。
+templ apiFresh(p Page, d APIData) {
+	<section class="card ak-fresh" aria-labelledby="api-fresh-title">
+		<div class="ak-fresh-h">
+			<i aria-hidden="true">
+				@apiIcon("yes", 22)
+			</i>
+			<div>
+				<h2 id="api-fresh-title">{ i18n.T(ctx, "api.ready", d.Fresh.Name) }</h2>
+				<p>{ i18n.T(ctx, "api.fresh_once") }</p>
+			</div>
+			@apiRise()
+		</div>
+		<div class="ak-body">
+			<div class="pills" role="radiogroup" aria-label={ i18n.T(ctx, "api.how") }>
+				@apiTab("ai", "chat", true)
+				@apiTab("token", "key", false)
+				@apiTab("mcp", "code", false)
+			</div>
+			<div class="ak-pane ak-pane-ai">
+				<div class="ak-chat">
+					<span class={ userAv(p.User) } aria-hidden="true">
+						@face(p.User)
+					</span>
+					{{ a, b := d.handoffAround(ctx) }}
+					<p class="ak-say" id="api-handoff">{ a }<mark>{ d.Token }</mark>{ b }</p>
+				</div>
+				<div class="ak-act">
+					<button type="button" class="btn btn-primary si-glow inv-copy" data-copy-text={ d.handoff(ctx) } hidden>
+						@copyGlyph()
+						<span class="inv-copy-label">{ i18n.T(ctx, "api.copy_msg") }</span>
+						<span class="inv-copy-done">{ i18n.T(ctx, "inv.copied") }</span>
+					</button>
+					<p class="hint">{ i18n.T(ctx, "api.fresh_hint") }</p>
+				</div>
+			</div>
+			<div class="ak-pane ak-pane-token">
+				<div class="si-copy">
+					<input id="api-token" type="text" value={ d.Token } readonly data-select spellcheck="false" autocomplete="off" aria-label={ i18n.T(ctx, "api.t_token") }/>
+					@apiCopy("#api-token", "api.copy")
+				</div>
+				<p class="hint">{ i18n.T(ctx, "api.token_how") }</p>
+			</div>
+			<div class="ak-pane ak-pane-mcp">
+				<div class="si-copy">
+					<input id="api-mcp" type="text" value={ d.mcpCommand() } readonly data-select spellcheck="false" autocomplete="off" aria-label={ i18n.T(ctx, "api.t_mcp") }/>
+					@apiCopy("#api-mcp", "api.copy")
+				</div>
+				<p class="hint">{ i18n.T(ctx, "api.mcp_how") }</p>
+			</div>
 		</div>
 	</section>
+}
+
+templ apiTab(k, icon string, on bool) {
+	<label class="pill">
+		<input type="radio" name="api-how" value={ k } checked?={ on }/>
+		<span>
+			@apiIcon(icon, 14)
+			{ i18n.T(ctx, "api.t_"+k) }
+		</span>
+	</label>
+}
+
+// apiRise 是绿头上的那颗星和海，只是好看。
+templ apiRise() {
+	<svg class="ak-rise" viewBox="0 0 330 86" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" focusable="false">
+		<g fill="currentColor">
+			<g class="sea-stars">
+				<path opacity=".55" d="M250 12c2.600 15 8.400 21.500 25 25-16.600 3.500-22.400 10-25 25-2.600-15-8.400-21.500-25-25 16.600-3.500 22.400-10 25-25z"></path>
+				<path opacity=".28" d="M196 20c1 5.600 3.200 8 9.400 9.400-6.200 1.400-8.400 3.800-9.400 9.400-1-5.600-3.200-8-9.400-9.400 6.200-1.400 8.400-3.800 9.400-9.400z"></path>
+				<circle opacity=".35" cx="300" cy="20" r="2.200"></circle>
+				<circle opacity=".3" cx="226" cy="14" r="1.800"></circle>
+			</g>
+			<path opacity=".13" d="M90 62q30-15 60 0t60 0 60 0 60 0v24H90z"></path>
+			<path opacity=".17" d="M110 74q28-11 55 0t55 0 55 0 55 0v12H110z"></path>
+		</g>
+	</svg>
 }
 
 templ apiCopy(from, key string) {

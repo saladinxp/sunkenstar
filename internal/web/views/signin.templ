@@ -1,0 +1,530 @@
+package views
+
+import (
+	"sunkenstar/internal/config"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// SigninPage 是后台的"登录方式"：开了的一种一张卡，点开改；没开的摆成一排，点哪种照着填就开。
+templ SigninPage(p Page, d SigninData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "signin")
+			<div class="admin-main">
+				@pageHead(i18n.T(ctx, "admin.signin"), i18n.T(ctx, "admin.signin_intro"), d.nums())
+				switch d.Done {
+					case "":
+					case "off":
+						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "conf.turned_off") }</p>
+					case "sms":
+						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "sms.saved") }</p>
+					default:
+						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "oauth.saved") }</p>
+				}
+				if d.NoBase() {
+					@noBase(i18n.T(ctx, "oauth.need_base"))
+				}
+				if on := d.pick(true); len(on) > 0 {
+					<ul class="hk-list si-list">
+						for _, w := range on {
+							@signinCard(p, d, w)
+						}
+					</ul>
+				}
+				if off := d.pick(false); len(off) > 0 {
+					@signinMore(p, d, off)
+				}
+				<p class="pg-tip">
+					@lineIcon("M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 11v5M12 7.8v.2", 16)
+					<span>{ i18n.T(ctx, "oauth.off_note") }</span>
+				</p>
+			</div>
+		</div>
+	}
+}
+
+// signinCard 是开了的一种：几个人绑了、最近谁用过，点开是它的设置。
+templ signinCard(p Page, d SigninData, w signinWay) {
+	<li class={ "card", "hk-card", "si-card", "si-" + w.Key } id={ w.dom() }>
+		<details open?={ d.open(w) }>
+			<summary>
+				<span class="si-ghost" aria-hidden="true">
+					@oauthIcon(w.Key)
+				</span>
+				<span class="si-top">
+					<span class="si-logo" aria-hidden="true">
+						@oauthIcon(w.Key)
+					</span>
+					<span class="si-name">
+						<b>{ ProviderLabel(ctx, w.Key) }</b>
+						<small>{ w.from(ctx, d) }</small>
+					</span>
+					<span class="hk-fold">{ i18n.T(ctx, "hook.fold") }</span>
+				</span>
+				<span class="si-mid">
+					<span class="si-big">
+						<b>{ itoa(w.Stat.Users) }</b>
+						{ i18n.T(ctx, "signin.users") }
+					</span>
+					if len(w.Stat.Faces) > 0 {
+						<span class="si-faces" aria-hidden="true">
+							for _, u := range w.Stat.Faces {
+								<span class={ userAv(u) }>
+									@face(u)
+								</span>
+							}
+							if n := w.Stat.Users - len(w.Stat.Faces); n > 0 {
+								<span class="si-rest">+{ itoa(n) }</span>
+							}
+						</span>
+					}
+				</span>
+				<span class="si-foot">
+					<i class={ "ap-dot", templ.KV("ap-dot-idle", w.Stat.Last == nil) } aria-hidden="true"></i>
+					<span>{ w.last(ctx) }</span>
+					<span class="btn btn-ghost btn-sm">{ i18n.T(ctx, "hook.edit") }</span>
+				</span>
+			</summary>
+			if w.Key == forum.Phone {
+				@smsToday(d.SMS)
+			}
+			@signinForm(p, d, w)
+		</details>
+	</li>
+}
+
+// signinMore 是没开的几种：点一种，下面露出它的表单（只靠样式，不用脚本）。
+templ signinMore(p Page, d SigninData, off []signinWay) {
+	{{
+		title := i18n.T(ctx, "signin.more")
+		if len(d.pick(true)) == 0 {
+			title = i18n.T(ctx, "signin.first")
+		}
+	}}
+	<section class="si-new" id="oauth">
+		<h2 class="pg-h">
+			{ title }
+			<small>{ i18n.T(ctx, "signin.more_hint") }</small>
+		</h2>
+		<div class="si-plats" role="radiogroup" aria-label={ title }>
+			for _, w := range off {
+				<label class={ "card", "hk-plat", "si-" + w.Key }>
+					<input type="radio" name="way" value={ w.Key } checked?={ w.Form.broken() }/>
+					<span class="si-logo" aria-hidden="true">
+						@oauthIcon(w.Key)
+					</span>
+					<b>{ ProviderLabel(ctx, w.Key) }</b>
+					<small>{ i18n.T(ctx, "signin.tile."+w.Key) }</small>
+				</label>
+			}
+		</div>
+		for _, w := range off {
+			<div class={ "card", "hk-box", "si-box", "si-" + w.Key } id={ w.dom() }>
+				@signinForm(p, d, w)
+			</div>
+		}
+	</section>
+}
+
+// signinForm 是一种登录方式怎么接：左边一步一步填，右边是登录页会变成什么样、来的人会碰到什么。
+templ signinForm(p Page, d SigninData, w signinWay) {
+	if w.Form.Locked != "" {
+		<div class="si-locked">
+			if !w.On {
+				@signinHero(p, w)
+			}
+			<p>{ i18n.T(ctx, "conf.locked", w.Form.Locked) }</p>
+			if w.Key != forum.Phone {
+				<p>{ i18n.T(ctx, "oauth.step2", i18n.T(ctx, w.Site.callbackKey())) }</p>
+				@copyLine(w.dom()+"-back", w.Site.Callback, i18n.T(ctx, w.Site.callbackKey()))
+			}
+		</div>
+	} else {
+		<form method="post" action={ templ.SafeURL(w.post() + "#" + w.dom()) } class="hk-ed" data-once autocomplete="off" data-si-form>
+			<div class="hk-l">
+				if !w.On {
+					@signinHero(p, w)
+				}
+				@confTop(w.Form)
+				<div class="si-steps">
+					switch w.Key {
+						case forum.OIDC:
+							@oidcSteps(w)
+						case forum.Phone:
+							@smsSteps(w.Form)
+						default:
+							@siteSteps(w)
+					}
+				</div>
+				@confFail(w.Form)
+				@signinEnd(w)
+			</div>
+			<div class="hk-r">
+				<div class="si-stick">
+					@signinSee(p, d, w)
+					@signinWho(w)
+				</div>
+				@seaDeco()
+			</div>
+		</form>
+	}
+}
+
+// signinHero 是没开的那种表单最上面：它和论坛连起来。
+templ signinHero(p Page, w signinWay) {
+	<div class="si-hero">
+		<span class="si-link" aria-hidden="true">
+			<span class="si-logo">
+				@oauthIcon(w.Key)
+			</span>
+			<svg viewBox="0 0 58 22" width="58" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" focusable="false">
+				<path d="M5 11h11M42 11h11" stroke-dasharray="1 5"></path>
+				<path d="M29 2.5c.9 5 2.9 7.4 8.5 8.5-5.6 1.1-7.6 3.5-8.5 8.5-.9-5-2.900-7.400-8.500-8.500 5.600-1.100 7.600-3.500 8.500-8.500z" fill="currentColor" stroke="none"></path>
+			</svg>
+			<span class="si-us">
+				@siteMark(p, 50)
+			</span>
+		</span>
+		<div>
+			<h3>
+				if w.Key == forum.OIDC {
+					{ i18n.T(ctx, "signin.oidc_title") }
+				} else {
+					{ providerText(ctx, "oauth.login", w.Key) }
+				}
+			</h3>
+			<p>{ i18n.T(ctx, "signin.about."+w.Key) }</p>
+		</div>
+	</div>
+}
+
+// siStep 是一步：几号、叫什么，里面怎么填由各家给。
+templ siStep(n int, title, small string) {
+	<div class="hk-g">
+		<i aria-hidden="true">{ itoa(n) }</i>
+		<div>
+			<p class="hk-h">
+				<b>{ title }</b>
+				if small != "" {
+					<small>{ small }</small>
+				}
+			</p>
+			{ children... }
+		</div>
+	</div>
+}
+
+// copyLine 是一行要抄走的字，旁边是复制。浏览器不给用剪贴板时按钮藏着，点一下框里就全选上。
+templ copyLine(id, val, label string) {
+	<div class="si-copy">
+		<input id={ id } type="text" value={ val } readonly data-select spellcheck="false" autocomplete="off" aria-label={ label }/>
+		@apiCopy("#"+id, "api.copy")
+	</div>
+}
+
+// siteSteps 是 QQ、微信、GitHub、Google、Discord 怎么接。
+templ siteSteps(w signinWay) {
+	{{ id := "oa-" + w.Key }}
+	@siStep(1, i18n.T(ctx, "signin.s_apply"), "") {
+		<p class="hk-how">{ i18n.T(ctx, "oauth.step1."+w.Key) }</p>
+		<p class="si-go-to"><a class="btn btn-ghost btn-sm" href={ templ.SafeURL(oauthConsole[w.Key]) } target="_blank" rel="noopener">{ i18n.T(ctx, "oauth.console") }</a></p>
+	}
+	@siStep(2, i18n.T(ctx, "signin.s_back"), "") {
+		<p class="hk-how">{ i18n.T(ctx, "oauth.step2", i18n.T(ctx, w.Site.callbackKey())) }</p>
+		@copyLine(id+"-back", w.Site.Callback, i18n.T(ctx, w.Site.callbackKey()))
+	}
+	@siStep(3, i18n.T(ctx, "signin.s_two"), "") {
+		<div class="si-in">
+			@confText(w.Form, id, "id", first(oauthNames(w.Key)), "", "")
+			@confSecret(w.Form, id, "secret", second(oauthNames(w.Key)), "")
+		</div>
+	}
+}
+
+// oidcSteps 是站长自己的统一登录（OpenID Connect）怎么接。
+templ oidcSteps(w signinWay) {
+	{{ now := oidcMaker(w.Form) }}
+	@siStep(1, i18n.T(ctx, "oidc.which"), "") {
+		<div class="pills" role="radiogroup" aria-label={ i18n.T(ctx, "oidc.which") }>
+			for _, m := range oidcMakers {
+				<label class="pill si-maker">
+					<input type="radio" name="maker" value={ m.Key } checked?={ m.Key == now }/>
+					<span>
+						<em class={ "si-m-" + m.Key } aria-hidden="true">{ m.Mark }</em>
+						if m.Name != "" {
+							{ m.Name }
+						} else {
+							{ i18n.T(ctx, "oidc.other") }
+						}
+					</span>
+				</label>
+			}
+		</div>
+		<p class="hint">{ i18n.T(ctx, "oidc.ldap") }</p>
+	}
+	@siStep(2, i18n.T(ctx, "oidc.s_app"), "") {
+		<p class="hk-how">{ i18n.T(ctx, "oidc.app_how") }</p>
+		@copyLine("oa-oidc-back", w.Site.Callback, i18n.T(ctx, w.Site.callbackKey()))
+	}
+	@siStep(3, i18n.T(ctx, "oidc.s_three"), "") {
+		<div class="si-in">
+			<div class={ "field", "si-wide", templ.KV("has-err", errText(ctx, w.Form.Errors, "url") != "") }>
+				<label for="oa-oidc-url">{ i18n.T(ctx, "oidc.url") }</label>
+				<input id="oa-oidc-url" name="url" type="text" inputmode="url" value={ w.Form.V["url"] } maxlength="500" placeholder="https://" autocomplete="off" autocapitalize="off" spellcheck="false"/>
+				if msg := errText(ctx, w.Form.Errors, "url"); msg != "" {
+					<p class="field-err">{ msg }</p>
+				}
+				for _, m := range oidcMakers {
+					<p class="hint" data-maker={ m.Key }>
+						if m.URL != "" {
+							{ i18n.T(ctx, "oidc.looks", m.Name) } <code>{ m.URL }</code>
+						} else {
+							{ i18n.T(ctx, "oidc.looks_other") } <code>/.well-known/openid-configuration</code>
+						}
+					</p>
+				}
+				if w.On {
+					<p class="hint">{ i18n.T(ctx, "oidc.url_move") }</p>
+				}
+			</div>
+			@confText(w.Form, "oa-oidc", "id", "Client ID", "", "")
+			@confSecret(w.Form, "oa-oidc", "secret", "Client secret", "")
+		</div>
+	}
+	@siStep(4, i18n.T(ctx, "oidc.name"), i18n.T(ctx, "oidc.name_hint", config.MaxOIDCName)) {
+		<input id="oa-oidc-name" name="name" type="text" value={ w.Form.V["name"] } maxlength={ itoa(config.MaxOIDCName) } placeholder={ i18n.T(ctx, "oauth.oidc") } autocomplete="off" aria-label={ i18n.T(ctx, "oidc.name") }/>
+		if msg := errText(ctx, w.Form.Errors, "name"); msg != "" {
+			<p class="field-err">{ msg }</p>
+		}
+	}
+	@siStep(5, i18n.T(ctx, "oidc.s_closed"), "") {
+		<div class="ap-can">
+			<label>
+				<span class="ap-ico" aria-hidden="true">
+					@lineIcon("M14 4h5v16h-5M4 12h11M11 8l4 4-4 4", 18)
+				</span>
+				<span class="ap-what">
+					<b>{ i18n.T(ctx, "oidc.signup") }</b>
+					<span class="hint">{ i18n.T(ctx, "oidc.signup_hint") }</span>
+				</span>
+				<input class="tgl" type="checkbox" name="signup" value="1" checked?={ w.Form.V["signup"] == "1" }/>
+			</label>
+		</div>
+	}
+}
+
+// smsSteps 是手机号登录怎么接：用哪家发短信、密钥、签名和模板。
+templ smsSteps(f ConfForm) {
+	@siStep(1, i18n.T(ctx, "sms.which"), "") {
+		<div class="pills" role="radiogroup" aria-label={ i18n.T(ctx, "sms.which") }>
+			for _, k := range smsProviders() {
+				<label class="pill">
+					<input type="radio" name="provider" value={ k } checked?={ f.V["provider"] == k }/>
+					<span>{ i18n.T(ctx, "sms."+k) }</span>
+				</label>
+			}
+		</div>
+		if msg := errText(ctx, f.Errors, "provider"); msg != "" {
+			<p class="field-err" role="alert">{ msg }</p>
+		}
+		for _, k := range smsProviders() {
+			<p class="hint" data-sms={ k }>{ i18n.T(ctx, "sms.tip."+k) }</p>
+		}
+	}
+	@siStep(2, i18n.T(ctx, "sms.s_key"), "") {
+		<p class="hk-how">{ i18n.T(ctx, "sms.key_id_hint") }</p>
+		<div class="si-in">
+			@confText(f, "sms", "key_id", i18n.T(ctx, "sms.key_id"), "", "")
+			@confSecret(f, "sms", "key_secret", i18n.T(ctx, "sms.key_secret"), "")
+		</div>
+	}
+	@siStep(3, i18n.T(ctx, "sms.s_sign"), "") {
+		<div class="si-in">
+			@confText(f, "sms", "sign", i18n.T(ctx, "sms.sign"), i18n.T(ctx, "sms.sign_hint"), "")
+			@confText(f, "sms", "template", i18n.T(ctx, "sms.template"), "", "100001")
+			<div class="si-sms-app">
+				@confText(f, "sms", "app_id", "SdkAppId", i18n.T(ctx, "sms.app_id_hint"), "1400000000")
+			</div>
+			<div class="si-sms-params">
+				@confText(f, "sms", "params", i18n.T(ctx, "sms.params"), i18n.T(ctx, "sms.params_hint"), "code,min")
+			</div>
+			<p class="hint si-wide si-sms-free">{ i18n.T(ctx, "sms.template_hint") }</p>
+		</div>
+	}
+}
+
+// signinEnd 是表单最下面的几个按钮：没开的是打开，开着的是保存和关掉；试了没通过时能照样保存。
+templ signinEnd(w signinWay) {
+	{{ try := w.Key == forum.OIDC }}
+	<div class="si-end">
+		<button
+			class="btn btn-primary si-glow"
+			type="submit"
+			if try {
+				data-busy={ i18n.T(ctx, "conf.trying") }
+			}
+		>
+			if w.On {
+				{ i18n.T(ctx, "settings.save") }
+			} else if try {
+				{ i18n.T(ctx, "signin.try_on") }
+			} else {
+				{ i18n.T(ctx, "signin.turn_on") }
+			}
+		</button>
+		if w.Form.Fail != "" {
+			<button class="btn btn-ghost" type="submit" name="force" value="1">{ i18n.T(ctx, "mail.save_anyway") }</button>
+		}
+		if w.On {
+			<button class="btn btn-ghost" type="submit" formaction={ w.post() + "/off" } formnovalidate>{ i18n.T(ctx, "mail.off_btn") }</button>
+		}
+		if try {
+			<p class="hint">{ i18n.T(ctx, "oidc.try_hint") }</p>
+		} else if w.Key != forum.Phone {
+			<p class="hint">{ i18n.T(ctx, "signin.bind_hint") }</p>
+		}
+	</div>
+}
+
+// signinSee 是登录页上会看到的。统一登录按钮上的名字跟着输入框变（app.js 的 data-si-form）。
+templ signinSee(p Page, d SigninData, w signinWay) {
+	{{ btns := d.buttons(w.Key) }}
+	<p class="hint">{ i18n.T(ctx, "signin.see") }</p>
+	<div class="si-see" aria-hidden="true">
+		<div class="si-see-h">
+			@siteMark(p, 40)
+			<b>{ i18n.T(ctx, "signin.see_title", p.SiteName) }</b>
+		</div>
+		<p class="si-bar">{ i18n.T(ctx, "auth.login_field") }</p>
+		<p class="si-bar">{ i18n.T(ctx, "auth.password") }</p>
+		<p class="si-go">{ i18n.T(ctx, "auth.login_heading") }</p>
+		<p class="si-or"><span>{ i18n.T(ctx, "passkey.or") }</span></p>
+		<div class={ "si-btns", templ.KV("si-one", len(btns) == 1) }>
+			for _, k := range btns {
+				<span class={ "si-btn", templ.KV("si-this", k == w.Key), "si-" + k }>
+					@oauthIcon(k)
+					if k == forum.OIDC && k == w.Key {
+						{{ a, b := oidcAround(ctx, len(btns) == 1) }}
+						<span>{ a }<span data-si-name data-empty={ i18n.T(ctx, "oauth.oidc") }>{ oidcName(ctx, w.Form) }</span>{ b }</span>
+					} else if len(btns) == 1 {
+						{ providerText(ctx, "oauth.login", k) }
+					} else {
+						{ ProviderLabel(ctx, k) }
+					}
+				</span>
+			}
+		</div>
+	</div>
+}
+
+// signinWho 是来的人会碰到什么。
+templ signinWho(w signinWay) {
+	<ul class="si-who">
+		<li>
+			<i aria-hidden="true">
+				@lineIcon("M12 11.500a3.600 3.600 0 1 0 0-7.200 3.600 3.600 0 0 0 0 7.200zM5 19.500c.7-3.400 3.400-5 7-5s6.300 1.600 7 5", 18)
+			</i>
+			<span>
+				<b>{ i18n.T(ctx, "signin.who_new") }</b>
+				if w.noMail() {
+					{ i18n.T(ctx, "signin.who_new_mail") }
+				} else {
+					{ i18n.T(ctx, "signin.who_new_text") }
+				}
+			</span>
+		</li>
+		<li>
+			<i aria-hidden="true">
+				@lineIcon("M10 14a4 4 0 0 0 6 .4l2.500-2.500a4 4 0 0 0-5.700-5.700L11.500 7.500M14 10a4 4 0 0 0-6-.4l-2.500 2.500a4 4 0 0 0 5.700 5.700l1.300-1.300", 18)
+			</i>
+			<span>
+				<b>{ i18n.T(ctx, "signin.who_old") }</b>
+				if w.Key == forum.Phone {
+					{ i18n.T(ctx, "signin.who_old_phone") }
+				} else {
+					{ i18n.T(ctx, "signin.who_old_text") }
+				}
+			</span>
+		</li>
+		if w.Key == forum.WeChat {
+			<li>
+				<i aria-hidden="true">
+					@lineIcon("M8 3.500h8v17H8zM11 17.500h2", 18)
+				</i>
+				<span>
+					<b>{ i18n.T(ctx, "signin.who_phone") }</b>
+					{ i18n.T(ctx, "signin.who_phone_wechat") }
+				</span>
+			</li>
+		}
+	</ul>
+}
+
+// smsToday 是开着短信时的两样：今天发了几条、一天最多几条，往自己手机上发一条试试。
+templ smsToday(d SMSData) {
+	<div class="si-sms">
+		<form method="post" action="/admin/sms#sms">
+			<p class="hk-h"><b>{ i18n.T(ctx, "sms.today") }</b><small>{ i18n.T(ctx, "sms.used", d.Used, d.Limit) }</small></p>
+			<progress max={ itoa(d.Limit) } value={ itoa(d.Used) }></progress>
+			if d.Saved {
+				<p class="mail-res" role="status">{ i18n.T(ctx, "sms.limit_saved") }</p>
+			}
+			<div class={ "field", templ.KV("has-err", d.Errors["limit"] != "") }>
+				<label for="sms-limit">{ i18n.T(ctx, "sms.limit") }</label>
+				<div class="sms-line">
+					<input id="sms-limit" name="limit" type="number" min="1" max={ itoa(forum.SMSLimitMax) } required value={ d.LimitValue() }/>
+					<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "sms.limit_save") }</button>
+				</div>
+				if msg := errText(ctx, d.Errors, "limit"); msg != "" {
+					<p class="field-err">{ msg }</p>
+				} else {
+					<p class="hint">{ i18n.T(ctx, "sms.limit_hint") }</p>
+				}
+			</div>
+		</form>
+		<form method="post" action="/admin/sms/test#sms" hx-post="/admin/sms/test" hx-target="#sms-result" hx-swap="innerHTML" hx-disabled-elt="find button">
+			<p class="hk-h"><b>{ i18n.T(ctx, "sms.test") }</b><small>{ i18n.T(ctx, "sms.using", d.Sign, d.Template) }</small></p>
+			<div class="field">
+				<label for="sms-phone">{ i18n.T(ctx, "oauth.phone") }</label>
+				<div class="sms-line">
+					<input id="sms-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="24" required placeholder="138 0000 0000" value={ d.TestPhone }/>
+					<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "sms.test_btn") }</button>
+				</div>
+				<p class="hint">{ i18n.T(ctx, "sms.test_hint") }</p>
+			</div>
+			<div id="sms-result" role="status" aria-live="polite">
+				if d.Tested {
+					@SMSTestResult(d.TestErr)
+				}
+			</div>
+		</form>
+	</div>
+}
+
+// seaDeco 是右边那栏底下的海和星，只是好看。
+templ seaDeco() {
+	<svg class="sea-deco" viewBox="0 0 316 215" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
+		<g fill="currentColor">
+			<path opacity=".10" d="M0 120q40-26 79 0t79 0 79 0 79 0v95H0z"></path>
+			<path opacity=".12" d="M0 150q34 20 68 0t68 0 68 0 68 0 68 0v65H0z"></path>
+			<path opacity=".16" d="M0 182q40-18 79 0t79 0 79 0 79 0v33H0z"></path>
+			<g class="sea-stars">
+				<path opacity=".5" d="M244 62c1.800 10 5.800 14.500 17 17-11.200 2.500-15.200 7-17 17-1.800-10-5.800-14.500-17-17 11.200-2.500 15.200-7 17-17z"></path>
+				<path opacity=".32" d="M58 84c1 5.600 3.200 8 9.400 9.400-6.200 1.400-8.400 3.800-9.400 9.400-1-5.600-3.200-8-9.400-9.400 6.200-1.400 8.400-3.800 9.400-9.400z"></path>
+				<circle opacity=".35" cx="150" cy="70" r="2"></circle>
+				<circle opacity=".3" cx="286" cy="112" r="1.7"></circle>
+				<circle opacity=".3" cx="104" cy="106" r="1.6"></circle>
+			</g>
+		</g>
+	</svg>
+}
+
+// SMSTestResult 是发测试短信的结果；errMsg 为空表示对方收下了。
+templ SMSTestResult(errMsg string) {
+	if errMsg == "" {
+		<p class="mail-res">{ i18n.T(ctx, "sms.test_ok") }</p>
+	} else {
+		<p class="mail-res mail-err">{ i18n.T(ctx, "sms.test_fail", errMsg) }</p>
+	}
+}

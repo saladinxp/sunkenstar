@@ -10,7 +10,7 @@ import (
 	"sunkenstar/internal/web/views"
 )
 
-// ---- 后台：首页，还有版块和分区、首页展示、第三方和短信登录三页 ----
+// ---- 后台：首页，还有版块和分区、首页展示、登录方式三页 ----
 // 别的后台页面在各自的文件里（mailset.go、words.go……），菜单在 views/side.go。
 
 // admin 是后台的首页。
@@ -232,9 +232,13 @@ func (s *Server) signinAdmin(w http.ResponseWriter, r *http.Request) {
 	s.renderSignin(w, r, http.StatusOK, nil)
 }
 
-// renderSignin 显示"第三方和短信登录"。fill 改动默认的数据，可以为 nil。
+// renderSignin 显示"登录方式"。fill 改动默认的数据，可以为 nil。
 func (s *Server) renderSignin(w http.ResponseWriter, r *http.Request, status int, fill func(*views.SigninData)) {
 	d := views.SigninData{SMS: s.smsData(r), OAuth: s.oauthStatus()}
+	var err error
+	if d.Stats, d.All, d.Only, err = s.svc.SigninStats(r.Context(), s.ext().cfg.OIDCURL); err != nil {
+		s.log.Error("数登录方式有几个人用失败", "err", err)
+	}
 	if status == http.StatusOK {
 		if d.Done = r.URL.Query().Get("done"); d.Done != "off" && d.Done != "sms" && !slices.Contains(forum.Providers, d.Done) {
 			d.Done = ""

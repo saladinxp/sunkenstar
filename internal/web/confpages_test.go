@@ -99,7 +99,7 @@ func TestConfOAuth(t *testing.T) {
 	} {
 		res, html := e.do(admin, "POST", post, vals("id", c.id, "secret", c.secret), nil)
 		expect(t, res, http.StatusUnprocessableEntity)
-		contains(t, "填错时", html, c.want, `id="oauth-qq" name="oauth" open`)
+		contains(t, "填错时", html, c.want, `value="qq" checked`)
 	}
 	// 出错的页面停在只收提交的地址上：换语言要回到这一页，不能跳到 404。
 	_, html = e.do(admin, "POST", post, vals("id", ""), nil)
@@ -204,7 +204,8 @@ func TestConfSMS(t *testing.T) {
 	t.Cleanup(srv.Close)
 	e.web.SetSMSURL(srv.URL)
 	_, html := e.do(admin, "GET", "/admin/signin", nil, nil)
-	contains(t, "没配时", html, `value="aliyun" checked`, "没有配置")
+	contains(t, "没配时", html, `value="aliyun" checked`, `id="sms"`)
+	lacksText(t, "没配时", html, "/admin/sms/test", `value="phone" checked`)
 
 	res, html := e.do(admin, "POST", "/admin/signin/sms", vals("provider", "tencent", "params", "min"), nil)
 	expect(t, res, http.StatusUnprocessableEntity)

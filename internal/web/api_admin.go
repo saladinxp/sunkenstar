@@ -3,9 +3,11 @@ package web
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
+	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/web/views"
@@ -28,9 +30,19 @@ func (s *Server) renderAPIAdmin(w http.ResponseWriter, r *http.Request, status i
 		s.serverError(w, r, err)
 		return
 	}
+	now := s.svc.Now()
+	slices.SortStableFunc(rows, func(a, b *ent.APIToken) int { // 过期的排最后
+		switch old := forum.APITokenExpired(a, now); {
+		case old == forum.APITokenExpired(b, now):
+			return 0
+		case old:
+			return 1
+		}
+		return -1
+	})
 	site, https := s.siteURL(r)
 	d := views.APIData{
-		Rows: rows, Now: s.svc.Now(), Site: s.siteName(r), URL: strings.TrimRight(site, "/"), HTTPS: https,
+		Rows: rows, Now: now, Site: s.siteName(r), URL: strings.TrimRight(site, "/"), HTTPS: https,
 		Form: views.APIForm{Name: i18n.T(ctx, "api.name_default"), Scopes: []string{forum.ScopeBoards, forum.ScopePost}, Days: 7, OwnName: true},
 	}
 	fill(&d)

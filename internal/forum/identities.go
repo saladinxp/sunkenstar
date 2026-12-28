@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -14,6 +15,7 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/passkey"
+	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/user"
 )
@@ -352,4 +354,58 @@ func (s *Service) SetPassword(ctx context.Context, u *ent.User, current, passwor
 		return err
 	})
 	return out, err
+}
+
+// SigninStat 是一种登录方式的用处：几个人绑了、上次什么时候有人用它登录、最近用过的几个人。
+type SigninStat struct {
+	Users int
+	Last  *time.Time
+	Faces []*ent.User
+}
+
+// signinFaces 是后台"登录方式"页上一种方式最多露几个头像。
+const signinFaces = 3
+
+// SigninStats 是每种登录方式各有几个人在用（后台的"登录方式"页），没人绑的不在里面。issuer 是现在接的统一登录，
+// 以前接的那家留下来的不算。all 是绑过的一共几个人；only 是其中没设密码、也没有 Passkey 的，这些方式都关掉他们就进不来了。
+func (s *Service) SigninStats(ctx context.Context, issuer string) (by map[string]SigninStat, all, only int, err error) {
+	by = map[string]SigninStat{}
+	for _, p := range append([]string{Phone}, Providers...) {
+		mine := []predicate.Identity{identity.Provider(p)}
+		if p == OIDC {
+			mine = append(mine, identity.SubjectHasPrefix(oidcHome(issuer)+":"))
+		}
+		q := s.db.Identity.Query().Where(mine...)
+		var st SigninStat
+		if st.Users, err = q.Clone().Count(ctx); err != nil {
+			return nil, 0, 0, err
+		}
+		if st.Users == 0 {
+			continue
+		}
+		// 没用过的 PostgreSQL 排最前、SQLite 排最后，所以分开取。
+		used, err := q.Clone().Where(identity.LastUsedAtNotNil()).Order(ent.Desc(identity.FieldLastUsedAt, identity.FieldID)).Limit(signinFaces).WithUser().All(ctx)
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		if len(used) > 0 {
+			st.Last = used[0].LastUsedAt
+		}
+		if n := signinFaces - len(used); n > 0 && st.Users > len(used) {
+			rest, err := q.Clone().Where(identity.LastUsedAtIsNil()).Order(ent.Desc(identity.FieldID)).Limit(n).WithUser().All(ctx)
+			if err != nil {
+				return nil, 0, 0, err
+			}
+			used = append(used, rest...)
+		}
+		for _, x := range used {
+			st.Faces = append(st.Faces, x.Edges.User)
+		}
+		by[p] = st
+	}
+	if all, err = s.db.User.Query().Where(user.HasIdentities()).Count(ctx); err != nil {
+		return nil, 0, 0, err
+	}
+	only, err = s.db.User.Query().Where(user.HasIdentities(), user.PasswordHash(""), user.Not(user.HasPasskeys())).Count(ctx)
+	return by, all, only, err
 }

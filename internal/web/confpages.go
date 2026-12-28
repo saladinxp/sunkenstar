@@ -157,7 +157,7 @@ func (s *Server) oidcSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := s.ext().cfg
-	in := map[string]string{}
+	in := map[string]string{"maker": r.PostForm.Get("maker")} // 只是页面上选的哪家，不存
 	errs := map[string]string{}
 	for _, k := range []string{"url", "id", "secret", "name", "signup"} {
 		if in[k] = formText(r, k); badText(in[k]) {

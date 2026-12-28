@@ -3485,6 +3485,21 @@
     });
     none.hidden = n > 0;
   });
+  // 登录方式：右边登录页上的按钮，名字跟着写的变。
+  preview("[data-si-form]", function (form) {
+    var name = $("[data-si-name]", form);
+    if (name) name.textContent = form.elements.name.value.trim() || name.getAttribute("data-empty");
+  });
+  // API 令牌：名字和头像跟着写的变。头像的颜色和服务器一样，按名字算（FNV-1a）。
+  preview("[data-api-form]", function (form) {
+    var name = form.elements.name.value.trim() || "…", h = 0x811c9dc5;
+    new TextEncoder().encode(name.toLowerCase()).forEach(function (b) { h = Math.imul(h ^ b, 0x01000193); });
+    form.querySelectorAll("[data-ak-name]").forEach(function (x) { x.textContent = name; });
+    form.querySelectorAll("[data-ak-av]").forEach(function (x) {
+      x.textContent = Array.from(name)[0].toUpperCase();
+      x.className = "av av-" + (h >>> 0) % 8;
+    });
+  });
   // 没动过"发什么"时，选自己的程序就换成全部，选别的换回来。
   document.querySelectorAll(".hk-new").forEach(function (form) {
     var first = $('[name="set"]:checked', form), touched = false;

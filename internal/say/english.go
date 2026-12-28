@@ -824,6 +824,7 @@ var english = map[string]string{
 	"试着问 AI，判错了":           "A test question to the AI was judged wrongly",
 
 	// internal/web/api.go
+	"数登录方式有几个人用失败":     "Counting who uses each sign-in method failed",
 	"查帖子右边的内容失败":       "Looking up the thread sidebar failed",
 	"查 API 令牌失败":       "Looking up an API token failed",
 	"记录 API 令牌的上次使用失败": "Recording the last use of an API token failed",

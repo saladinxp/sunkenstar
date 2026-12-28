@@ -1800,13 +1800,6 @@ type FrontData struct {
 	Topics TopicsForm
 }
 
-// SigninData 是后台的"第三方和短信登录"。
-type SigninData struct {
-	SMS   SMSData
-	OAuth []OAuthStatus
-	Done  string // 刚存好的是哪个网站，sms 是短信，off 是刚关掉一个
-}
-
 // HeroForm 是管理页"首屏插画"区块。Form 是表单里的值（当前设置，或者刚提交、没通过校验的值），
 // Saved 是已经保存的设置，预览用。
 type HeroForm struct {

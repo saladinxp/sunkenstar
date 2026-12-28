@@ -63,9 +63,9 @@ func TestOIDCAdmin(t *testing.T) {
 	e := newOIDCEnv(t)
 	guest := e.client(false)
 	_, html := e.do(e.admin, "GET", "/admin/signin", nil, nil)
-	contains(t, "后台", html, `id="oauth-oidc"`, "统一登录（OpenID Connect）", "/oauth/oidc/callback", "login.microsoftonline.com")
-	if strings.Index(html, `id="oauth-oidc"`) < strings.Index(html, `id="oauth-discord"`) {
-		t.Error("用的站少，排在最后")
+	contains(t, "后台", html, `id="oauth-oidc"`, "OpenID Connect", "/oauth/oidc/callback", "login.microsoftonline.com")
+	if strings.Index(html, `id="oauth-oidc"`) > strings.Index(html, `id="oauth-qq"`) {
+		t.Error("和登录页上一样，统一登录排最前")
 	}
 	if _, html = e.do(guest, "GET", "/login", nil, nil); strings.Contains(html, "/oauth/oidc") {
 		t.Error("没接的时候没有按钮")
@@ -85,7 +85,7 @@ func TestOIDCAdmin(t *testing.T) {
 	} {
 		res, html = e.do(e.admin, "POST", oidcPost, e.form(x.kv...), nil)
 		expect(t, res, http.StatusUnprocessableEntity)
-		contains(t, x.name, html, x.want, `id="oauth-oidc" name="oauth" open`)
+		contains(t, x.name, html, x.want, `value="oidc" checked`)
 		if strings.Contains(e.configFile(), "OIDC") {
 			t.Fatalf("%s：没过的不能存", x.name)
 		}
@@ -127,7 +127,7 @@ func TestOIDCAdmin(t *testing.T) {
 	evil := oidctest.New(t)
 	res, html = e.do(e.admin, "POST", oidcPost, e.form("url", evil.URL, "secret", ""), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "换了地址", html, "密钥要重新填一遍")
+	contains(t, "换了地址", html, "密钥要重新填一遍", `id="oauth-oidc"><details open>`)
 	if evil.Tries != 0 {
 		t.Error("存着的密钥发给别人了")
 	}
@@ -296,4 +296,39 @@ func TestOIDCSignup(t *testing.T) {
 			t.Fatalf("%s：外面的人注册进来了", mode)
 		}
 	}
+}
+
+// 后台"登录方式"页：开了的一种一张卡，写着几个人绑了、谁刚用过；没开的在下面一排，不会两边都有。
+func TestSigninCards(t *testing.T) {
+	e := newOIDCEnv(t)
+	_, page := e.do(e.admin, "GET", "/admin/signin", nil, nil)
+	contains(t, "都没开", page, "打开一种", `value="oidc"`, `value="phone"`, `id="oauth-oidc"`, `id="sms"`)
+	lacksText(t, "都没开", page, "si-card", "再加一种", ` name="way" value="oidc" checked`)
+
+	e.connect("name", "公司账号", "maker", "keycloak")
+	_, page = e.do(e.admin, "GET", "/admin/signin", nil, nil)
+	contains(t, "刚开好", page, "再加一种", "公司账号", "还没有人用它登录过")
+	lacksText(t, "刚开好", page, `value="oidc"`, "<details open>", "si-faces")
+
+	// 新来的人没有密码，算"只靠它们登录"；以后再登录，卡上写刚刚有人用。
+	c, who := e.client(false), map[string]any{"sub": "7", "preferred_username": "lilei", "email": "lilei@corp.example", "email_verified": true}
+	if to := e.login(c, who); to != "/oauth/signup" {
+		t.Fatalf("新人去了 %s", to)
+	}
+	res, _ := e.do(c, "POST", "/oauth/signup", vals("username", "lilei"), from("198.51.103.1"))
+	expect(t, res, http.StatusSeeOther)
+	e.login(e.client(false), who)
+	_, page = e.do(e.admin, "GET", "/admin/signin", nil, nil)
+	card := page[strings.Index(page, `id="oauth-oidc"`):]
+	card = card[:strings.Index(card, "</summary>")]
+	contains(t, "有人用了", card, "<b>1</b>", "si-faces", "刚刚有人用它登录")
+	if n := strings.Count(page, `id="oauth-oidc"`); n != 1 {
+		t.Errorf("统一登录的设置有 %d 处", n)
+	}
+
+	// 选的哪家只是换提示，没存成时记着，不会存下来。
+	_, page = e.do(e.admin, "POST", oidcPost, e.form("secret", "不对", "maker", "authentik"), nil)
+	contains(t, "没存成", page, `value="authentik" checked`, `id="oauth-oidc"><details open>`)
+	_, page = e.do(e.admin, "GET", "/admin/signin", nil, nil)
+	lacksText(t, "刷新以后", page, `value="authentik" checked`)
 }

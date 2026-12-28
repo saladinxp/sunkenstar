@@ -3,8 +3,12 @@ package forum_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"maps"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
@@ -218,5 +222,68 @@ func TestOIDCIdentity(t *testing.T) {
 				t.Errorf("%s：外面的人注册进来了", mode)
 			}
 		}
+	})
+}
+
+// 后台"登录方式"页上的数字：各有几个人绑了、最近谁用过，换掉的那家统一登录不算，没设密码的有几个。
+func TestSigninStats(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		now := time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC)
+		s.Now = func() time.Time { return now }
+		const home, old = "https://sso.example.com/realms/corp", "https://old.example.com"
+		check := func(what, issuer string, wantAll, wantOnly int, want map[string]string) {
+			t.Helper()
+			by, all, only, err := s.SigninStats(ctx, issuer)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := map[string]string{}
+			for k, st := range by {
+				names := make([]string, len(st.Faces))
+				for i, u := range st.Faces {
+					names[i] = u.Username
+				}
+				last := "没用过"
+				if st.Last != nil {
+					last = now.Sub(*st.Last).String()
+				}
+				got[k] = fmt.Sprintf("%d %s %s", st.Users, last, strings.Join(names, ","))
+			}
+			if all != wantAll || only != wantOnly || !maps.Equal(got, want) {
+				t.Errorf("%s：一共 %d 人、只靠它们的 %d 人、%v，应该是 %d、%d、%v", what, all, only, got, wantAll, wantOnly, want)
+			}
+		}
+		check("都没绑", home, 0, 0, map[string]string{})
+
+		// 五个人用 GitHub 注册，没有密码；第二、四个后来又登录过。
+		for i, name := range []string{"alice", "bobby", "carol", "david", "ellen"} {
+			if _, err := s.RegisterIdentity(ctx, forum.Identity{Provider: forum.GitHub, Subject: strconv.Itoa(i), Login: name, Email: name + "@example.com", EmailOK: true}, name, "", ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for i, sub := range []string{"1", "3"} {
+			now = now.Add(time.Duration(i+1) * time.Hour)
+			if _, err := s.IdentityLogin(ctx, forum.Identity{Provider: forum.GitHub, Subject: sub}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		now = now.Add(time.Minute)
+		by, _, _, err := s.SigninStats(ctx, home)
+		if err != nil || by[forum.GitHub].Users != 5 || len(by[forum.GitHub].Faces) != 3 || by[forum.GitHub].Faces[0].Username != "david" {
+			t.Fatalf("GitHub：%+v %v", by[forum.GitHub], err)
+		}
+
+		// 有密码的人绑统一登录：以前那家的不算这家的。
+		for i, x := range []struct{ name, issuer string }{{"frank", old}, {"grace", home}} {
+			u := register(t, s, x.name)
+			if err := s.LinkIdentity(ctx, u, forum.Identity{Provider: forum.OIDC, Subject: forum.OIDCSubject(x.issuer, "s"+strconv.Itoa(i)), Login: x.name}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		github := fmt.Sprintf("5 %s %s", now.Sub(*by[forum.GitHub].Last), "david,bobby,"+by[forum.GitHub].Faces[2].Username)
+		check("接着这家", home, 7, 5, map[string]string{forum.GitHub: github, forum.OIDC: "1 没用过 grace"})
+		check("换回以前那家", old, 7, 5, map[string]string{forum.GitHub: github, forum.OIDC: "1 没用过 frank"})
+		check("没接", "", 7, 5, map[string]string{forum.GitHub: github})
 	})
 }

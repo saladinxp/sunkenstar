@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/report"
@@ -102,6 +103,47 @@ func newToken(t *testing.T, e *env, name string, scopes ...string) apiClient {
 }
 
 var apiTokenRe = regexp.MustCompile(`id="api-token" type="text" value="(sunkenstar_[A-Za-z0-9_-]{43})"`)
+
+// 令牌页上的卡片：头像外面那圈是还剩多少，三天内到期的说一声，过期的排到最后。
+func TestAPITokenCards(t *testing.T) {
+	e := newEnvArgs(t, "--base-url", "https://forum.example.com")
+	admin := regUser(t, e, "阿猫")
+	for _, x := range [][2]string{{"一天的", "1"}, {"十天前的", "7"}, {"一直用的", "0"}, {"三十天的", "30"}} {
+		if x[0] == "十天前的" {
+			real := e.svc.Now
+			e.svc.Now = func() time.Time { return real().AddDate(0, 0, -10) }
+			if _, _, err := e.svc.CreateAPIToken(context.Background(), mustUser(t, e, "阿猫"), forum.APITokenInput{Name: x[0], Days: 7}); err != nil {
+				t.Fatal(err)
+			}
+			e.svc.Now = real
+			continue
+		}
+		res, _ := e.do(admin, "POST", "/admin/api", url.Values{"name": {x[0]}, "days": {x[1]}}, nil)
+		expect(t, res, http.StatusOK)
+	}
+	_, page := e.do(admin, "GET", "/admin/api", nil, nil)
+	list := page[strings.Index(page, `id="list"`):]
+	list = list[:strings.Index(list, "</ul>")]
+	cards := strings.Split(list, "<li ")[1:]
+	if len(cards) != 4 {
+		t.Fatalf("有 %d 张卡", len(cards))
+	}
+	contains(t, "最后一张", cards[3], "十天前的", "ak-old", "过期了", "删掉")
+	lacksText(t, "过期的没有那圈", cards[3], `class="on"`)
+	for _, c := range cards[:3] {
+		switch {
+		case strings.Contains(c, "一天的"):
+			contains(t, "一天的", c, "ak-soon", "后到期", "作废")
+		case strings.Contains(c, "一直用的"):
+			contains(t, "一直用的", c, "一直", `stroke-dasharray="100 100"`)
+			lacksText(t, "一直用的", c, "ak-soon", "到期")
+		default:
+			contains(t, "三十天的", c, "三十天的", "后到期")
+			lacksText(t, "三十天的", c, "ak-soon")
+		}
+	}
+	contains(t, "三个数字", page, "3 天内到期", "已经过期")
+}
 
 func TestAPITokenAdmin(t *testing.T) {
 	e := newEnvArgs(t, "--base-url", "https://forum.example.com")
