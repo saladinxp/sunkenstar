@@ -355,6 +355,33 @@ SUNKENSTAR_TEST_PG_DSN='postgres://user:pass@127.0.0.1:5432/sunkenstar_test?sslm
 - 网页的测试用 `e := newEnv(t)` 起一个临时的站，`e.do(客户端, "POST", "/new", 表单, nil)` 像浏览器那样提交。照着 `internal/web/webhooks_test.go` 写就行。
 - 升级了依赖，跑一下 `make notices`，更新许可证清单。
 
+### 浏览器检查
+
+Go 的测试看不到页面上的脚本和样式，这部分放在 `e2e/`：每次真的开一个论坛（临时目录、演示数据、自己的端口，不碰你的 `data/`），用 Chromium 走一遍，一分半钟。改了页面、`app.js`、`editor.js`、样式的，提交之前跑一下；推到 GitHub 以后也会自动跑。要 Node 20 以上，只有这里用得到，论坛自己不用。
+
+```bash
+make test-browser
+```
+
+装好以后，单独跑一份或者名字里带某几个字的：
+
+```bash
+cd e2e && npx playwright test forum -g 草稿
+```
+
+| 文件 | 看什么 |
+|---|---|
+| `pages.spec.js` | 顺着链接把全站每一页都打开：游客、会员、站长，四种风格、三种语言、320 到 2560 宽。打不开、脚本出错、被安全策略拦下、往右撑开、漏填的字，都算不过。**新加的页面只要有链接能走到，不用来登记** |
+| `forum.spec.js` | 登录、注册、发帖、回帖、评论、草稿、断网、实时推送、私信、星图、没开脚本 |
+| `editor.spec.js` | 编辑框里打字、点按钮、粘贴以后，存下来的 Markdown 对不对。加一条就是加一行 |
+| `admin.spec.js` | 后台改一处，前面看得到 |
+| `setup.spec.js` | 全新的论坛用安装向导装好 |
+| `site.js` | 上面几份共用的：开站、登录、盯着浏览器报的错 |
+
+- 写新的：`open(谁, 选项)` 用另一台"设备"打开，`BOSS` 是站长，留空是没登录的；跑完浏览器里有报错就不过，故意出错的那几步把 `problems` 清掉。
+- 等东西出现用 `expect(…).toBeVisible()` 这种会自己等的，不要写死等几秒。
+- 没过的，截图在 `e2e/test-results/`；GitHub 上的在那次运行页面最下面的 `browser-results`。看一步步怎么走的，加 `--trace on` 再跑那一条。
+
 ## 跟着上游更新
 
 把改动放在自己的分支上，上游发了新版就合并那个 tag：

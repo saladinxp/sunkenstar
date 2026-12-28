@@ -1995,6 +1995,12 @@ make test
 SUNKENSTAR_TEST_PG_DSN='postgres://user:pass@127.0.0.1:5432/sunkenstar_test?sslmode=disable' make test-pg
 ```
 
+改了页面、样式、脚本，再用浏览器走一遍（要 Node 20 以上，第一次会下载一个 Chromium；怎么加检查见[二次开发](docs/develop.md#浏览器检查)）：
+
+```bash
+make test-browser
+```
+
 导入器的测试要一个 MySQL 或 MariaDB（账号要能建库、删库，测试建的库名以 `sstest_` 开头，跑完删掉）：
 
 ```bash
@@ -2020,6 +2026,7 @@ internal/hook/       群通知和 Webhook：认是哪一家、各家的格式、
 internal/netguard/   往站长填的地址发请求时，不连云服务器的元数据地址
 internal/mail/       用 SMTP 发邮件；mailtest/ 是测试用的假邮件服务器
 tools/release/       发版工具：生成签名密钥、生成并签名更新清单
+e2e/                 浏览器检查：真的开一个论坛，用 Chromium 走一遍
 deploy/              systemd、安装脚本、Nginx 和 Caddy 示例
 docs/design.md       技术方案
 docs/develop.md      二次开发

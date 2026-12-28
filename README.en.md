@@ -354,6 +354,12 @@ make run
 make test
 ```
 
+After changing pages, styles or scripts, walk through a real forum in a browser as well (needs Node 20 or newer, downloads Chromium the first time):
+
+```bash
+make test-browser
+```
+
 `make seed` fills the database with demo data (in Chinese; use `sunkenstar seed --lang en` for English). Run `make generate` after changing a `*.templ` file or `internal/ent/schema`. The code layout, connected apps and webhook format are described in [`docs/develop.md`](docs/develop.md), and the design in [`docs/design.md`](docs/design.md), both in Chinese. Themes have [a guide in English](docs/themes.en.md).
 
 Built with Go's `net/http`, Ent, templ, HTMX 2, server-sent events, goldmark and hand-written CSS.
