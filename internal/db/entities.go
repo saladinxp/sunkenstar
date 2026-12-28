@@ -30,6 +30,7 @@ import (
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
 	"sunkenstar/internal/ent/heldpost"
+	"sunkenstar/internal/ent/hookjob"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/invite"
 	"sunkenstar/internal/ent/linkcard"
@@ -98,6 +99,7 @@ var EntityTables = map[string]string{
 	ent.TypeThreadWatch:  threadwatch.Table,
 	ent.TypeFollow:       follow.Table,
 	ent.TypeHeldPost:     heldpost.Table,
+	ent.TypeHookJob:      hookjob.Table,
 	ent.TypeBlock:        block.Table,
 	ent.TypeDayStat:      daystat.Table,
 	ent.TypeDiceRoll:     diceroll.Table,

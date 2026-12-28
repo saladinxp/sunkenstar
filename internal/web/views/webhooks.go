@@ -13,13 +13,14 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// HookState 是一个地址最近的情况，只记在内存里。
+// HookState 是一个地址最近的情况。除了还排着几条，都只记在内存里。
 type HookState struct {
 	At      time.Time // 上次发是什么时候，零值是这次启动以来还没发过
 	Err     string    // 上次没送到的原因，空的是送到了
 	Sent    int       // 送到了几条
 	Waiting int       // 还排着几条
 	Dropped int       // 攒太多丢了几条
+	Old     int       // 放了超过一天，没发就丢了的有几条
 }
 
 // HooksData 是后台的"群通知"页。
@@ -333,6 +334,9 @@ func hookLast(ctx context.Context, st HookState) string {
 	}
 	if st.Dropped > 0 {
 		s += i18n.T(ctx, "hook.dropped", st.Dropped)
+	}
+	if st.Old > 0 {
+		s += i18n.T(ctx, "hook.old", st.Old)
 	}
 	return s
 }

@@ -344,6 +344,18 @@ func (f HeldPostFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, er
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.HeldPostMutation", m)
 }
 
+// The HookJobFunc type is an adapter to allow the use of ordinary
+// function as HookJob mutator.
+type HookJobFunc func(context.Context, *ent.HookJobMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f HookJobFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.HookJobMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.HookJobMutation", m)
+}
+
 // The IdentityFunc type is an adapter to allow the use of ordinary
 // function as Identity mutator.
 type IdentityFunc func(context.Context, *ent.IdentityMutation) (ent.Value, error)

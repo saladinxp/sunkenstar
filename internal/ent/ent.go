@@ -35,6 +35,7 @@ import (
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
 	"sunkenstar/internal/ent/heldpost"
+	"sunkenstar/internal/ent/hookjob"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/invite"
 	"sunkenstar/internal/ent/linkcard"
@@ -172,6 +173,7 @@ func checkColumn(t, c string) error {
 			explog.Table:       explog.ValidColumn,
 			follow.Table:       follow.ValidColumn,
 			heldpost.Table:     heldpost.ValidColumn,
+			hookjob.Table:      hookjob.ValidColumn,
 			identity.Table:     identity.ValidColumn,
 			invite.Table:       invite.ValidColumn,
 			linkcard.Table:     linkcard.ValidColumn,

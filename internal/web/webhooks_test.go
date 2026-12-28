@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -11,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -18,6 +20,7 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/hook"
+	"sunkenstar/internal/web"
 )
 
 // hookSink 是收通知的程序，status 是它回什么。
@@ -85,15 +88,35 @@ func hookThreadID(t *testing.T, path string) int {
 	return id
 }
 
+// runHooks 打开 w 的后台任务，返回的函数像关程序那样停掉它。
+func runHooks(t *testing.T, w *web.Server) (stop func()) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	w.StartBackground(ctx)
+	var once sync.Once
+	stop = func() {
+		once.Do(func() {
+			cancel()
+			save, done := context.WithTimeout(context.Background(), 10*time.Second)
+			defer done()
+			w.SaveHooks(save)
+			if save.Err() != nil {
+				t.Error("群通知的后台任务没停下来")
+			}
+		})
+	}
+	t.Cleanup(stop)
+	return stop
+}
+
 var hookIDRe = regexp.MustCompile(`id="hook-([0-9a-f]{12})"`)
 
 func TestWebhooks(t *testing.T) {
 	const site = "http://forum.example.com"
 	e := newEnvArgs(t, "--base-url", site)
 	e.web.SetHookPace([]time.Duration{5 * time.Millisecond, 5 * time.Millisecond}, 0)
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	e.web.StartBackground(ctx)
+	ctx := context.Background()
+	runHooks(t, e.web)
 	k := newHookSink(t)
 	admin, cat := regUser(t, e, "站长"), regUser(t, e, "阿猫")
 
@@ -360,9 +383,8 @@ func hookMore(t *testing.T, e *env, k *hookSink, th string, op *ent.Post) {
 func TestWebhookGone(t *testing.T) {
 	e := newEnvArgs(t, "--base-url", "http://forum.example.com")
 	e.web.SetHookPace([]time.Duration{5 * time.Millisecond}, 0)
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	e.web.StartBackground(ctx)
+	ctx := context.Background()
+	runHooks(t, e.web)
 	k := newHookSink(t)
 	regUser(t, e, "站长")
 	regUser(t, e, "阿猫")
@@ -456,4 +478,230 @@ func TestWebhookSets(t *testing.T) {
 	_, html = e.do(admin, "GET", "/admin/webhooks", nil, nil)
 	contains(t, "默认发到大群", html, `value="big" checked`, "全部 16 样", "还有 13 样")
 	notContains(t, "一开始哪家都没选", html, `value="feishu" checked`)
+}
+
+// hookSite 是测重启用的：同一个数据库，关掉一个再开一个。
+type hookSite struct {
+	*env
+	boss *ent.User
+	th   int
+	id   string // 接的那个地址
+}
+
+func newHookSite(t *testing.T, url string) *hookSite {
+	x := &hookSite{env: newEnvArgs(t, "--base-url", "http://forum.example.com")}
+	x.web.SetHookPace([]time.Duration{time.Hour}, 0) // 没送到就一直等着再试，好在这时候关掉
+	regUser(t, x.env, "站长")
+	x.boss = mustUser(t, x.env, "站长")
+	ctx := context.Background()
+	th, err := x.svc.CreateThread(ctx, x.boss, 1, "重启", "看看丢不丢")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := x.svc.SaveWebhook(ctx, x.boss, forum.Webhook{Name: "我的程序", URL: url, Events: []string{forum.HookPost}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	x.th, x.id = th.ID, w.ID
+	return x
+}
+
+// next 是重启以后的那个程序。
+func (x *hookSite) next(t *testing.T) *web.Server {
+	t.Helper()
+	w, err := web.New(x.cfg, x.svc, slog.New(slog.NewTextHandler(x.logs, nil)), nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.SetHookPace([]time.Duration{5 * time.Millisecond}, 0)
+	return w
+}
+
+func (x *hookSite) reply(t *testing.T, body string) {
+	t.Helper()
+	if _, err := x.svc.Reply(context.Background(), x.boss, x.th, body, 0); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (x *hookSite) wait(t *testing.T, what string, n int) {
+	t.Helper()
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		w, err := x.svc.HookWaiting(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w[x.id] == n {
+			return
+		}
+		if time.Now().After(end) {
+			t.Fatalf("%s：还排着 %d 条，应为 %d", what, w[x.id], n)
+		}
+	}
+}
+
+// 重启、升级时没发完的，起来以后接着发：一条不少，先后不变，编号不变。
+func TestWebhookRestart(t *testing.T) {
+	k := newHookSink(t)
+	k.status.Store(503)
+	x := newHookSite(t, k.URL)
+	stop := runHooks(t, x.web)
+	x.reply(t, "一")
+	first := k.next(t, "第一条")
+	x.reply(t, "二")
+	x.wait(t, "对方挂着", 2)
+	stop()
+	x.reply(t, "三") // 网页服务已经在关了，这时候还有人发出来
+	save, done := context.WithTimeout(context.Background(), 10*time.Second)
+	defer done()
+	x.web.SaveHooks(save)
+	x.wait(t, "关掉以后", 3)
+	select {
+	case g := <-k.got:
+		t.Fatalf("关掉以后还在发：%s", g.raw)
+	default:
+	}
+
+	k.status.Store(200)
+	w := x.next(t)
+	runHooks(t, w)
+	for i, body := range []string{"一", "二", "三"} {
+		g := k.next(t, body)
+		g.want(t, body, "event", "post.created", "data.post.excerpt", body)
+		if i == 0 && (g.v["id"] != first.v["id"] || string(g.raw) != string(first.raw)) {
+			t.Errorf("重新发的和上次的不一样：%s %s", g.raw, first.raw)
+		}
+	}
+	x.wait(t, "发完了", 0)
+	x.reply(t, "四")
+	k.next(t, "照常").want(t, "照常", "data.post.excerpt", "四")
+	x.wait(t, "也发完了", 0)
+	if !strings.Contains(x.logs.String(), "接着发上次没发完的") {
+		t.Error("日志里要说一声")
+	}
+}
+
+// 群机器人也一样，积着的几条并成一条发，每条一段，先后不变。
+func TestWebhookRestartChat(t *testing.T) {
+	x := newHookSite(t, "https://open.feishu.cn/open-apis/bot/v2/hook/x")
+	for _, s := range []string{"一", "二", "三"} {
+		x.reply(t, s)
+	}
+	x.web.SaveHooks(context.Background()) // 后台任务一直没开：都存着
+	x.wait(t, "存着", 3)
+	got := make(chan string, 9)
+	w := x.next(t)
+	w.SetHookNet(roundTrip(func(r *http.Request) (*http.Response, error) {
+		var v struct {
+			Content struct{ Text string }
+		}
+		if err := json.NewDecoder(r.Body).Decode(&v); err != nil {
+			t.Error(err)
+		}
+		got <- v.Content.Text
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"code":0}`))}, nil
+	}))
+	runHooks(t, w)
+	x.wait(t, "发完了", 0)
+	text := <-got
+	a, b, c := strings.Index(text, "\n一\n"), strings.Index(text, "\n二\n"), strings.Index(text, "\n三\n")
+	if a < 0 || b < a || c < b || strings.Count(text, "【") != 3 {
+		t.Errorf("并成的一条不对：%q", text)
+	}
+	select {
+	case s := <-got:
+		t.Errorf("多发了一条：%q", s)
+	default:
+	}
+}
+
+// 关的时候正在往外发的，等它发完：断在半路对方可能已经收到了，下次又发一遍。
+func TestWebhookStopWhileSending(t *testing.T) {
+	in, out := make(chan bool), make(chan bool)
+	n := atomic.Int32{}
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		n.Add(1)
+		in <- true
+		<-out
+	}))
+	t.Cleanup(srv.Close)
+	x := newHookSite(t, srv.URL)
+	stop := runHooks(t, x.web)
+	x.reply(t, "正在发")
+	<-in
+	time.AfterFunc(50*time.Millisecond, func() { close(out) })
+	stop()
+	x.wait(t, "发完才停的", 0)
+	runHooks(t, x.next(t))
+	time.Sleep(50 * time.Millisecond)
+	if n.Load() != 1 {
+		t.Errorf("发了 %d 遍", n.Load())
+	}
+}
+
+// 放了超过一天的不发；关着的时候停用了的不发，也不留着。
+func TestWebhookStale(t *testing.T) {
+	k := newHookSink(t)
+	x := newHookSite(t, k.URL)
+	ctx := context.Background()
+	old := func(at time.Time) {
+		t.Helper()
+		if err := x.db.HookJob.Create().SetHookID(x.id).SetEvent(forum.HookPost).SetDelivery("老的").SetPayload(`{"event":"old"}`).SetMessage("老的").SetCreatedAt(at).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old(time.Now().Add(-49 * time.Hour))
+	old(time.Now().Add(-25 * time.Hour))
+	stop := runHooks(t, x.web)
+	x.reply(t, "新的")
+	k.next(t, "新的").want(t, "新的", "data.post.excerpt", "新的")
+	x.wait(t, "老的删了", 0)
+	admin := x.client(false)
+	res, _ := x.do(admin, "POST", "/login", url.Values{"login": {"站长"}, "password": {"password-站长"}}, nil)
+	expect(t, res, 303)
+	_, html := x.do(admin, "GET", "/admin/webhooks", nil, nil)
+	contains(t, "后台那页", html, "有 2 条放了超过一天，不发了。")
+	stop()
+
+	old(time.Now())
+	_, html = x.do(admin, "GET", "/admin/webhooks", nil, nil)
+	contains(t, "后台那页", html, "还有 1 条在排队")
+	ws, err := x.svc.Webhooks(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := ws[0]
+	w.Off = true
+	if _, err := x.svc.SaveWebhook(ctx, x.boss, w); err != nil {
+		t.Fatal(err)
+	}
+	runHooks(t, x.next(t))
+	x.wait(t, "停用了的不留", 0)
+	select {
+	case g := <-k.got:
+		t.Errorf("不该发的发了：%s", g.raw)
+	default:
+	}
+}
+
+// 正在切换服务器时先不发：切过去了由新站发，没切成的恢复以后再发。
+func TestWebhookFrozen(t *testing.T) {
+	k := newHookSink(t)
+	x := newHookSite(t, k.URL)
+	x.reply(t, "切换前发的") // 后台任务还没开，先攒着
+	gate := x.svc.Gate()
+	if err := gate.Freeze(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	runHooks(t, x.web)
+	x.wait(t, "冻结着", 1)
+	time.Sleep(50 * time.Millisecond)
+	select {
+	case g := <-k.got:
+		t.Fatalf("冻结着还在发：%s", g.raw)
+	default:
+	}
+	gate.Thaw()
+	k.next(t, "恢复了").want(t, "恢复了", "data.post.excerpt", "切换前发的")
+	x.wait(t, "发完了", 0)
 }

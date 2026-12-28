@@ -915,6 +915,7 @@ var tw = map[string]string{
 	"hook.last_bad":                   "上次 %s，沒送到：%s",
 	"hook.waiting":                    " 還有 %d 條在排隊。",
 	"hook.dropped":                    " 攢得太多，丟了 %d 條舊的。",
+	"hook.old":                        " 有 %d 條放了超過一天，不發了。",
 	"hook.failed":                     "沒送到：%s",
 	"hook.done_new":                   "加好了。點「發一條試試」，看群組裡收到沒有。",
 	"hook.done_save":                  "改好了。",

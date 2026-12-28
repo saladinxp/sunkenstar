@@ -24,6 +24,7 @@ var skipChangeLog = map[string]bool{
 	ent.TypeDraft:        true, // 写的时候几秒存一次
 	ent.TypeLinkCard:     true, // 丢了会再抓
 	ent.TypePic:          true, // 丢了会从正文里再找出来
+	ent.TypeHookJob:      true, // 排上几秒就发出去删掉了
 }
 
 // changeLogHook 在每次增删改之后写一条 change_logs 记录。

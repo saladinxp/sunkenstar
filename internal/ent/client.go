@@ -39,6 +39,7 @@ import (
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
 	"sunkenstar/internal/ent/heldpost"
+	"sunkenstar/internal/ent/hookjob"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/invite"
 	"sunkenstar/internal/ent/linkcard"
@@ -153,6 +154,8 @@ type Client struct {
 	Follow *FollowClient
 	// HeldPost is the client for interacting with the HeldPost builders.
 	HeldPost *HeldPostClient
+	// HookJob is the client for interacting with the HookJob builders.
+	HookJob *HookJobClient
 	// Identity is the client for interacting with the Identity builders.
 	Identity *IdentityClient
 	// Invite is the client for interacting with the Invite builders.
@@ -280,6 +283,7 @@ func (c *Client) init() {
 	c.ExpLog = NewExpLogClient(c.config)
 	c.Follow = NewFollowClient(c.config)
 	c.HeldPost = NewHeldPostClient(c.config)
+	c.HookJob = NewHookJobClient(c.config)
 	c.Identity = NewIdentityClient(c.config)
 	c.Invite = NewInviteClient(c.config)
 	c.LinkCard = NewLinkCardClient(c.config)
@@ -444,6 +448,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ExpLog:       NewExpLogClient(cfg),
 		Follow:       NewFollowClient(cfg),
 		HeldPost:     NewHeldPostClient(cfg),
+		HookJob:      NewHookJobClient(cfg),
 		Identity:     NewIdentityClient(cfg),
 		Invite:       NewInviteClient(cfg),
 		LinkCard:     NewLinkCardClient(cfg),
@@ -535,6 +540,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ExpLog:       NewExpLogClient(cfg),
 		Follow:       NewFollowClient(cfg),
 		HeldPost:     NewHeldPostClient(cfg),
+		HookJob:      NewHookJobClient(cfg),
 		Identity:     NewIdentityClient(cfg),
 		Invite:       NewInviteClient(cfg),
 		LinkCard:     NewLinkCardClient(cfg),
@@ -612,7 +618,7 @@ func (c *Client) Use(hooks ...Hook) {
 		c.AppVIP, c.Attachment, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin,
 		c.CoinLog, c.Comment, c.Conversation, c.DayStat, c.DiceRoll, c.Digest, c.Draft,
 		c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost,
-		c.Identity, c.Invite, c.LinkCard, c.MailNote, c.Message, c.ModLog,
+		c.HookJob, c.Identity, c.Invite, c.LinkCard, c.MailNote, c.Message, c.ModLog,
 		c.Notification, c.OldName, c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote,
 		c.Post, c.PostRevision, c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section,
 		c.Session, c.Setting, c.ShopCode, c.ShopItem, c.ShopOrder, c.SiteBadge,
@@ -632,7 +638,7 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.AppVIP, c.Attachment, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin,
 		c.CoinLog, c.Comment, c.Conversation, c.DayStat, c.DiceRoll, c.Digest, c.Draft,
 		c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost,
-		c.Identity, c.Invite, c.LinkCard, c.MailNote, c.Message, c.ModLog,
+		c.HookJob, c.Identity, c.Invite, c.LinkCard, c.MailNote, c.Message, c.ModLog,
 		c.Notification, c.OldName, c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote,
 		c.Post, c.PostRevision, c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section,
 		c.Session, c.Setting, c.ShopCode, c.ShopItem, c.ShopOrder, c.SiteBadge,
@@ -703,6 +709,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Follow.mutate(ctx, m)
 	case *HeldPostMutation:
 		return c.HeldPost.mutate(ctx, m)
+	case *HookJobMutation:
+		return c.HookJob.mutate(ctx, m)
 	case *IdentityMutation:
 		return c.Identity.mutate(ctx, m)
 	case *InviteMutation:
@@ -5333,6 +5341,139 @@ func (c *HeldPostClient) mutate(ctx context.Context, m *HeldPostMutation) (Value
 		return (&HeldPostDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown HeldPost mutation op: %q", m.Op())
+	}
+}
+
+// HookJobClient is a client for the HookJob schema.
+type HookJobClient struct {
+	config
+}
+
+// NewHookJobClient returns a client for the HookJob from the given config.
+func NewHookJobClient(c config) *HookJobClient {
+	return &HookJobClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `hookjob.Hooks(f(g(h())))`.
+func (c *HookJobClient) Use(hooks ...Hook) {
+	c.hooks.HookJob = append(c.hooks.HookJob, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `hookjob.Intercept(f(g(h())))`.
+func (c *HookJobClient) Intercept(interceptors ...Interceptor) {
+	c.inters.HookJob = append(c.inters.HookJob, interceptors...)
+}
+
+// Create returns a builder for creating a HookJob entity.
+func (c *HookJobClient) Create() *HookJobCreate {
+	mutation := newHookJobMutation(c.config, OpCreate)
+	return &HookJobCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of HookJob entities.
+func (c *HookJobClient) CreateBulk(builders ...*HookJobCreate) *HookJobCreateBulk {
+	return &HookJobCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *HookJobClient) MapCreateBulk(slice any, setFunc func(*HookJobCreate, int)) *HookJobCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &HookJobCreateBulk{err: fmt.Errorf("calling to HookJobClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*HookJobCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &HookJobCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for HookJob.
+func (c *HookJobClient) Update() *HookJobUpdate {
+	mutation := newHookJobMutation(c.config, OpUpdate)
+	return &HookJobUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *HookJobClient) UpdateOne(_m *HookJob) *HookJobUpdateOne {
+	mutation := newHookJobMutation(c.config, OpUpdateOne, withHookJob(_m))
+	return &HookJobUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *HookJobClient) UpdateOneID(id int) *HookJobUpdateOne {
+	mutation := newHookJobMutation(c.config, OpUpdateOne, withHookJobID(id))
+	return &HookJobUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for HookJob.
+func (c *HookJobClient) Delete() *HookJobDelete {
+	mutation := newHookJobMutation(c.config, OpDelete)
+	return &HookJobDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *HookJobClient) DeleteOne(_m *HookJob) *HookJobDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *HookJobClient) DeleteOneID(id int) *HookJobDeleteOne {
+	builder := c.Delete().Where(hookjob.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &HookJobDeleteOne{builder}
+}
+
+// Query returns a query builder for HookJob.
+func (c *HookJobClient) Query() *HookJobQuery {
+	return &HookJobQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeHookJob},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a HookJob entity by its id.
+func (c *HookJobClient) Get(ctx context.Context, id int) (*HookJob, error) {
+	return c.Query().Where(hookjob.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *HookJobClient) GetX(ctx context.Context, id int) *HookJob {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *HookJobClient) Hooks() []Hook {
+	return c.hooks.HookJob
+}
+
+// Interceptors returns the client interceptors.
+func (c *HookJobClient) Interceptors() []Interceptor {
+	return c.inters.HookJob
+}
+
+func (c *HookJobClient) mutate(ctx context.Context, m *HookJobMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&HookJobCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&HookJobUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&HookJobUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&HookJobDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown HookJob mutation op: %q", m.Op())
 	}
 }
 
@@ -13514,10 +13655,10 @@ type (
 		AICheck, APIToken, AnonAlias, App, AppCoin, AppGrant, AppNote, AppVIP,
 		Attachment, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment,
 		Conversation, DayStat, DiceRoll, Digest, Draft, Draw, DrawWinner, Emoji,
-		EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, LinkCard, MailNote,
-		Message, ModLog, Notification, OldName, Passkey, Pic, Poll, PollOption,
-		PollVote, Post, PostRevision, PushSub, Reaction, Report, Salvage, Section,
-		Session, Setting, ShopCode, ShopItem, ShopOrder, SiteBadge, SiteNote,
+		EmojiPack, ExpLog, Follow, HeldPost, HookJob, Identity, Invite, LinkCard,
+		MailNote, Message, ModLog, Notification, OldName, Passkey, Pic, Poll,
+		PollOption, PollVote, Post, PostRevision, PushSub, Reaction, Report, Salvage,
+		Section, Session, Setting, ShopCode, ShopItem, ShopOrder, SiteBadge, SiteNote,
 		SiteNoteTo, Thread, ThreadRead, ThreadView, ThreadWatch, Tip, TopupBatch,
 		TopupCode, TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager,
 		WagerBet, WagerOption []ent.Hook
@@ -13526,10 +13667,10 @@ type (
 		AICheck, APIToken, AnonAlias, App, AppCoin, AppGrant, AppNote, AppVIP,
 		Attachment, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment,
 		Conversation, DayStat, DiceRoll, Digest, Draft, Draw, DrawWinner, Emoji,
-		EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, LinkCard, MailNote,
-		Message, ModLog, Notification, OldName, Passkey, Pic, Poll, PollOption,
-		PollVote, Post, PostRevision, PushSub, Reaction, Report, Salvage, Section,
-		Session, Setting, ShopCode, ShopItem, ShopOrder, SiteBadge, SiteNote,
+		EmojiPack, ExpLog, Follow, HeldPost, HookJob, Identity, Invite, LinkCard,
+		MailNote, Message, ModLog, Notification, OldName, Passkey, Pic, Poll,
+		PollOption, PollVote, Post, PostRevision, PushSub, Reaction, Report, Salvage,
+		Section, Session, Setting, ShopCode, ShopItem, ShopOrder, SiteBadge, SiteNote,
 		SiteNoteTo, Thread, ThreadRead, ThreadView, ThreadWatch, Tip, TopupBatch,
 		TopupCode, TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager,
 		WagerBet, WagerOption []ent.Interceptor

@@ -322,7 +322,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 	s.startPics(ctx)
 	go s.saveVisitsLoop(ctx)
 	go s.sendNotesLoop(ctx)
-	go s.hookLoop(ctx)
+	s.startHooks(ctx)
 	go s.pushLoop(ctx)
 	go s.minuteLoop(ctx)
 	s.cardLoop(ctx)

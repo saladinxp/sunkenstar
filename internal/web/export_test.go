@@ -148,6 +148,9 @@ func (s *Server) SetPush(rt http.RoundTripper, wait, online time.Duration) {
 	s.push.wait, s.push.online, s.push.every = wait, online, 10*time.Millisecond
 }
 
+// SetHookNet 换掉群通知往外发用的连接。
+func (s *Server) SetHookNet(rt http.RoundTripper) { s.hooks.client.Transport = rt }
+
 // SetCardNet 换掉抓网址用的网络（测试里换成假的）。
 func (s *Server) SetCardNet(rt http.RoundTripper) {
 	s.cards.mu.Lock()

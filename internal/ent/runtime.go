@@ -30,6 +30,7 @@ import (
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
 	"sunkenstar/internal/ent/heldpost"
+	"sunkenstar/internal/ent/hookjob"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/invite"
 	"sunkenstar/internal/ent/linkcard"
@@ -1074,6 +1075,66 @@ func init() {
 	heldpostDescCreatedAt := heldpostFields[13].Descriptor()
 	// heldpost.DefaultCreatedAt holds the default value on creation for the created_at field.
 	heldpost.DefaultCreatedAt = heldpostDescCreatedAt.Default.(func() time.Time)
+	hookjobFields := schema.HookJob{}.Fields()
+	_ = hookjobFields
+	// hookjobDescHookID is the schema descriptor for hook_id field.
+	hookjobDescHookID := hookjobFields[0].Descriptor()
+	// hookjob.HookIDValidator is a validator for the "hook_id" field. It is called by the builders before save.
+	hookjob.HookIDValidator = func() func(string) error {
+		validators := hookjobDescHookID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(hook_id string) error {
+			for _, fn := range fns {
+				if err := fn(hook_id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// hookjobDescEvent is the schema descriptor for event field.
+	hookjobDescEvent := hookjobFields[1].Descriptor()
+	// hookjob.EventValidator is a validator for the "event" field. It is called by the builders before save.
+	hookjob.EventValidator = func() func(string) error {
+		validators := hookjobDescEvent.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(event string) error {
+			for _, fn := range fns {
+				if err := fn(event); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// hookjobDescDelivery is the schema descriptor for delivery field.
+	hookjobDescDelivery := hookjobFields[2].Descriptor()
+	// hookjob.DeliveryValidator is a validator for the "delivery" field. It is called by the builders before save.
+	hookjob.DeliveryValidator = func() func(string) error {
+		validators := hookjobDescDelivery.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(delivery string) error {
+			for _, fn := range fns {
+				if err := fn(delivery); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// hookjobDescCreatedAt is the schema descriptor for created_at field.
+	hookjobDescCreatedAt := hookjobFields[5].Descriptor()
+	// hookjob.DefaultCreatedAt holds the default value on creation for the created_at field.
+	hookjob.DefaultCreatedAt = hookjobDescCreatedAt.Default.(func() time.Time)
 	identityFields := schema.Identity{}.Fields()
 	_ = identityFields
 	// identityDescProvider is the schema descriptor for provider field.

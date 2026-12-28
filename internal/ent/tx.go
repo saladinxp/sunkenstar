@@ -70,6 +70,8 @@ type Tx struct {
 	Follow *FollowClient
 	// HeldPost is the client for interacting with the HeldPost builders.
 	HeldPost *HeldPostClient
+	// HookJob is the client for interacting with the HookJob builders.
+	HookJob *HookJobClient
 	// Identity is the client for interacting with the Identity builders.
 	Identity *IdentityClient
 	// Invite is the client for interacting with the Invite builders.
@@ -317,6 +319,7 @@ func (tx *Tx) init() {
 	tx.ExpLog = NewExpLogClient(tx.config)
 	tx.Follow = NewFollowClient(tx.config)
 	tx.HeldPost = NewHeldPostClient(tx.config)
+	tx.HookJob = NewHookJobClient(tx.config)
 	tx.Identity = NewIdentityClient(tx.config)
 	tx.Invite = NewInviteClient(tx.config)
 	tx.LinkCard = NewLinkCardClient(tx.config)

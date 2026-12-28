@@ -415,10 +415,13 @@ func printSetup(w io.Writer, cfg *config.Config, code, file string, both bool) {
 	fmt.Fprintf(w, "%s\n\n", line)
 }
 
-// finish 等后台还没发完的信（找回密码的邮件）和正在存的视频封面，再存一次访问统计，最多 15 秒。
+// finish 先把还没排上的群通知存好，再等后台还没发完的信（找回密码的邮件）和正在存的视频封面，最后存一次访问统计，最多 15 秒。
 func finish(srv *web.Server) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
+	hooks, saved := context.WithTimeout(context.Background(), 5*time.Second)
+	defer saved()
+	srv.SaveHooks(hooks)
 	srv.WaitMail(ctx)
 	srv.WaitCovers(ctx)
 	// 上面可能把时间用完了，另外给几秒
