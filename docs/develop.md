@@ -265,7 +265,7 @@ curl "https://你的论坛/api/v1/members/bob/posts?only=threads" -H "Authorizat
 
 想让用户用论坛账号登录你的程序，或者加减星砂、给会员天数、发勋章、发通知，不用改论坛的代码，也不用装进来：管理员在后台“插件 → 外接应用”接上，拿到 `client_id` 和 `ssapp_` 开头的密钥，程序在自己的服务器上跑。
 
-**先看能跑的例子**：[`examples/lucky-draw`](../examples/lucky-draw)，一个 Python 文件，登录、扣星砂、发奖、退款、发通知都有，断在半路也不会多扣多发。
+**先看能跑的例子**：[`examples/lucky-draw`](../examples/lucky-draw)，一个 Python 文件，登录、扣星砂、发奖、退款、发通知、在论坛首页放一张能点的卡片都有，断在半路也不会多扣多发。
 
 **用论坛账号登录**是标准的 OAuth 2.0 授权码方式，大多数语言有现成的库，填上这几个：
 
@@ -302,7 +302,19 @@ curl https://你的论坛/api/v1/members/12/vip -H "Authorization: Bearer ssapp_
 - 用户退单，用 `POST /members/{id}/vip/refund` 带上同一个 `key`，收回这一笔里还没用完的天数，别处来的不动。回应里的 `days` 是负数，收回了几天；已经用完了就是 0，按你自己的规矩决定退不退钱。
 - 常见的回应：`403 vip_cap` 今天给的到上限了，上限是站长填的，默认是 0；`403 vip_off` 站长没打开会员插件；`409 vip_full` 他的会员已经一直有效了。收到这几个就是一天也没开通，别留着他的钱，退给他或者找站长。
 
-两样都要知道的：
+**在论坛里露面**：站长在后台打开以后，应用能在首页、帖子里、用户的主页放卡片。它发字、数和图，论坛画；按钮按下去，论坛替用户来问它。发一张：
+
+```bash
+curl https://你的论坛/api/v1/cards -H "Authorization: Bearer ssapp_…" \
+  -d '{"place":"home","card":{"title":"生存服","icon":"cube","color":"green","tag":"开着","live":true,"number":{"value":"12","after":"/ 40 人在线","percent":30},"buttons":[{"text":"复制服务器地址","copy":"mc.example.com"}]}}'
+```
+
+- 能放在哪几个地方看 `GET /me` 里 `app` 的 `card_places`。全部能写的、上限和回话的格式在论坛 `/api/v1` 的“卡片”一节。
+- 要问应用的按钮，站长要填好“按钮按下去问哪里”。来的 POST 和 [Webhook](#webhook) 是同一种签名，只是密钥用**应用密钥的 SHA-256（十六进制）**：论坛自己也没存着你的密钥，只有这个。
+- 8 秒里回话。每次点击有一个 `id`，扣星砂时当 `key` 用：没等到结果的人再点一次，来的还是同一个 `id`。
+- 帖子里的，要楼主从一楼的“放一张卡片”放进来，会收到 `card.placed`，回一张卡片就画上。
+
+都要知道的：
 
 - 平均每秒 10 次，能攒 120 次。全部接口看论坛的 `/api/v1`。
 - 请求头 `User-Agent` 写上你自己程序的名字，比如 `my-app/1.0`。论坛放在 Cloudflare 后面时，不写名字的 Python 程序（`Python-urllib`）默认会被它拦下，回 403，正文是 `error code: 1010`。
