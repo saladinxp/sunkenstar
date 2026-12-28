@@ -2026,7 +2026,7 @@ internal/hook/       群通知和 Webhook：认是哪一家、各家的格式、
 internal/netguard/   往站长填的地址发请求时，不连云服务器的元数据地址
 internal/mail/       用 SMTP 发邮件；mailtest/ 是测试用的假邮件服务器
 tools/release/       发版工具：生成签名密钥、生成并签名更新清单
-e2e/                 浏览器检查：真的开一个论坛，用 Chromium 走一遍
+e2e/                 浏览器检查：真的开一个论坛，用 Chrome、火狐、Safari 的内核各走一遍
 deploy/              systemd、安装脚本、Nginx 和 Caddy 示例
 docs/design.md       技术方案
 docs/develop.md      二次开发

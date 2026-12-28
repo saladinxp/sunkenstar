@@ -357,7 +357,7 @@ SUNKENSTAR_TEST_PG_DSN='postgres://user:pass@127.0.0.1:5432/sunkenstar_test?sslm
 
 ### 浏览器检查
 
-Go 的测试看不到页面上的脚本和样式，这部分放在 `e2e/`：每次真的开一个论坛（临时目录、演示数据、自己的端口，不碰你的 `data/`），用 Chromium 走一遍，一分半钟。改了页面、`app.js`、`editor.js`、样式的，提交之前跑一下；推到 GitHub 以后也会自动跑。要 Node 20 以上，只有这里用得到，论坛自己不用。
+Go 的测试看不到页面上的脚本和样式，这部分放在 `e2e/`：每次真的开一个论坛（临时目录、演示数据、自己的端口，不碰你的 `data/`），用浏览器走一遍，一分半钟。改了页面、`app.js`、`editor.js`、样式的，提交之前跑一下。推到 GitHub 以后会自动跑，三种内核各一遍：`chromium`（Chrome、Edge）、`firefox`、`webkit`（Safari，iPhone 上的浏览器大多也是它）；自己电脑上先跑 `chromium` 就行。要 Node 20 以上，只有这里用得到，论坛自己不用。
 
 ```bash
 make test-browser
@@ -366,7 +366,17 @@ make test-browser
 装好以后，单独跑一份或者名字里带某几个字的：
 
 ```bash
-cd e2e && npx playwright test forum -g 草稿
+cd e2e && npx playwright test --project=chromium forum -g 草稿
+```
+
+GitHub 上只有火狐或者 Safari 没过，在自己电脑上装一个那种的，单独跑它（`webkit` 换成 `firefox` 就是火狐；Linux 上缺系统的库就在安装那句后面加 `--with-deps`）：
+
+```bash
+cd e2e && npx playwright install webkit
+```
+
+```bash
+cd e2e && npx playwright test --project=webkit
 ```
 
 | 文件 | 看什么 |
@@ -380,7 +390,8 @@ cd e2e && npx playwright test forum -g 草稿
 
 - 写新的：`open(谁, 选项)` 用另一台"设备"打开，`BOSS` 是站长，留空是没登录的；跑完浏览器里有报错就不过，故意出错的那几步把 `problems` 清掉。
 - 等东西出现用 `expect(…).toBeVisible()` 这种会自己等的，不要写死等几秒。
-- 没过的，截图在 `e2e/test-results/`；GitHub 上的在那次运行页面最下面的 `browser-results`。看一步步怎么走的，加 `--trace on` 再跑那一条。
+- 编辑框里三种内核各有各的习惯：全选以后选中的是哪儿、退格以后光标落在哪儿、问颜色时给的是什么写法都不一样。改 `editor.js` 不要只看一种。
+- 没过的，截图在 `e2e/test-results/`；GitHub 上的在那次运行页面最下面的 `browser-results-…`。看一步步怎么走的，加 `--trace on` 再跑那一条。
 
 ## 跟着上游更新
 
