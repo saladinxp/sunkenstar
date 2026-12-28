@@ -15,6 +15,7 @@ import (
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/stdlib"
 	_ "modernc.org/sqlite" // 注册 "sqlite" 驱动（纯 Go，不需要 CGO）
 
@@ -79,6 +80,13 @@ func SetMaxConns(c *ent.Client, n int) {
 	}
 }
 
+// pgConnected 是每条 PostgreSQL 连接连上以后做的。
+func pgConnected(ctx context.Context, c *pgx.Conn) error {
+	// 取出来的时间不设就是服务器的时区，导出、接口、群通知里的时间就跟着服务器变（+08:00）。SQLite 是 UTC，这里也一样。
+	c.TypeMap().RegisterType(&pgtype.Type{Name: "timestamptz", OID: pgtype.TimestamptzOID, Codec: &pgtype.TimestamptzCodec{ScanLocation: time.UTC}})
+	return jitOff(ctx, c)
+}
+
 // jitOff 关掉 PostgreSQL 的即时编译。它给跑几秒以上的统计用，每次要先编译一两百毫秒；
 // 论坛的查询都很短，数据库估高了行数时白白慢一截。关不掉（老版本没有这一项）也没关系。
 func jitOff(ctx context.Context, c *pgx.Conn) error {
@@ -109,7 +117,7 @@ func OpenSQL(driver, dsn string) (*sql.DB, error) {
 		if err != nil {
 			return nil, err
 		}
-		sdb = stdlib.OpenDB(*cfg, stdlib.OptionAfterConnect(jitOff))
+		sdb = stdlib.OpenDB(*cfg, stdlib.OptionAfterConnect(pgConnected))
 		sdb.SetMaxOpenConns(PostgresConns)
 		sdb.SetMaxIdleConns(PostgresConns / 2)
 		sdb.SetConnMaxIdleTime(5 * time.Minute)

@@ -106,3 +106,5 @@ jobs:
         env:
           SUNKENSTAR_TEST_PG_DSN: postgres://sunkenstar:sunkenstar@127.0.0.1:5432/sunkenstar_test?sslmode=disable
           SUNKENSTAR_TEST_MYSQL_DSN: root:sunkenstar@tcp(127.0.0.1:3306)/
+          # 别的几项都在 UTC 的机器上跑，这里换个时区，时间跟着服务器变的毛病才查得出来
+          TZ: Asia/Shanghai
