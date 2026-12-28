@@ -28,6 +28,7 @@ async function startSite({ demo = true } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sunkenstar-e2e-'));
   // 别把开发的人自己设的 SUNKENSTAR_… 带进来
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('SUNKENSTAR_')));
+  env.SUNKENSTAR_VIDEO_COVERS = 'false'; // 演示数据里有视频，别去视频网站抓封面
   if (demo) execFileSync(bin, ['seed', '--data-dir', dir], { env, stdio: 'pipe' });
 
   const port = await freePort();
