@@ -280,12 +280,24 @@ func TestForumFlow(t *testing.T) {
 		t.Fatalf("潮汐风格就地加载时回复数不对：%.300s", tide)
 	}
 
+	// 右边跟着换：参与的人、最新一层的链接；潮汐风格换的是楼层深度尺。换的几块页面上都正好有一处。
+	contains(t, "回帖的回应", frag, `<dd id="side-count" hx-swap-oob="true">1</dd>`, `<section class="side-sec" id="side-who" hidden hx-swap-oob="true">`, `<nav class="side-jump" id="side-jump" hx-swap-oob="true">`, `href="`+threadPath+`#f2">↓`)
+	missing(t, "回帖的回应", frag, `id="side-depth"`)
+	contains(t, "潮汐风格的新楼层", tide, `<div class="rl-box" id="side-depth" hx-swap-oob="true">`, `<b>2 楼</b>`, `title="这一页：1–2 楼"`, `<span class="ts-n" id="side-count" hx-swap-oob="true">`, `<div class="av-stack" id="side-who" hx-swap-oob="true">`)
+	missing(t, "潮汐风格的新楼层", tide, `id="side-jump"`)
+	_, tidePage := e.do(c, "GET", threadPath, nil, map[string]string{"Cookie": "skin=tide"})
+	for _, x := range []struct{ got, id string }{{html, "side-count"}, {html, "side-who"}, {html, "side-jump"}, {tidePage, "side-count"}, {tidePage, "side-who"}, {tidePage, "side-depth"}} {
+		if n := strings.Count(x.got, `id="`+x.id+`"`); n != 1 {
+			t.Errorf("帖子页上有 %d 处 %s", n, x.id)
+		}
+	}
+
 	// 刷新以后 2 楼在回复列表里，1 楼不在；侧栏的参与人数是 1（只有楼主自己）。
 	_, html = e.do(c, "GET", threadPath, nil, nil)
 	if !regexp.MustCompile(`<ol class="posts" id="posts"[^>]*>\s*<li class="post" id="f2">`).MatchString(html) || strings.Contains(html, `class="replies-empty"`) {
 		t.Fatal("回复列表里应该从 2 楼开始，也不再显示抢沙发提示")
 	}
-	if !strings.Contains(html, `<dt>参与</dt><dd>1</dd>`) {
+	if !strings.Contains(html, `<dt>参与</dt><dd id="side-count">1</dd>`) {
 		t.Fatal("侧栏应显示参与人数 1")
 	}
 

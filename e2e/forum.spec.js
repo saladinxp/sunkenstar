@@ -150,6 +150,16 @@ test('别人回了帖，开着的那页会说有新的', async ({ open }) => {
   await dog.click('#live-pill');
   await expect(lastFloor(dog)).toContainText('手机上回的');
   await expect(dog.locator('#live-pill')).toBeHidden();
+  // 右边的楼层尺、参与的人跟着变
+  await expect(dog.locator('#side-depth .rl-bot')).toHaveText(/2 楼/);
+  await expect(dog.locator('#side-count')).toHaveText('2 人');
+  await expect(dog.locator('#side-who .av')).toHaveCount(2);
+
+  await dog.click('#reply-body-ve');
+  await dog.keyboard.type('楼主也回一句');
+  await submitReply(dog);
+  await expect(dog.locator('#side-depth .rl-bot')).toHaveText(/3 楼/);
+  await expect(dog.locator('#side-depth .rl-op')).toHaveCount(2);
 });
 
 test('没写完的留着：刷新还在，换一台设备也在，发出去就没了', async ({ open }) => {

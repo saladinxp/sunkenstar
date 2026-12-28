@@ -949,10 +949,38 @@ func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, err)
 			return
 		}
-		s.render(w, r, http.StatusOK, views.NewReply(t, p, v))
+		s.render(w, r, http.StatusOK, views.NewReply(t, p, v, s.sideNews(r, t, nil, atoi(r.PostFormValue("page"), 0), v)))
 		return
 	}
 	redirect(w, r, views.FloorURL(id, p.Floor))
+}
+
+// sideNews 准备就地多出几层楼以后右边要换上的那几块：参与的人、潮汐风格的楼层深度尺、最新一层的链接。
+// page 是正在看的那一页，不知道时（0）不换。查不出来也不换，新楼层照常出来。
+func (s *Server) sideNews(r *http.Request, t *ent.Thread, only *views.OnlyView, page int, v views.Viewer) *views.ThreadData {
+	if page < 1 {
+		return nil
+	}
+	ctx := r.Context()
+	d := &views.ThreadData{Thread: t, Page: page, Pages: forum.Pages(t), Only: only, Viewer: v}
+	var err error
+	if only != nil {
+		d.Pages = page
+		d.Posts, err = s.svc.PostsBy(ctx, t, only.User.ID, page, only.Deleted)
+	} else {
+		d.Posts, err = s.svc.Posts(ctx, t, page)
+	}
+	if err == nil {
+		d.People, err = s.threadPeople(ctx, t)
+	}
+	if err == nil && !v.SideCard {
+		d.OPFloors, err = s.svc.OPFloors(ctx, t, views.RulerMarks)
+	}
+	if err != nil {
+		s.log.Warn("查帖子右边的内容失败", "err", err)
+		return nil
+	}
+	return d
 }
 
 // replyUnlocked 处理"回帖以后才看得到的内容刚打开"：回帖的那一页上有这种内容时就地打开，告诉他能看了；
@@ -980,7 +1008,7 @@ func (s *Server) replyUnlocked(w http.ResponseWriter, r *http.Request, id int, p
 		s.serverError(w, r, err)
 		return true
 	}
-	s.render(w, r, http.StatusOK, views.ReplyUnlocked(t, p, forum.PageOfFloor(p.Floor) == page, v, opened))
+	s.render(w, r, http.StatusOK, views.ReplyUnlocked(t, p, forum.PageOfFloor(p.Floor) == page, v, opened, s.sideNews(r, t, nil, page, v)))
 	return true
 }
 

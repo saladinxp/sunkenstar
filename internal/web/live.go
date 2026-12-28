@@ -9,6 +9,7 @@ import (
 	"fmt"
 	mrand "math/rand/v2"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -276,7 +277,7 @@ func (s *Server) newPosts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page := atoi(q.Get("page"), 0)
-	if page < 1 {
+	if page < 1 && only == nil {
 		page = forum.PageOfFloor(after + 1)
 	}
 	var all []*ent.Post
@@ -332,7 +333,12 @@ func (s *Server) newPosts(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("HX-Trigger", "bell")
 		}
 	}
-	s.render(w, r, http.StatusOK, views.NewPosts(d))
+	side := s.sideNews(r, t, only, page, d.Viewer)
+	if only != nil && side != nil {
+		// 只看某人时新发言都接在这一页后面，不管满没满一页。
+		side.Posts = append(slices.DeleteFunc(side.Posts, func(p *ent.Post) bool { return p.Floor > after }), posts...)
+	}
+	s.render(w, r, http.StatusOK, views.NewPosts(d, side))
 }
 
 // newFloorsBy 是 GET /t/{id}/new?by=楼层&after=楼层&floors=1：只看某人时，断线重连以后问一声断开期间他有没有新发言。

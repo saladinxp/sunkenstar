@@ -309,6 +309,7 @@ a.av:hover { color: var(--accent); }
 .ts-head svg { color: var(--accent); }
 .ts-n { color: var(--ink-3); font-size: 13px; font-weight: 400; }
 .tide-people .av-stack { gap: 5px; }
+.rl-box { display: grid; gap: 14px; }
 .tide-people .btn-block, .tide-post { gap: 7px; }
 
 /* 楼层深度尺：1 楼在水面，最新一层在最深处；框出这一页，圆点是楼主说话的楼层 */

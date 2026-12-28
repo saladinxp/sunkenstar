@@ -75,6 +75,9 @@ func TestOnlyView(t *testing.T) {
 	expect(t, res, http.StatusOK)
 	contains(t, "就地加载", page, `id="f3"`, `id="f5"`, `href="`+tp+`#f5"`)
 	missing(t, "就地加载", page, `id="f1"`, `id="f2"`, `id="f4"`)
+	// 楼层深度尺标的是列出来的这几层，从第一层到刚加上的最后一层。
+	_, page = e.do(guest, "GET", tp+"/new?by=1&page=1&after=3", nil, map[string]string{"HX-Request": "true", "Cookie": "skin=tide"})
+	contains(t, "就地加载以后的尺子", page, `id="side-depth" hx-swap-oob="true"`, `title="这一页：1–5 楼"`)
 	for q, want := range map[string]string{"by=1&after=3": "[5]", "by=2&after=1": "[2,4]", "by=2&after=4": "[]"} {
 		if _, body := e.do(guest, "GET", tp+"/new?floors=1&"+q, nil, nil); strings.TrimSpace(body) != want {
 			t.Errorf("%s 问到 %s，应该是 %s", q, body, want)

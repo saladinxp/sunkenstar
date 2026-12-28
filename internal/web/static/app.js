@@ -2236,7 +2236,7 @@
       }
       liveCut = first - 1;
       show();
-      htmx.ajax("GET", site("/t/" + id + "/new?after=" + liveCut + (by ? "&by=" + by : "&page=" + page)), { source: posts, target: posts, swap: "beforeend" })
+      htmx.ajax("GET", site("/t/" + id + "/new?after=" + liveCut + "&page=" + page + (by ? "&by=" + by : "")), { source: posts, target: posts, swap: "beforeend" })
         .then(function () { liveCut = -1; show(); }, function () { liveCut = -1; show(); });
     });
     return { show: show };

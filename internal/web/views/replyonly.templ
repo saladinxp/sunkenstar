@@ -61,11 +61,12 @@ templ replyLock(t *ent.Thread, post *ent.Post, title string, v Viewer) {
 
 // ReplyUnlocked 是回帖以后才看得到的内容刚打开时的回应：新的楼层（在这一页上才有）追加到末尾，
 // 打开了的几层楼就地换掉正文，回复框下面说一声，点过去看。
-templ ReplyUnlocked(t *ent.Thread, post *ent.Post, here bool, v Viewer, opened []*ent.Post) {
+templ ReplyUnlocked(t *ent.Thread, post *ent.Post, here bool, v Viewer, opened []*ent.Post, side *ThreadData) {
 	if here {
 		@PostItem(t, post, nil, v, CommentBlock{})
 	}
 	@replyCounts(t, v)
+	@sideNews(side)
 	@paceNotes(t, v, true)
 	for _, p := range opened {
 		<div class="post-body" id={ postBodyID(p) } hx-swap-oob="true">

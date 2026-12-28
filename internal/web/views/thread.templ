@@ -324,25 +324,16 @@ templ tideSide(d ThreadData) {
 		<h2 class="ts-head">
 			<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5 5h14v10H9l-4 4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path></svg>
 			{ i18n.T(ctx, "thread.participants") }
-			<span class="ts-n">{ i18n.T(ctx, "tide.people_n", max(d.People, 1)) }</span>
+			@sideCount(d, nil)
 		</h2>
-		<div class="av-stack">
-			if a := d.Thread.Edges.Author; a != nil {
-				@stackAvatar(who(ctx, d.Thread, a))
-			}
-			for _, u := range d.participants() {
-				@stackAvatar(who(ctx, d.Thread, u))
-			}
-		</div>
+		@sideWho(d, nil)
 		if d.canShowReply() {
 			<a class="btn btn-primary btn-block" href="#reply">
 				<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="m14.5 5.5 4 4M4 20l1-5L15.5 4.5a2.1 2.1 0 0 1 3 0l1 1a2.1 2.1 0 0 1 0 3L9 19z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path></svg>
 				{ i18n.T(ctx, "tide.write_reply") }
 			</a>
 		}
-		if d.Thread.ReplyCount > 0 {
-			@tideRuler(d)
-		}
+		@sideDepth(d, nil)
 	</section>
 	if b := d.Thread.Edges.Board; b != nil {
 		<section class={ "side-card", "tide-boardcard", boardVar(b.Color) }>
@@ -390,18 +381,85 @@ templ tideRuler(d ThreadData) {
 	</p>
 }
 
-// NewPosts 是就地加载的新楼层：实时提示"有新回复"以后点一下，追加到 #posts 末尾。
-templ NewPosts(d ThreadData) {
+// sideCount、sideWho、sideDepth、sideJump 是右边会跟着新楼层变的几块。就地多出楼层时用 sideNews 把它们换掉，attrs 是那时候带的。
+templ sideCount(d ThreadData, attrs templ.Attributes) {
+	if d.Viewer.SideCard {
+		<dd id="side-count" { attrs... }>{ fmtNum(ctx, max(d.People, 1)) }</dd>
+	} else {
+		<span class="ts-n" id="side-count" { attrs... }>{ i18n.T(ctx, "tide.people_n", max(d.People, 1)) }</span>
+	}
+}
+
+templ sideWho(d ThreadData, attrs templ.Attributes) {
+	if d.Viewer.SideCard {
+		<section class="side-sec" id="side-who" hidden?={ len(d.participants()) == 0 } { attrs... }>
+			@label("thread.participants", "PEOPLE")
+			<div class="av-stack">
+				for _, u := range d.participants() {
+					@stackAvatar(who(ctx, d.Thread, u))
+				}
+			</div>
+		</section>
+	} else {
+		<div class="av-stack" id="side-who" { attrs... }>
+			if a := d.Thread.Edges.Author; a != nil {
+				@stackAvatar(who(ctx, d.Thread, a))
+			}
+			for _, u := range d.participants() {
+				@stackAvatar(who(ctx, d.Thread, u))
+			}
+		</div>
+	}
+}
+
+templ sideDepth(d ThreadData, attrs templ.Attributes) {
+	<div class="rl-box" id="side-depth" hidden?={ d.Thread.ReplyCount == 0 } { attrs... }>
+		if d.Thread.ReplyCount > 0 {
+			@tideRuler(d)
+		}
+	</div>
+}
+
+templ sideJump(d ThreadData, attrs templ.Attributes) {
+	<nav class="side-jump" id="side-jump" { attrs... }>
+		<a href={ floorURL(d.Thread.ID, 1) }>↑ { i18n.T(ctx, "thread.first") }</a>
+		if d.Thread.ReplyCount > 0 {
+			<a href={ floorURL(d.Thread.ID, d.lastFloor()) }>↓ { i18n.T(ctx, "thread.latest") }</a>
+		}
+		if d.Pages > 1 {
+			<span>{ i18n.T(ctx, "pager.page", d.Page, d.Pages) }</span>
+		}
+	</nav>
+}
+
+// sideNews 把右边换成多了几层楼以后的样子。d 是整个这一页（不只是新的几层）；没有就不换。
+templ sideNews(d *ThreadData) {
+	if d != nil {
+		{{ oob := templ.Attributes{"hx-swap-oob": "true"} }}
+		@sideCount(*d, oob)
+		@sideWho(*d, oob)
+		if d.Viewer.SideCard {
+			@sideJump(*d, oob)
+		} else {
+			@sideDepth(*d, oob)
+		}
+	}
+}
+
+// NewPosts 是就地加载的新楼层：实时提示"有新回复"以后点一下，追加到 #posts 末尾，右边跟着变。
+templ NewPosts(d ThreadData, side *ThreadData) {
 	for _, post := range d.Posts {
 		@PostItem(d.Thread, post, d.Reactions[post.ID], d.Viewer, d.Comments[post.ID])
 	}
 	@replyCounts(d.Thread, d.Viewer)
+	@sideNews(side)
 }
 
-// NewReply 是就地回帖的回应：新的这一层楼追加到末尾，页面上的回复数跟着变。
-templ NewReply(t *ent.Thread, post *ent.Post, v Viewer) {
+// NewReply 是就地回帖的回应：新的这一层楼追加到末尾，页面上的回复数和右边跟着变。
+templ NewReply(t *ent.Thread, post *ent.Post, v Viewer, side *ThreadData) {
 	@PostItem(t, post, nil, v, CommentBlock{})
 	@replyCounts(t, v)
+	@sideNews(side)
 	@paceNotes(t, v, true)
 }
 
@@ -472,7 +530,7 @@ templ topicSide(d ThreadData) {
 			</div>
 			<div>
 				<dt>{ i18n.T(ctx, "thread.people") }</dt>
-				<dd>{ fmtNum(ctx, max(d.People, 1)) }</dd>
+				@sideCount(d, nil)
 			</div>
 		</dl>
 		if d.canShowReply() {
@@ -480,25 +538,8 @@ templ topicSide(d ThreadData) {
 		}
 	</section>
 	@sideTOC()
-	if ps := d.participants(); len(ps) > 0 {
-		<section class="side-sec">
-			@label("thread.participants", "PEOPLE")
-			<div class="av-stack">
-				for _, u := range ps {
-					@stackAvatar(who(ctx, d.Thread, u))
-				}
-			</div>
-		</section>
-	}
-	<nav class="side-jump">
-		<a href={ floorURL(d.Thread.ID, 1) }>↑ { i18n.T(ctx, "thread.first") }</a>
-		if d.Thread.ReplyCount > 0 {
-			<a href={ floorURL(d.Thread.ID, d.Thread.ReplyCount+1) }>↓ { i18n.T(ctx, "thread.latest") }</a>
-		}
-		if d.Pages > 1 {
-			<span>{ i18n.T(ctx, "pager.page", d.Page, d.Pages) }</span>
-		}
-	</nav>
+	@sideWho(d, nil)
+	@sideJump(d, nil)
 }
 
 // ModBar 是版主在帖子页标题区看到的操作：置顶、加精、锁定、移动，收在右上角的"版务"菜单里。删除主题用 1 楼的"删除"。
