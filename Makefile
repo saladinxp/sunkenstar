@@ -44,7 +44,7 @@ test-pg:
 
 ## test-browser：真的开一个论坛，用浏览器走一遍（要 Node 20 以上，第一次会下载一个 Chromium）
 test-browser:
-	cd e2e && npm ci && npx playwright install chromium && npx playwright test
+	cd e2e && npm ci && npx playwright install chromium && npx playwright test --project=chromium
 
 vet:
 	go vet ./...

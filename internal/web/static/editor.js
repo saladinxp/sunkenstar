@@ -25,6 +25,7 @@
   var LOOKS = ["mark", "mark-green", "mark-blue", "mark-pink", "rainbow", "glow", "shake"];
   var colorHex = function (c) { return "#0f000" + (COLORS.indexOf(c) + 1); }; // 0 是"不要颜色"
   var ZW = "\u200b";
+  var HEAD = "h1, h2, h3, h4, h5, h6";
 
   // ---- read：HTML → 模型 ----
   // 一块：{t:"line", r:[…]}、{t:"gap"}（空一行）、h、quote、list、pre、hr、box（剧透、回复可见的折叠块）、center、dice。
@@ -845,8 +846,22 @@
       });
     }
     v.tail();
-    var s = getSelection();
-    if (s.rangeCount && s.anchorNode === e) v.caret(e.childNodes[Math.min(s.anchorOffset, e.childNodes.length - 1)], false);
+    var s = getSelection(), r = s.rangeCount && s.getRangeAt(0).cloneRange();
+    if (!r) return;
+    if (r.collapsed) {
+      var at = r.startContainer, i = r.startOffset;
+      if (at === e) v.caret(e.childNodes[Math.min(i, e.childNodes.length - 1)], false);
+      else if (/^[UO]L$/.test(at.tagName) && at.firstChild) v.caret(at.childNodes[Math.max(i - 1, 0)], i > 0); // 火狐退掉空的一项，光标留在列表上，接着打的字会掉到外面
+      return;
+    }
+    // 火狐全选，选中的是最外层的第几块到第几块：挪到里面的字上，不然后面的都当成光标在最前面。最后空着的那行不算选中
+    if (r.startContainer !== e && r.endContainer !== e) return;
+    if (r.endContainer === e) {
+      var z = e.childNodes[Math.max(r.endOffset - 1, 0)];
+      r.setEnd(z, z.childNodes.length === 1 && z.firstChild.tagName === "BR" ? 0 : z.childNodes.length);
+    }
+    if (r.startContainer === e) r.setStart(e.childNodes[Math.min(r.startOffset, e.childNodes.length - 1)], 0);
+    v.place(r);
   };
 
   // ---- 光标和选区 ----
@@ -905,6 +920,8 @@
   P.keep = function (fn) {
     var r = this.sel(), a = r.startContainer, i = r.startOffset, b = r.endContainer, j = r.endOffset;
     var out = fn();
+    a = a._to || a; // 选区挂在整行上，这一行换成了标题
+    b = b._to || b;
     try {
       var n = document.createRange();
       n.setStart(a, Math.min(i, a.nodeType === 3 ? a.length : a.childNodes.length));
@@ -1020,6 +1037,7 @@
     var x = el(tag);
     while (n.firstChild) x.appendChild(n.firstChild);
     n.replaceWith(x);
+    n._to = x; // 给 keep 用
     return x;
   };
 
@@ -1063,21 +1081,34 @@
     });
   };
 
-  // 刚点开、刚关掉还没打字的粗体、颜色这些，浏览器只记在光标上，把这一行换成列表、引用就忘了。
-  // 先打一个字，让它们落到字上，换好了再拿掉。空的一行直接删，浏览器会接着用它的样子；
-  // 前面还有字，或者有颜色、特效的，删了就接不上，换成看不见的占位。
+  // 光标外面那层 <font> 写的颜色（color）、大小（size）、特效（face），没有是空的。
+  P.font = function (attr) {
+    var n = this.sel().startContainer;
+    for (n = n.nodeType === 1 ? n : n.parentNode; n !== this.el; n = n.parentNode) if (n.tagName === "FONT" && n.getAttribute(attr)) return n.getAttribute(attr).toLowerCase().replace(/['"]/g, "");
+    return "";
+  };
+  // 接着打的字会是什么样。刚点开、刚关掉还没打字的，问浏览器得到的是我们自己的那几个值；
+  // 光标就在有颜色的字里时，得到的是样式表换过的真颜色，要看外面那层写的什么。
+  P.pen = function () {
+    var v = this, on = function (c) { try { return document.queryCommandState(c); } catch (e) { return false; } };
+    var val = function (c) { try { return String(document.queryCommandValue(c)).replace(/['"\s]/g, "").toLowerCase(); } catch (e) { return ""; } };
+    var c = val("foreColor").match(/^(?:rgb\(15,0,|#0f000)(\d)\)?$/), z = val("fontSize"), f = val("fontName");
+    return {
+      bold: on("bold"), italic: on("italic"), underline: on("underline"), strikeThrough: on("strikeThrough"),
+      foreColor: c ? "#0f000" + c[1] : v.font("color") || "#0f0000",
+      fontSize: z === "3" ? z : v.font("size") || (/^[256]$/.test(z) && !v.inside(HEAD) ? z : "3"),
+      fontName: /^fx-/.test(f) ? f : v.font("face") || "fx-none"
+    };
+  };
+  // 刚点开、刚关掉还没打字的粗体、颜色这些，浏览器只记在光标上，把这一行换成列表、引用就忘了：先记下来，换完了再点回去。
   P.hold = function (fn) {
-    var v = this, r = v.sel(), n, line;
-    if (!r.collapsed || v.inside("pre") || !document.execCommand("insertText", false, "x")) { fn(); return; }
+    var v = this;
+    if (!v.sel().collapsed || v.inside("pre")) { fn(); return; }
+    var was = v.pen(), head = v.inside(HEAD);
     fn();
-    r = v.sel();
-    n = line = r.startContainer;
-    while (line !== v.el && !isBlock(line)) line = line.parentNode;
-    if (n.data !== "x" || line.textContent === "x" && !v.inside("font")) { exec("delete"); return; }
-    n.data = ZW;
-    r.setStart(n, 1);
-    r.collapse(true);
-    v.pick(r);
+    var now = v.pen();
+    head = head || v.inside(HEAD); // 标题自己就是粗的，分不清是不是点开的：粗体不管
+    Object.keys(was).forEach(function (k) { if (was[k] !== now[k] && !(head && k === "bold")) exec(k, was[k]); });
   };
 
   // 列表：浏览器会换掉文字节点，把光标挪到这一行最前面。按光标前面有几个字放回去。
@@ -1491,17 +1522,12 @@
     var v = this;
     if (!v.on) return;
     var q = function (c) { try { return document.queryCommandState(c); } catch (e) { return false; } }, live = document.activeElement === v.el;
-    var font = function (attr) {
-      var n = v.sel().startContainer;
-      for (n = n.nodeType === 1 ? n : n.parentNode; n !== v.el; n = n.parentNode) if (n.tagName === "FONT" && n.getAttribute(attr)) return n.getAttribute(attr).toLowerCase().replace(/['"]/g, "");
-      return "";
-    };
     var on = {
-      bold: live && q("bold") && !v.inside("h1, h2, h3, h4, h5, h6"), italic: live && q("italic"), underline: live && q("underline"), strike: live && q("strikeThrough"),
+      bold: live && q("bold") && !v.inside(HEAD), italic: live && q("italic"), underline: live && q("underline"), strike: live && q("strikeThrough"),
       quote: !!v.inside("blockquote"), center: !!v.inside(".fx-center"), list: !!v.inside("ul"), olist: !!v.inside("ol"),
       link: !!v.inside("a"), code: !!v.inside("code, pre")
     };
-    var c = font("color"), z = font("size"), f = font("face"), h = v.inside("h1, h2, h3, h4, h5, h6");
+    var c = v.font("color"), z = v.font("size"), f = v.font("face"), h = v.inside(HEAD);
     var now = {
       color: /^#0f000[1-9]$/.test(c) ? COLORS[+c.charAt(6) - 1] : "", size: Object.keys(SIZES).filter(function (k) { return SIZES[k] === z; })[0] || "",
       fx: f && f !== "fx-none" ? f.slice(3) : "", head: h ? h.tagName.charAt(1) : ""

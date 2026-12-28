@@ -11,6 +11,7 @@ test('编辑框写出来的 Markdown', async ({ open, problems }) => {
     for (const key of keys) await k.press(key);
   };
   const tool = name => page.click(`[data-ed="${name}"]`);
+  const cmd = (name, value) => page.evaluate(([n, v]) => document.querySelector('#body')._ve.cmd(n, v), [name, value]);
   const cover = async () => {
     await page.click('[data-spoiler-menu] summary');
     await page.click('[data-spoiler-insert]:not([data-block])');
@@ -18,10 +19,10 @@ test('编辑框写出来的 Markdown', async ({ open, problems }) => {
   const paste = (html, text) =>
     page.evaluate(
       ([h, t]) => {
-        const d = new DataTransfer();
-        if (h) d.setData('text/html', h);
-        d.setData('text/plain', t);
-        const e = new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true });
+        // 火狐不给自己造的 ClipboardEvent 读里面的东西，换成普通的事件，带上一样的剪贴板
+        const data = { 'text/html': h, 'text/plain': t };
+        const e = new Event('paste', { bubbles: true, cancelable: true });
+        Object.defineProperty(e, 'clipboardData', { value: { files: [], types: Object.keys(data).filter(k => data[k]), getData: k => data[k] || '' } });
         document.querySelector('#body-ve').dispatchEvent(e);
       },
       [html, text],
@@ -38,6 +39,15 @@ test('编辑框写出来的 Markdown', async ({ open, problems }) => {
     ['关掉粗体、换行、变列表', async () => { await tool('bold'); await k.type('粗'); await tool('bold'); await press('Enter'); await tool('list'); await k.type('后'); }, '**粗**\n\n- 后'],
     ['开了粗体再变引用', async () => { await tool('bold'); await tool('quote'); await k.type('字'); }, '> **字**'],
     ['粗体后面关掉、变列表、接着打', async () => { await tool('bold'); await k.type('粗'); await tool('bold'); await tool('list'); await k.type('后'); }, '- **粗**后'],
+    ['关掉颜色再变列表', async () => { await cmd('color', 'red'); await k.type('红'); await cmd('color', ''); await tool('list'); await k.type('后'); }, '- [红]{red}后'],
+    ['变列表再撤销', async () => { await k.type('前'); await tool('list'); await press('ControlOrMeta+z'); await k.type('后'); }, '前后'],
+    ['引用里回车', async () => { await tool('quote'); await k.type('甲'); await press('Enter'); await k.type('乙'); }, '> 甲\n> 乙'],
+    ['引用里空一行再回车就出来', async () => { await tool('quote'); await k.type('甲'); await press('Enter', 'Enter'); await k.type('外面'); }, '> 甲\n\n外面'],
+    ['全选加粗', async () => { await k.type('甲'); await press('Enter'); await k.type('乙'); await press('ControlOrMeta+a'); await tool('bold'); }, '**甲**\n**乙**'],
+    ['全选变标题再上色', async () => { await k.type('甲'); await press('ControlOrMeta+a'); await cmd('head', '2'); await cmd('color', 'red'); }, '## [甲]{red}'],
+    ['标题换回正文接着打', async () => { await cmd('head', '2'); await k.type('甲'); await cmd('head', '0'); await k.type('乙'); }, '甲乙'],
+    ['全选清除格式', async () => { await tool('bold'); await k.type('甲乙'); await press('ControlOrMeta+a'); await tool('clear'); }, '甲乙'],
+    ['列表里空的一项退回上一项', async () => { await tool('list'); await k.type('甲'); await press('Enter', 'Backspace'); await k.type('乙'); }, '- 甲乙'],
     ['代码多行', async () => { await tool('code'); await k.type('a'); await press('Enter'); await k.type('b'); }, '```\na\nb\n```'],
     ['代码最后两下回车出来', async () => { await tool('code'); await k.type('a'); await press('Enter', 'Enter'); await k.type('外面'); }, '```\na\n```\n\n外面'],
     ['代码中间插一行', async () => { await tool('code'); await k.type('ab'); await press('ArrowLeft', 'Enter'); await k.type('X'); }, '```\na\nXb\n```'],
@@ -45,7 +55,7 @@ test('编辑框写出来的 Markdown', async ({ open, problems }) => {
     ['列表接着打', async () => { await tool('list'); await k.type('甲'); await press('Enter'); await k.type('乙'); }, '- 甲\n- 乙'],
     ['数字列表', async () => { await k.type('一'); await tool('olist'); await k.type('二'); }, '1. 一二'],
     ['取消列表接着打', async () => { await k.type('甲'); await press('Enter'); await k.type('乙'); await tool('list'); await tool('list'); await k.type('丙'); }, '甲\n乙丙'],
-    ['选中几行变列表', async () => { await k.type('甲'); await press('Enter'); await k.type('乙'); await press('Control+a'); await tool('list'); }, '- 甲\n- 乙'],
+    ['选中几行变列表', async () => { await k.type('甲'); await press('Enter'); await k.type('乙'); await press('ControlOrMeta+a'); await tool('list'); }, '- 甲\n- 乙'],
     ['引用', async () => { await tool('quote'); await k.type('甲'); }, '> 甲'],
     ['剧透后面接着打', async () => { await k.type('前'); await cover(); await k.type('秘密'); await press('ArrowRight'); await k.type('后'); }, '前||秘密||后'],
     ['选中的字盖住', async () => { await k.type('凶手是他'); await press('Shift+ArrowLeft', 'Shift+ArrowLeft'); await cover(); await press('ArrowRight'); await k.type('后'); }, '凶手||是他||后'],
@@ -72,6 +82,6 @@ test('编辑框写出来的 Markdown', async ({ open, problems }) => {
     await expect.soft(page.locator('.ed-preview'), name).toHaveText('2*3*4 和 _下划线_');
   }
   // 粘贴来的网页里带着样式，浏览器解析时会说一句"不让用"。样式本来就不要，说的不是我们的页面
-  const mine = problems.filter(x => !/inline style/.test(x));
+  const mine = problems.filter(x => !/inline style|apply a stylesheet/.test(x));
   problems.splice(0, problems.length, ...mine);
 });

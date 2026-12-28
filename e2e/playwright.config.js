@@ -14,8 +14,10 @@ module.exports = defineConfig({
   timeout: 60_000,
   expect: { timeout: 10_000 },
   reporter: ci ? [['list'], ['github']] : 'list',
+  // 三种内核各跑一遍：Chrome 和 Edge、火狐、苹果的 Safari（iPhone 上的浏览器大多用它的内核）。
+  // 只跑一种用 --project=chromium；CI 里一种一个任务，同时跑
+  projects: ['chromium', 'firefox', 'webkit'].map(name => ({ name, use: { browserName: name } })),
   use: {
-    browserName: 'chromium',
     actionTimeout: 10_000,
     screenshot: 'only-on-failure',
     trace: ci ? 'on-first-retry' : 'off', // 每条都录要多花三分之一的时间；查毛病时加 --trace on 单独跑那一条

@@ -2,6 +2,7 @@
 const base = require('@playwright/test');
 const { execFileSync, spawn } = require('node:child_process');
 const fs = require('node:fs');
+const http = require('node:http');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
@@ -62,9 +63,28 @@ const device = () => {
   return { extraHTTPHeaders: { 'X-Forwarded-For': `10.${n >> 16}.${(n >> 8) & 255}.${n & 255}` } };
 };
 
+// throughProxy 开一个很小的代理，把 http://随便什么域名 都送到本机的 port。三种浏览器都认代理，不用改 hosts。
+function throughProxy(port) {
+  const server = http.createServer((req, res) => {
+    const to = http.request({ host: '127.0.0.1', port, method: req.method, path: req.url.replace(/^http:\/\/[^/]+/, ''), headers: req.headers }, r => {
+      res.writeHead(r.statusCode, r.rawHeaders);
+      r.pipe(res);
+    });
+    to.on('error', () => res.destroy());
+    res.on('close', () => to.destroy());
+    req.pipe(to);
+  });
+  return new Promise(resolve => {
+    server.listen(0, '127.0.0.1', () => resolve({ server: `http://127.0.0.1:${server.address().port}`, stop: () => server.closeAllConnections() || server.close() }));
+  });
+}
+
 // watch 盯着一个浏览器环境：脚本出错、控制台报错、自己站上的东西打不开，都记进 problems。
 // 外面网站的（视频封面这些）一律不去连：检查的结果不该跟着别人的网站变。
-async function watch(context, url, problems) {
+// 返回一个函数，关掉这个环境之前调一下就不记了：Playwright 关之前会截图，截图要往页面里塞样式，火狐、Safari 会为这个报错。
+async function watch(context, url, list) {
+  let on = true;
+  const problems = { push: x => on && list.push(x) };
   const own = u => u.startsWith(url + '/');
   await context.route(
     u => !own(u.href) && /^https?:$/.test(u.protocol),
@@ -79,6 +99,7 @@ async function watch(context, url, problems) {
   context.on('response', r => {
     if (own(r.url()) && r.status() >= 400) problems.push(`${r.status()}：${r.request().method()} ${r.url()}`);
   });
+  return () => (on = false);
 }
 
 async function login(page, who) {
@@ -114,9 +135,10 @@ const test = base.test.extend({
 
   // open(谁, 选项) 用另一个浏览器环境打开，就像另一台设备。谁留空是没登录的。
   // skin、mode、lang 是外观、深浅、语言，别的选项照 Playwright 的来。
-  open: async ({ browser, site, states, problems }, use) => {
+  open: async ({ browser, browserName, site, states, problems }, use) => {
     const opened = [];
     await use(async (who, { skin, mode, lang, ...options } = {}) => {
+      if (browserName === 'firefox') delete options.isMobile; // 火狐里 Playwright 不会装成手机，只有窄和触屏
       const o = { baseURL: site.url, locale: 'zh-CN', viewport: { width: 1280, height: 900 }, ...options };
       if (who && !states.has(who)) {
         const c = await browser.newContext({ baseURL: site.url, locale: 'zh-CN', ...device() });
@@ -125,14 +147,16 @@ const test = base.test.extend({
         await c.close();
       }
       const context = await browser.newContext({ ...o, ...device(), storageState: who ? states.get(who) : undefined });
-      opened.push(context);
       const cookies = Object.entries({ skin, mode, lang }).filter(([, value]) => value);
       await context.addCookies(cookies.map(([name, value]) => ({ name, value, url: site.url })));
-      await watch(context, site.url, problems);
+      opened.push([context, await watch(context, site.url, problems)]);
       return context.newPage();
     });
-    for (const c of opened) await c.close();
+    for (const [context, done] of opened) {
+      done();
+      await context.close();
+    }
   },
 });
 
-module.exports = { test, expect: base.expect, startSite, watch, login, BOSS, DOG, OWL, PASSWORD };
+module.exports = { test, expect: base.expect, startSite, throughProxy, watch, login, BOSS, DOG, OWL, PASSWORD };

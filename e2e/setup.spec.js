@@ -1,7 +1,7 @@
 // 全新的论坛，用网页安装向导装好，再进后台看看。
 // 故意不用 127.0.0.1：浏览器把它当成安全的地址，会多发几个请求头。用服务器的 IP、没有 HTTPS 的域名装时没有这些，
 // 以前就因为这个在真的服务器上装不上，本机却一直好好的。
-const { test: base, expect, startSite, watch } = require('./site.js');
+const { test: base, expect, startSite, throughProxy, watch } = require('./site.js');
 
 const HOST = 'forum.test';
 const test = base.extend({
@@ -11,12 +11,12 @@ const test = base.extend({
     await site.stop();
   },
 });
-test.use({ launchOptions: { args: [`--host-resolver-rules=MAP ${HOST} 127.0.0.1`] } });
 
 test('装一个新论坛', async ({ browser, fresh, problems }) => {
   const url = `http://${HOST}:${fresh.port}`;
-  const context = await browser.newContext({ baseURL: url, locale: 'zh-CN' });
-  await watch(context, url, problems);
+  const proxy = await throughProxy(fresh.port); // 这个域名不是真的，送到本机
+  const context = await browser.newContext({ baseURL: url, locale: 'zh-CN', proxy: { server: proxy.server } });
+  const done = await watch(context, url, problems);
   const page = await context.newPage();
 
   await page.goto('/');
@@ -43,5 +43,7 @@ test('装一个新论坛', async ({ browser, fresh, problems }) => {
   await expect(page.locator('body'), '装完就登录好了').toHaveAttribute('data-uid', /^\d+$/);
   await page.goto('/admin');
   await expect(page.locator('h1')).toBeVisible();
+  done();
   await context.close();
+  proxy.stop();
 });

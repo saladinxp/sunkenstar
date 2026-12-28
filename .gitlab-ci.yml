@@ -47,12 +47,15 @@ browser:
   # 版本要和 e2e/package.json 里的一样，浏览器已经装在里面
   image: mcr.microsoft.com/playwright:v1.63.0-noble
   needs: [build]
+  parallel:
+    matrix:
+      - BROWSER: [chromium, firefox, webkit]
   variables:
     SUNKENSTAR_BIN: $CI_PROJECT_DIR/sunkenstar
   script:
     - cd e2e
     - npm ci
-    - npx playwright test
+    - npx playwright test --project=$BROWSER
   artifacts:
     when: on_failure
     paths: [e2e/test-results/]

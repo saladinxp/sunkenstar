@@ -33,6 +33,7 @@ test('密码不对说清楚，对了能登录，也能退出', async ({ open, pr
   await page.fill('input[name=password]', '不是这个密码');
   await page.press('input[name=password]', 'Enter');
   await expect(page.locator('main')).toContainText('密码不对');
+  await page.waitForLoadState();
   problems.length = 0; // 密码不对时回的是 4xx，本来就该这样
 
   await login(page, OWL);
@@ -121,7 +122,7 @@ test('回帖、点表情、评论不刷新整页，改了和删了都对', async
   await lastFloor(page).locator('a[href$="/edit"]').click();
   await page.waitForURL(/\/p\/\d+\/edit/);
   await page.locator('.ve:visible').click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type('，改过了');
   await page.locator('main form').filter({ has: page.locator('.ve') }).locator('button[type=submit]').last().click();
   await page.waitForURL(/\/t\/\d+/);
