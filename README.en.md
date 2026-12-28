@@ -340,7 +340,7 @@ With Docker Compose, [run it in the container](#running-commands). If the old da
   claude mcp add --transport http sunkenstar https://forum.example.com/api/mcp --header "Authorization: Bearer TOKEN"
   ```
 
-- **Chat alerts and webhooks.** Send new threads, replies, comments, reactions, sign-ups, reports, posts waiting for review, edits, tips, check-ins, shop orders and more to Discord, Slack, Feishu, DingTalk or WeCom, or as signed JSON to your own program. The chat formats follow each service's documentation but haven't been tried in live channels yet, so please [open an issue](https://github.com/saladinxp/sunkenstar/issues) if one doesn't arrive.
+- **Chat alerts and webhooks.** Send new threads, replies, comments, reactions, sign-ups, reports, posts waiting for review, edits, tips, check-ins, shop orders and more to Discord, Slack, Feishu, DingTalk or WeCom, or as signed JSON to your own program. Whatever hasn't gone out yet survives a restart or an upgrade. The chat formats follow each service's documentation but haven't been tried in live channels yet, so please [open an issue](https://github.com/saladinxp/sunkenstar/issues) if one doesn't arrive.
 
 ## Development
 
