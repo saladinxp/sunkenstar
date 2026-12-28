@@ -212,11 +212,15 @@ type UserEdges struct {
 	AppVips []*AppVIP `json:"app_vips,omitempty"`
 	// AppNotes holds the value of the app_notes edge.
 	AppNotes []*AppNote `json:"app_notes,omitempty"`
+	// AppCards holds the value of the app_cards edge.
+	AppCards []*AppCard `json:"app_cards,omitempty"`
+	// AppHides holds the value of the app_hides edge.
+	AppHides []*AppHide `json:"app_hides,omitempty"`
 	// ShopOrders holds the value of the shop_orders edge.
 	ShopOrders []*ShopOrder `json:"shop_orders,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [56]bool
+	loadedTypes [58]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -720,10 +724,28 @@ func (e UserEdges) AppNotesOrErr() ([]*AppNote, error) {
 	return nil, &NotLoadedError{edge: "app_notes"}
 }
 
+// AppCardsOrErr returns the AppCards value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) AppCardsOrErr() ([]*AppCard, error) {
+	if e.loadedTypes[55] {
+		return e.AppCards, nil
+	}
+	return nil, &NotLoadedError{edge: "app_cards"}
+}
+
+// AppHidesOrErr returns the AppHides value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) AppHidesOrErr() ([]*AppHide, error) {
+	if e.loadedTypes[56] {
+		return e.AppHides, nil
+	}
+	return nil, &NotLoadedError{edge: "app_hides"}
+}
+
 // ShopOrdersOrErr returns the ShopOrders value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) ShopOrdersOrErr() ([]*ShopOrder, error) {
-	if e.loadedTypes[55] {
+	if e.loadedTypes[57] {
 		return e.ShopOrders, nil
 	}
 	return nil, &NotLoadedError{edge: "shop_orders"}
@@ -1282,6 +1304,16 @@ func (_m *User) QueryAppVips() *AppVIPQuery {
 // QueryAppNotes queries the "app_notes" edge of the User entity.
 func (_m *User) QueryAppNotes() *AppNoteQuery {
 	return NewUserClient(_m.config).QueryAppNotes(_m)
+}
+
+// QueryAppCards queries the "app_cards" edge of the User entity.
+func (_m *User) QueryAppCards() *AppCardQuery {
+	return NewUserClient(_m.config).QueryAppCards(_m)
+}
+
+// QueryAppHides queries the "app_hides" edge of the User entity.
+func (_m *User) QueryAppHides() *AppHideQuery {
+	return NewUserClient(_m.config).QueryAppHides(_m)
 }
 
 // QueryShopOrders queries the "shop_orders" edge of the User entity.

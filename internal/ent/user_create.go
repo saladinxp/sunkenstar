@@ -9,8 +9,10 @@ import (
 	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/apitoken"
 	"sunkenstar/internal/ent/app"
+	"sunkenstar/internal/ent/appcard"
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
+	"sunkenstar/internal/ent/apphide"
 	"sunkenstar/internal/ent/appnote"
 	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/attachment"
@@ -1392,6 +1394,36 @@ func (_c *UserCreate) AddAppNotes(v ...*AppNote) *UserCreate {
 	return _c.AddAppNoteIDs(ids...)
 }
 
+// AddAppCardIDs adds the "app_cards" edge to the AppCard entity by IDs.
+func (_c *UserCreate) AddAppCardIDs(ids ...int) *UserCreate {
+	_c.mutation.AddAppCardIDs(ids...)
+	return _c
+}
+
+// AddAppCards adds the "app_cards" edges to the AppCard entity.
+func (_c *UserCreate) AddAppCards(v ...*AppCard) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddAppCardIDs(ids...)
+}
+
+// AddAppHideIDs adds the "app_hides" edge to the AppHide entity by IDs.
+func (_c *UserCreate) AddAppHideIDs(ids ...int) *UserCreate {
+	_c.mutation.AddAppHideIDs(ids...)
+	return _c
+}
+
+// AddAppHides adds the "app_hides" edges to the AppHide entity.
+func (_c *UserCreate) AddAppHides(v ...*AppHide) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddAppHideIDs(ids...)
+}
+
 // AddShopOrderIDs adds the "shop_orders" edge to the ShopOrder entity by IDs.
 func (_c *UserCreate) AddShopOrderIDs(ids ...int) *UserCreate {
 	_c.mutation.AddShopOrderIDs(ids...)
@@ -2730,6 +2762,38 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(appnote.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AppCardsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppCardsTable,
+			Columns: []string{user.AppCardsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcard.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AppHidesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppHidesTable,
+			Columns: []string{user.AppHidesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(apphide.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

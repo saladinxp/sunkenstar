@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"math"
 	"sunkenstar/internal/ent/app"
+	"sunkenstar/internal/ent/appcard"
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
+	"sunkenstar/internal/ent/apphide"
 	"sunkenstar/internal/ent/appnote"
 	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/predicate"
@@ -34,6 +36,8 @@ type AppQuery struct {
 	withCoins  *AppCoinQuery
 	withVips   *AppVIPQuery
 	withNotes  *AppNoteQuery
+	withCards  *AppCardQuery
+	withHides  *AppHideQuery
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -196,6 +200,50 @@ func (_q *AppQuery) QueryNotes() *AppNoteQuery {
 			sqlgraph.From(app.Table, app.FieldID, selector),
 			sqlgraph.To(appnote.Table, appnote.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, app.NotesTable, app.NotesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryCards chains the current query on the "cards" edge.
+func (_q *AppQuery) QueryCards() *AppCardQuery {
+	query := (&AppCardClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(app.Table, app.FieldID, selector),
+			sqlgraph.To(appcard.Table, appcard.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, app.CardsTable, app.CardsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryHides chains the current query on the "hides" edge.
+func (_q *AppQuery) QueryHides() *AppHideQuery {
+	query := (&AppHideClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(app.Table, app.FieldID, selector),
+			sqlgraph.To(apphide.Table, apphide.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, app.HidesTable, app.HidesColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -401,6 +449,8 @@ func (_q *AppQuery) Clone() *AppQuery {
 		withCoins:  _q.withCoins.Clone(),
 		withVips:   _q.withVips.Clone(),
 		withNotes:  _q.withNotes.Clone(),
+		withCards:  _q.withCards.Clone(),
+		withHides:  _q.withHides.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -471,6 +521,28 @@ func (_q *AppQuery) WithNotes(opts ...func(*AppNoteQuery)) *AppQuery {
 		opt(query)
 	}
 	_q.withNotes = query
+	return _q
+}
+
+// WithCards tells the query-builder to eager-load the nodes that are connected to
+// the "cards" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AppQuery) WithCards(opts ...func(*AppCardQuery)) *AppQuery {
+	query := (&AppCardClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCards = query
+	return _q
+}
+
+// WithHides tells the query-builder to eager-load the nodes that are connected to
+// the "hides" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AppQuery) WithHides(opts ...func(*AppHideQuery)) *AppQuery {
+	query := (&AppHideClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withHides = query
 	return _q
 }
 
@@ -552,13 +624,15 @@ func (_q *AppQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*App, err
 	var (
 		nodes       = []*App{}
 		_spec       = _q.querySpec()
-		loadedTypes = [6]bool{
+		loadedTypes = [8]bool{
 			_q.withUser != nil,
 			_q.withPoster != nil,
 			_q.withGrants != nil,
 			_q.withCoins != nil,
 			_q.withVips != nil,
 			_q.withNotes != nil,
+			_q.withCards != nil,
+			_q.withHides != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -619,6 +693,20 @@ func (_q *AppQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*App, err
 		if err := _q.loadNotes(ctx, query, nodes,
 			func(n *App) { n.Edges.Notes = []*AppNote{} },
 			func(n *App, e *AppNote) { n.Edges.Notes = append(n.Edges.Notes, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withCards; query != nil {
+		if err := _q.loadCards(ctx, query, nodes,
+			func(n *App) { n.Edges.Cards = []*AppCard{} },
+			func(n *App, e *AppCard) { n.Edges.Cards = append(n.Edges.Cards, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withHides; query != nil {
+		if err := _q.loadHides(ctx, query, nodes,
+			func(n *App) { n.Edges.Hides = []*AppHide{} },
+			func(n *App, e *AppHide) { n.Edges.Hides = append(n.Edges.Hides, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -791,6 +879,66 @@ func (_q *AppQuery) loadNotes(ctx context.Context, query *AppNoteQuery, nodes []
 	}
 	query.Where(predicate.AppNote(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(app.NotesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AppID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "app_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AppQuery) loadCards(ctx context.Context, query *AppCardQuery, nodes []*App, init func(*App), assign func(*App, *AppCard)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*App)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(appcard.FieldAppID)
+	}
+	query.Where(predicate.AppCard(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(app.CardsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AppID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "app_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AppQuery) loadHides(ctx context.Context, query *AppHideQuery, nodes []*App, init func(*App), assign func(*App, *AppHide)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*App)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(apphide.FieldAppID)
+	}
+	query.Where(predicate.AppHide(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(app.HidesColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

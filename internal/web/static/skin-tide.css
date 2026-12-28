@@ -370,6 +370,9 @@ a.av:hover { color: var(--accent); }
   }
 }
 
+/* 外接应用的卡片 */
+.today-card.xa.xa { border-color: color-mix(in srgb, var(--line) 70%, transparent); box-shadow: var(--lift); }
+
 /* ---------- 窄屏 ---------- */
 
 @media (min-width: 961px) and (max-width: 1100px) {
@@ -383,7 +386,9 @@ a.av:hover { color: var(--accent); }
   .tide-grid, .tide-grid.with-checkin { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 14px; }
   .with-checkin > .tide-checkin, .with-checkin > .tide-main, .with-checkin > .tide-side { grid-column: auto; grid-row: auto; }
   /* 窄屏：签到卡收成一条放在列表上面，本周热议放在列表下面；版块在列表上面那排按钮里，社区概况不显示 */
-  .tide-post, .tide-side-boards, .tide-side-stats { display: none; }
+  .tide-post, .tide-side-boards, .tide-side-stats, .tide-side > .xa-col { display: none; }
+  .today > .today-card.xa.xa { display: flex; order: -2; }
+  .today.today-apps { display: flex; }
   /* 页头不放签到按钮：首页和版块页列表上面就是签到条，页头再放一个是重复的，手机页头也挤 */
   .checkin-slot { display: none; }
   .tide-checkin { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 14px; padding: 12px 16px; }
@@ -488,7 +493,7 @@ a.av:hover { color: var(--accent); }
 .today-topic::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 30%, transparent)); }
 
 /* 夜海里的鲸鱼：有今日沉星就画在那张卡上，只有一张今日卡就画在它上面；都不是时在两张今日卡下面有一条矮的（.tide-sea），位置和沉星卡一样 */
-.today > :is(.today-sunk, :only-child), .tide-sea {
+.today > :is(.today-sunk, :where(article):only-of-type), .tide-sea {
   --ink: #ffffff; --ink-2: #d4e7f3; --ink-3: #b8d2e3;
   --accent: var(--sea-lite); --accent-ink: var(--sea-lite); --on-accent: #04202f;
   --accent-soft: rgb(255 255 255 / .12); --line: rgb(220 240 255 / .2); --line-2: rgb(220 240 255 / .34);
@@ -499,19 +504,19 @@ a.av:hover { color: var(--accent); }
   box-shadow: 0 10px 28px -18px #002344;
   color: var(--ink);
 }
-.today > :is(.today-sunk, :only-child) { gap: 14px; justify-content: center; min-height: 184px; padding: 20px 46% 20px 27px; }
-.today > :only-child::before { display: none; }
-.today > :is(.today-sunk, :only-child) .today-kicker { gap: 9px; color: var(--ink-2); letter-spacing: .06em; }
-.today > :is(.today-sunk, :only-child) .today-ico { background: none; color: #ffdf95; filter: drop-shadow(0 0 6px rgb(246 205 117 / .54)); }
-.today > :is(.today-sunk, :only-child) .today-ico svg { width: 19px; height: 19px; }
-.today > :is(.today-sunk, :only-child) .today-more { color: var(--ink-2); letter-spacing: 0; }
-.today > :is(.today-sunk, :only-child) :is(.today-quote, .today-more, .sunk-title):hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.today > :is(.today-sunk, :where(article):only-of-type) { gap: 14px; justify-content: center; min-height: 184px; padding: 20px 46% 20px 27px; }
+.today > :where(article):only-of-type::before { display: none; }
+.today > :is(.today-sunk, :where(article):only-of-type) .today-kicker { gap: 9px; color: var(--ink-2); letter-spacing: .06em; }
+.today > :is(.today-sunk, :where(article):only-of-type) .today-ico { background: none; color: #ffdf95; filter: drop-shadow(0 0 6px rgb(246 205 117 / .54)); }
+.today > :is(.today-sunk, :where(article):only-of-type) .today-ico svg { width: 19px; height: 19px; }
+.today > :is(.today-sunk, :where(article):only-of-type) .today-more { color: var(--ink-2); letter-spacing: 0; }
+.today > :is(.today-sunk, :where(article):only-of-type) :is(.today-quote, .today-more, .sunk-title):hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 /* 图上的按钮用浅色底，白天黑夜都一样 */
-.today > :is(.today-sunk, :only-child) .btn { border: 0; background: color-mix(in srgb, var(--sea-lite) 78%, #ffffff); color: #04202f; }
-.today > :is(.today-sunk, :only-child) .btn:hover { background: #ffffff; }
-.today > :only-child .today-quote { font-size: 16px; line-height: 1.75; -webkit-line-clamp: 2; }
-.today > :only-child .today-by { margin: 0; }
-.today > :only-child .today-rx { color: #ffdb92; }
+.today > :is(.today-sunk, :where(article):only-of-type) .btn { border: 0; background: color-mix(in srgb, var(--sea-lite) 78%, #ffffff); color: #04202f; }
+.today > :is(.today-sunk, :where(article):only-of-type) .btn:hover { background: #ffffff; }
+.today > :where(article):only-of-type .today-quote { font-size: 16px; line-height: 1.75; -webkit-line-clamp: 2; }
+.today > :where(article):only-of-type .today-by { margin: 0; }
+.today > :where(article):only-of-type .today-rx { color: #ffdb92; }
 .today-sunk .sunk-body { grid-template-columns: auto minmax(0, 1fr); gap: 10px 15px; }
 .sunk-depth { min-width: 50px; padding-right: 14px; }
 .sunk-depth-n b { font-size: 26px; }
@@ -533,19 +538,19 @@ a.av:hover { color: var(--accent); }
 .tide-op .topic-kicker:has(.topic-chip) > :not(.topic-chip) { display: none; }
 
 @media (max-width: 760px) {
-  .today > :is(.today-sunk, :only-child), .tide-sea { padding-right: 43%; padding-left: 20px; }
+  .today > :is(.today-sunk, :where(article):only-of-type), .tide-sea { padding-right: 43%; padding-left: 20px; }
 }
 @media (max-width: 600px) {
   .today-name { max-width: 6em; }
   /* 字要压在图上，左边盖深一点 */
-  .today > :is(.today-sunk, :only-child), .tide-sea {
+  .today > :is(.today-sunk, :where(article):only-of-type), .tide-sea {
     background: linear-gradient(var(--sea-tint), var(--sea-tint)), linear-gradient(90deg, var(--sea), color-mix(in srgb, var(--sea) 72%, transparent) 62%, transparent), linear-gradient(color-mix(in srgb, var(--sea) 72%, transparent), transparent 45%), url("tide-whale.webp") 66% 50% / cover no-repeat, var(--sea);
     background-blend-mode: color, normal, normal, normal, normal;
   }
-  .today > :is(.today-sunk, :only-child) { gap: 9px; min-height: 0; padding: 14px 17px; }
+  .today > :is(.today-sunk, :where(article):only-of-type) { gap: 9px; min-height: 0; padding: 14px 17px; }
   /* 横着滑的时候鲸鱼那张排第一，不然要滑到底才看得到 */
   .today > .today-sunk { order: -1; }
-  .today > .today-best:only-child .today-quote { width: 62%; font-size: 14px; line-height: 1.62; -webkit-line-clamp: 4; }
+  .today > .today-best:only-of-type .today-quote { width: 62%; font-size: 14px; line-height: 1.62; -webkit-line-clamp: 4; }
   .sunk-body { column-gap: 10px; }
   .tide-sea { min-height: 104px; margin-bottom: 14px; padding: 14px 40% 14px 17px; }
   .tide-sea h1 { font-size: 21px; }
@@ -587,13 +592,13 @@ a.av:hover { color: var(--accent); }
     .tri .tide-side-stats { grid-area: 4 / 3; margin-bottom: 18px; }
     .tri .tide-side-hot { position: sticky; top: calc(var(--head-h) + 22px); grid-area: 5 / 3; }
     /* 夜海：鲸鱼在上面游，字在下面的深水里 */
-    .tri .today > :is(.today-sunk, :only-child), .tri .tide-sea {
+    .tri .today > :is(.today-sunk, :where(article):only-of-type), .tri .tide-sea {
       background: linear-gradient(var(--sea-tint), var(--sea-tint)), linear-gradient(transparent 96px, color-mix(in srgb, var(--sea) 84%, transparent) 176px, var(--sea) 236px), url("tide-whale.webp") 100% 0 / auto 246px no-repeat, var(--sea);
       background-blend-mode: color, normal, normal, normal;
     }
-    .tri .today > :is(.today-sunk, :only-child) { min-height: 0; padding: 162px 22px 20px; }
+    .tri .today > :is(.today-sunk, :where(article):only-of-type) { min-height: 0; padding: 162px 22px 20px; }
     .tri .tide-sea { align-content: end; min-height: 236px; padding: 150px 22px 20px; }
-    .tri .today > :only-child .today-quote { -webkit-line-clamp: 4; }
+    .tri .today > :where(article):only-of-type .today-quote { -webkit-line-clamp: 4; }
     .tri .sunk-go { grid-column: 2; justify-self: start; }
   }
 }

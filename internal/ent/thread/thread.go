@@ -130,6 +130,8 @@ const (
 	EdgeWager = "wager"
 	// EdgeDraws holds the string denoting the draws edge name in mutations.
 	EdgeDraws = "draws"
+	// EdgeAppCards holds the string denoting the app_cards edge name in mutations.
+	EdgeAppCards = "app_cards"
 	// EdgeBookmarks holds the string denoting the bookmarks edge name in mutations.
 	EdgeBookmarks = "bookmarks"
 	// EdgeSalvages holds the string denoting the salvages edge name in mutations.
@@ -195,6 +197,13 @@ const (
 	DrawsInverseTable = "draws"
 	// DrawsColumn is the table column denoting the draws relation/edge.
 	DrawsColumn = "thread_id"
+	// AppCardsTable is the table that holds the app_cards relation/edge.
+	AppCardsTable = "app_cards"
+	// AppCardsInverseTable is the table name for the AppCard entity.
+	// It exists in this package in order to avoid circular dependency with the "appcard" package.
+	AppCardsInverseTable = "app_cards"
+	// AppCardsColumn is the table column denoting the app_cards relation/edge.
+	AppCardsColumn = "thread_id"
 	// BookmarksTable is the table that holds the bookmarks relation/edge.
 	BookmarksTable = "bookmarks"
 	// BookmarksInverseTable is the table name for the Bookmark entity.
@@ -749,6 +758,20 @@ func ByDraws(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByAppCardsCount orders the results by app_cards count.
+func ByAppCardsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newAppCardsStep(), opts...)
+	}
+}
+
+// ByAppCards orders the results by app_cards terms.
+func ByAppCards(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAppCardsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByBookmarksCount orders the results by bookmarks count.
 func ByBookmarksCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -886,6 +909,13 @@ func newDrawsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(DrawsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, DrawsTable, DrawsColumn),
+	)
+}
+func newAppCardsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AppCardsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, AppCardsTable, AppCardsColumn),
 	)
 }
 func newBookmarksStep() *sqlgraph.Step {

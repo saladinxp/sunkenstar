@@ -319,6 +319,8 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
 		d.At, d.Notice = "devices", "device.out_done"
 	case q.Get("app") == "out":
 		d.At, d.Notice = "apps", "grant.dropped"
+	case views.CardNotices[q.Get("app")] != "":
+		d.At, d.Notice = "apps", views.CardNotices[q.Get("app")]
 	case q.Get("device") == "others":
 		d.At, d.Notice = "devices", "device.others_done"
 	case q.Get("dm") == "1":
@@ -387,6 +389,14 @@ func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 		d.Device = x.ID
 	}
 	if d.Grants, err = s.svc.Grants(ctx, u.ID); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if d.ProfileCards, err = s.svc.ProfileCards(ctx, u.ID); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if d.HiddenApps, err = s.svc.HiddenApps(ctx, u.ID); err != nil {
 		s.serverError(w, r, err)
 		return
 	}

@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"sunkenstar/internal/ent/app"
+	"sunkenstar/internal/ent/appcard"
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
+	"sunkenstar/internal/ent/apphide"
 	"sunkenstar/internal/ent/appnote"
 	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/predicate"
@@ -236,6 +238,83 @@ func (_u *AppUpdate) SetNillableDisabled(v *bool) *AppUpdate {
 	return _u
 }
 
+// SetPlaces sets the "places" field.
+func (_u *AppUpdate) SetPlaces(v string) *AppUpdate {
+	_u.mutation.SetPlaces(v)
+	return _u
+}
+
+// SetNillablePlaces sets the "places" field if the given value is not nil.
+func (_u *AppUpdate) SetNillablePlaces(v *string) *AppUpdate {
+	if v != nil {
+		_u.SetPlaces(*v)
+	}
+	return _u
+}
+
+// SetAudience sets the "audience" field.
+func (_u *AppUpdate) SetAudience(v string) *AppUpdate {
+	_u.mutation.SetAudience(v)
+	return _u
+}
+
+// SetNillableAudience sets the "audience" field if the given value is not nil.
+func (_u *AppUpdate) SetNillableAudience(v *string) *AppUpdate {
+	if v != nil {
+		_u.SetAudience(*v)
+	}
+	return _u
+}
+
+// SetHomePos sets the "home_pos" field.
+func (_u *AppUpdate) SetHomePos(v int) *AppUpdate {
+	_u.mutation.ResetHomePos()
+	_u.mutation.SetHomePos(v)
+	return _u
+}
+
+// SetNillableHomePos sets the "home_pos" field if the given value is not nil.
+func (_u *AppUpdate) SetNillableHomePos(v *int) *AppUpdate {
+	if v != nil {
+		_u.SetHomePos(*v)
+	}
+	return _u
+}
+
+// AddHomePos adds value to the "home_pos" field.
+func (_u *AppUpdate) AddHomePos(v int) *AppUpdate {
+	_u.mutation.AddHomePos(v)
+	return _u
+}
+
+// SetAway sets the "away" field.
+func (_u *AppUpdate) SetAway(v bool) *AppUpdate {
+	_u.mutation.SetAway(v)
+	return _u
+}
+
+// SetNillableAway sets the "away" field if the given value is not nil.
+func (_u *AppUpdate) SetNillableAway(v *bool) *AppUpdate {
+	if v != nil {
+		_u.SetAway(*v)
+	}
+	return _u
+}
+
+// SetCardURL sets the "card_url" field.
+func (_u *AppUpdate) SetCardURL(v string) *AppUpdate {
+	_u.mutation.SetCardURL(v)
+	return _u
+}
+
+// SetNillableCardURL sets the "card_url" field if the given value is not nil.
+func (_u *AppUpdate) SetNillableCardURL(v *string) *AppUpdate {
+	if v != nil {
+		_u.SetCardURL(*v)
+	}
+	return _u
+}
+
 // SetLastUsedAt sets the "last_used_at" field.
 func (_u *AppUpdate) SetLastUsedAt(v time.Time) *AppUpdate {
 	_u.mutation.SetLastUsedAt(v)
@@ -340,6 +419,36 @@ func (_u *AppUpdate) AddNotes(v ...*AppNote) *AppUpdate {
 	return _u.AddNoteIDs(ids...)
 }
 
+// AddCardIDs adds the "cards" edge to the AppCard entity by IDs.
+func (_u *AppUpdate) AddCardIDs(ids ...int) *AppUpdate {
+	_u.mutation.AddCardIDs(ids...)
+	return _u
+}
+
+// AddCards adds the "cards" edges to the AppCard entity.
+func (_u *AppUpdate) AddCards(v ...*AppCard) *AppUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCardIDs(ids...)
+}
+
+// AddHideIDs adds the "hides" edge to the AppHide entity by IDs.
+func (_u *AppUpdate) AddHideIDs(ids ...int) *AppUpdate {
+	_u.mutation.AddHideIDs(ids...)
+	return _u
+}
+
+// AddHides adds the "hides" edges to the AppHide entity.
+func (_u *AppUpdate) AddHides(v ...*AppHide) *AppUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddHideIDs(ids...)
+}
+
 // Mutation returns the AppMutation object of the builder.
 func (_u *AppUpdate) Mutation() *AppMutation {
 	return _u.mutation
@@ -441,6 +550,48 @@ func (_u *AppUpdate) RemoveNotes(v ...*AppNote) *AppUpdate {
 	return _u.RemoveNoteIDs(ids...)
 }
 
+// ClearCards clears all "cards" edges to the AppCard entity.
+func (_u *AppUpdate) ClearCards() *AppUpdate {
+	_u.mutation.ClearCards()
+	return _u
+}
+
+// RemoveCardIDs removes the "cards" edge to AppCard entities by IDs.
+func (_u *AppUpdate) RemoveCardIDs(ids ...int) *AppUpdate {
+	_u.mutation.RemoveCardIDs(ids...)
+	return _u
+}
+
+// RemoveCards removes "cards" edges to AppCard entities.
+func (_u *AppUpdate) RemoveCards(v ...*AppCard) *AppUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCardIDs(ids...)
+}
+
+// ClearHides clears all "hides" edges to the AppHide entity.
+func (_u *AppUpdate) ClearHides() *AppUpdate {
+	_u.mutation.ClearHides()
+	return _u
+}
+
+// RemoveHideIDs removes the "hides" edge to AppHide entities by IDs.
+func (_u *AppUpdate) RemoveHideIDs(ids ...int) *AppUpdate {
+	_u.mutation.RemoveHideIDs(ids...)
+	return _u
+}
+
+// RemoveHides removes "hides" edges to AppHide entities.
+func (_u *AppUpdate) RemoveHides(v ...*AppHide) *AppUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveHideIDs(ids...)
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *AppUpdate) Save(ctx context.Context) (int, error) {
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
@@ -510,6 +661,21 @@ func (_u *AppUpdate) check() error {
 			return &ValidationError{Name: "badges", err: fmt.Errorf(`ent: validator failed for field "App.badges": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Places(); ok {
+		if err := app.PlacesValidator(v); err != nil {
+			return &ValidationError{Name: "places", err: fmt.Errorf(`ent: validator failed for field "App.places": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Audience(); ok {
+		if err := app.AudienceValidator(v); err != nil {
+			return &ValidationError{Name: "audience", err: fmt.Errorf(`ent: validator failed for field "App.audience": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.CardURL(); ok {
+		if err := app.CardURLValidator(v); err != nil {
+			return &ValidationError{Name: "card_url", err: fmt.Errorf(`ent: validator failed for field "App.card_url": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.LastIP(); ok {
 		if err := app.LastIPValidator(v); err != nil {
 			return &ValidationError{Name: "last_ip", err: fmt.Errorf(`ent: validator failed for field "App.last_ip": %w`, err)}
@@ -577,6 +743,24 @@ func (_u *AppUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Disabled(); ok {
 		_spec.SetField(app.FieldDisabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.Places(); ok {
+		_spec.SetField(app.FieldPlaces, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Audience(); ok {
+		_spec.SetField(app.FieldAudience, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.HomePos(); ok {
+		_spec.SetField(app.FieldHomePos, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedHomePos(); ok {
+		_spec.AddField(app.FieldHomePos, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Away(); ok {
+		_spec.SetField(app.FieldAway, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.CardURL(); ok {
+		_spec.SetField(app.FieldCardURL, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.LastUsedAt(); ok {
 		_spec.SetField(app.FieldLastUsedAt, field.TypeTime, value)
@@ -818,6 +1002,96 @@ func (_u *AppUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(appnote.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CardsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   app.CardsTable,
+			Columns: []string{app.CardsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcard.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCardsIDs(); len(nodes) > 0 && !_u.mutation.CardsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   app.CardsTable,
+			Columns: []string{app.CardsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcard.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CardsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   app.CardsTable,
+			Columns: []string{app.CardsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcard.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.HidesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   app.HidesTable,
+			Columns: []string{app.HidesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(apphide.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedHidesIDs(); len(nodes) > 0 && !_u.mutation.HidesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   app.HidesTable,
+			Columns: []string{app.HidesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(apphide.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.HidesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   app.HidesTable,
+			Columns: []string{app.HidesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(apphide.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -1049,6 +1323,83 @@ func (_u *AppUpdateOne) SetNillableDisabled(v *bool) *AppUpdateOne {
 	return _u
 }
 
+// SetPlaces sets the "places" field.
+func (_u *AppUpdateOne) SetPlaces(v string) *AppUpdateOne {
+	_u.mutation.SetPlaces(v)
+	return _u
+}
+
+// SetNillablePlaces sets the "places" field if the given value is not nil.
+func (_u *AppUpdateOne) SetNillablePlaces(v *string) *AppUpdateOne {
+	if v != nil {
+		_u.SetPlaces(*v)
+	}
+	return _u
+}
+
+// SetAudience sets the "audience" field.
+func (_u *AppUpdateOne) SetAudience(v string) *AppUpdateOne {
+	_u.mutation.SetAudience(v)
+	return _u
+}
+
+// SetNillableAudience sets the "audience" field if the given value is not nil.
+func (_u *AppUpdateOne) SetNillableAudience(v *string) *AppUpdateOne {
+	if v != nil {
+		_u.SetAudience(*v)
+	}
+	return _u
+}
+
+// SetHomePos sets the "home_pos" field.
+func (_u *AppUpdateOne) SetHomePos(v int) *AppUpdateOne {
+	_u.mutation.ResetHomePos()
+	_u.mutation.SetHomePos(v)
+	return _u
+}
+
+// SetNillableHomePos sets the "home_pos" field if the given value is not nil.
+func (_u *AppUpdateOne) SetNillableHomePos(v *int) *AppUpdateOne {
+	if v != nil {
+		_u.SetHomePos(*v)
+	}
+	return _u
+}
+
+// AddHomePos adds value to the "home_pos" field.
+func (_u *AppUpdateOne) AddHomePos(v int) *AppUpdateOne {
+	_u.mutation.AddHomePos(v)
+	return _u
+}
+
+// SetAway sets the "away" field.
+func (_u *AppUpdateOne) SetAway(v bool) *AppUpdateOne {
+	_u.mutation.SetAway(v)
+	return _u
+}
+
+// SetNillableAway sets the "away" field if the given value is not nil.
+func (_u *AppUpdateOne) SetNillableAway(v *bool) *AppUpdateOne {
+	if v != nil {
+		_u.SetAway(*v)
+	}
+	return _u
+}
+
+// SetCardURL sets the "card_url" field.
+func (_u *AppUpdateOne) SetCardURL(v string) *AppUpdateOne {
+	_u.mutation.SetCardURL(v)
+	return _u
+}
+
+// SetNillableCardURL sets the "card_url" field if the given value is not nil.
+func (_u *AppUpdateOne) SetNillableCardURL(v *string) *AppUpdateOne {
+	if v != nil {
+		_u.SetCardURL(*v)
+	}
+	return _u
+}
+
 // SetLastUsedAt sets the "last_used_at" field.
 func (_u *AppUpdateOne) SetLastUsedAt(v time.Time) *AppUpdateOne {
 	_u.mutation.SetLastUsedAt(v)
@@ -1153,6 +1504,36 @@ func (_u *AppUpdateOne) AddNotes(v ...*AppNote) *AppUpdateOne {
 	return _u.AddNoteIDs(ids...)
 }
 
+// AddCardIDs adds the "cards" edge to the AppCard entity by IDs.
+func (_u *AppUpdateOne) AddCardIDs(ids ...int) *AppUpdateOne {
+	_u.mutation.AddCardIDs(ids...)
+	return _u
+}
+
+// AddCards adds the "cards" edges to the AppCard entity.
+func (_u *AppUpdateOne) AddCards(v ...*AppCard) *AppUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCardIDs(ids...)
+}
+
+// AddHideIDs adds the "hides" edge to the AppHide entity by IDs.
+func (_u *AppUpdateOne) AddHideIDs(ids ...int) *AppUpdateOne {
+	_u.mutation.AddHideIDs(ids...)
+	return _u
+}
+
+// AddHides adds the "hides" edges to the AppHide entity.
+func (_u *AppUpdateOne) AddHides(v ...*AppHide) *AppUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddHideIDs(ids...)
+}
+
 // Mutation returns the AppMutation object of the builder.
 func (_u *AppUpdateOne) Mutation() *AppMutation {
 	return _u.mutation
@@ -1254,6 +1635,48 @@ func (_u *AppUpdateOne) RemoveNotes(v ...*AppNote) *AppUpdateOne {
 	return _u.RemoveNoteIDs(ids...)
 }
 
+// ClearCards clears all "cards" edges to the AppCard entity.
+func (_u *AppUpdateOne) ClearCards() *AppUpdateOne {
+	_u.mutation.ClearCards()
+	return _u
+}
+
+// RemoveCardIDs removes the "cards" edge to AppCard entities by IDs.
+func (_u *AppUpdateOne) RemoveCardIDs(ids ...int) *AppUpdateOne {
+	_u.mutation.RemoveCardIDs(ids...)
+	return _u
+}
+
+// RemoveCards removes "cards" edges to AppCard entities.
+func (_u *AppUpdateOne) RemoveCards(v ...*AppCard) *AppUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCardIDs(ids...)
+}
+
+// ClearHides clears all "hides" edges to the AppHide entity.
+func (_u *AppUpdateOne) ClearHides() *AppUpdateOne {
+	_u.mutation.ClearHides()
+	return _u
+}
+
+// RemoveHideIDs removes the "hides" edge to AppHide entities by IDs.
+func (_u *AppUpdateOne) RemoveHideIDs(ids ...int) *AppUpdateOne {
+	_u.mutation.RemoveHideIDs(ids...)
+	return _u
+}
+
+// RemoveHides removes "hides" edges to AppHide entities.
+func (_u *AppUpdateOne) RemoveHides(v ...*AppHide) *AppUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveHideIDs(ids...)
+}
+
 // Where appends a list predicates to the AppUpdate builder.
 func (_u *AppUpdateOne) Where(ps ...predicate.App) *AppUpdateOne {
 	_u.mutation.Where(ps...)
@@ -1334,6 +1757,21 @@ func (_u *AppUpdateOne) check() error {
 	if v, ok := _u.mutation.Badges(); ok {
 		if err := app.BadgesValidator(v); err != nil {
 			return &ValidationError{Name: "badges", err: fmt.Errorf(`ent: validator failed for field "App.badges": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Places(); ok {
+		if err := app.PlacesValidator(v); err != nil {
+			return &ValidationError{Name: "places", err: fmt.Errorf(`ent: validator failed for field "App.places": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Audience(); ok {
+		if err := app.AudienceValidator(v); err != nil {
+			return &ValidationError{Name: "audience", err: fmt.Errorf(`ent: validator failed for field "App.audience": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.CardURL(); ok {
+		if err := app.CardURLValidator(v); err != nil {
+			return &ValidationError{Name: "card_url", err: fmt.Errorf(`ent: validator failed for field "App.card_url": %w`, err)}
 		}
 	}
 	if v, ok := _u.mutation.LastIP(); ok {
@@ -1420,6 +1858,24 @@ func (_u *AppUpdateOne) sqlSave(ctx context.Context) (_node *App, err error) {
 	}
 	if value, ok := _u.mutation.Disabled(); ok {
 		_spec.SetField(app.FieldDisabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.Places(); ok {
+		_spec.SetField(app.FieldPlaces, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Audience(); ok {
+		_spec.SetField(app.FieldAudience, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.HomePos(); ok {
+		_spec.SetField(app.FieldHomePos, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedHomePos(); ok {
+		_spec.AddField(app.FieldHomePos, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Away(); ok {
+		_spec.SetField(app.FieldAway, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.CardURL(); ok {
+		_spec.SetField(app.FieldCardURL, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.LastUsedAt(); ok {
 		_spec.SetField(app.FieldLastUsedAt, field.TypeTime, value)
@@ -1661,6 +2117,96 @@ func (_u *AppUpdateOne) sqlSave(ctx context.Context) (_node *App, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(appnote.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CardsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   app.CardsTable,
+			Columns: []string{app.CardsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcard.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCardsIDs(); len(nodes) > 0 && !_u.mutation.CardsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   app.CardsTable,
+			Columns: []string{app.CardsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcard.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CardsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   app.CardsTable,
+			Columns: []string{app.CardsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcard.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.HidesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   app.HidesTable,
+			Columns: []string{app.HidesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(apphide.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedHidesIDs(); len(nodes) > 0 && !_u.mutation.HidesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   app.HidesTable,
+			Columns: []string{app.HidesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(apphide.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.HidesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   app.HidesTable,
+			Columns: []string{app.HidesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(apphide.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

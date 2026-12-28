@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"slices"
@@ -234,20 +235,24 @@ func coinOf(x *ent.AppCoin, again bool) coinJSON {
 
 // appMember 是应用看到的用户：公开资料，加上他同意过什么。
 func (s *Server) appMember(c *apiCall, u *ent.User) (any, error) {
-	g, err := s.svc.Grant(c.ctx, u.ID, c.app.ID)
+	return s.memberFor(c.ctx, c.r, c.app, u)
+}
+
+func (s *Server) memberFor(ctx context.Context, r *http.Request, a *ent.App, u *ent.User) (memberJSON, error) {
+	m := s.memberOf(ctx, r, u)
+	g, err := s.svc.Grant(ctx, u.ID, a.ID)
 	if err != nil {
-		return nil, err
+		return m, err
 	}
-	m := s.memberOf(c.ctx, c.r, u)
-	for _, x := range forum.GrantScopes {
-		if forum.GrantHas(g, x) && c.may(x) {
+	for _, x := range forum.GrantNeeds(a) {
+		if forum.GrantHas(g, x) {
 			m.Allowed = append(m.Allowed, x)
 		}
 	}
 	if slices.Contains(m.Allowed, forum.ScopeCoins) {
 		m.Coins = &u.Coins
 	}
-	if m.VIP && c.may(forum.ScopeVIP) {
+	if m.VIP && slices.Contains(forum.AppScopesOf(a), forum.ScopeVIP) {
 		m.VIPUntil = u.VipUntil
 	}
 	return m, nil
@@ -282,6 +287,8 @@ func apiAppErr(err error) *apiError {
 		{forum.ErrAppNotes, http.StatusTooManyRequests, "note_limit", "api.err.notes"},
 		{forum.ErrAppBadge, http.StatusForbidden, "badge", "api.err.badge"},
 		{forum.ErrAppRefund, http.StatusNotFound, "not_found", "api.err.refund"},
+		{forum.ErrAppPlace, http.StatusForbidden, "place", "api.err.place"},
+		{forum.ErrAppSlot, http.StatusNotFound, "not_found", "api.err.slot"},
 	} {
 		if errors.Is(err, x.err) {
 			return &apiError{status: x.status, code: x.code, key: x.key}
@@ -296,11 +303,13 @@ type appJSON struct {
 	CoinCap   int      `json:"coin_cap_per_day"`
 	VIPCap    int      `json:"vip_cap_per_day"` // 每天最多给几天会员
 	Callbacks []string `json:"redirect_uris"`
+	Places    []string `json:"card_places"` // 能在哪几个地方放卡片，见 set_card
 }
 
 func appOf(a *ent.App) *appJSON {
 	if a == nil {
 		return nil
 	}
-	return &appJSON{ClientID: a.ClientID, CoinCap: a.CoinCap, VIPCap: a.VipCap, Callbacks: append([]string{}, forum.AppCallbacks(a)...)}
+	return &appJSON{ClientID: a.ClientID, CoinCap: a.CoinCap, VIPCap: a.VipCap, Callbacks: append([]string{}, forum.AppCallbacks(a)...),
+		Places: append([]string{}, forum.AppPlaces(a)...)}
 }

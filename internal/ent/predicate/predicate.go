@@ -18,11 +18,17 @@ type AnonAlias func(*sql.Selector)
 // App is the predicate function for app builders.
 type App func(*sql.Selector)
 
+// AppCard is the predicate function for appcard builders.
+type AppCard func(*sql.Selector)
+
 // AppCoin is the predicate function for appcoin builders.
 type AppCoin func(*sql.Selector)
 
 // AppGrant is the predicate function for appgrant builders.
 type AppGrant func(*sql.Selector)
+
+// AppHide is the predicate function for apphide builders.
+type AppHide func(*sql.Selector)
 
 // AppNote is the predicate function for appnote builders.
 type AppNote func(*sql.Selector)

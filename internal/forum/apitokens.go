@@ -214,7 +214,7 @@ func TokenScopes(x *ent.APIToken) []string {
 
 // allScopes 是全部能勾的事。外接应用在接口那边也当作一个令牌（见 AppToken），所以它独有的几样也在里面；
 // 真的令牌生成时只认 APIScopes，勾不到那几样。
-var allScopes = slices.Compact(append(slices.Clone(APIScopes), ScopeMembers, ScopeCoins, ScopeVIP, ScopeBadges, ScopeNotify, ScopeMute, ScopeEmail))
+var allScopes = slices.Compact(append(slices.Clone(APIScopes), ScopeMembers, ScopeCoins, ScopeVIP, ScopeBadges, ScopeNotify, ScopeMute, ScopeEmail, ScopeCard))
 
 // TouchAPIToken 记下令牌刚刚用过。和登录设备一样，离上次记不到十分钟的不写，换了 IP 除外。
 func (s *Service) TouchAPIToken(ctx context.Context, x *ent.APIToken, ip string) error {

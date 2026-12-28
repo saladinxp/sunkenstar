@@ -12,6 +12,7 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
+	"sunkenstar/internal/ent/apphide"
 	"sunkenstar/internal/ent/appnote"
 	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/block"
@@ -193,6 +194,8 @@ func clearAccount(ctx context.Context, tx *ent.Tx, id int) error {
 		func() (int, error) { return tx.AppCoin.Delete().Where(appcoin.UserID(id)).Exec(ctx) },
 		func() (int, error) { return tx.AppVIP.Delete().Where(appvip.UserID(id)).Exec(ctx) },
 		func() (int, error) { return tx.AppGrant.Delete().Where(appgrant.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.AppHide.Delete().Where(apphide.UserID(id)).Exec(ctx) },
+		func() (int, error) { return dropCards(ctx, tx, id, 0) },
 		func() (int, error) { return tx.ShopOrder.Delete().Where(shoporder.UserID(id)).Exec(ctx) },
 	}
 	for _, del := range dels {

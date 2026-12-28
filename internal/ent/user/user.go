@@ -199,6 +199,10 @@ const (
 	EdgeAppVips = "app_vips"
 	// EdgeAppNotes holds the string denoting the app_notes edge name in mutations.
 	EdgeAppNotes = "app_notes"
+	// EdgeAppCards holds the string denoting the app_cards edge name in mutations.
+	EdgeAppCards = "app_cards"
+	// EdgeAppHides holds the string denoting the app_hides edge name in mutations.
+	EdgeAppHides = "app_hides"
 	// EdgeShopOrders holds the string denoting the shop_orders edge name in mutations.
 	EdgeShopOrders = "shop_orders"
 	// Table holds the table name of the user in the database.
@@ -588,6 +592,20 @@ const (
 	AppNotesInverseTable = "app_notes"
 	// AppNotesColumn is the table column denoting the app_notes relation/edge.
 	AppNotesColumn = "user_id"
+	// AppCardsTable is the table that holds the app_cards relation/edge.
+	AppCardsTable = "app_cards"
+	// AppCardsInverseTable is the table name for the AppCard entity.
+	// It exists in this package in order to avoid circular dependency with the "appcard" package.
+	AppCardsInverseTable = "app_cards"
+	// AppCardsColumn is the table column denoting the app_cards relation/edge.
+	AppCardsColumn = "user_id"
+	// AppHidesTable is the table that holds the app_hides relation/edge.
+	AppHidesTable = "app_hides"
+	// AppHidesInverseTable is the table name for the AppHide entity.
+	// It exists in this package in order to avoid circular dependency with the "apphide" package.
+	AppHidesInverseTable = "app_hides"
+	// AppHidesColumn is the table column denoting the app_hides relation/edge.
+	AppHidesColumn = "user_id"
 	// ShopOrdersTable is the table that holds the shop_orders relation/edge.
 	ShopOrdersTable = "shop_orders"
 	// ShopOrdersInverseTable is the table name for the ShopOrder entity.
@@ -1712,6 +1730,34 @@ func ByAppNotes(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByAppCardsCount orders the results by app_cards count.
+func ByAppCardsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newAppCardsStep(), opts...)
+	}
+}
+
+// ByAppCards orders the results by app_cards terms.
+func ByAppCards(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAppCardsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByAppHidesCount orders the results by app_hides count.
+func ByAppHidesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newAppHidesStep(), opts...)
+	}
+}
+
+// ByAppHides orders the results by app_hides terms.
+func ByAppHides(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAppHidesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByShopOrdersCount orders the results by shop_orders count.
 func ByShopOrdersCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -2108,6 +2154,20 @@ func newAppNotesStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(AppNotesInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, AppNotesTable, AppNotesColumn),
+	)
+}
+func newAppCardsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AppCardsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, AppCardsTable, AppCardsColumn),
+	)
+}
+func newAppHidesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AppHidesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, AppHidesTable, AppHidesColumn),
 	)
 }
 func newShopOrdersStep() *sqlgraph.Step {

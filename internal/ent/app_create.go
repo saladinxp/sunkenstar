@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"sunkenstar/internal/ent/app"
+	"sunkenstar/internal/ent/appcard"
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
+	"sunkenstar/internal/ent/apphide"
 	"sunkenstar/internal/ent/appnote"
 	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/user"
@@ -183,6 +185,76 @@ func (_c *AppCreate) SetNillableDisabled(v *bool) *AppCreate {
 	return _c
 }
 
+// SetPlaces sets the "places" field.
+func (_c *AppCreate) SetPlaces(v string) *AppCreate {
+	_c.mutation.SetPlaces(v)
+	return _c
+}
+
+// SetNillablePlaces sets the "places" field if the given value is not nil.
+func (_c *AppCreate) SetNillablePlaces(v *string) *AppCreate {
+	if v != nil {
+		_c.SetPlaces(*v)
+	}
+	return _c
+}
+
+// SetAudience sets the "audience" field.
+func (_c *AppCreate) SetAudience(v string) *AppCreate {
+	_c.mutation.SetAudience(v)
+	return _c
+}
+
+// SetNillableAudience sets the "audience" field if the given value is not nil.
+func (_c *AppCreate) SetNillableAudience(v *string) *AppCreate {
+	if v != nil {
+		_c.SetAudience(*v)
+	}
+	return _c
+}
+
+// SetHomePos sets the "home_pos" field.
+func (_c *AppCreate) SetHomePos(v int) *AppCreate {
+	_c.mutation.SetHomePos(v)
+	return _c
+}
+
+// SetNillableHomePos sets the "home_pos" field if the given value is not nil.
+func (_c *AppCreate) SetNillableHomePos(v *int) *AppCreate {
+	if v != nil {
+		_c.SetHomePos(*v)
+	}
+	return _c
+}
+
+// SetAway sets the "away" field.
+func (_c *AppCreate) SetAway(v bool) *AppCreate {
+	_c.mutation.SetAway(v)
+	return _c
+}
+
+// SetNillableAway sets the "away" field if the given value is not nil.
+func (_c *AppCreate) SetNillableAway(v *bool) *AppCreate {
+	if v != nil {
+		_c.SetAway(*v)
+	}
+	return _c
+}
+
+// SetCardURL sets the "card_url" field.
+func (_c *AppCreate) SetCardURL(v string) *AppCreate {
+	_c.mutation.SetCardURL(v)
+	return _c
+}
+
+// SetNillableCardURL sets the "card_url" field if the given value is not nil.
+func (_c *AppCreate) SetNillableCardURL(v *string) *AppCreate {
+	if v != nil {
+		_c.SetCardURL(*v)
+	}
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *AppCreate) SetCreatedAt(v time.Time) *AppCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -295,6 +367,36 @@ func (_c *AppCreate) AddNotes(v ...*AppNote) *AppCreate {
 	return _c.AddNoteIDs(ids...)
 }
 
+// AddCardIDs adds the "cards" edge to the AppCard entity by IDs.
+func (_c *AppCreate) AddCardIDs(ids ...int) *AppCreate {
+	_c.mutation.AddCardIDs(ids...)
+	return _c
+}
+
+// AddCards adds the "cards" edges to the AppCard entity.
+func (_c *AppCreate) AddCards(v ...*AppCard) *AppCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddCardIDs(ids...)
+}
+
+// AddHideIDs adds the "hides" edge to the AppHide entity by IDs.
+func (_c *AppCreate) AddHideIDs(ids ...int) *AppCreate {
+	_c.mutation.AddHideIDs(ids...)
+	return _c
+}
+
+// AddHides adds the "hides" edges to the AppHide entity.
+func (_c *AppCreate) AddHides(v ...*AppHide) *AppCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddHideIDs(ids...)
+}
+
 // Mutation returns the AppMutation object of the builder.
 func (_c *AppCreate) Mutation() *AppMutation {
 	return _c.mutation
@@ -361,6 +463,26 @@ func (_c *AppCreate) defaults() {
 	if _, ok := _c.mutation.Disabled(); !ok {
 		v := app.DefaultDisabled
 		_c.mutation.SetDisabled(v)
+	}
+	if _, ok := _c.mutation.Places(); !ok {
+		v := app.DefaultPlaces
+		_c.mutation.SetPlaces(v)
+	}
+	if _, ok := _c.mutation.Audience(); !ok {
+		v := app.DefaultAudience
+		_c.mutation.SetAudience(v)
+	}
+	if _, ok := _c.mutation.HomePos(); !ok {
+		v := app.DefaultHomePos
+		_c.mutation.SetHomePos(v)
+	}
+	if _, ok := _c.mutation.Away(); !ok {
+		v := app.DefaultAway
+		_c.mutation.SetAway(v)
+	}
+	if _, ok := _c.mutation.CardURL(); !ok {
+		v := app.DefaultCardURL
+		_c.mutation.SetCardURL(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		v := app.DefaultCreatedAt()
@@ -458,6 +580,36 @@ func (_c *AppCreate) check() error {
 	if _, ok := _c.mutation.Disabled(); !ok {
 		return &ValidationError{Name: "disabled", err: errors.New(`ent: missing required field "App.disabled"`)}
 	}
+	if _, ok := _c.mutation.Places(); !ok {
+		return &ValidationError{Name: "places", err: errors.New(`ent: missing required field "App.places"`)}
+	}
+	if v, ok := _c.mutation.Places(); ok {
+		if err := app.PlacesValidator(v); err != nil {
+			return &ValidationError{Name: "places", err: fmt.Errorf(`ent: validator failed for field "App.places": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.Audience(); !ok {
+		return &ValidationError{Name: "audience", err: errors.New(`ent: missing required field "App.audience"`)}
+	}
+	if v, ok := _c.mutation.Audience(); ok {
+		if err := app.AudienceValidator(v); err != nil {
+			return &ValidationError{Name: "audience", err: fmt.Errorf(`ent: validator failed for field "App.audience": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.HomePos(); !ok {
+		return &ValidationError{Name: "home_pos", err: errors.New(`ent: missing required field "App.home_pos"`)}
+	}
+	if _, ok := _c.mutation.Away(); !ok {
+		return &ValidationError{Name: "away", err: errors.New(`ent: missing required field "App.away"`)}
+	}
+	if _, ok := _c.mutation.CardURL(); !ok {
+		return &ValidationError{Name: "card_url", err: errors.New(`ent: missing required field "App.card_url"`)}
+	}
+	if v, ok := _c.mutation.CardURL(); ok {
+		if err := app.CardURLValidator(v); err != nil {
+			return &ValidationError{Name: "card_url", err: fmt.Errorf(`ent: validator failed for field "App.card_url": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "App.created_at"`)}
 	}
@@ -546,6 +698,26 @@ func (_c *AppCreate) createSpec() (*App, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Disabled(); ok {
 		_spec.SetField(app.FieldDisabled, field.TypeBool, value)
 		_node.Disabled = value
+	}
+	if value, ok := _c.mutation.Places(); ok {
+		_spec.SetField(app.FieldPlaces, field.TypeString, value)
+		_node.Places = value
+	}
+	if value, ok := _c.mutation.Audience(); ok {
+		_spec.SetField(app.FieldAudience, field.TypeString, value)
+		_node.Audience = value
+	}
+	if value, ok := _c.mutation.HomePos(); ok {
+		_spec.SetField(app.FieldHomePos, field.TypeInt, value)
+		_node.HomePos = value
+	}
+	if value, ok := _c.mutation.Away(); ok {
+		_spec.SetField(app.FieldAway, field.TypeBool, value)
+		_node.Away = value
+	}
+	if value, ok := _c.mutation.CardURL(); ok {
+		_spec.SetField(app.FieldCardURL, field.TypeString, value)
+		_node.CardURL = value
 	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(app.FieldCreatedAt, field.TypeTime, value)
@@ -650,6 +822,38 @@ func (_c *AppCreate) createSpec() (*App, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(appnote.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CardsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   app.CardsTable,
+			Columns: []string{app.CardsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcard.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.HidesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   app.HidesTable,
+			Columns: []string{app.HidesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(apphide.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -880,6 +1084,72 @@ func (u *AppUpsert) SetDisabled(v bool) *AppUpsert {
 // UpdateDisabled sets the "disabled" field to the value that was provided on create.
 func (u *AppUpsert) UpdateDisabled() *AppUpsert {
 	u.SetExcluded(app.FieldDisabled)
+	return u
+}
+
+// SetPlaces sets the "places" field.
+func (u *AppUpsert) SetPlaces(v string) *AppUpsert {
+	u.Set(app.FieldPlaces, v)
+	return u
+}
+
+// UpdatePlaces sets the "places" field to the value that was provided on create.
+func (u *AppUpsert) UpdatePlaces() *AppUpsert {
+	u.SetExcluded(app.FieldPlaces)
+	return u
+}
+
+// SetAudience sets the "audience" field.
+func (u *AppUpsert) SetAudience(v string) *AppUpsert {
+	u.Set(app.FieldAudience, v)
+	return u
+}
+
+// UpdateAudience sets the "audience" field to the value that was provided on create.
+func (u *AppUpsert) UpdateAudience() *AppUpsert {
+	u.SetExcluded(app.FieldAudience)
+	return u
+}
+
+// SetHomePos sets the "home_pos" field.
+func (u *AppUpsert) SetHomePos(v int) *AppUpsert {
+	u.Set(app.FieldHomePos, v)
+	return u
+}
+
+// UpdateHomePos sets the "home_pos" field to the value that was provided on create.
+func (u *AppUpsert) UpdateHomePos() *AppUpsert {
+	u.SetExcluded(app.FieldHomePos)
+	return u
+}
+
+// AddHomePos adds v to the "home_pos" field.
+func (u *AppUpsert) AddHomePos(v int) *AppUpsert {
+	u.Add(app.FieldHomePos, v)
+	return u
+}
+
+// SetAway sets the "away" field.
+func (u *AppUpsert) SetAway(v bool) *AppUpsert {
+	u.Set(app.FieldAway, v)
+	return u
+}
+
+// UpdateAway sets the "away" field to the value that was provided on create.
+func (u *AppUpsert) UpdateAway() *AppUpsert {
+	u.SetExcluded(app.FieldAway)
+	return u
+}
+
+// SetCardURL sets the "card_url" field.
+func (u *AppUpsert) SetCardURL(v string) *AppUpsert {
+	u.Set(app.FieldCardURL, v)
+	return u
+}
+
+// UpdateCardURL sets the "card_url" field to the value that was provided on create.
+func (u *AppUpsert) UpdateCardURL() *AppUpsert {
+	u.SetExcluded(app.FieldCardURL)
 	return u
 }
 
@@ -1161,6 +1431,83 @@ func (u *AppUpsertOne) SetDisabled(v bool) *AppUpsertOne {
 func (u *AppUpsertOne) UpdateDisabled() *AppUpsertOne {
 	return u.Update(func(s *AppUpsert) {
 		s.UpdateDisabled()
+	})
+}
+
+// SetPlaces sets the "places" field.
+func (u *AppUpsertOne) SetPlaces(v string) *AppUpsertOne {
+	return u.Update(func(s *AppUpsert) {
+		s.SetPlaces(v)
+	})
+}
+
+// UpdatePlaces sets the "places" field to the value that was provided on create.
+func (u *AppUpsertOne) UpdatePlaces() *AppUpsertOne {
+	return u.Update(func(s *AppUpsert) {
+		s.UpdatePlaces()
+	})
+}
+
+// SetAudience sets the "audience" field.
+func (u *AppUpsertOne) SetAudience(v string) *AppUpsertOne {
+	return u.Update(func(s *AppUpsert) {
+		s.SetAudience(v)
+	})
+}
+
+// UpdateAudience sets the "audience" field to the value that was provided on create.
+func (u *AppUpsertOne) UpdateAudience() *AppUpsertOne {
+	return u.Update(func(s *AppUpsert) {
+		s.UpdateAudience()
+	})
+}
+
+// SetHomePos sets the "home_pos" field.
+func (u *AppUpsertOne) SetHomePos(v int) *AppUpsertOne {
+	return u.Update(func(s *AppUpsert) {
+		s.SetHomePos(v)
+	})
+}
+
+// AddHomePos adds v to the "home_pos" field.
+func (u *AppUpsertOne) AddHomePos(v int) *AppUpsertOne {
+	return u.Update(func(s *AppUpsert) {
+		s.AddHomePos(v)
+	})
+}
+
+// UpdateHomePos sets the "home_pos" field to the value that was provided on create.
+func (u *AppUpsertOne) UpdateHomePos() *AppUpsertOne {
+	return u.Update(func(s *AppUpsert) {
+		s.UpdateHomePos()
+	})
+}
+
+// SetAway sets the "away" field.
+func (u *AppUpsertOne) SetAway(v bool) *AppUpsertOne {
+	return u.Update(func(s *AppUpsert) {
+		s.SetAway(v)
+	})
+}
+
+// UpdateAway sets the "away" field to the value that was provided on create.
+func (u *AppUpsertOne) UpdateAway() *AppUpsertOne {
+	return u.Update(func(s *AppUpsert) {
+		s.UpdateAway()
+	})
+}
+
+// SetCardURL sets the "card_url" field.
+func (u *AppUpsertOne) SetCardURL(v string) *AppUpsertOne {
+	return u.Update(func(s *AppUpsert) {
+		s.SetCardURL(v)
+	})
+}
+
+// UpdateCardURL sets the "card_url" field to the value that was provided on create.
+func (u *AppUpsertOne) UpdateCardURL() *AppUpsertOne {
+	return u.Update(func(s *AppUpsert) {
+		s.UpdateCardURL()
 	})
 }
 
@@ -1613,6 +1960,83 @@ func (u *AppUpsertBulk) SetDisabled(v bool) *AppUpsertBulk {
 func (u *AppUpsertBulk) UpdateDisabled() *AppUpsertBulk {
 	return u.Update(func(s *AppUpsert) {
 		s.UpdateDisabled()
+	})
+}
+
+// SetPlaces sets the "places" field.
+func (u *AppUpsertBulk) SetPlaces(v string) *AppUpsertBulk {
+	return u.Update(func(s *AppUpsert) {
+		s.SetPlaces(v)
+	})
+}
+
+// UpdatePlaces sets the "places" field to the value that was provided on create.
+func (u *AppUpsertBulk) UpdatePlaces() *AppUpsertBulk {
+	return u.Update(func(s *AppUpsert) {
+		s.UpdatePlaces()
+	})
+}
+
+// SetAudience sets the "audience" field.
+func (u *AppUpsertBulk) SetAudience(v string) *AppUpsertBulk {
+	return u.Update(func(s *AppUpsert) {
+		s.SetAudience(v)
+	})
+}
+
+// UpdateAudience sets the "audience" field to the value that was provided on create.
+func (u *AppUpsertBulk) UpdateAudience() *AppUpsertBulk {
+	return u.Update(func(s *AppUpsert) {
+		s.UpdateAudience()
+	})
+}
+
+// SetHomePos sets the "home_pos" field.
+func (u *AppUpsertBulk) SetHomePos(v int) *AppUpsertBulk {
+	return u.Update(func(s *AppUpsert) {
+		s.SetHomePos(v)
+	})
+}
+
+// AddHomePos adds v to the "home_pos" field.
+func (u *AppUpsertBulk) AddHomePos(v int) *AppUpsertBulk {
+	return u.Update(func(s *AppUpsert) {
+		s.AddHomePos(v)
+	})
+}
+
+// UpdateHomePos sets the "home_pos" field to the value that was provided on create.
+func (u *AppUpsertBulk) UpdateHomePos() *AppUpsertBulk {
+	return u.Update(func(s *AppUpsert) {
+		s.UpdateHomePos()
+	})
+}
+
+// SetAway sets the "away" field.
+func (u *AppUpsertBulk) SetAway(v bool) *AppUpsertBulk {
+	return u.Update(func(s *AppUpsert) {
+		s.SetAway(v)
+	})
+}
+
+// UpdateAway sets the "away" field to the value that was provided on create.
+func (u *AppUpsertBulk) UpdateAway() *AppUpsertBulk {
+	return u.Update(func(s *AppUpsert) {
+		s.UpdateAway()
+	})
+}
+
+// SetCardURL sets the "card_url" field.
+func (u *AppUpsertBulk) SetCardURL(v string) *AppUpsertBulk {
+	return u.Update(func(s *AppUpsert) {
+		s.SetCardURL(v)
+	})
+}
+
+// UpdateCardURL sets the "card_url" field to the value that was provided on create.
+func (u *AppUpsertBulk) UpdateCardURL() *AppUpsertBulk {
+	return u.Update(func(s *AppUpsert) {
+		s.UpdateCardURL()
 	})
 }
 

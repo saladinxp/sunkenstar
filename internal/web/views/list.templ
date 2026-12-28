@@ -49,7 +49,7 @@ templ museList(p Page, d ListData) {
 	}
 	<div class={ "m-grid", templ.KV("tri", d.tri(p.Skin)) }>
 		<section class="m-main">
-			@todayStrip(p, d.Today, d.Hero)
+			@todayStrip(p, d.Today, d.Hero, d.Apps)
 			if d.Board != nil {
 				@BoardHero(d.Board, d.Mods, d.Denied, d.postURL())
 				if d.Locked {
@@ -121,6 +121,7 @@ templ museList(p Page, d ListData) {
 					}
 				</nav>
 			</section>
+			@appSide(d.Apps)
 			if d.Stats != nil && !d.Hero {
 				<section class="widget">
 					<header class="widget-head">
@@ -341,7 +342,8 @@ templ nanoList(p Page, d ListData) {
 		if d.tri(p.Skin) {
 			@nanoSide(d)
 		}
-		@todayStrip(p, d.Today, d.Hero)
+		@todayStrip(p, d.Today, d.Hero, d.Apps)
+		@appRow(d.Apps)
 		if d.Board != nil {
 			@BoardHero(d.Board, d.Mods, d.Denied, d.postURL())
 			if d.Locked {
@@ -550,7 +552,8 @@ templ cleanList(p Page, d ListData) {
 			if d.Hero && d.Stats != nil {
 				@cleanHero(p, *d.Stats)
 			}
-			@todayStrip(p, d.Today, d.Hero)
+			@todayStrip(p, d.Today, d.Hero, d.Apps)
+			@appRow(d.Apps)
 			if d.Board != nil {
 				@BoardHero(d.Board, d.Mods, d.Denied, "")
 				if d.Locked {
@@ -651,7 +654,7 @@ templ tideList(p Page, d ListData) {
 					}
 				}
 			</nav>
-			@todayStrip(p, d.Today, d.Hero)
+			@todayStrip(p, d.Today, d.Hero, d.Apps)
 			// 放在今日话题、今日最佳下面，和有今日沉星那天的鲸鱼卡同一个位置：有没有沉星，首页都长一个样。
 			if d.Hero && !d.Today.whale() {
 				<header class="tide-sea">
@@ -758,6 +761,7 @@ templ tideList(p Page, d ListData) {
 					}
 				</nav>
 			</section>
+			@appSide(d.Apps)
 			if len(d.Hot) > 0 {
 				<section class="tide-panel tide-side-sec tide-side-hot">
 					<h2>

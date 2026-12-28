@@ -2736,6 +2736,29 @@ func HasDrawsWith(preds ...predicate.Draw) predicate.Thread {
 	})
 }
 
+// HasAppCards applies the HasEdge predicate on the "app_cards" edge.
+func HasAppCards() predicate.Thread {
+	return predicate.Thread(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, AppCardsTable, AppCardsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasAppCardsWith applies the HasEdge predicate on the "app_cards" edge with a given conditions (other predicates).
+func HasAppCardsWith(preds ...predicate.AppCard) predicate.Thread {
+	return predicate.Thread(func(s *sql.Selector) {
+		step := newAppCardsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasBookmarks applies the HasEdge predicate on the "bookmarks" edge.
 func HasBookmarks() predicate.Thread {
 	return predicate.Thread(func(s *sql.Selector) {

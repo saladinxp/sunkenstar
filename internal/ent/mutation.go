@@ -10,8 +10,10 @@ import (
 	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/apitoken"
 	"sunkenstar/internal/ent/app"
+	"sunkenstar/internal/ent/appcard"
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
+	"sunkenstar/internal/ent/apphide"
 	"sunkenstar/internal/ent/appnote"
 	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/attachment"
@@ -100,8 +102,10 @@ const (
 	TypeAPIToken     = "APIToken"
 	TypeAnonAlias    = "AnonAlias"
 	TypeApp          = "App"
+	TypeAppCard      = "AppCard"
 	TypeAppCoin      = "AppCoin"
 	TypeAppGrant     = "AppGrant"
+	TypeAppHide      = "AppHide"
 	TypeAppNote      = "AppNote"
 	TypeAppVIP       = "AppVIP"
 	TypeAttachment   = "Attachment"
@@ -3261,6 +3265,12 @@ type AppMutation struct {
 	addvip_cap    *int
 	badges        *string
 	disabled      *bool
+	places        *string
+	audience      *string
+	home_pos      *int
+	addhome_pos   *int
+	away          *bool
+	card_url      *string
 	created_at    *time.Time
 	last_used_at  *time.Time
 	last_ip       *string
@@ -3281,6 +3291,12 @@ type AppMutation struct {
 	notes         map[int]struct{}
 	removednotes  map[int]struct{}
 	clearednotes  bool
+	cards         map[int]struct{}
+	removedcards  map[int]struct{}
+	clearedcards  bool
+	hides         map[int]struct{}
+	removedhides  map[int]struct{}
+	clearedhides  bool
 	done          bool
 	oldValue      func(context.Context) (*App, error)
 	predicates    []predicate.App
@@ -3941,6 +3957,206 @@ func (m *AppMutation) ResetDisabled() {
 	m.disabled = nil
 }
 
+// SetPlaces sets the "places" field.
+func (m *AppMutation) SetPlaces(s string) {
+	m.places = &s
+}
+
+// Places returns the value of the "places" field in the mutation.
+func (m *AppMutation) Places() (r string, exists bool) {
+	v := m.places
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPlaces returns the old "places" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldPlaces(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPlaces is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPlaces requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPlaces: %w", err)
+	}
+	return oldValue.Places, nil
+}
+
+// ResetPlaces resets all changes to the "places" field.
+func (m *AppMutation) ResetPlaces() {
+	m.places = nil
+}
+
+// SetAudience sets the "audience" field.
+func (m *AppMutation) SetAudience(s string) {
+	m.audience = &s
+}
+
+// Audience returns the value of the "audience" field in the mutation.
+func (m *AppMutation) Audience() (r string, exists bool) {
+	v := m.audience
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAudience returns the old "audience" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldAudience(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAudience is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAudience requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAudience: %w", err)
+	}
+	return oldValue.Audience, nil
+}
+
+// ResetAudience resets all changes to the "audience" field.
+func (m *AppMutation) ResetAudience() {
+	m.audience = nil
+}
+
+// SetHomePos sets the "home_pos" field.
+func (m *AppMutation) SetHomePos(i int) {
+	m.home_pos = &i
+	m.addhome_pos = nil
+}
+
+// HomePos returns the value of the "home_pos" field in the mutation.
+func (m *AppMutation) HomePos() (r int, exists bool) {
+	v := m.home_pos
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHomePos returns the old "home_pos" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldHomePos(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHomePos is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHomePos requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHomePos: %w", err)
+	}
+	return oldValue.HomePos, nil
+}
+
+// AddHomePos adds i to the "home_pos" field.
+func (m *AppMutation) AddHomePos(i int) {
+	if m.addhome_pos != nil {
+		*m.addhome_pos += i
+	} else {
+		m.addhome_pos = &i
+	}
+}
+
+// AddedHomePos returns the value that was added to the "home_pos" field in this mutation.
+func (m *AppMutation) AddedHomePos() (r int, exists bool) {
+	v := m.addhome_pos
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetHomePos resets all changes to the "home_pos" field.
+func (m *AppMutation) ResetHomePos() {
+	m.home_pos = nil
+	m.addhome_pos = nil
+}
+
+// SetAway sets the "away" field.
+func (m *AppMutation) SetAway(b bool) {
+	m.away = &b
+}
+
+// Away returns the value of the "away" field in the mutation.
+func (m *AppMutation) Away() (r bool, exists bool) {
+	v := m.away
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAway returns the old "away" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldAway(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAway is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAway requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAway: %w", err)
+	}
+	return oldValue.Away, nil
+}
+
+// ResetAway resets all changes to the "away" field.
+func (m *AppMutation) ResetAway() {
+	m.away = nil
+}
+
+// SetCardURL sets the "card_url" field.
+func (m *AppMutation) SetCardURL(s string) {
+	m.card_url = &s
+}
+
+// CardURL returns the value of the "card_url" field in the mutation.
+func (m *AppMutation) CardURL() (r string, exists bool) {
+	v := m.card_url
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCardURL returns the old "card_url" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldCardURL(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCardURL is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCardURL requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCardURL: %w", err)
+	}
+	return oldValue.CardURL, nil
+}
+
+// ResetCardURL resets all changes to the "card_url" field.
+func (m *AppMutation) ResetCardURL() {
+	m.card_url = nil
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (m *AppMutation) SetCreatedAt(t time.Time) {
 	m.created_at = &t
@@ -4332,6 +4548,114 @@ func (m *AppMutation) ResetNotes() {
 	m.removednotes = nil
 }
 
+// AddCardIDs adds the "cards" edge to the AppCard entity by ids.
+func (m *AppMutation) AddCardIDs(ids ...int) {
+	if m.cards == nil {
+		m.cards = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.cards[ids[i]] = struct{}{}
+	}
+}
+
+// ClearCards clears the "cards" edge to the AppCard entity.
+func (m *AppMutation) ClearCards() {
+	m.clearedcards = true
+}
+
+// CardsCleared reports if the "cards" edge to the AppCard entity was cleared.
+func (m *AppMutation) CardsCleared() bool {
+	return m.clearedcards
+}
+
+// RemoveCardIDs removes the "cards" edge to the AppCard entity by IDs.
+func (m *AppMutation) RemoveCardIDs(ids ...int) {
+	if m.removedcards == nil {
+		m.removedcards = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.cards, ids[i])
+		m.removedcards[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedCards returns the removed IDs of the "cards" edge to the AppCard entity.
+func (m *AppMutation) RemovedCardsIDs() (ids []int) {
+	for id := range m.removedcards {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// CardsIDs returns the "cards" edge IDs in the mutation.
+func (m *AppMutation) CardsIDs() (ids []int) {
+	for id := range m.cards {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetCards resets all changes to the "cards" edge.
+func (m *AppMutation) ResetCards() {
+	m.cards = nil
+	m.clearedcards = false
+	m.removedcards = nil
+}
+
+// AddHideIDs adds the "hides" edge to the AppHide entity by ids.
+func (m *AppMutation) AddHideIDs(ids ...int) {
+	if m.hides == nil {
+		m.hides = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.hides[ids[i]] = struct{}{}
+	}
+}
+
+// ClearHides clears the "hides" edge to the AppHide entity.
+func (m *AppMutation) ClearHides() {
+	m.clearedhides = true
+}
+
+// HidesCleared reports if the "hides" edge to the AppHide entity was cleared.
+func (m *AppMutation) HidesCleared() bool {
+	return m.clearedhides
+}
+
+// RemoveHideIDs removes the "hides" edge to the AppHide entity by IDs.
+func (m *AppMutation) RemoveHideIDs(ids ...int) {
+	if m.removedhides == nil {
+		m.removedhides = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.hides, ids[i])
+		m.removedhides[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedHides returns the removed IDs of the "hides" edge to the AppHide entity.
+func (m *AppMutation) RemovedHidesIDs() (ids []int) {
+	for id := range m.removedhides {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// HidesIDs returns the "hides" edge IDs in the mutation.
+func (m *AppMutation) HidesIDs() (ids []int) {
+	for id := range m.hides {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetHides resets all changes to the "hides" edge.
+func (m *AppMutation) ResetHides() {
+	m.hides = nil
+	m.clearedhides = false
+	m.removedhides = nil
+}
+
 // Where appends a list predicates to the AppMutation builder.
 func (m *AppMutation) Where(ps ...predicate.App) {
 	m.predicates = append(m.predicates, ps...)
@@ -4366,7 +4690,7 @@ func (m *AppMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AppMutation) Fields() []string {
-	fields := make([]string, 0, 17)
+	fields := make([]string, 0, 22)
 	if m.user != nil {
 		fields = append(fields, app.FieldUserID)
 	}
@@ -4408,6 +4732,21 @@ func (m *AppMutation) Fields() []string {
 	}
 	if m.disabled != nil {
 		fields = append(fields, app.FieldDisabled)
+	}
+	if m.places != nil {
+		fields = append(fields, app.FieldPlaces)
+	}
+	if m.audience != nil {
+		fields = append(fields, app.FieldAudience)
+	}
+	if m.home_pos != nil {
+		fields = append(fields, app.FieldHomePos)
+	}
+	if m.away != nil {
+		fields = append(fields, app.FieldAway)
+	}
+	if m.card_url != nil {
+		fields = append(fields, app.FieldCardURL)
 	}
 	if m.created_at != nil {
 		fields = append(fields, app.FieldCreatedAt)
@@ -4454,6 +4793,16 @@ func (m *AppMutation) Field(name string) (ent.Value, bool) {
 		return m.Badges()
 	case app.FieldDisabled:
 		return m.Disabled()
+	case app.FieldPlaces:
+		return m.Places()
+	case app.FieldAudience:
+		return m.Audience()
+	case app.FieldHomePos:
+		return m.HomePos()
+	case app.FieldAway:
+		return m.Away()
+	case app.FieldCardURL:
+		return m.CardURL()
 	case app.FieldCreatedAt:
 		return m.CreatedAt()
 	case app.FieldLastUsedAt:
@@ -4497,6 +4846,16 @@ func (m *AppMutation) OldField(ctx context.Context, name string) (ent.Value, err
 		return m.OldBadges(ctx)
 	case app.FieldDisabled:
 		return m.OldDisabled(ctx)
+	case app.FieldPlaces:
+		return m.OldPlaces(ctx)
+	case app.FieldAudience:
+		return m.OldAudience(ctx)
+	case app.FieldHomePos:
+		return m.OldHomePos(ctx)
+	case app.FieldAway:
+		return m.OldAway(ctx)
+	case app.FieldCardURL:
+		return m.OldCardURL(ctx)
 	case app.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	case app.FieldLastUsedAt:
@@ -4610,6 +4969,41 @@ func (m *AppMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetDisabled(v)
 		return nil
+	case app.FieldPlaces:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPlaces(v)
+		return nil
+	case app.FieldAudience:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAudience(v)
+		return nil
+	case app.FieldHomePos:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHomePos(v)
+		return nil
+	case app.FieldAway:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAway(v)
+		return nil
+	case app.FieldCardURL:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCardURL(v)
+		return nil
 	case app.FieldCreatedAt:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -4645,6 +5039,9 @@ func (m *AppMutation) AddedFields() []string {
 	if m.addvip_cap != nil {
 		fields = append(fields, app.FieldVipCap)
 	}
+	if m.addhome_pos != nil {
+		fields = append(fields, app.FieldHomePos)
+	}
 	return fields
 }
 
@@ -4657,6 +5054,8 @@ func (m *AppMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedCoinCap()
 	case app.FieldVipCap:
 		return m.AddedVipCap()
+	case app.FieldHomePos:
+		return m.AddedHomePos()
 	}
 	return nil, false
 }
@@ -4679,6 +5078,13 @@ func (m *AppMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddVipCap(v)
+		return nil
+	case app.FieldHomePos:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddHomePos(v)
 		return nil
 	}
 	return fmt.Errorf("unknown App numeric field %s", name)
@@ -4764,6 +5170,21 @@ func (m *AppMutation) ResetField(name string) error {
 	case app.FieldDisabled:
 		m.ResetDisabled()
 		return nil
+	case app.FieldPlaces:
+		m.ResetPlaces()
+		return nil
+	case app.FieldAudience:
+		m.ResetAudience()
+		return nil
+	case app.FieldHomePos:
+		m.ResetHomePos()
+		return nil
+	case app.FieldAway:
+		m.ResetAway()
+		return nil
+	case app.FieldCardURL:
+		m.ResetCardURL()
+		return nil
 	case app.FieldCreatedAt:
 		m.ResetCreatedAt()
 		return nil
@@ -4779,7 +5200,7 @@ func (m *AppMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *AppMutation) AddedEdges() []string {
-	edges := make([]string, 0, 6)
+	edges := make([]string, 0, 8)
 	if m.user != nil {
 		edges = append(edges, app.EdgeUser)
 	}
@@ -4797,6 +5218,12 @@ func (m *AppMutation) AddedEdges() []string {
 	}
 	if m.notes != nil {
 		edges = append(edges, app.EdgeNotes)
+	}
+	if m.cards != nil {
+		edges = append(edges, app.EdgeCards)
+	}
+	if m.hides != nil {
+		edges = append(edges, app.EdgeHides)
 	}
 	return edges
 }
@@ -4837,13 +5264,25 @@ func (m *AppMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case app.EdgeCards:
+		ids := make([]ent.Value, 0, len(m.cards))
+		for id := range m.cards {
+			ids = append(ids, id)
+		}
+		return ids
+	case app.EdgeHides:
+		ids := make([]ent.Value, 0, len(m.hides))
+		for id := range m.hides {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *AppMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 6)
+	edges := make([]string, 0, 8)
 	if m.removedgrants != nil {
 		edges = append(edges, app.EdgeGrants)
 	}
@@ -4855,6 +5294,12 @@ func (m *AppMutation) RemovedEdges() []string {
 	}
 	if m.removednotes != nil {
 		edges = append(edges, app.EdgeNotes)
+	}
+	if m.removedcards != nil {
+		edges = append(edges, app.EdgeCards)
+	}
+	if m.removedhides != nil {
+		edges = append(edges, app.EdgeHides)
 	}
 	return edges
 }
@@ -4887,13 +5332,25 @@ func (m *AppMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case app.EdgeCards:
+		ids := make([]ent.Value, 0, len(m.removedcards))
+		for id := range m.removedcards {
+			ids = append(ids, id)
+		}
+		return ids
+	case app.EdgeHides:
+		ids := make([]ent.Value, 0, len(m.removedhides))
+		for id := range m.removedhides {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *AppMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 6)
+	edges := make([]string, 0, 8)
 	if m.cleareduser {
 		edges = append(edges, app.EdgeUser)
 	}
@@ -4911,6 +5368,12 @@ func (m *AppMutation) ClearedEdges() []string {
 	}
 	if m.clearednotes {
 		edges = append(edges, app.EdgeNotes)
+	}
+	if m.clearedcards {
+		edges = append(edges, app.EdgeCards)
+	}
+	if m.clearedhides {
+		edges = append(edges, app.EdgeHides)
 	}
 	return edges
 }
@@ -4931,6 +5394,10 @@ func (m *AppMutation) EdgeCleared(name string) bool {
 		return m.clearedvips
 	case app.EdgeNotes:
 		return m.clearednotes
+	case app.EdgeCards:
+		return m.clearedcards
+	case app.EdgeHides:
+		return m.clearedhides
 	}
 	return false
 }
@@ -4971,8 +5438,1088 @@ func (m *AppMutation) ResetEdge(name string) error {
 	case app.EdgeNotes:
 		m.ResetNotes()
 		return nil
+	case app.EdgeCards:
+		m.ResetCards()
+		return nil
+	case app.EdgeHides:
+		m.ResetHides()
+		return nil
 	}
 	return fmt.Errorf("unknown App edge %s", name)
+}
+
+// AppCardMutation represents an operation that mutates the AppCard nodes in the graph.
+type AppCardMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	slot          *string
+	viewer_id     *int
+	addviewer_id  *int
+	body          *string
+	hidden        *bool
+	until         *time.Time
+	created_at    *time.Time
+	updated_at    *time.Time
+	clearedFields map[string]struct{}
+	app           *int
+	clearedapp    bool
+	thread        *int
+	clearedthread bool
+	user          *int
+	cleareduser   bool
+	done          bool
+	oldValue      func(context.Context) (*AppCard, error)
+	predicates    []predicate.AppCard
+}
+
+var _ ent.Mutation = (*AppCardMutation)(nil)
+
+// appcardOption allows management of the mutation configuration using functional options.
+type appcardOption func(*AppCardMutation)
+
+// newAppCardMutation creates new mutation for the AppCard entity.
+func newAppCardMutation(c config, op Op, opts ...appcardOption) *AppCardMutation {
+	m := &AppCardMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeAppCard,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withAppCardID sets the ID field of the mutation.
+func withAppCardID(id int) appcardOption {
+	return func(m *AppCardMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *AppCard
+		)
+		m.oldValue = func(ctx context.Context) (*AppCard, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().AppCard.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withAppCard sets the old AppCard of the mutation.
+func withAppCard(node *AppCard) appcardOption {
+	return func(m *AppCardMutation) {
+		m.oldValue = func(context.Context) (*AppCard, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m AppCardMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m AppCardMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *AppCardMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *AppCardMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().AppCard.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetAppID sets the "app_id" field.
+func (m *AppCardMutation) SetAppID(i int) {
+	m.app = &i
+}
+
+// AppID returns the value of the "app_id" field in the mutation.
+func (m *AppCardMutation) AppID() (r int, exists bool) {
+	v := m.app
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAppID returns the old "app_id" field's value of the AppCard entity.
+// If the AppCard object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppCardMutation) OldAppID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAppID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAppID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAppID: %w", err)
+	}
+	return oldValue.AppID, nil
+}
+
+// ResetAppID resets all changes to the "app_id" field.
+func (m *AppCardMutation) ResetAppID() {
+	m.app = nil
+}
+
+// SetSlot sets the "slot" field.
+func (m *AppCardMutation) SetSlot(s string) {
+	m.slot = &s
+}
+
+// Slot returns the value of the "slot" field in the mutation.
+func (m *AppCardMutation) Slot() (r string, exists bool) {
+	v := m.slot
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSlot returns the old "slot" field's value of the AppCard entity.
+// If the AppCard object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppCardMutation) OldSlot(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSlot is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSlot requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSlot: %w", err)
+	}
+	return oldValue.Slot, nil
+}
+
+// ResetSlot resets all changes to the "slot" field.
+func (m *AppCardMutation) ResetSlot() {
+	m.slot = nil
+}
+
+// SetThreadID sets the "thread_id" field.
+func (m *AppCardMutation) SetThreadID(i int) {
+	m.thread = &i
+}
+
+// ThreadID returns the value of the "thread_id" field in the mutation.
+func (m *AppCardMutation) ThreadID() (r int, exists bool) {
+	v := m.thread
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldThreadID returns the old "thread_id" field's value of the AppCard entity.
+// If the AppCard object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppCardMutation) OldThreadID(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldThreadID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldThreadID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldThreadID: %w", err)
+	}
+	return oldValue.ThreadID, nil
+}
+
+// ClearThreadID clears the value of the "thread_id" field.
+func (m *AppCardMutation) ClearThreadID() {
+	m.thread = nil
+	m.clearedFields[appcard.FieldThreadID] = struct{}{}
+}
+
+// ThreadIDCleared returns if the "thread_id" field was cleared in this mutation.
+func (m *AppCardMutation) ThreadIDCleared() bool {
+	_, ok := m.clearedFields[appcard.FieldThreadID]
+	return ok
+}
+
+// ResetThreadID resets all changes to the "thread_id" field.
+func (m *AppCardMutation) ResetThreadID() {
+	m.thread = nil
+	delete(m.clearedFields, appcard.FieldThreadID)
+}
+
+// SetUserID sets the "user_id" field.
+func (m *AppCardMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *AppCardMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the AppCard entity.
+// If the AppCard object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppCardMutation) OldUserID(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ClearUserID clears the value of the "user_id" field.
+func (m *AppCardMutation) ClearUserID() {
+	m.user = nil
+	m.clearedFields[appcard.FieldUserID] = struct{}{}
+}
+
+// UserIDCleared returns if the "user_id" field was cleared in this mutation.
+func (m *AppCardMutation) UserIDCleared() bool {
+	_, ok := m.clearedFields[appcard.FieldUserID]
+	return ok
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *AppCardMutation) ResetUserID() {
+	m.user = nil
+	delete(m.clearedFields, appcard.FieldUserID)
+}
+
+// SetViewerID sets the "viewer_id" field.
+func (m *AppCardMutation) SetViewerID(i int) {
+	m.viewer_id = &i
+	m.addviewer_id = nil
+}
+
+// ViewerID returns the value of the "viewer_id" field in the mutation.
+func (m *AppCardMutation) ViewerID() (r int, exists bool) {
+	v := m.viewer_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldViewerID returns the old "viewer_id" field's value of the AppCard entity.
+// If the AppCard object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppCardMutation) OldViewerID(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldViewerID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldViewerID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldViewerID: %w", err)
+	}
+	return oldValue.ViewerID, nil
+}
+
+// AddViewerID adds i to the "viewer_id" field.
+func (m *AppCardMutation) AddViewerID(i int) {
+	if m.addviewer_id != nil {
+		*m.addviewer_id += i
+	} else {
+		m.addviewer_id = &i
+	}
+}
+
+// AddedViewerID returns the value that was added to the "viewer_id" field in this mutation.
+func (m *AppCardMutation) AddedViewerID() (r int, exists bool) {
+	v := m.addviewer_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearViewerID clears the value of the "viewer_id" field.
+func (m *AppCardMutation) ClearViewerID() {
+	m.viewer_id = nil
+	m.addviewer_id = nil
+	m.clearedFields[appcard.FieldViewerID] = struct{}{}
+}
+
+// ViewerIDCleared returns if the "viewer_id" field was cleared in this mutation.
+func (m *AppCardMutation) ViewerIDCleared() bool {
+	_, ok := m.clearedFields[appcard.FieldViewerID]
+	return ok
+}
+
+// ResetViewerID resets all changes to the "viewer_id" field.
+func (m *AppCardMutation) ResetViewerID() {
+	m.viewer_id = nil
+	m.addviewer_id = nil
+	delete(m.clearedFields, appcard.FieldViewerID)
+}
+
+// SetBody sets the "body" field.
+func (m *AppCardMutation) SetBody(s string) {
+	m.body = &s
+}
+
+// Body returns the value of the "body" field in the mutation.
+func (m *AppCardMutation) Body() (r string, exists bool) {
+	v := m.body
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBody returns the old "body" field's value of the AppCard entity.
+// If the AppCard object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppCardMutation) OldBody(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBody is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBody requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBody: %w", err)
+	}
+	return oldValue.Body, nil
+}
+
+// ResetBody resets all changes to the "body" field.
+func (m *AppCardMutation) ResetBody() {
+	m.body = nil
+}
+
+// SetHidden sets the "hidden" field.
+func (m *AppCardMutation) SetHidden(b bool) {
+	m.hidden = &b
+}
+
+// Hidden returns the value of the "hidden" field in the mutation.
+func (m *AppCardMutation) Hidden() (r bool, exists bool) {
+	v := m.hidden
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHidden returns the old "hidden" field's value of the AppCard entity.
+// If the AppCard object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppCardMutation) OldHidden(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHidden is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHidden requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHidden: %w", err)
+	}
+	return oldValue.Hidden, nil
+}
+
+// ResetHidden resets all changes to the "hidden" field.
+func (m *AppCardMutation) ResetHidden() {
+	m.hidden = nil
+}
+
+// SetUntil sets the "until" field.
+func (m *AppCardMutation) SetUntil(t time.Time) {
+	m.until = &t
+}
+
+// Until returns the value of the "until" field in the mutation.
+func (m *AppCardMutation) Until() (r time.Time, exists bool) {
+	v := m.until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUntil returns the old "until" field's value of the AppCard entity.
+// If the AppCard object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppCardMutation) OldUntil(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUntil is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUntil requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUntil: %w", err)
+	}
+	return oldValue.Until, nil
+}
+
+// ClearUntil clears the value of the "until" field.
+func (m *AppCardMutation) ClearUntil() {
+	m.until = nil
+	m.clearedFields[appcard.FieldUntil] = struct{}{}
+}
+
+// UntilCleared returns if the "until" field was cleared in this mutation.
+func (m *AppCardMutation) UntilCleared() bool {
+	_, ok := m.clearedFields[appcard.FieldUntil]
+	return ok
+}
+
+// ResetUntil resets all changes to the "until" field.
+func (m *AppCardMutation) ResetUntil() {
+	m.until = nil
+	delete(m.clearedFields, appcard.FieldUntil)
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *AppCardMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *AppCardMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the AppCard entity.
+// If the AppCard object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppCardMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *AppCardMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *AppCardMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *AppCardMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the AppCard entity.
+// If the AppCard object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppCardMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *AppCardMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// ClearApp clears the "app" edge to the App entity.
+func (m *AppCardMutation) ClearApp() {
+	m.clearedapp = true
+	m.clearedFields[appcard.FieldAppID] = struct{}{}
+}
+
+// AppCleared reports if the "app" edge to the App entity was cleared.
+func (m *AppCardMutation) AppCleared() bool {
+	return m.clearedapp
+}
+
+// AppIDs returns the "app" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AppID instead. It exists only for internal usage by the builders.
+func (m *AppCardMutation) AppIDs() (ids []int) {
+	if id := m.app; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetApp resets all changes to the "app" edge.
+func (m *AppCardMutation) ResetApp() {
+	m.app = nil
+	m.clearedapp = false
+}
+
+// ClearThread clears the "thread" edge to the Thread entity.
+func (m *AppCardMutation) ClearThread() {
+	m.clearedthread = true
+	m.clearedFields[appcard.FieldThreadID] = struct{}{}
+}
+
+// ThreadCleared reports if the "thread" edge to the Thread entity was cleared.
+func (m *AppCardMutation) ThreadCleared() bool {
+	return m.ThreadIDCleared() || m.clearedthread
+}
+
+// ThreadIDs returns the "thread" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ThreadID instead. It exists only for internal usage by the builders.
+func (m *AppCardMutation) ThreadIDs() (ids []int) {
+	if id := m.thread; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetThread resets all changes to the "thread" edge.
+func (m *AppCardMutation) ResetThread() {
+	m.thread = nil
+	m.clearedthread = false
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *AppCardMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[appcard.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *AppCardMutation) UserCleared() bool {
+	return m.UserIDCleared() || m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *AppCardMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *AppCardMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// Where appends a list predicates to the AppCardMutation builder.
+func (m *AppCardMutation) Where(ps ...predicate.AppCard) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the AppCardMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *AppCardMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.AppCard, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *AppCardMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *AppCardMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (AppCard).
+func (m *AppCardMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *AppCardMutation) Fields() []string {
+	fields := make([]string, 0, 10)
+	if m.app != nil {
+		fields = append(fields, appcard.FieldAppID)
+	}
+	if m.slot != nil {
+		fields = append(fields, appcard.FieldSlot)
+	}
+	if m.thread != nil {
+		fields = append(fields, appcard.FieldThreadID)
+	}
+	if m.user != nil {
+		fields = append(fields, appcard.FieldUserID)
+	}
+	if m.viewer_id != nil {
+		fields = append(fields, appcard.FieldViewerID)
+	}
+	if m.body != nil {
+		fields = append(fields, appcard.FieldBody)
+	}
+	if m.hidden != nil {
+		fields = append(fields, appcard.FieldHidden)
+	}
+	if m.until != nil {
+		fields = append(fields, appcard.FieldUntil)
+	}
+	if m.created_at != nil {
+		fields = append(fields, appcard.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, appcard.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *AppCardMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case appcard.FieldAppID:
+		return m.AppID()
+	case appcard.FieldSlot:
+		return m.Slot()
+	case appcard.FieldThreadID:
+		return m.ThreadID()
+	case appcard.FieldUserID:
+		return m.UserID()
+	case appcard.FieldViewerID:
+		return m.ViewerID()
+	case appcard.FieldBody:
+		return m.Body()
+	case appcard.FieldHidden:
+		return m.Hidden()
+	case appcard.FieldUntil:
+		return m.Until()
+	case appcard.FieldCreatedAt:
+		return m.CreatedAt()
+	case appcard.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *AppCardMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case appcard.FieldAppID:
+		return m.OldAppID(ctx)
+	case appcard.FieldSlot:
+		return m.OldSlot(ctx)
+	case appcard.FieldThreadID:
+		return m.OldThreadID(ctx)
+	case appcard.FieldUserID:
+		return m.OldUserID(ctx)
+	case appcard.FieldViewerID:
+		return m.OldViewerID(ctx)
+	case appcard.FieldBody:
+		return m.OldBody(ctx)
+	case appcard.FieldHidden:
+		return m.OldHidden(ctx)
+	case appcard.FieldUntil:
+		return m.OldUntil(ctx)
+	case appcard.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case appcard.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown AppCard field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AppCardMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case appcard.FieldAppID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAppID(v)
+		return nil
+	case appcard.FieldSlot:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSlot(v)
+		return nil
+	case appcard.FieldThreadID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetThreadID(v)
+		return nil
+	case appcard.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case appcard.FieldViewerID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetViewerID(v)
+		return nil
+	case appcard.FieldBody:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBody(v)
+		return nil
+	case appcard.FieldHidden:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHidden(v)
+		return nil
+	case appcard.FieldUntil:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUntil(v)
+		return nil
+	case appcard.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case appcard.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AppCard field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *AppCardMutation) AddedFields() []string {
+	var fields []string
+	if m.addviewer_id != nil {
+		fields = append(fields, appcard.FieldViewerID)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *AppCardMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case appcard.FieldViewerID:
+		return m.AddedViewerID()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AppCardMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case appcard.FieldViewerID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddViewerID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AppCard numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *AppCardMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(appcard.FieldThreadID) {
+		fields = append(fields, appcard.FieldThreadID)
+	}
+	if m.FieldCleared(appcard.FieldUserID) {
+		fields = append(fields, appcard.FieldUserID)
+	}
+	if m.FieldCleared(appcard.FieldViewerID) {
+		fields = append(fields, appcard.FieldViewerID)
+	}
+	if m.FieldCleared(appcard.FieldUntil) {
+		fields = append(fields, appcard.FieldUntil)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *AppCardMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *AppCardMutation) ClearField(name string) error {
+	switch name {
+	case appcard.FieldThreadID:
+		m.ClearThreadID()
+		return nil
+	case appcard.FieldUserID:
+		m.ClearUserID()
+		return nil
+	case appcard.FieldViewerID:
+		m.ClearViewerID()
+		return nil
+	case appcard.FieldUntil:
+		m.ClearUntil()
+		return nil
+	}
+	return fmt.Errorf("unknown AppCard nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *AppCardMutation) ResetField(name string) error {
+	switch name {
+	case appcard.FieldAppID:
+		m.ResetAppID()
+		return nil
+	case appcard.FieldSlot:
+		m.ResetSlot()
+		return nil
+	case appcard.FieldThreadID:
+		m.ResetThreadID()
+		return nil
+	case appcard.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case appcard.FieldViewerID:
+		m.ResetViewerID()
+		return nil
+	case appcard.FieldBody:
+		m.ResetBody()
+		return nil
+	case appcard.FieldHidden:
+		m.ResetHidden()
+		return nil
+	case appcard.FieldUntil:
+		m.ResetUntil()
+		return nil
+	case appcard.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case appcard.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown AppCard field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *AppCardMutation) AddedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.app != nil {
+		edges = append(edges, appcard.EdgeApp)
+	}
+	if m.thread != nil {
+		edges = append(edges, appcard.EdgeThread)
+	}
+	if m.user != nil {
+		edges = append(edges, appcard.EdgeUser)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *AppCardMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case appcard.EdgeApp:
+		if id := m.app; id != nil {
+			return []ent.Value{*id}
+		}
+	case appcard.EdgeThread:
+		if id := m.thread; id != nil {
+			return []ent.Value{*id}
+		}
+	case appcard.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *AppCardMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 3)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *AppCardMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *AppCardMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.clearedapp {
+		edges = append(edges, appcard.EdgeApp)
+	}
+	if m.clearedthread {
+		edges = append(edges, appcard.EdgeThread)
+	}
+	if m.cleareduser {
+		edges = append(edges, appcard.EdgeUser)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *AppCardMutation) EdgeCleared(name string) bool {
+	switch name {
+	case appcard.EdgeApp:
+		return m.clearedapp
+	case appcard.EdgeThread:
+		return m.clearedthread
+	case appcard.EdgeUser:
+		return m.cleareduser
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *AppCardMutation) ClearEdge(name string) error {
+	switch name {
+	case appcard.EdgeApp:
+		m.ClearApp()
+		return nil
+	case appcard.EdgeThread:
+		m.ClearThread()
+		return nil
+	case appcard.EdgeUser:
+		m.ClearUser()
+		return nil
+	}
+	return fmt.Errorf("unknown AppCard unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *AppCardMutation) ResetEdge(name string) error {
+	switch name {
+	case appcard.EdgeApp:
+		m.ResetApp()
+		return nil
+	case appcard.EdgeThread:
+		m.ResetThread()
+		return nil
+	case appcard.EdgeUser:
+		m.ResetUser()
+		return nil
+	}
+	return fmt.Errorf("unknown AppCard edge %s", name)
 }
 
 // AppCoinMutation represents an operation that mutates the AppCoin nodes in the graph.
@@ -6437,6 +7984,543 @@ func (m *AppGrantMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown AppGrant edge %s", name)
+}
+
+// AppHideMutation represents an operation that mutates the AppHide nodes in the graph.
+type AppHideMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	user          *int
+	cleareduser   bool
+	app           *int
+	clearedapp    bool
+	done          bool
+	oldValue      func(context.Context) (*AppHide, error)
+	predicates    []predicate.AppHide
+}
+
+var _ ent.Mutation = (*AppHideMutation)(nil)
+
+// apphideOption allows management of the mutation configuration using functional options.
+type apphideOption func(*AppHideMutation)
+
+// newAppHideMutation creates new mutation for the AppHide entity.
+func newAppHideMutation(c config, op Op, opts ...apphideOption) *AppHideMutation {
+	m := &AppHideMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeAppHide,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withAppHideID sets the ID field of the mutation.
+func withAppHideID(id int) apphideOption {
+	return func(m *AppHideMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *AppHide
+		)
+		m.oldValue = func(ctx context.Context) (*AppHide, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().AppHide.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withAppHide sets the old AppHide of the mutation.
+func withAppHide(node *AppHide) apphideOption {
+	return func(m *AppHideMutation) {
+		m.oldValue = func(context.Context) (*AppHide, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m AppHideMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m AppHideMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *AppHideMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *AppHideMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().AppHide.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *AppHideMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *AppHideMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the AppHide entity.
+// If the AppHide object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppHideMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *AppHideMutation) ResetUserID() {
+	m.user = nil
+}
+
+// SetAppID sets the "app_id" field.
+func (m *AppHideMutation) SetAppID(i int) {
+	m.app = &i
+}
+
+// AppID returns the value of the "app_id" field in the mutation.
+func (m *AppHideMutation) AppID() (r int, exists bool) {
+	v := m.app
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAppID returns the old "app_id" field's value of the AppHide entity.
+// If the AppHide object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppHideMutation) OldAppID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAppID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAppID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAppID: %w", err)
+	}
+	return oldValue.AppID, nil
+}
+
+// ResetAppID resets all changes to the "app_id" field.
+func (m *AppHideMutation) ResetAppID() {
+	m.app = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *AppHideMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *AppHideMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the AppHide entity.
+// If the AppHide object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppHideMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *AppHideMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *AppHideMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[apphide.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *AppHideMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *AppHideMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *AppHideMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// ClearApp clears the "app" edge to the App entity.
+func (m *AppHideMutation) ClearApp() {
+	m.clearedapp = true
+	m.clearedFields[apphide.FieldAppID] = struct{}{}
+}
+
+// AppCleared reports if the "app" edge to the App entity was cleared.
+func (m *AppHideMutation) AppCleared() bool {
+	return m.clearedapp
+}
+
+// AppIDs returns the "app" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AppID instead. It exists only for internal usage by the builders.
+func (m *AppHideMutation) AppIDs() (ids []int) {
+	if id := m.app; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetApp resets all changes to the "app" edge.
+func (m *AppHideMutation) ResetApp() {
+	m.app = nil
+	m.clearedapp = false
+}
+
+// Where appends a list predicates to the AppHideMutation builder.
+func (m *AppHideMutation) Where(ps ...predicate.AppHide) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the AppHideMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *AppHideMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.AppHide, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *AppHideMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *AppHideMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (AppHide).
+func (m *AppHideMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *AppHideMutation) Fields() []string {
+	fields := make([]string, 0, 3)
+	if m.user != nil {
+		fields = append(fields, apphide.FieldUserID)
+	}
+	if m.app != nil {
+		fields = append(fields, apphide.FieldAppID)
+	}
+	if m.created_at != nil {
+		fields = append(fields, apphide.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *AppHideMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case apphide.FieldUserID:
+		return m.UserID()
+	case apphide.FieldAppID:
+		return m.AppID()
+	case apphide.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *AppHideMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case apphide.FieldUserID:
+		return m.OldUserID(ctx)
+	case apphide.FieldAppID:
+		return m.OldAppID(ctx)
+	case apphide.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown AppHide field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AppHideMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case apphide.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case apphide.FieldAppID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAppID(v)
+		return nil
+	case apphide.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AppHide field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *AppHideMutation) AddedFields() []string {
+	var fields []string
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *AppHideMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AppHideMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown AppHide numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *AppHideMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *AppHideMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *AppHideMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown AppHide nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *AppHideMutation) ResetField(name string) error {
+	switch name {
+	case apphide.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case apphide.FieldAppID:
+		m.ResetAppID()
+		return nil
+	case apphide.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown AppHide field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *AppHideMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.user != nil {
+		edges = append(edges, apphide.EdgeUser)
+	}
+	if m.app != nil {
+		edges = append(edges, apphide.EdgeApp)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *AppHideMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case apphide.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	case apphide.EdgeApp:
+		if id := m.app; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *AppHideMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *AppHideMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *AppHideMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.cleareduser {
+		edges = append(edges, apphide.EdgeUser)
+	}
+	if m.clearedapp {
+		edges = append(edges, apphide.EdgeApp)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *AppHideMutation) EdgeCleared(name string) bool {
+	switch name {
+	case apphide.EdgeUser:
+		return m.cleareduser
+	case apphide.EdgeApp:
+		return m.clearedapp
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *AppHideMutation) ClearEdge(name string) error {
+	switch name {
+	case apphide.EdgeUser:
+		m.ClearUser()
+		return nil
+	case apphide.EdgeApp:
+		m.ClearApp()
+		return nil
+	}
+	return fmt.Errorf("unknown AppHide unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *AppHideMutation) ResetEdge(name string) error {
+	switch name {
+	case apphide.EdgeUser:
+		m.ResetUser()
+		return nil
+	case apphide.EdgeApp:
+		m.ResetApp()
+		return nil
+	}
+	return fmt.Errorf("unknown AppHide edge %s", name)
 }
 
 // AppNoteMutation represents an operation that mutates the AppNote nodes in the graph.
@@ -50293,6 +52377,9 @@ type ThreadMutation struct {
 	draws               map[int]struct{}
 	removeddraws        map[int]struct{}
 	cleareddraws        bool
+	app_cards           map[int]struct{}
+	removedapp_cards    map[int]struct{}
+	clearedapp_cards    bool
 	bookmarks           map[int]struct{}
 	removedbookmarks    map[int]struct{}
 	clearedbookmarks    bool
@@ -53133,6 +55220,60 @@ func (m *ThreadMutation) ResetDraws() {
 	m.removeddraws = nil
 }
 
+// AddAppCardIDs adds the "app_cards" edge to the AppCard entity by ids.
+func (m *ThreadMutation) AddAppCardIDs(ids ...int) {
+	if m.app_cards == nil {
+		m.app_cards = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.app_cards[ids[i]] = struct{}{}
+	}
+}
+
+// ClearAppCards clears the "app_cards" edge to the AppCard entity.
+func (m *ThreadMutation) ClearAppCards() {
+	m.clearedapp_cards = true
+}
+
+// AppCardsCleared reports if the "app_cards" edge to the AppCard entity was cleared.
+func (m *ThreadMutation) AppCardsCleared() bool {
+	return m.clearedapp_cards
+}
+
+// RemoveAppCardIDs removes the "app_cards" edge to the AppCard entity by IDs.
+func (m *ThreadMutation) RemoveAppCardIDs(ids ...int) {
+	if m.removedapp_cards == nil {
+		m.removedapp_cards = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.app_cards, ids[i])
+		m.removedapp_cards[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedAppCards returns the removed IDs of the "app_cards" edge to the AppCard entity.
+func (m *ThreadMutation) RemovedAppCardsIDs() (ids []int) {
+	for id := range m.removedapp_cards {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// AppCardsIDs returns the "app_cards" edge IDs in the mutation.
+func (m *ThreadMutation) AppCardsIDs() (ids []int) {
+	for id := range m.app_cards {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetAppCards resets all changes to the "app_cards" edge.
+func (m *ThreadMutation) ResetAppCards() {
+	m.app_cards = nil
+	m.clearedapp_cards = false
+	m.removedapp_cards = nil
+}
+
 // AddBookmarkIDs adds the "bookmarks" edge to the Bookmark entity by ids.
 func (m *ThreadMutation) AddBookmarkIDs(ids ...int) {
 	if m.bookmarks == nil {
@@ -54821,7 +56962,7 @@ func (m *ThreadMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ThreadMutation) AddedEdges() []string {
-	edges := make([]string, 0, 14)
+	edges := make([]string, 0, 15)
 	if m.board != nil {
 		edges = append(edges, thread.EdgeBoard)
 	}
@@ -54842,6 +56983,9 @@ func (m *ThreadMutation) AddedEdges() []string {
 	}
 	if m.draws != nil {
 		edges = append(edges, thread.EdgeDraws)
+	}
+	if m.app_cards != nil {
+		edges = append(edges, thread.EdgeAppCards)
 	}
 	if m.bookmarks != nil {
 		edges = append(edges, thread.EdgeBookmarks)
@@ -54903,6 +57047,12 @@ func (m *ThreadMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case thread.EdgeAppCards:
+		ids := make([]ent.Value, 0, len(m.app_cards))
+		for id := range m.app_cards {
+			ids = append(ids, id)
+		}
+		return ids
 	case thread.EdgeBookmarks:
 		ids := make([]ent.Value, 0, len(m.bookmarks))
 		for id := range m.bookmarks {
@@ -54949,12 +57099,15 @@ func (m *ThreadMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ThreadMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 14)
+	edges := make([]string, 0, 15)
 	if m.removedposts != nil {
 		edges = append(edges, thread.EdgePosts)
 	}
 	if m.removeddraws != nil {
 		edges = append(edges, thread.EdgeDraws)
+	}
+	if m.removedapp_cards != nil {
+		edges = append(edges, thread.EdgeAppCards)
 	}
 	if m.removedbookmarks != nil {
 		edges = append(edges, thread.EdgeBookmarks)
@@ -54990,6 +57143,12 @@ func (m *ThreadMutation) RemovedIDs(name string) []ent.Value {
 	case thread.EdgeDraws:
 		ids := make([]ent.Value, 0, len(m.removeddraws))
 		for id := range m.removeddraws {
+			ids = append(ids, id)
+		}
+		return ids
+	case thread.EdgeAppCards:
+		ids := make([]ent.Value, 0, len(m.removedapp_cards))
+		for id := range m.removedapp_cards {
 			ids = append(ids, id)
 		}
 		return ids
@@ -55035,7 +57194,7 @@ func (m *ThreadMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ThreadMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 14)
+	edges := make([]string, 0, 15)
 	if m.clearedboard {
 		edges = append(edges, thread.EdgeBoard)
 	}
@@ -55056,6 +57215,9 @@ func (m *ThreadMutation) ClearedEdges() []string {
 	}
 	if m.cleareddraws {
 		edges = append(edges, thread.EdgeDraws)
+	}
+	if m.clearedapp_cards {
+		edges = append(edges, thread.EdgeAppCards)
 	}
 	if m.clearedbookmarks {
 		edges = append(edges, thread.EdgeBookmarks)
@@ -55099,6 +57261,8 @@ func (m *ThreadMutation) EdgeCleared(name string) bool {
 		return m.clearedwager
 	case thread.EdgeDraws:
 		return m.cleareddraws
+	case thread.EdgeAppCards:
+		return m.clearedapp_cards
 	case thread.EdgeBookmarks:
 		return m.clearedbookmarks
 	case thread.EdgeSalvages:
@@ -55167,6 +57331,9 @@ func (m *ThreadMutation) ResetEdge(name string) error {
 		return nil
 	case thread.EdgeDraws:
 		m.ResetDraws()
+		return nil
+	case thread.EdgeAppCards:
+		m.ResetAppCards()
 		return nil
 	case thread.EdgeBookmarks:
 		m.ResetBookmarks()
@@ -60978,6 +63145,12 @@ type UserMutation struct {
 	app_notes                  map[int]struct{}
 	removedapp_notes           map[int]struct{}
 	clearedapp_notes           bool
+	app_cards                  map[int]struct{}
+	removedapp_cards           map[int]struct{}
+	clearedapp_cards           bool
+	app_hides                  map[int]struct{}
+	removedapp_hides           map[int]struct{}
+	clearedapp_hides           bool
 	shop_orders                map[int]struct{}
 	removedshop_orders         map[int]struct{}
 	clearedshop_orders         bool
@@ -65646,6 +67819,114 @@ func (m *UserMutation) ResetAppNotes() {
 	m.removedapp_notes = nil
 }
 
+// AddAppCardIDs adds the "app_cards" edge to the AppCard entity by ids.
+func (m *UserMutation) AddAppCardIDs(ids ...int) {
+	if m.app_cards == nil {
+		m.app_cards = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.app_cards[ids[i]] = struct{}{}
+	}
+}
+
+// ClearAppCards clears the "app_cards" edge to the AppCard entity.
+func (m *UserMutation) ClearAppCards() {
+	m.clearedapp_cards = true
+}
+
+// AppCardsCleared reports if the "app_cards" edge to the AppCard entity was cleared.
+func (m *UserMutation) AppCardsCleared() bool {
+	return m.clearedapp_cards
+}
+
+// RemoveAppCardIDs removes the "app_cards" edge to the AppCard entity by IDs.
+func (m *UserMutation) RemoveAppCardIDs(ids ...int) {
+	if m.removedapp_cards == nil {
+		m.removedapp_cards = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.app_cards, ids[i])
+		m.removedapp_cards[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedAppCards returns the removed IDs of the "app_cards" edge to the AppCard entity.
+func (m *UserMutation) RemovedAppCardsIDs() (ids []int) {
+	for id := range m.removedapp_cards {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// AppCardsIDs returns the "app_cards" edge IDs in the mutation.
+func (m *UserMutation) AppCardsIDs() (ids []int) {
+	for id := range m.app_cards {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetAppCards resets all changes to the "app_cards" edge.
+func (m *UserMutation) ResetAppCards() {
+	m.app_cards = nil
+	m.clearedapp_cards = false
+	m.removedapp_cards = nil
+}
+
+// AddAppHideIDs adds the "app_hides" edge to the AppHide entity by ids.
+func (m *UserMutation) AddAppHideIDs(ids ...int) {
+	if m.app_hides == nil {
+		m.app_hides = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.app_hides[ids[i]] = struct{}{}
+	}
+}
+
+// ClearAppHides clears the "app_hides" edge to the AppHide entity.
+func (m *UserMutation) ClearAppHides() {
+	m.clearedapp_hides = true
+}
+
+// AppHidesCleared reports if the "app_hides" edge to the AppHide entity was cleared.
+func (m *UserMutation) AppHidesCleared() bool {
+	return m.clearedapp_hides
+}
+
+// RemoveAppHideIDs removes the "app_hides" edge to the AppHide entity by IDs.
+func (m *UserMutation) RemoveAppHideIDs(ids ...int) {
+	if m.removedapp_hides == nil {
+		m.removedapp_hides = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.app_hides, ids[i])
+		m.removedapp_hides[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedAppHides returns the removed IDs of the "app_hides" edge to the AppHide entity.
+func (m *UserMutation) RemovedAppHidesIDs() (ids []int) {
+	for id := range m.removedapp_hides {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// AppHidesIDs returns the "app_hides" edge IDs in the mutation.
+func (m *UserMutation) AppHidesIDs() (ids []int) {
+	for id := range m.app_hides {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetAppHides resets all changes to the "app_hides" edge.
+func (m *UserMutation) ResetAppHides() {
+	m.app_hides = nil
+	m.clearedapp_hides = false
+	m.removedapp_hides = nil
+}
+
 // AddShopOrderIDs adds the "shop_orders" edge to the ShopOrder entity by ids.
 func (m *UserMutation) AddShopOrderIDs(ids ...int) {
 	if m.shop_orders == nil {
@@ -66613,7 +68894,7 @@ func (m *UserMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *UserMutation) AddedEdges() []string {
-	edges := make([]string, 0, 56)
+	edges := make([]string, 0, 58)
 	if m.sessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -66778,6 +69059,12 @@ func (m *UserMutation) AddedEdges() []string {
 	}
 	if m.app_notes != nil {
 		edges = append(edges, user.EdgeAppNotes)
+	}
+	if m.app_cards != nil {
+		edges = append(edges, user.EdgeAppCards)
+	}
+	if m.app_hides != nil {
+		edges = append(edges, user.EdgeAppHides)
 	}
 	if m.shop_orders != nil {
 		edges = append(edges, user.EdgeShopOrders)
@@ -67113,6 +69400,18 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeAppCards:
+		ids := make([]ent.Value, 0, len(m.app_cards))
+		for id := range m.app_cards {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeAppHides:
+		ids := make([]ent.Value, 0, len(m.app_hides))
+		for id := range m.app_hides {
+			ids = append(ids, id)
+		}
+		return ids
 	case user.EdgeShopOrders:
 		ids := make([]ent.Value, 0, len(m.shop_orders))
 		for id := range m.shop_orders {
@@ -67125,7 +69424,7 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *UserMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 56)
+	edges := make([]string, 0, 58)
 	if m.removedsessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -67281,6 +69580,12 @@ func (m *UserMutation) RemovedEdges() []string {
 	}
 	if m.removedapp_notes != nil {
 		edges = append(edges, user.EdgeAppNotes)
+	}
+	if m.removedapp_cards != nil {
+		edges = append(edges, user.EdgeAppCards)
+	}
+	if m.removedapp_hides != nil {
+		edges = append(edges, user.EdgeAppHides)
 	}
 	if m.removedshop_orders != nil {
 		edges = append(edges, user.EdgeShopOrders)
@@ -67604,6 +69909,18 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeAppCards:
+		ids := make([]ent.Value, 0, len(m.removedapp_cards))
+		for id := range m.removedapp_cards {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeAppHides:
+		ids := make([]ent.Value, 0, len(m.removedapp_hides))
+		for id := range m.removedapp_hides {
+			ids = append(ids, id)
+		}
+		return ids
 	case user.EdgeShopOrders:
 		ids := make([]ent.Value, 0, len(m.removedshop_orders))
 		for id := range m.removedshop_orders {
@@ -67616,7 +69933,7 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *UserMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 56)
+	edges := make([]string, 0, 58)
 	if m.clearedsessions {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -67782,6 +70099,12 @@ func (m *UserMutation) ClearedEdges() []string {
 	if m.clearedapp_notes {
 		edges = append(edges, user.EdgeAppNotes)
 	}
+	if m.clearedapp_cards {
+		edges = append(edges, user.EdgeAppCards)
+	}
+	if m.clearedapp_hides {
+		edges = append(edges, user.EdgeAppHides)
+	}
 	if m.clearedshop_orders {
 		edges = append(edges, user.EdgeShopOrders)
 	}
@@ -67902,6 +70225,10 @@ func (m *UserMutation) EdgeCleared(name string) bool {
 		return m.clearedapp_vips
 	case user.EdgeAppNotes:
 		return m.clearedapp_notes
+	case user.EdgeAppCards:
+		return m.clearedapp_cards
+	case user.EdgeAppHides:
+		return m.clearedapp_hides
 	case user.EdgeShopOrders:
 		return m.clearedshop_orders
 	}
@@ -68093,6 +70420,12 @@ func (m *UserMutation) ResetEdge(name string) error {
 		return nil
 	case user.EdgeAppNotes:
 		m.ResetAppNotes()
+		return nil
+	case user.EdgeAppCards:
+		m.ResetAppCards()
+		return nil
+	case user.EdgeAppHides:
+		m.ResetAppHides()
 		return nil
 	case user.EdgeShopOrders:
 		m.ResetShopOrders()

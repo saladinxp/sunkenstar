@@ -245,7 +245,7 @@ var apiOps = []apiOp{
 		run: apiMovePosts,
 	},
 	{
-		name: "upload_image", method: http.MethodPost, path: "/images", scopes: []string{forum.ScopePost}, file: true,
+		name: "upload_image", method: http.MethodPost, path: "/images", scopes: []string{forum.ScopePost, forum.ScopeCard}, file: true,
 		doc: bi{
 			"传一张图片：JPG、PNG、GIF 或 WebP。不是 JSON，图片文件放在 multipart 表单的 file 里（或者请求体直接就是图片）。会去掉拍摄地点这些信息，太大的会缩小。返回的 markdown 写进主题、回帖的正文就能显示，楼中楼放不了图；url 是完整的地址，给别处用。最大多少 MB 看 GET /me 里的 image_max_mb，0 是这个站关了上传。一个令牌或者应用平均 5 秒一张，能连着传 10 张，24 小时最多 200 张。",
 			"Upload an image: JPG, PNG, GIF or WebP. The body is not JSON: send the file as the file field of a multipart form, or as the raw request body. Location and other metadata are removed and very large images are scaled down. Put the returned markdown in the body of a thread or reply to show it; comments can't hold images. url is the full address for use elsewhere. image_max_mb in GET /me is the size limit in MB, 0 when uploads are turned off. Each token or app gets one image every 5 seconds on average, 10 in a row and 200 in 24 hours.",

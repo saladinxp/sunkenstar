@@ -139,12 +139,12 @@ body::after, .hud::after { display: none; }
   .today-both .today-sunk .sunk-depth-n b { font-size: 26px; }
   .today-both .today-sunk :is(.sunk-stats, .sunk-go) { display: none; } /* 点标题就是进帖子 */
   /* 只有今日最佳：横过来排成一条 */
-  .today-best:only-child { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 20px; padding: 13px 20px; }
-  .today-best:only-child .today-kicker { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; font-size: 14px; }
-  .today-best:only-child .today-more { grid-column: 2; margin: 0; }
-  .today-best:only-child .today-quote { padding-left: 20px; border-left: 1px solid var(--line); color: var(--ink-2); font-size: 13.5px; }
-  .today-best:only-child .today-quote:hover { color: var(--accent-ink); }
-  .today-best:only-child .today-by { max-width: 220px; margin: 0; }
+  .today-best:only-of-type { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 20px; padding: 13px 20px; }
+  .today-best:only-of-type .today-kicker { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; font-size: 14px; }
+  .today-best:only-of-type .today-more { grid-column: 2; margin: 0; }
+  .today-best:only-of-type .today-quote { padding-left: 20px; border-left: 1px solid var(--line); color: var(--ink-2); font-size: 13.5px; }
+  .today-best:only-of-type .today-quote:hover { color: var(--accent-ink); }
+  .today-best:only-of-type .today-by { max-width: 220px; margin: 0; }
 }
 
 /* ---------- 版块和排序：不加框，选中的是一颗胶囊 ---------- */
@@ -411,11 +411,11 @@ a.n-who:hover { color: var(--accent-ink); }
     .n-top + .tri { margin-top: 22px; }
     .tri .n-boards { display: none; }
     .tri .n-dir-board { padding: 0; border: 0; }
-    .tri .today-best:only-child { gap: 10px; padding: 14px 20px 15px; }
-    .tri .today-best:only-child .today-kicker { display: flex; }
-    .tri .today-best:only-child .today-more { margin-left: auto; }
-    .tri .today-best:only-child .today-quote { padding: 0; border: 0; font-size: 14px; }
-    .tri .today-best:only-child .today-by { max-width: none; margin: auto 0 0; }
+    .tri .today-best:only-of-type { gap: 10px; padding: 14px 20px 15px; }
+    .tri .today-best:only-of-type .today-kicker { display: flex; }
+    .tri .today-best:only-of-type .today-more { margin-left: auto; }
+    .tri .today-best:only-of-type .today-quote { padding: 0; border: 0; font-size: 14px; }
+    .tri .today-best:only-of-type .today-by { max-width: none; margin: auto 0 0; }
     /* 聊今日话题的几个帖子：窄栏里竖着放得下，写回标题 */
     .tri .today-foot { align-items: flex-end; }
     .tri .today-who { display: block; }

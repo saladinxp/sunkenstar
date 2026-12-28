@@ -125,6 +125,31 @@ func Disabled(v bool) predicate.App {
 	return predicate.App(sql.FieldEQ(FieldDisabled, v))
 }
 
+// Places applies equality check predicate on the "places" field. It's identical to PlacesEQ.
+func Places(v string) predicate.App {
+	return predicate.App(sql.FieldEQ(FieldPlaces, v))
+}
+
+// Audience applies equality check predicate on the "audience" field. It's identical to AudienceEQ.
+func Audience(v string) predicate.App {
+	return predicate.App(sql.FieldEQ(FieldAudience, v))
+}
+
+// HomePos applies equality check predicate on the "home_pos" field. It's identical to HomePosEQ.
+func HomePos(v int) predicate.App {
+	return predicate.App(sql.FieldEQ(FieldHomePos, v))
+}
+
+// Away applies equality check predicate on the "away" field. It's identical to AwayEQ.
+func Away(v bool) predicate.App {
+	return predicate.App(sql.FieldEQ(FieldAway, v))
+}
+
+// CardURL applies equality check predicate on the "card_url" field. It's identical to CardURLEQ.
+func CardURL(v string) predicate.App {
+	return predicate.App(sql.FieldEQ(FieldCardURL, v))
+}
+
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v time.Time) predicate.App {
 	return predicate.App(sql.FieldEQ(FieldCreatedAt, v))
@@ -865,6 +890,251 @@ func DisabledNEQ(v bool) predicate.App {
 	return predicate.App(sql.FieldNEQ(FieldDisabled, v))
 }
 
+// PlacesEQ applies the EQ predicate on the "places" field.
+func PlacesEQ(v string) predicate.App {
+	return predicate.App(sql.FieldEQ(FieldPlaces, v))
+}
+
+// PlacesNEQ applies the NEQ predicate on the "places" field.
+func PlacesNEQ(v string) predicate.App {
+	return predicate.App(sql.FieldNEQ(FieldPlaces, v))
+}
+
+// PlacesIn applies the In predicate on the "places" field.
+func PlacesIn(vs ...string) predicate.App {
+	return predicate.App(sql.FieldIn(FieldPlaces, vs...))
+}
+
+// PlacesNotIn applies the NotIn predicate on the "places" field.
+func PlacesNotIn(vs ...string) predicate.App {
+	return predicate.App(sql.FieldNotIn(FieldPlaces, vs...))
+}
+
+// PlacesGT applies the GT predicate on the "places" field.
+func PlacesGT(v string) predicate.App {
+	return predicate.App(sql.FieldGT(FieldPlaces, v))
+}
+
+// PlacesGTE applies the GTE predicate on the "places" field.
+func PlacesGTE(v string) predicate.App {
+	return predicate.App(sql.FieldGTE(FieldPlaces, v))
+}
+
+// PlacesLT applies the LT predicate on the "places" field.
+func PlacesLT(v string) predicate.App {
+	return predicate.App(sql.FieldLT(FieldPlaces, v))
+}
+
+// PlacesLTE applies the LTE predicate on the "places" field.
+func PlacesLTE(v string) predicate.App {
+	return predicate.App(sql.FieldLTE(FieldPlaces, v))
+}
+
+// PlacesContains applies the Contains predicate on the "places" field.
+func PlacesContains(v string) predicate.App {
+	return predicate.App(sql.FieldContains(FieldPlaces, v))
+}
+
+// PlacesHasPrefix applies the HasPrefix predicate on the "places" field.
+func PlacesHasPrefix(v string) predicate.App {
+	return predicate.App(sql.FieldHasPrefix(FieldPlaces, v))
+}
+
+// PlacesHasSuffix applies the HasSuffix predicate on the "places" field.
+func PlacesHasSuffix(v string) predicate.App {
+	return predicate.App(sql.FieldHasSuffix(FieldPlaces, v))
+}
+
+// PlacesEqualFold applies the EqualFold predicate on the "places" field.
+func PlacesEqualFold(v string) predicate.App {
+	return predicate.App(sql.FieldEqualFold(FieldPlaces, v))
+}
+
+// PlacesContainsFold applies the ContainsFold predicate on the "places" field.
+func PlacesContainsFold(v string) predicate.App {
+	return predicate.App(sql.FieldContainsFold(FieldPlaces, v))
+}
+
+// AudienceEQ applies the EQ predicate on the "audience" field.
+func AudienceEQ(v string) predicate.App {
+	return predicate.App(sql.FieldEQ(FieldAudience, v))
+}
+
+// AudienceNEQ applies the NEQ predicate on the "audience" field.
+func AudienceNEQ(v string) predicate.App {
+	return predicate.App(sql.FieldNEQ(FieldAudience, v))
+}
+
+// AudienceIn applies the In predicate on the "audience" field.
+func AudienceIn(vs ...string) predicate.App {
+	return predicate.App(sql.FieldIn(FieldAudience, vs...))
+}
+
+// AudienceNotIn applies the NotIn predicate on the "audience" field.
+func AudienceNotIn(vs ...string) predicate.App {
+	return predicate.App(sql.FieldNotIn(FieldAudience, vs...))
+}
+
+// AudienceGT applies the GT predicate on the "audience" field.
+func AudienceGT(v string) predicate.App {
+	return predicate.App(sql.FieldGT(FieldAudience, v))
+}
+
+// AudienceGTE applies the GTE predicate on the "audience" field.
+func AudienceGTE(v string) predicate.App {
+	return predicate.App(sql.FieldGTE(FieldAudience, v))
+}
+
+// AudienceLT applies the LT predicate on the "audience" field.
+func AudienceLT(v string) predicate.App {
+	return predicate.App(sql.FieldLT(FieldAudience, v))
+}
+
+// AudienceLTE applies the LTE predicate on the "audience" field.
+func AudienceLTE(v string) predicate.App {
+	return predicate.App(sql.FieldLTE(FieldAudience, v))
+}
+
+// AudienceContains applies the Contains predicate on the "audience" field.
+func AudienceContains(v string) predicate.App {
+	return predicate.App(sql.FieldContains(FieldAudience, v))
+}
+
+// AudienceHasPrefix applies the HasPrefix predicate on the "audience" field.
+func AudienceHasPrefix(v string) predicate.App {
+	return predicate.App(sql.FieldHasPrefix(FieldAudience, v))
+}
+
+// AudienceHasSuffix applies the HasSuffix predicate on the "audience" field.
+func AudienceHasSuffix(v string) predicate.App {
+	return predicate.App(sql.FieldHasSuffix(FieldAudience, v))
+}
+
+// AudienceEqualFold applies the EqualFold predicate on the "audience" field.
+func AudienceEqualFold(v string) predicate.App {
+	return predicate.App(sql.FieldEqualFold(FieldAudience, v))
+}
+
+// AudienceContainsFold applies the ContainsFold predicate on the "audience" field.
+func AudienceContainsFold(v string) predicate.App {
+	return predicate.App(sql.FieldContainsFold(FieldAudience, v))
+}
+
+// HomePosEQ applies the EQ predicate on the "home_pos" field.
+func HomePosEQ(v int) predicate.App {
+	return predicate.App(sql.FieldEQ(FieldHomePos, v))
+}
+
+// HomePosNEQ applies the NEQ predicate on the "home_pos" field.
+func HomePosNEQ(v int) predicate.App {
+	return predicate.App(sql.FieldNEQ(FieldHomePos, v))
+}
+
+// HomePosIn applies the In predicate on the "home_pos" field.
+func HomePosIn(vs ...int) predicate.App {
+	return predicate.App(sql.FieldIn(FieldHomePos, vs...))
+}
+
+// HomePosNotIn applies the NotIn predicate on the "home_pos" field.
+func HomePosNotIn(vs ...int) predicate.App {
+	return predicate.App(sql.FieldNotIn(FieldHomePos, vs...))
+}
+
+// HomePosGT applies the GT predicate on the "home_pos" field.
+func HomePosGT(v int) predicate.App {
+	return predicate.App(sql.FieldGT(FieldHomePos, v))
+}
+
+// HomePosGTE applies the GTE predicate on the "home_pos" field.
+func HomePosGTE(v int) predicate.App {
+	return predicate.App(sql.FieldGTE(FieldHomePos, v))
+}
+
+// HomePosLT applies the LT predicate on the "home_pos" field.
+func HomePosLT(v int) predicate.App {
+	return predicate.App(sql.FieldLT(FieldHomePos, v))
+}
+
+// HomePosLTE applies the LTE predicate on the "home_pos" field.
+func HomePosLTE(v int) predicate.App {
+	return predicate.App(sql.FieldLTE(FieldHomePos, v))
+}
+
+// AwayEQ applies the EQ predicate on the "away" field.
+func AwayEQ(v bool) predicate.App {
+	return predicate.App(sql.FieldEQ(FieldAway, v))
+}
+
+// AwayNEQ applies the NEQ predicate on the "away" field.
+func AwayNEQ(v bool) predicate.App {
+	return predicate.App(sql.FieldNEQ(FieldAway, v))
+}
+
+// CardURLEQ applies the EQ predicate on the "card_url" field.
+func CardURLEQ(v string) predicate.App {
+	return predicate.App(sql.FieldEQ(FieldCardURL, v))
+}
+
+// CardURLNEQ applies the NEQ predicate on the "card_url" field.
+func CardURLNEQ(v string) predicate.App {
+	return predicate.App(sql.FieldNEQ(FieldCardURL, v))
+}
+
+// CardURLIn applies the In predicate on the "card_url" field.
+func CardURLIn(vs ...string) predicate.App {
+	return predicate.App(sql.FieldIn(FieldCardURL, vs...))
+}
+
+// CardURLNotIn applies the NotIn predicate on the "card_url" field.
+func CardURLNotIn(vs ...string) predicate.App {
+	return predicate.App(sql.FieldNotIn(FieldCardURL, vs...))
+}
+
+// CardURLGT applies the GT predicate on the "card_url" field.
+func CardURLGT(v string) predicate.App {
+	return predicate.App(sql.FieldGT(FieldCardURL, v))
+}
+
+// CardURLGTE applies the GTE predicate on the "card_url" field.
+func CardURLGTE(v string) predicate.App {
+	return predicate.App(sql.FieldGTE(FieldCardURL, v))
+}
+
+// CardURLLT applies the LT predicate on the "card_url" field.
+func CardURLLT(v string) predicate.App {
+	return predicate.App(sql.FieldLT(FieldCardURL, v))
+}
+
+// CardURLLTE applies the LTE predicate on the "card_url" field.
+func CardURLLTE(v string) predicate.App {
+	return predicate.App(sql.FieldLTE(FieldCardURL, v))
+}
+
+// CardURLContains applies the Contains predicate on the "card_url" field.
+func CardURLContains(v string) predicate.App {
+	return predicate.App(sql.FieldContains(FieldCardURL, v))
+}
+
+// CardURLHasPrefix applies the HasPrefix predicate on the "card_url" field.
+func CardURLHasPrefix(v string) predicate.App {
+	return predicate.App(sql.FieldHasPrefix(FieldCardURL, v))
+}
+
+// CardURLHasSuffix applies the HasSuffix predicate on the "card_url" field.
+func CardURLHasSuffix(v string) predicate.App {
+	return predicate.App(sql.FieldHasSuffix(FieldCardURL, v))
+}
+
+// CardURLEqualFold applies the EqualFold predicate on the "card_url" field.
+func CardURLEqualFold(v string) predicate.App {
+	return predicate.App(sql.FieldEqualFold(FieldCardURL, v))
+}
+
+// CardURLContainsFold applies the ContainsFold predicate on the "card_url" field.
+func CardURLContainsFold(v string) predicate.App {
+	return predicate.App(sql.FieldContainsFold(FieldCardURL, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.App {
 	return predicate.App(sql.FieldEQ(FieldCreatedAt, v))
@@ -1150,6 +1420,52 @@ func HasNotes() predicate.App {
 func HasNotesWith(preds ...predicate.AppNote) predicate.App {
 	return predicate.App(func(s *sql.Selector) {
 		step := newNotesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasCards applies the HasEdge predicate on the "cards" edge.
+func HasCards() predicate.App {
+	return predicate.App(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, CardsTable, CardsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasCardsWith applies the HasEdge predicate on the "cards" edge with a given conditions (other predicates).
+func HasCardsWith(preds ...predicate.AppCard) predicate.App {
+	return predicate.App(func(s *sql.Selector) {
+		step := newCardsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasHides applies the HasEdge predicate on the "hides" edge.
+func HasHides() predicate.App {
+	return predicate.App(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, HidesTable, HidesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasHidesWith applies the HasEdge predicate on the "hides" edge with a given conditions (other predicates).
+func HasHidesWith(preds ...predicate.AppHide) predicate.App {
+	return predicate.App(func(s *sql.Selector) {
+		step := newHidesStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

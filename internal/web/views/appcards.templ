@@ -1,0 +1,580 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+	"time"
+)
+
+// AppCardBox 是一张外接应用的卡片：首页、帖子里都是它，按了按钮整块换掉。应用给字和图，样子全是论坛的。
+templ AppCardBox(c *AppCard) {
+	<section class={ c.class() } aria-label={ c.title() }>
+		switch c.State {
+			case CardHidden:
+				@appCardHidden(c)
+			case CardGone:
+				<div class="xa-in">
+					<p>{ i18n.T(ctx, "card.gone") }</p>
+				</div>
+			default:
+				if c.Card != nil {
+					if c.Card.Image != "" {
+						<figure class="xa-art"><img src={ c.Card.Image } alt="" loading="lazy" decoding="async"/></figure>
+					} else if c.Card.Time != nil {
+						@appCardDay(c.when())
+					}
+				}
+				<div class="xa-in">
+					@appCardHead(c)
+					switch c.State {
+						case CardAsk:
+							@appCardAsk(c)
+						case CardPoor:
+							@appCardPoor(c)
+						case CardFail:
+							@appCardFail(c)
+						default:
+							if c.Card == nil {
+								<p>{ i18n.T(ctx, "card.waiting") }</p>
+							} else {
+								@appCardBody(c)
+							}
+					}
+				</div>
+		}
+	</section>
+}
+
+templ appCardHead(c *AppCard) {
+	<header class="xa-h">
+		<i aria-hidden="true">
+			if k := c.icon(); k != "" {
+				@iconSVG(iconPath(k))
+			} else {
+				{ initial(c.App.Name) }
+			}
+		</i>
+		<b>{ c.title() }</b>
+		if c.Card != nil && c.State == "" && (c.Card.Tag != "" || c.Card.Live) && !c.asleep() {
+			<small>
+				if c.Card.Live {
+					<u></u>
+				}
+				{ c.Card.Tag }
+			</small>
+		}
+		if !c.Preview {
+			<details class="act-menu xa-more">
+				<summary aria-label={ i18n.T(ctx, "card.more", c.title()) } title={ i18n.T(ctx, "post.more") }>
+					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M6 12h.1M12 12h.1M18 12h.1" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"></path></svg>
+				</summary>
+				<div class="act-pop xa-menu">
+					if c.hides() {
+						<form method="post" action={ templ.SafeURL("/apps/" + itoa(c.App.ID) + "/hide") } hx-post={ "/apps/" + itoa(c.App.ID) + "/hide" } hx-target="closest .xa" hx-swap="outerHTML">
+							<input type="hidden" name="card" value={ itoa(c.ID) }/>
+							<button type="submit">
+								@xaIcon("M4 12s3-5.500 8-5.500S20 12 20 12s-3 5.500-8 5.500S4 12 4 12zM5 19 19 5")
+								{ i18n.T(ctx, "card.hide") }
+							</button>
+						</form>
+					}
+					<a href={ templ.URL(c.App.HomeURL) } target="_blank" rel="noopener nofollow">
+						@xaIcon("M10 6H6v12h12v-4M13 5h6v6M19 5l-8 8")
+						{ i18n.T(ctx, "card.site") }
+					</a>
+					<a href={ templ.SafeURL(appAboutURL(c.App)) }>
+						@xaIcon("M5 7h14M5 12h14M5 17h14")
+						{ i18n.T(ctx, "card.about") }
+					</a>
+					if c.CanTake {
+						<form method="post" action={ templ.SafeURL(c.url("remove")) }>
+							<button type="submit">
+								@xaIcon("M6 7h12M9.500 7V5h5v2M7.500 7l.8 12h7.400l.8-12")
+								{ i18n.T(ctx, "card.take") }
+							</button>
+						</form>
+					}
+				</div>
+			</details>
+		}
+	</header>
+}
+
+templ xaIcon(d string) {
+	<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d={ d }></path></svg>
+}
+
+// appCardDay 是约在哪天，画成日历的一页。
+templ appCardDay(t time.Time) {
+	<time class="xa-day" datetime={ isoTime(t) }>
+		<svg viewBox="0 0 150 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><g fill="none" stroke="#fff" stroke-opacity=".16"><circle cx="130" cy="20" r="34"></circle><circle cx="130" cy="20" r="56"></circle><circle cx="130" cy="20" r="80"></circle></g><path d="M0 138q38-20 75 0t75 0v32H0z" fill="#fff" opacity=".1"></path><path d="M0 152q38-16 75 0t75 0v18H0z" fill="#fff" opacity=".12"></path></svg>
+		<span>{ whenTop(ctx, t) }</span>
+		<b>{ t.Format("2") }</b>
+		<span>{ t.Format("15:04") }</span>
+	</time>
+}
+
+// appCardBody 是平时的样子。Fresh 是刚按出来的，读屏软件会念。
+templ appCardBody(c *AppCard) {
+	{{ x := c.Card }}
+	<div class="xa-body" role={ freshRole(c.Fresh) }>
+		if x.Question != "" {
+			<p class="xa-q">{ x.Question }</p>
+		}
+		if n := x.Number; n != nil {
+			<p class={ "xa-num", templ.KV("win", n.Win) }>
+				if n.Before != "" {
+					<span>{ n.Before }</span>
+				}
+				<b>{ n.Value }</b>
+				if n.After != "" {
+					<span>{ n.After }</span>
+				}
+			</p>
+			if n.Percent != nil {
+				<progress class="xa-bar" value={ itoa(*n.Percent) } max="100" aria-hidden="true"></progress>
+			}
+		}
+		@appCardOptions(c)
+		if len(c.Seats) > 0 {
+			<div class="xa-line">
+				@appCardSeats(c.Seats)
+				@appCardActs(c)
+			</div>
+		}
+		for _, l := range cardLines(x.Text) {
+			<p class="xa-t">
+				for _, s := range cardSegs(l) {
+					switch  {
+						case s.Bold:
+							<b>{ s.Text }</b>
+						case s.Gold:
+							<b class="gold">{ s.Text }</b>
+						default:
+							{ s.Text }
+					}
+				}
+			</p>
+		}
+		if len(c.People) > 0 {
+			<p class="xa-who">
+				for _, u := range c.People {
+					<a class={ userAv(u) } href={ templ.SafeURL(userURL(u.Username)) } title={ u.Username } aria-label={ u.Username }>
+						@face(u)
+					</a>
+				}
+				<span>{ c.peopleText(ctx) }</span>
+			</p>
+		}
+		if len(c.Seats) == 0 {
+			@appCardActs(c)
+		}
+	</div>
+}
+
+templ appCardOptions(c *AppCard) {
+	if len(c.Card.Options) > 0 {
+		<form method="post" action={ templ.SafeURL(c.url("press")) } hx-post={ c.url("press") } hx-target="closest .xa" hx-swap="outerHTML" hx-disabled-elt="find .xa-opts" data-once>
+			<fieldset class="xa-opts" disabled?={ c.Preview || c.asleep() } aria-label={ c.Card.Question }>
+				for i, o := range c.Card.Options {
+					if o.Asks() {
+						<button type="submit" name="do" value={ o.ID }>
+							<em aria-hidden="true">{ optionLetter(i) }</em>
+							<span>{ o.Text }</span>
+						</button>
+					} else {
+						<div class={ templ.KV("yes", o.Right), templ.KV("mine", o.Picked) }>
+							<progress value={ itoa(percentOf(o.Percent)) } max="100" aria-hidden="true"></progress>
+							<em aria-hidden="true">
+								if o.Right {
+									@xaIcon("M5 12.500l4.600 4.600L19 7.500")
+								} else {
+									{ optionLetter(i) }
+								}
+							</em>
+							<span>
+								{ o.Text }
+								if o.Right {
+									<span class="sr-only">{ i18n.T(ctx, "card.right") }</span>
+								}
+								if o.Picked {
+									<small>{ i18n.T(ctx, "card.picked") }</small>
+								}
+							</span>
+							<strong>{ itoa(percentOf(o.Percent)) }%</strong>
+						</div>
+					}
+				}
+			</fieldset>
+		</form>
+	}
+}
+
+templ appCardSeats(seats []forum.CardSeatView) {
+	<ul class="xa-seats">
+		for _, s := range seats {
+			<li class={ templ.KV("me", s.Me) }>
+				if s.User != nil {
+					<a class={ userAv(s.User) } href={ templ.SafeURL(userURL(s.User.Username)) } aria-hidden="true" tabindex="-1">
+						@face(s.User)
+					</a>
+				} else if s.Taken {
+					<span class="av av-0" aria-hidden="true">?</span>
+				} else {
+					<span class="none" aria-hidden="true">
+						@xaIcon("M12 6v12M6 12h12")
+					</span>
+				}
+				<span>
+					{ seatName(ctx, s) }
+					if s.Text != "" {
+						<small>{ s.Text }</small>
+					}
+				</span>
+			</li>
+		}
+	</ul>
+}
+
+// appCardActs 是按钮和下面的小字。应用没回应时，要问它的那些不放，换成一句话。
+templ appCardActs(c *AppCard) {
+	{{ bs := c.Buttons() }}
+	if len(bs) > 0 || c.Card.Hint != "" || c.asleep() {
+		<div class="xa-act">
+			for _, b := range bs {
+				if !b.Asks() || !c.asleep() {
+					@appCardButton(c, b)
+				}
+			}
+			if c.asleep() {
+				<p class="xa-hint">
+					if c.Down {
+						{ i18n.T(ctx, "card.down") }
+					} else {
+						{ i18n.T(ctx, "card.stale", i18n.RelTime(ctx, c.UpdatedAt)) }
+					}
+				</p>
+			} else if c.Card.Hint != "" {
+				<p class="xa-hint">{ c.Card.Hint }</p>
+			}
+		</div>
+	}
+}
+
+templ appCardButton(c *AppCard, b forum.CardButton) {
+	switch  {
+		case b.Copy != "":
+			<button type="button" class="btn btn-sm inv-copy" data-copy-text={ b.Copy } hidden>
+				@xaIcon("M9 9h10v10H9zM15 9V5H5v10h4")
+				<span class="cp-a">{ b.Text }</span>
+				<span class="cp-b">{ i18n.T(ctx, "inv.copied") }</span>
+			</button>
+			<noscript><code class="xa-code">{ b.Copy }</code></noscript>
+		case b.Link != "":
+			<a
+				class="btn btn-sm"
+				href={ templ.URL(b.Link) }
+				if away(b.Link) {
+					target="_blank"
+					rel="noopener nofollow"
+				}
+			>
+				{ b.Text }
+				if b.Note != "" {
+					<small>{ b.Note }</small>
+				}
+			</a>
+		default:
+			@appCardPress(c, b, "", false)
+	}
+}
+
+// appCardPress 是要去问应用的按钮：按下去转圈，回来整张卡片换掉。label 空着就写按钮自己的字。
+templ appCardPress(c *AppCard, b forum.CardButton, label string, agree bool) {
+	<form method="post" action={ templ.SafeURL(c.url("press")) } hx-post={ c.url("press") } hx-target="closest .xa" hx-swap="outerHTML" hx-disabled-elt="find button" data-once>
+		<input type="hidden" name="do" value={ b.ID }/>
+		if agree {
+			<input type="hidden" name="agree" value="1"/>
+		}
+		if c.State == CardFail {
+			<input type="hidden" name="key" value={ c.Key }/>
+		}
+		<button type="submit" class={ "btn btn-sm", templ.KV("btn-primary", !b.Quiet && c.State != CardFail) } disabled?={ c.Preview }>
+			<span class="xa-go">
+				if label != "" {
+					{ label }
+				} else {
+					{ b.Text }
+					if b.Note != "" {
+						<small>{ b.Note }</small>
+					}
+				}
+			</span>
+			<span class="xa-wait">
+				<i class="xa-spin" aria-hidden="true"></i>
+				if b.Busy != "" {
+					{ b.Busy }
+				} else {
+					{ i18n.T(ctx, "card.busy") }
+				}
+			</span>
+		</button>
+	</form>
+}
+
+// appCardAsk 是第一次按：先说清楚它会知道什么、能做什么，同意了接着做刚才按的那一下。
+templ appCardAsk(c *AppCard) {
+	<div class="xa-ask" role="status">
+		<p><b>{ i18n.T(ctx, "card.ask", c.App.Name) }</b></p>
+		@appNeeds(c.App)
+	</div>
+	<div class="xa-act">
+		<a class="btn btn-sm min" href={ templ.SafeURL(c.url("")) } hx-get={ c.url("") } hx-target="closest .xa" hx-swap="outerHTML">{ i18n.T(ctx, "card.no") }</a>
+		@appCardPress(c, c.Press, i18n.T(ctx, "card.agree", c.Press.Text), true)
+	</div>
+}
+
+// appNeeds 列出同意以后它会知道什么、能做什么，和登录它时问的一样。
+templ appNeeds(a *ent.App) {
+	<ul class="xa-needs">
+		<li>
+			@scopeIcon(forum.ScopeMembers)
+			{ i18n.T(ctx, "card.need.profile") }
+		</li>
+		for _, k := range forum.GrantNeeds(a) {
+			<li>
+				@scopeIcon(k)
+				{ i18n.T(ctx, "card.need."+k) }
+			</li>
+		}
+	</ul>
+}
+
+templ appCardPoor(c *AppCard) {
+	<div role="status">
+		<p class="xa-t">{ i18n.T(ctx, "card.poor", c.Need, c.Have) }</p>
+		<p class="xa-t">{ i18n.T(ctx, "card.poor_how") }</p>
+	</div>
+	<div class="xa-act">
+		if c.CanCheckin {
+			<form method="post" action="/checkin"><button class="btn btn-sm" type="submit">{ i18n.T(ctx, "card.checkin") }</button></form>
+		}
+		<a class="btn btn-sm" href={ templ.SafeURL(c.url("")) } hx-get={ c.url("") } hx-target="closest .xa" hx-swap="outerHTML">{ i18n.T(ctx, "card.ok") }</a>
+	</div>
+}
+
+// appCardFail 是没等到回话。星砂扣没扣查过账再说，不猜。
+templ appCardFail(c *AppCard) {
+	<div role="status">
+		<p class="xa-t">{ i18n.T(ctx, "card.fail") }</p>
+		if c.Coins {
+			<p class="xa-t">
+				switch  {
+					case c.Charged > 0:
+						{ i18n.T(ctx, "card.fail_took", c.Charged) }
+					case c.Sent:
+						<b>{ i18n.T(ctx, "card.fail_so_far") }</b>
+						{ i18n.T(ctx, "card.fail_same") }
+					default:
+						<b>{ i18n.T(ctx, "card.fail_none") }</b>
+				}
+			</p>
+		}
+	</div>
+	<div class="xa-act">
+		@appCardPress(c, c.Press, i18n.T(ctx, "card.retry"), false)
+	</div>
+}
+
+templ appCardHidden(c *AppCard) {
+	<div class="xa-in xa-gone" role="status">
+		<p>{ i18n.T(ctx, "card.hidden", c.App.Name) }</p>
+		<form method="post" action={ templ.SafeURL("/apps/" + itoa(c.App.ID) + "/hide") } hx-post={ "/apps/" + itoa(c.App.ID) + "/hide" } hx-target="closest .xa" hx-swap="outerHTML">
+			<input type="hidden" name="card" value={ itoa(c.ID) }/>
+			<input type="hidden" name="show" value="1"/>
+			<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "card.unhide") }</button>
+		</form>
+	</div>
+}
+
+// appSide 是右栏里的那几张（潮汐、缪斯）。
+templ appSide(cs []*AppCard) {
+	if len(cs) > 0 {
+		<div class="xa-col">
+			for _, c := range cs {
+				@AppCardBox(c)
+			}
+		</div>
+	}
+}
+
+// appRow 是没有右栏的风格（简洁、纳米）放在今日看点下面的一排。
+templ appRow(cs []*AppCard) {
+	if len(cs) > 0 {
+		<div class={ "xa-rowbox", templ.KV("one", len(cs) == 1) }>
+			for _, c := range cs {
+				@AppCardBox(c)
+			}
+		</div>
+	}
+}
+
+// profileApps 是个人主页左栏的"在玩什么"，一个应用一行。
+templ profileApps(d UserData) {
+	if len(d.Apps) > 0 {
+		<section class="card xa-prof" aria-labelledby="playing-h">
+			<h2 id="playing-h">
+				{ i18n.T(ctx, "card.playing") }
+				if d.IsSelf {
+					<a href={ templ.SafeURL(settingsURL("apps")) }>{ i18n.T(ctx, "card.playing_edit") }</a>
+				}
+			</h2>
+			<ul>
+				for _, c := range d.Apps {
+					@profileApp(c)
+				}
+			</ul>
+		</section>
+	}
+}
+
+templ profileApp(c *AppCard) {
+	<li class={ c.rowClass() }>
+		<i aria-hidden="true">
+			if k := c.icon(); k != "" {
+				@iconSVG(iconPath(k))
+			} else {
+				{ initial(c.App.Name) }
+			}
+		</i>
+		<a href={ templ.SafeURL(appAboutURL(c.App)) }>{ c.title() }</a>
+		<small>
+			for _, l := range cardLines(c.Card.Text) {
+				for _, s := range cardSegs(l) {
+					{ s.Text }
+				}
+			}
+		</small>
+		if n := c.Card.Number; n != nil {
+			<strong>
+				if n.Before != "" {
+					<em>{ n.Before }</em>
+				}
+				{ n.Value }
+				if n.After != "" {
+					<em>{ n.After }</em>
+				}
+			</strong>
+		}
+	</li>
+}
+
+// AppCardPage 是没开 JS 时按了按钮看到的一页：还是那张卡片，下面能回去。
+templ AppCardPage(p Page, c *AppCard, back string) {
+	@Layout(p) {
+		<div class="xa-page">
+			<h1 class="sr-only">{ c.title() }</h1>
+			@AppCardBox(c)
+			<p><a class="btn btn-ghost" href={ templ.SafeURL(back) }>← { i18n.T(ctx, "card.back") }</a></p>
+		</div>
+	}
+}
+
+// PlacePage 是楼主往自己的帖子里放一张卡片：选一个应用，没同意过的先把它会知道什么写清楚。
+templ PlacePage(p Page, d PlaceData) {
+	@Layout(p) {
+		if p.Skin == "tide" {
+			@tideCrumbBar(d.Thread.Edges.Board, d.Thread.Title)
+		}
+		<div class="form-page card hud xa-place">
+			<p class="chip-mono">CARD · #{ itoa(d.Thread.ID) }</p>
+			<h1 class="form-title">{ i18n.T(ctx, "card.place") }</h1>
+			<p class="draw-thread"><a href={ threadURL(d.Thread.ID) }>{ d.Thread.Title }</a></p>
+			<p class="draw-intro">{ i18n.T(ctx, "card.place_intro") }</p>
+			if len(d.Apps) == 0 {
+				<p class="callout">{ i18n.T(ctx, "card.place_none") }</p>
+			}
+			<ul class="xa-pick">
+				for _, a := range d.Apps {
+					{{ ok := forum.GrantCovers(d.Grants[a.ID], a) }}
+					<li>
+						<span class={ "ap-logo", appColor(a.Name) } aria-hidden="true">{ initial(a.Name) }</span>
+						<div>
+							<h2>
+								{ a.Name }
+								<small>{ appHost(a) }</small>
+							</h2>
+							if a.About != "" {
+								<p>{ a.About }</p>
+							}
+							if !ok {
+								<p class="hint">{ i18n.T(ctx, "card.place_ask") }</p>
+								@appNeeds(a)
+							}
+							if d.Failed && d.At == a.ID {
+								<p class="callout callout-warn" role="alert">{ i18n.T(ctx, "card.place_fail") }</p>
+							}
+						</div>
+						<form method="post" action={ templ.SafeURL(placeURL(d.Thread.ID)) } data-once>
+							<input type="hidden" name="app" value={ itoa(a.ID) }/>
+							<button class="btn btn-primary btn-sm" type="submit">
+								if ok {
+									{ i18n.T(ctx, "card.place_do") }
+								} else {
+									{ i18n.T(ctx, "card.place_agree") }
+								}
+							</button>
+						</form>
+					</li>
+				}
+			</ul>
+			<div class="form-actions">
+				<span class="hint">{ i18n.T(ctx, "card.place_hint") }</span>
+				<a class="btn btn-ghost" href={ threadURL(d.Thread.ID) }>{ i18n.T(ctx, "draw.back") }</a>
+			</div>
+		</div>
+	}
+}
+
+// AppAboutPage 是"它能做什么"：谁做的、能做什么、你同意过什么。
+templ AppAboutPage(p Page, d AppAbout) {
+	@Layout(p) {
+		<div class="form-page card hud xa-about">
+			<p class="chip-mono">APP</p>
+			<div class="xa-about-h">
+				<span class={ "ap-logo", appColor(d.App.Name) } aria-hidden="true">{ initial(d.App.Name) }</span>
+				<h1 class="form-title">{ d.App.Name }</h1>
+			</div>
+			if d.App.About != "" {
+				<p class="form-intro">{ d.App.About }</p>
+			}
+			<p class="cn-to">
+				{ i18n.T(ctx, "card.about_who") }
+				<a class="link-btn" href={ templ.URL(d.App.HomeURL) } target="_blank" rel="noopener nofollow">{ appHost(d.App) }</a>
+			</p>
+			<h2>{ i18n.T(ctx, "card.about_can") }</h2>
+			<ul class="cn-list">
+				<li>
+					<b>{ i18n.T(ctx, "card.about_draw") }</b>
+					<span class="hint">{ i18n.T(ctx, "card.about_draw_hint") }</span>
+				</li>
+				for _, k := range forum.AppScopesOf(d.App) {
+					<li>
+						<b>{ i18n.T(ctx, ScopeKey(k)) }</b>
+						<span class="hint">{ i18n.T(ctx, "card.can."+k) }</span>
+					</li>
+				}
+			</ul>
+			<p class="xa-mine">
+				if d.Grant != nil {
+					{ i18n.T(ctx, "card.about_yes", grantCan(ctx, d.Grant)) }
+					<a class="link-btn" href={ templ.SafeURL(settingsURL("apps")) }>{ i18n.T(ctx, "card.about_manage") }</a>
+				} else {
+					{ i18n.T(ctx, "card.about_no") }
+				}
+			</p>
+			<p class="hint">{ i18n.T(ctx, "card.about_safe", d.Site) }</p>
+		</div>
+	}
+}

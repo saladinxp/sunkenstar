@@ -25,6 +25,10 @@ type AppsData struct {
 	In  forum.AppInput // 没存上时填的
 
 	Errors map[string]string
+
+	Faces  map[int]AppFace // 露着面的那几个：预览、最近有没有答好
+	FaceAt int             // 露面的设置没存上的是哪一个，Face 是当时填的
+	Face   forum.FaceInput
 }
 
 func (d AppsData) bad(id int) bool { return d.At == id && len(d.Errors) > 0 }

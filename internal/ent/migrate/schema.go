@@ -159,6 +159,11 @@ var (
 		{Name: "vip_cap", Type: field.TypeInt, Default: 0},
 		{Name: "badges", Type: field.TypeString, Size: 600, Default: ""},
 		{Name: "disabled", Type: field.TypeBool, Default: false},
+		{Name: "places", Type: field.TypeString, Size: 60, Default: ""},
+		{Name: "audience", Type: field.TypeString, Size: 10, Default: "all"},
+		{Name: "home_pos", Type: field.TypeInt, Default: 1},
+		{Name: "away", Type: field.TypeBool, Default: false},
+		{Name: "card_url", Type: field.TypeString, Size: 500, Default: ""},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "last_used_at", Type: field.TypeTime, Nullable: true},
 		{Name: "last_ip", Type: field.TypeString, Size: 64, Default: ""},
@@ -173,15 +178,77 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "apps_users_apps",
-				Columns:    []*schema.Column{AppsColumns[16]},
+				Columns:    []*schema.Column{AppsColumns[21]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "apps_users_poster_apps",
-				Columns:    []*schema.Column{AppsColumns[17]},
+				Columns:    []*schema.Column{AppsColumns[22]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.Cascade,
+			},
+		},
+	}
+	// AppCardsColumns holds the columns for the "app_cards" table.
+	AppCardsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "slot", Type: field.TypeString, Size: 40},
+		{Name: "viewer_id", Type: field.TypeInt, Nullable: true},
+		{Name: "body", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "hidden", Type: field.TypeBool, Default: false},
+		{Name: "until", Type: field.TypeTime, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "app_id", Type: field.TypeInt},
+		{Name: "thread_id", Type: field.TypeInt, Nullable: true},
+		{Name: "user_id", Type: field.TypeInt, Nullable: true},
+	}
+	// AppCardsTable holds the schema information for the "app_cards" table.
+	AppCardsTable = &schema.Table{
+		Name:       "app_cards",
+		Columns:    AppCardsColumns,
+		PrimaryKey: []*schema.Column{AppCardsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "app_cards_apps_cards",
+				Columns:    []*schema.Column{AppCardsColumns[8]},
+				RefColumns: []*schema.Column{AppsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "app_cards_threads_app_cards",
+				Columns:    []*schema.Column{AppCardsColumns[9]},
+				RefColumns: []*schema.Column{ThreadsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "app_cards_users_app_cards",
+				Columns:    []*schema.Column{AppCardsColumns[10]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "appcard_app_id_slot",
+				Unique:  true,
+				Columns: []*schema.Column{AppCardsColumns[8], AppCardsColumns[1]},
+			},
+			{
+				Name:    "appcard_thread_id",
+				Unique:  false,
+				Columns: []*schema.Column{AppCardsColumns[9]},
+			},
+			{
+				Name:    "appcard_user_id",
+				Unique:  false,
+				Columns: []*schema.Column{AppCardsColumns[10]},
+			},
+			{
+				Name:    "appcard_viewer_id_until",
+				Unique:  false,
+				Columns: []*schema.Column{AppCardsColumns[2], AppCardsColumns[5]},
 			},
 		},
 	}
@@ -271,6 +338,45 @@ var (
 				Name:    "appgrant_app_id",
 				Unique:  false,
 				Columns: []*schema.Column{AppGrantsColumns[4]},
+			},
+		},
+	}
+	// AppHidesColumns holds the columns for the "app_hides" table.
+	AppHidesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "app_id", Type: field.TypeInt},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// AppHidesTable holds the schema information for the "app_hides" table.
+	AppHidesTable = &schema.Table{
+		Name:       "app_hides",
+		Columns:    AppHidesColumns,
+		PrimaryKey: []*schema.Column{AppHidesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "app_hides_apps_hides",
+				Columns:    []*schema.Column{AppHidesColumns[2]},
+				RefColumns: []*schema.Column{AppsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "app_hides_users_app_hides",
+				Columns:    []*schema.Column{AppHidesColumns[3]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "apphide_user_id_app_id",
+				Unique:  true,
+				Columns: []*schema.Column{AppHidesColumns[3], AppHidesColumns[2]},
+			},
+			{
+				Name:    "apphide_app_id",
+				Unique:  false,
+				Columns: []*schema.Column{AppHidesColumns[2]},
 			},
 		},
 	}
@@ -2979,8 +3085,10 @@ var (
 		APITokensTable,
 		AnonAliasTable,
 		AppsTable,
+		AppCardsTable,
 		AppCoinsTable,
 		AppGrantsTable,
+		AppHidesTable,
 		AppNotesTable,
 		AppVipsTable,
 		AttachmentsTable,
@@ -3062,10 +3170,15 @@ func init() {
 	AnonAliasTable.ForeignKeys[1].RefTable = UsersTable
 	AppsTable.ForeignKeys[0].RefTable = UsersTable
 	AppsTable.ForeignKeys[1].RefTable = UsersTable
+	AppCardsTable.ForeignKeys[0].RefTable = AppsTable
+	AppCardsTable.ForeignKeys[1].RefTable = ThreadsTable
+	AppCardsTable.ForeignKeys[2].RefTable = UsersTable
 	AppCoinsTable.ForeignKeys[0].RefTable = AppsTable
 	AppCoinsTable.ForeignKeys[1].RefTable = UsersTable
 	AppGrantsTable.ForeignKeys[0].RefTable = AppsTable
 	AppGrantsTable.ForeignKeys[1].RefTable = UsersTable
+	AppHidesTable.ForeignKeys[0].RefTable = AppsTable
+	AppHidesTable.ForeignKeys[1].RefTable = UsersTable
 	AppNotesTable.ForeignKeys[0].RefTable = AppsTable
 	AppNotesTable.ForeignKeys[1].RefTable = UsersTable
 	AppVipsTable.ForeignKeys[0].RefTable = AppsTable

@@ -9,8 +9,10 @@ import (
 	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/apitoken"
 	"sunkenstar/internal/ent/app"
+	"sunkenstar/internal/ent/appcard"
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
+	"sunkenstar/internal/ent/apphide"
 	"sunkenstar/internal/ent/appnote"
 	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/attachment"
@@ -1531,6 +1533,36 @@ func (_u *UserUpdate) AddAppNotes(v ...*AppNote) *UserUpdate {
 	return _u.AddAppNoteIDs(ids...)
 }
 
+// AddAppCardIDs adds the "app_cards" edge to the AppCard entity by IDs.
+func (_u *UserUpdate) AddAppCardIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddAppCardIDs(ids...)
+	return _u
+}
+
+// AddAppCards adds the "app_cards" edges to the AppCard entity.
+func (_u *UserUpdate) AddAppCards(v ...*AppCard) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAppCardIDs(ids...)
+}
+
+// AddAppHideIDs adds the "app_hides" edge to the AppHide entity by IDs.
+func (_u *UserUpdate) AddAppHideIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddAppHideIDs(ids...)
+	return _u
+}
+
+// AddAppHides adds the "app_hides" edges to the AppHide entity.
+func (_u *UserUpdate) AddAppHides(v ...*AppHide) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAppHideIDs(ids...)
+}
+
 // AddShopOrderIDs adds the "shop_orders" edge to the ShopOrder entity by IDs.
 func (_u *UserUpdate) AddShopOrderIDs(ids ...int) *UserUpdate {
 	_u.mutation.AddShopOrderIDs(ids...)
@@ -2659,6 +2691,48 @@ func (_u *UserUpdate) RemoveAppNotes(v ...*AppNote) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveAppNoteIDs(ids...)
+}
+
+// ClearAppCards clears all "app_cards" edges to the AppCard entity.
+func (_u *UserUpdate) ClearAppCards() *UserUpdate {
+	_u.mutation.ClearAppCards()
+	return _u
+}
+
+// RemoveAppCardIDs removes the "app_cards" edge to AppCard entities by IDs.
+func (_u *UserUpdate) RemoveAppCardIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveAppCardIDs(ids...)
+	return _u
+}
+
+// RemoveAppCards removes "app_cards" edges to AppCard entities.
+func (_u *UserUpdate) RemoveAppCards(v ...*AppCard) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAppCardIDs(ids...)
+}
+
+// ClearAppHides clears all "app_hides" edges to the AppHide entity.
+func (_u *UserUpdate) ClearAppHides() *UserUpdate {
+	_u.mutation.ClearAppHides()
+	return _u
+}
+
+// RemoveAppHideIDs removes the "app_hides" edge to AppHide entities by IDs.
+func (_u *UserUpdate) RemoveAppHideIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveAppHideIDs(ids...)
+	return _u
+}
+
+// RemoveAppHides removes "app_hides" edges to AppHide entities.
+func (_u *UserUpdate) RemoveAppHides(v ...*AppHide) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAppHideIDs(ids...)
 }
 
 // ClearShopOrders clears all "shop_orders" edges to the ShopOrder entity.
@@ -5403,6 +5477,96 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.AppCardsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppCardsTable,
+			Columns: []string{user.AppCardsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcard.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAppCardsIDs(); len(nodes) > 0 && !_u.mutation.AppCardsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppCardsTable,
+			Columns: []string{user.AppCardsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcard.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AppCardsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppCardsTable,
+			Columns: []string{user.AppCardsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcard.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.AppHidesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppHidesTable,
+			Columns: []string{user.AppHidesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(apphide.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAppHidesIDs(); len(nodes) > 0 && !_u.mutation.AppHidesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppHidesTable,
+			Columns: []string{user.AppHidesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(apphide.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AppHidesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppHidesTable,
+			Columns: []string{user.AppHidesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(apphide.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	if _u.mutation.ShopOrdersCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -6925,6 +7089,36 @@ func (_u *UserUpdateOne) AddAppNotes(v ...*AppNote) *UserUpdateOne {
 	return _u.AddAppNoteIDs(ids...)
 }
 
+// AddAppCardIDs adds the "app_cards" edge to the AppCard entity by IDs.
+func (_u *UserUpdateOne) AddAppCardIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddAppCardIDs(ids...)
+	return _u
+}
+
+// AddAppCards adds the "app_cards" edges to the AppCard entity.
+func (_u *UserUpdateOne) AddAppCards(v ...*AppCard) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAppCardIDs(ids...)
+}
+
+// AddAppHideIDs adds the "app_hides" edge to the AppHide entity by IDs.
+func (_u *UserUpdateOne) AddAppHideIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddAppHideIDs(ids...)
+	return _u
+}
+
+// AddAppHides adds the "app_hides" edges to the AppHide entity.
+func (_u *UserUpdateOne) AddAppHides(v ...*AppHide) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAppHideIDs(ids...)
+}
+
 // AddShopOrderIDs adds the "shop_orders" edge to the ShopOrder entity by IDs.
 func (_u *UserUpdateOne) AddShopOrderIDs(ids ...int) *UserUpdateOne {
 	_u.mutation.AddShopOrderIDs(ids...)
@@ -8053,6 +8247,48 @@ func (_u *UserUpdateOne) RemoveAppNotes(v ...*AppNote) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveAppNoteIDs(ids...)
+}
+
+// ClearAppCards clears all "app_cards" edges to the AppCard entity.
+func (_u *UserUpdateOne) ClearAppCards() *UserUpdateOne {
+	_u.mutation.ClearAppCards()
+	return _u
+}
+
+// RemoveAppCardIDs removes the "app_cards" edge to AppCard entities by IDs.
+func (_u *UserUpdateOne) RemoveAppCardIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveAppCardIDs(ids...)
+	return _u
+}
+
+// RemoveAppCards removes "app_cards" edges to AppCard entities.
+func (_u *UserUpdateOne) RemoveAppCards(v ...*AppCard) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAppCardIDs(ids...)
+}
+
+// ClearAppHides clears all "app_hides" edges to the AppHide entity.
+func (_u *UserUpdateOne) ClearAppHides() *UserUpdateOne {
+	_u.mutation.ClearAppHides()
+	return _u
+}
+
+// RemoveAppHideIDs removes the "app_hides" edge to AppHide entities by IDs.
+func (_u *UserUpdateOne) RemoveAppHideIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveAppHideIDs(ids...)
+	return _u
+}
+
+// RemoveAppHides removes "app_hides" edges to AppHide entities.
+func (_u *UserUpdateOne) RemoveAppHides(v ...*AppHide) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAppHideIDs(ids...)
 }
 
 // ClearShopOrders clears all "shop_orders" edges to the ShopOrder entity.
@@ -10820,6 +11056,96 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(appnote.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.AppCardsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppCardsTable,
+			Columns: []string{user.AppCardsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcard.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAppCardsIDs(); len(nodes) > 0 && !_u.mutation.AppCardsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppCardsTable,
+			Columns: []string{user.AppCardsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcard.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AppCardsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppCardsTable,
+			Columns: []string{user.AppCardsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcard.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.AppHidesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppHidesTable,
+			Columns: []string{user.AppHidesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(apphide.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAppHidesIDs(); len(nodes) > 0 && !_u.mutation.AppHidesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppHidesTable,
+			Columns: []string{user.AppHidesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(apphide.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AppHidesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppHidesTable,
+			Columns: []string{user.AppHidesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(apphide.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

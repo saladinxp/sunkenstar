@@ -42,6 +42,16 @@ const (
 	FieldBadges = "badges"
 	// FieldDisabled holds the string denoting the disabled field in the database.
 	FieldDisabled = "disabled"
+	// FieldPlaces holds the string denoting the places field in the database.
+	FieldPlaces = "places"
+	// FieldAudience holds the string denoting the audience field in the database.
+	FieldAudience = "audience"
+	// FieldHomePos holds the string denoting the home_pos field in the database.
+	FieldHomePos = "home_pos"
+	// FieldAway holds the string denoting the away field in the database.
+	FieldAway = "away"
+	// FieldCardURL holds the string denoting the card_url field in the database.
+	FieldCardURL = "card_url"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// FieldLastUsedAt holds the string denoting the last_used_at field in the database.
@@ -60,6 +70,10 @@ const (
 	EdgeVips = "vips"
 	// EdgeNotes holds the string denoting the notes edge name in mutations.
 	EdgeNotes = "notes"
+	// EdgeCards holds the string denoting the cards edge name in mutations.
+	EdgeCards = "cards"
+	// EdgeHides holds the string denoting the hides edge name in mutations.
+	EdgeHides = "hides"
 	// Table holds the table name of the app in the database.
 	Table = "apps"
 	// UserTable is the table that holds the user relation/edge.
@@ -104,6 +118,20 @@ const (
 	NotesInverseTable = "app_notes"
 	// NotesColumn is the table column denoting the notes relation/edge.
 	NotesColumn = "app_id"
+	// CardsTable is the table that holds the cards relation/edge.
+	CardsTable = "app_cards"
+	// CardsInverseTable is the table name for the AppCard entity.
+	// It exists in this package in order to avoid circular dependency with the "appcard" package.
+	CardsInverseTable = "app_cards"
+	// CardsColumn is the table column denoting the cards relation/edge.
+	CardsColumn = "app_id"
+	// HidesTable is the table that holds the hides relation/edge.
+	HidesTable = "app_hides"
+	// HidesInverseTable is the table name for the AppHide entity.
+	// It exists in this package in order to avoid circular dependency with the "apphide" package.
+	HidesInverseTable = "app_hides"
+	// HidesColumn is the table column denoting the hides relation/edge.
+	HidesColumn = "app_id"
 )
 
 // Columns holds all SQL columns for app fields.
@@ -123,6 +151,11 @@ var Columns = []string{
 	FieldVipCap,
 	FieldBadges,
 	FieldDisabled,
+	FieldPlaces,
+	FieldAudience,
+	FieldHomePos,
+	FieldAway,
+	FieldCardURL,
 	FieldCreatedAt,
 	FieldLastUsedAt,
 	FieldLastIP,
@@ -173,6 +206,22 @@ var (
 	BadgesValidator func(string) error
 	// DefaultDisabled holds the default value on creation for the "disabled" field.
 	DefaultDisabled bool
+	// DefaultPlaces holds the default value on creation for the "places" field.
+	DefaultPlaces string
+	// PlacesValidator is a validator for the "places" field. It is called by the builders before save.
+	PlacesValidator func(string) error
+	// DefaultAudience holds the default value on creation for the "audience" field.
+	DefaultAudience string
+	// AudienceValidator is a validator for the "audience" field. It is called by the builders before save.
+	AudienceValidator func(string) error
+	// DefaultHomePos holds the default value on creation for the "home_pos" field.
+	DefaultHomePos int
+	// DefaultAway holds the default value on creation for the "away" field.
+	DefaultAway bool
+	// DefaultCardURL holds the default value on creation for the "card_url" field.
+	DefaultCardURL string
+	// CardURLValidator is a validator for the "card_url" field. It is called by the builders before save.
+	CardURLValidator func(string) error
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultLastIP holds the default value on creation for the "last_ip" field.
@@ -259,6 +308,31 @@ func ByDisabled(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDisabled, opts...).ToFunc()
 }
 
+// ByPlaces orders the results by the places field.
+func ByPlaces(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPlaces, opts...).ToFunc()
+}
+
+// ByAudience orders the results by the audience field.
+func ByAudience(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAudience, opts...).ToFunc()
+}
+
+// ByHomePos orders the results by the home_pos field.
+func ByHomePos(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldHomePos, opts...).ToFunc()
+}
+
+// ByAway orders the results by the away field.
+func ByAway(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAway, opts...).ToFunc()
+}
+
+// ByCardURL orders the results by the card_url field.
+func ByCardURL(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCardURL, opts...).ToFunc()
+}
+
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
@@ -343,6 +417,34 @@ func ByNotes(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newNotesStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByCardsCount orders the results by cards count.
+func ByCardsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newCardsStep(), opts...)
+	}
+}
+
+// ByCards orders the results by cards terms.
+func ByCards(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCardsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByHidesCount orders the results by hides count.
+func ByHidesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newHidesStep(), opts...)
+	}
+}
+
+// ByHides orders the results by hides terms.
+func ByHides(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newHidesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newUserStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -383,5 +485,19 @@ func newNotesStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(NotesInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, NotesTable, NotesColumn),
+	)
+}
+func newCardsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CardsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, CardsTable, CardsColumn),
+	)
+}
+func newHidesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(HidesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, HidesTable, HidesColumn),
 	)
 }

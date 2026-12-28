@@ -112,6 +112,7 @@ func (Thread) Edges() []ent.Edge {
 		edge.To("poll", Poll.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("wager", Wager.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("draws", Draw.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("app_cards", AppCard.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("bookmarks", Bookmark.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("salvages", Salvage.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("anon_aliases", AnonAlias.Type).Annotations(entsql.OnDelete(entsql.Cascade)),

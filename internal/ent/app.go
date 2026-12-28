@@ -46,6 +46,16 @@ type App struct {
 	Badges string `json:"badges,omitempty"`
 	// Disabled holds the value of the "disabled" field.
 	Disabled bool `json:"disabled,omitempty"`
+	// Places holds the value of the "places" field.
+	Places string `json:"places,omitempty"`
+	// Audience holds the value of the "audience" field.
+	Audience string `json:"audience,omitempty"`
+	// HomePos holds the value of the "home_pos" field.
+	HomePos int `json:"home_pos,omitempty"`
+	// Away holds the value of the "away" field.
+	Away bool `json:"away,omitempty"`
+	// CardURL holds the value of the "card_url" field.
+	CardURL string `json:"card_url,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// LastUsedAt holds the value of the "last_used_at" field.
@@ -72,9 +82,13 @@ type AppEdges struct {
 	Vips []*AppVIP `json:"vips,omitempty"`
 	// Notes holds the value of the notes edge.
 	Notes []*AppNote `json:"notes,omitempty"`
+	// Cards holds the value of the cards edge.
+	Cards []*AppCard `json:"cards,omitempty"`
+	// Hides holds the value of the hides edge.
+	Hides []*AppHide `json:"hides,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [6]bool
+	loadedTypes [8]bool
 }
 
 // UserOrErr returns the User value or an error if the edge
@@ -135,16 +149,34 @@ func (e AppEdges) NotesOrErr() ([]*AppNote, error) {
 	return nil, &NotLoadedError{edge: "notes"}
 }
 
+// CardsOrErr returns the Cards value or an error if the edge
+// was not loaded in eager-loading.
+func (e AppEdges) CardsOrErr() ([]*AppCard, error) {
+	if e.loadedTypes[6] {
+		return e.Cards, nil
+	}
+	return nil, &NotLoadedError{edge: "cards"}
+}
+
+// HidesOrErr returns the Hides value or an error if the edge
+// was not loaded in eager-loading.
+func (e AppEdges) HidesOrErr() ([]*AppHide, error) {
+	if e.loadedTypes[7] {
+		return e.Hides, nil
+	}
+	return nil, &NotLoadedError{edge: "hides"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*App) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case app.FieldDisabled:
+		case app.FieldDisabled, app.FieldAway:
 			values[i] = new(sql.NullBool)
-		case app.FieldID, app.FieldUserID, app.FieldPosterID, app.FieldCoinCap, app.FieldVipCap:
+		case app.FieldID, app.FieldUserID, app.FieldPosterID, app.FieldCoinCap, app.FieldVipCap, app.FieldHomePos:
 			values[i] = new(sql.NullInt64)
-		case app.FieldName, app.FieldAbout, app.FieldHomeURL, app.FieldCallbacks, app.FieldClientID, app.FieldKeyHash, app.FieldTail, app.FieldScopes, app.FieldBadges, app.FieldLastIP:
+		case app.FieldName, app.FieldAbout, app.FieldHomeURL, app.FieldCallbacks, app.FieldClientID, app.FieldKeyHash, app.FieldTail, app.FieldScopes, app.FieldBadges, app.FieldPlaces, app.FieldAudience, app.FieldCardURL, app.FieldLastIP:
 			values[i] = new(sql.NullString)
 		case app.FieldCreatedAt, app.FieldLastUsedAt:
 			values[i] = new(sql.NullTime)
@@ -254,6 +286,36 @@ func (_m *App) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Disabled = value.Bool
 			}
+		case app.FieldPlaces:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field places", values[i])
+			} else if value.Valid {
+				_m.Places = value.String
+			}
+		case app.FieldAudience:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field audience", values[i])
+			} else if value.Valid {
+				_m.Audience = value.String
+			}
+		case app.FieldHomePos:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field home_pos", values[i])
+			} else if value.Valid {
+				_m.HomePos = int(value.Int64)
+			}
+		case app.FieldAway:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field away", values[i])
+			} else if value.Valid {
+				_m.Away = value.Bool
+			}
+		case app.FieldCardURL:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field card_url", values[i])
+			} else if value.Valid {
+				_m.CardURL = value.String
+			}
 		case app.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field created_at", values[i])
@@ -314,6 +376,16 @@ func (_m *App) QueryVips() *AppVIPQuery {
 // QueryNotes queries the "notes" edge of the App entity.
 func (_m *App) QueryNotes() *AppNoteQuery {
 	return NewAppClient(_m.config).QueryNotes(_m)
+}
+
+// QueryCards queries the "cards" edge of the App entity.
+func (_m *App) QueryCards() *AppCardQuery {
+	return NewAppClient(_m.config).QueryCards(_m)
+}
+
+// QueryHides queries the "hides" edge of the App entity.
+func (_m *App) QueryHides() *AppHideQuery {
+	return NewAppClient(_m.config).QueryHides(_m)
 }
 
 // Update returns a builder for updating this App.
@@ -382,6 +454,21 @@ func (_m *App) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("disabled=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Disabled))
+	builder.WriteString(", ")
+	builder.WriteString("places=")
+	builder.WriteString(_m.Places)
+	builder.WriteString(", ")
+	builder.WriteString("audience=")
+	builder.WriteString(_m.Audience)
+	builder.WriteString(", ")
+	builder.WriteString("home_pos=")
+	builder.WriteString(fmt.Sprintf("%v", _m.HomePos))
+	builder.WriteString(", ")
+	builder.WriteString("away=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Away))
+	builder.WriteString(", ")
+	builder.WriteString("card_url=")
+	builder.WriteString(_m.CardURL)
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))

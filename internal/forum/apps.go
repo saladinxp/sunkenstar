@@ -15,8 +15,10 @@ import (
 	"sunkenstar/internal/auth"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/app"
+	"sunkenstar/internal/ent/appcard"
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
+	"sunkenstar/internal/ent/apphide"
 	"sunkenstar/internal/ent/appnote"
 	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/coinlog"
@@ -53,7 +55,7 @@ var (
 	// AppScopes 是后台勾选的顺序。
 	AppScopes = []string{ScopeMembers, ScopeCoins, ScopeVIP, ScopeBadges, ScopeNotify, ScopeMute, ScopeEmail, ScopePost, ScopeModerate}
 	// GrantScopes 是要用户自己同意的几样，登录时列给他看。
-	GrantScopes = []string{ScopeCoins, ScopeNotify, ScopeEmail}
+	GrantScopes = []string{ScopeCoins, ScopeNotify, ScopeEmail, ScopeCard}
 )
 
 const (
@@ -301,7 +303,7 @@ func (s *Service) SetAppOff(ctx context.Context, actor *ent.User, id int, off bo
 	})
 }
 
-// DeleteApp 拿掉一个应用，连同用户给它的同意、它发的通知。用户流水里的那几笔还在，勋章也还在。
+// DeleteApp 拿掉一个应用，连同用户给它的同意、它发的通知和卡片。用户流水里的那几笔还在，勋章也还在。
 func (s *Service) DeleteApp(ctx context.Context, actor *ent.User, id int) (*ent.App, error) {
 	a, err := s.App(ctx, id)
 	if err != nil {
@@ -312,6 +314,12 @@ func (s *Service) DeleteApp(ctx context.Context, actor *ent.User, id int) (*ent.
 	}
 	return a, s.tx(ctx, func(tx *ent.Tx) error {
 		if _, err := tx.AppNote.Delete().Where(appnote.AppID(id)).Exec(ctx); err != nil {
+			return err
+		}
+		if _, err := tx.AppCard.Delete().Where(appcard.AppID(id)).Exec(ctx); err != nil {
+			return err
+		}
+		if _, err := tx.AppHide.Delete().Where(apphide.AppID(id)).Exec(ctx); err != nil {
 			return err
 		}
 		if _, err := tx.AppCoin.Delete().Where(appcoin.AppID(id)).Exec(ctx); err != nil {
@@ -432,7 +440,11 @@ func (s *Service) AppByClient(ctx context.Context, clientID string) (*ent.App, e
 
 // AppToken 把应用当成一个 API 令牌（只在内存里），接口那边看权限、发帖、记日志都用同一套。编号是负的，和真的令牌不会撞上。
 func AppToken(a *ent.App) *ent.APIToken {
-	x := &ent.APIToken{ID: -a.ID, UserID: a.UserID, PosterID: a.PosterID, Name: a.Name, Scopes: a.Scopes, LastUsedAt: a.LastUsedAt, LastIP: a.LastIP}
+	scopes := a.Scopes
+	if len(AppPlaces(a)) > 0 {
+		scopes += "," + ScopeCard
+	}
+	x := &ent.APIToken{ID: -a.ID, UserID: a.UserID, PosterID: a.PosterID, Name: a.Name, Scopes: scopes, LastUsedAt: a.LastUsedAt, LastIP: a.LastIP}
 	x.Edges.User, x.Edges.Poster = a.Edges.User, a.Edges.Poster
 	return x
 }
@@ -451,7 +463,13 @@ func (s *Service) TouchApp(ctx context.Context, a *ent.App, ip string) error {
 // ---- 用户的同意 ----
 
 // GrantNeeds 是用户登录这个应用时要同意的几样，除了公开的资料。
-func GrantNeeds(a *ent.App) []string { return pick(GrantScopes, strings.Split(a.Scopes, ",")) }
+func GrantNeeds(a *ent.App) []string {
+	can := strings.Split(a.Scopes, ",")
+	if AppIn(a, PlaceUser) {
+		can = append(can, ScopeCard)
+	}
+	return pick(GrantScopes, can)
+}
 
 // GrantHas 说明这份同意里有没有 scope。
 func GrantHas(g *ent.AppGrant, scope string) bool {
@@ -494,12 +512,15 @@ func (s *Service) AllowApp(ctx context.Context, u *ent.User, a *ent.App) error {
 	})
 }
 
-// DropGrant 是用户在设置里取消同意。已经做了的不会退回来，以后它不能再扣他的星砂、给他发通知。
+// DropGrant 是用户在设置里取消同意。已经做了的不会退回来，以后它不能再扣他的星砂、给他发通知，他主页上的那一行也去掉。
 func (s *Service) DropGrant(ctx context.Context, userID, appID int) error {
 	return s.tx(ctx, func(tx *ent.Tx) error {
 		n, err := tx.AppGrant.Delete().Where(appgrant.UserID(userID), appgrant.AppID(appID)).Exec(ctx)
 		if err == nil && n == 0 {
 			return ErrNotFound
+		}
+		if err == nil {
+			_, err = dropCards(ctx, tx, userID, appID)
 		}
 		return err
 	})

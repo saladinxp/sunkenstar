@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"sunkenstar/internal/ent/anonalias"
+	"sunkenstar/internal/ent/appcard"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/draw"
@@ -806,6 +807,21 @@ func (_c *ThreadCreate) AddDraws(v ...*Draw) *ThreadCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddDrawIDs(ids...)
+}
+
+// AddAppCardIDs adds the "app_cards" edge to the AppCard entity by IDs.
+func (_c *ThreadCreate) AddAppCardIDs(ids ...int) *ThreadCreate {
+	_c.mutation.AddAppCardIDs(ids...)
+	return _c
+}
+
+// AddAppCards adds the "app_cards" edges to the AppCard entity.
+func (_c *ThreadCreate) AddAppCards(v ...*AppCard) *ThreadCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddAppCardIDs(ids...)
 }
 
 // AddBookmarkIDs adds the "bookmarks" edge to the Bookmark entity by IDs.
@@ -1627,6 +1643,22 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(draw.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AppCardsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.AppCardsTable,
+			Columns: []string{thread.AppCardsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcard.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

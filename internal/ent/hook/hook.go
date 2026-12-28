@@ -56,6 +56,18 @@ func (f AppFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) 
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AppMutation", m)
 }
 
+// The AppCardFunc type is an adapter to allow the use of ordinary
+// function as AppCard mutator.
+type AppCardFunc func(context.Context, *ent.AppCardMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AppCardFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AppCardMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AppCardMutation", m)
+}
+
 // The AppCoinFunc type is an adapter to allow the use of ordinary
 // function as AppCoin mutator.
 type AppCoinFunc func(context.Context, *ent.AppCoinMutation) (ent.Value, error)
@@ -78,6 +90,18 @@ func (f AppGrantFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, er
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AppGrantMutation", m)
+}
+
+// The AppHideFunc type is an adapter to allow the use of ordinary
+// function as AppHide mutator.
+type AppHideFunc func(context.Context, *ent.AppHideMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AppHideFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AppHideMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AppHideMutation", m)
 }
 
 // The AppNoteFunc type is an adapter to allow the use of ordinary

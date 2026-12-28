@@ -108,11 +108,11 @@ body::before { background: none; }
 
 /* 只有今日最佳时收成两行：上面是谁说的，下面一句话 */
 @media (min-width: 701px) {
-  .today-best:only-child { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 14px; padding: 15px 22px; }
-  .today-best:only-child .today-kicker { grid-area: 1 / 1; }
-  .today-best:only-child .today-more { position: absolute; top: 15px; right: 22px; }
-  .today-best:only-child .today-by { grid-area: 1 / 2; margin: 0 87px 0 0; padding-left: 14px; border-left: 1px solid var(--line); line-height: 20px; }
-  .today-best:only-child .today-quote { grid-area: 2 / 1 / auto / -1; -webkit-line-clamp: 1; }
+  .today-best:only-of-type { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 14px; padding: 15px 22px; }
+  .today-best:only-of-type .today-kicker { grid-area: 1 / 1; }
+  .today-best:only-of-type .today-more { position: absolute; top: 15px; right: 22px; }
+  .today-best:only-of-type .today-by { grid-area: 1 / 2; margin: 0 87px 0 0; padding-left: 14px; border-left: 1px solid var(--line); line-height: 20px; }
+  .today-best:only-of-type .today-quote { grid-area: 2 / 1 / auto / -1; -webkit-line-clamp: 1; }
 }
 
 /* ---------- 帖子列表：排序、标签和帖子连成一张卡 ---------- */
@@ -286,7 +286,7 @@ body::before { background: none; }
     /* 晴空横在列表和右栏上面 */
     .tri .hero { grid-column: 2 / -1; }
     .tri .hero ~ .today { grid-row: 2 / -1; }
-    .tri .today-best:only-child .today-by { margin: auto 0 0; padding: 0; border: 0; }
-    .tri .today-best:only-child .today-quote { -webkit-line-clamp: 4; }
+    .tri .today-best:only-of-type .today-by { margin: auto 0 0; padding: 0; border: 0; }
+    .tri .today-best:only-of-type .today-quote { -webkit-line-clamp: 4; }
   }
 }

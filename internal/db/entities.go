@@ -6,8 +6,10 @@ import (
 	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/apitoken"
 	"sunkenstar/internal/ent/app"
+	"sunkenstar/internal/ent/appcard"
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
+	"sunkenstar/internal/ent/apphide"
 	"sunkenstar/internal/ent/appnote"
 	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/attachment"
@@ -84,8 +86,10 @@ var EntityTables = map[string]string{
 	ent.TypeAPIToken:     apitoken.Table,
 	ent.TypeAnonAlias:    anonalias.Table,
 	ent.TypeApp:          app.Table,
+	ent.TypeAppCard:      appcard.Table,
 	ent.TypeAppCoin:      appcoin.Table,
 	ent.TypeAppGrant:     appgrant.Table,
+	ent.TypeAppHide:      apphide.Table,
 	ent.TypeAppNote:      appnote.Table,
 	ent.TypeAppVIP:       appvip.Table,
 	ent.TypeAttachment:   attachment.Table,

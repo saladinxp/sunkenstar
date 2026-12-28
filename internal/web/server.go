@@ -141,6 +141,9 @@ type Server struct {
 	pics       *captcha.Maker // 自带的图形验证码
 	picLimit   *limiter       // 看图、换一张、先核对一下（按 IP）
 	topupLimit *limiter       // 输充值码
+
+	apps      *appHub  // 外接应用的卡片：现在谁能露面、谁没回应（见 cards.go）
+	cardLimit *limiter // 按卡片上的按钮
 }
 
 // New 创建 Server。upd 为 nil 时不提供在线升级；bak 为 nil 时不自动备份，后台仍然可以手动备份。
@@ -207,6 +210,8 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		pics:         captcha.New(),
 		picLimit:     newLimiter(rate.Every(time.Second), 40),
 		topupLimit:   newUserLimiter(rate.Every(2*time.Second), 20),
+		cardLimit:    newUserLimiter(rate.Every(time.Second), 10),
+		apps:         newAppHub(),
 		smsLimit:     newLimiter(rate.Every(3*time.Minute), 10), // 手机上网的人常常好多人共用一个 IP，不能太紧
 		migrateLimit: newLimiter(rate.Every(6*time.Second), 20),
 		apiLimit:     newLimiter(rate.Every(500*time.Millisecond), 60),
@@ -326,6 +331,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 	go s.pushLoop(ctx)
 	go s.minuteLoop(ctx)
 	s.cardLoop(ctx)
+	go s.cardsLoop(ctx)
 	go s.searchIndex(ctx)
 	go func() {
 		// 大站数一遍全站要几秒，先数好，不让重启后第一个来的人等。出错不要紧，有人来时会再数。
@@ -413,12 +419,17 @@ func (s *Server) StartBackground(ctx context.Context) {
 				}
 				if s.svc.Gate().Frozen() {
 					// 正在切换服务器：不删东西
+				} else if _, err := s.svc.CleanupCards(ctx); err != nil {
+					s.log.Error("清理过期的应用卡片失败", "err", err)
+				}
+				if s.svc.Gate().Frozen() {
+					// 正在切换服务器：不删东西
 				} else if n, err := s.svc.CleanupDrafts(ctx); err != nil {
 					s.log.Error("清理很久没动过的草稿失败", "err", err)
 				} else if n > 0 {
 					s.log.Info("清理很久没动过的草稿", "count", n)
 				}
-				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.fileLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.similarLimit, s.readLimit, s.draftLimit, s.exportLimit, s.codeLimit, s.picLimit, s.pushLimit, s.topupLimit, s.pwLimit, s.migrateLimit, s.smsLimit, s.apiLimit, s.appLimit, s.apiPostLimit} {
+				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.fileLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.similarLimit, s.readLimit, s.draftLimit, s.exportLimit, s.codeLimit, s.picLimit, s.pushLimit, s.topupLimit, s.cardLimit, s.pwLimit, s.migrateLimit, s.smsLimit, s.apiLimit, s.appLimit, s.apiPostLimit} {
 					l.cleanup(time.Hour)
 				}
 				s.smsLog.cleanup(time.Now())

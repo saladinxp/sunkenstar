@@ -33,6 +33,7 @@ var skipFiles = []string{
 	"internal/web/api_doc.go",     // 接口文档，自己带着中英文
 	"internal/web/api_ops.go",
 	"internal/web/api_members.go",
+	"internal/web/api_cards.go",
 }
 
 // 单独几句不用翻的：标点、正则、拿来认内容的字、只有繁体站用的默认名。

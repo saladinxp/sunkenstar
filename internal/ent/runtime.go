@@ -7,8 +7,10 @@ import (
 	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/apitoken"
 	"sunkenstar/internal/ent/app"
+	"sunkenstar/internal/ent/appcard"
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
+	"sunkenstar/internal/ent/apphide"
 	"sunkenstar/internal/ent/appnote"
 	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/attachment"
@@ -305,16 +307,78 @@ func init() {
 	appDescDisabled := appFields[13].Descriptor()
 	// app.DefaultDisabled holds the default value on creation for the disabled field.
 	app.DefaultDisabled = appDescDisabled.Default.(bool)
+	// appDescPlaces is the schema descriptor for places field.
+	appDescPlaces := appFields[14].Descriptor()
+	// app.DefaultPlaces holds the default value on creation for the places field.
+	app.DefaultPlaces = appDescPlaces.Default.(string)
+	// app.PlacesValidator is a validator for the "places" field. It is called by the builders before save.
+	app.PlacesValidator = appDescPlaces.Validators[0].(func(string) error)
+	// appDescAudience is the schema descriptor for audience field.
+	appDescAudience := appFields[15].Descriptor()
+	// app.DefaultAudience holds the default value on creation for the audience field.
+	app.DefaultAudience = appDescAudience.Default.(string)
+	// app.AudienceValidator is a validator for the "audience" field. It is called by the builders before save.
+	app.AudienceValidator = appDescAudience.Validators[0].(func(string) error)
+	// appDescHomePos is the schema descriptor for home_pos field.
+	appDescHomePos := appFields[16].Descriptor()
+	// app.DefaultHomePos holds the default value on creation for the home_pos field.
+	app.DefaultHomePos = appDescHomePos.Default.(int)
+	// appDescAway is the schema descriptor for away field.
+	appDescAway := appFields[17].Descriptor()
+	// app.DefaultAway holds the default value on creation for the away field.
+	app.DefaultAway = appDescAway.Default.(bool)
+	// appDescCardURL is the schema descriptor for card_url field.
+	appDescCardURL := appFields[18].Descriptor()
+	// app.DefaultCardURL holds the default value on creation for the card_url field.
+	app.DefaultCardURL = appDescCardURL.Default.(string)
+	// app.CardURLValidator is a validator for the "card_url" field. It is called by the builders before save.
+	app.CardURLValidator = appDescCardURL.Validators[0].(func(string) error)
 	// appDescCreatedAt is the schema descriptor for created_at field.
-	appDescCreatedAt := appFields[14].Descriptor()
+	appDescCreatedAt := appFields[19].Descriptor()
 	// app.DefaultCreatedAt holds the default value on creation for the created_at field.
 	app.DefaultCreatedAt = appDescCreatedAt.Default.(func() time.Time)
 	// appDescLastIP is the schema descriptor for last_ip field.
-	appDescLastIP := appFields[16].Descriptor()
+	appDescLastIP := appFields[21].Descriptor()
 	// app.DefaultLastIP holds the default value on creation for the last_ip field.
 	app.DefaultLastIP = appDescLastIP.Default.(string)
 	// app.LastIPValidator is a validator for the "last_ip" field. It is called by the builders before save.
 	app.LastIPValidator = appDescLastIP.Validators[0].(func(string) error)
+	appcardFields := schema.AppCard{}.Fields()
+	_ = appcardFields
+	// appcardDescSlot is the schema descriptor for slot field.
+	appcardDescSlot := appcardFields[1].Descriptor()
+	// appcard.SlotValidator is a validator for the "slot" field. It is called by the builders before save.
+	appcard.SlotValidator = func() func(string) error {
+		validators := appcardDescSlot.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(slot string) error {
+			for _, fn := range fns {
+				if err := fn(slot); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// appcardDescBody is the schema descriptor for body field.
+	appcardDescBody := appcardFields[5].Descriptor()
+	// appcard.DefaultBody holds the default value on creation for the body field.
+	appcard.DefaultBody = appcardDescBody.Default.(string)
+	// appcardDescHidden is the schema descriptor for hidden field.
+	appcardDescHidden := appcardFields[6].Descriptor()
+	// appcard.DefaultHidden holds the default value on creation for the hidden field.
+	appcard.DefaultHidden = appcardDescHidden.Default.(bool)
+	// appcardDescCreatedAt is the schema descriptor for created_at field.
+	appcardDescCreatedAt := appcardFields[8].Descriptor()
+	// appcard.DefaultCreatedAt holds the default value on creation for the created_at field.
+	appcard.DefaultCreatedAt = appcardDescCreatedAt.Default.(func() time.Time)
+	// appcardDescUpdatedAt is the schema descriptor for updated_at field.
+	appcardDescUpdatedAt := appcardFields[9].Descriptor()
+	// appcard.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	appcard.DefaultUpdatedAt = appcardDescUpdatedAt.Default.(func() time.Time)
 	appcoinFields := schema.AppCoin{}.Fields()
 	_ = appcoinFields
 	// appcoinDescKey is the schema descriptor for key field.
@@ -373,6 +437,12 @@ func init() {
 	appgrantDescUsedAt := appgrantFields[4].Descriptor()
 	// appgrant.DefaultUsedAt holds the default value on creation for the used_at field.
 	appgrant.DefaultUsedAt = appgrantDescUsedAt.Default.(func() time.Time)
+	apphideFields := schema.AppHide{}.Fields()
+	_ = apphideFields
+	// apphideDescCreatedAt is the schema descriptor for created_at field.
+	apphideDescCreatedAt := apphideFields[2].Descriptor()
+	// apphide.DefaultCreatedAt holds the default value on creation for the created_at field.
+	apphide.DefaultCreatedAt = apphideDescCreatedAt.Default.(func() time.Time)
 	appnoteFields := schema.AppNote{}.Fields()
 	_ = appnoteFields
 	// appnoteDescKey is the schema descriptor for key field.

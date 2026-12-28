@@ -30,6 +30,12 @@ func (App) Fields() []ent.Field {
 		field.Int("vip_cap").Default(0),                // 每天最多给几天会员，所有人加起来，0 是给不了
 		field.String("badges").MaxLen(600).Default(""), // 只能发这几枚勋章（site_badges 的 ID，逗号分开），空的是都能发
 		field.Bool("disabled").Default(false),
+		// 在论坛里露面（见 forum/appcards.go）。
+		field.String("places").MaxLen(60).Default(""),      // 能在哪几个地方放卡片：home、thread、user，逗号分开
+		field.String("audience").MaxLen(10).Default("all"), // 谁看得到：all、members、staff
+		field.Int("home_pos").Default(1),                   // 在首页排第几
+		field.Bool("away").Default(false),                  // 先收起来：哪里都不显示，别的照常
+		field.String("card_url").MaxLen(500).Default(""),   // 卡片上的按钮按下去，论坛去问它的哪个地址
 		field.Time("created_at").Default(now).Immutable(),
 		field.Time("last_used_at").Optional().Nillable(),
 		field.String("last_ip").MaxLen(64).Default(""),
@@ -44,6 +50,8 @@ func (App) Edges() []ent.Edge {
 		edge.To("coins", AppCoin.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("vips", AppVIP.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("notes", AppNote.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("cards", AppCard.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("hides", AppHide.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 
@@ -173,5 +181,68 @@ func (AppNote) Indexes() []ent.Index {
 		index.Fields("app_id", "key").Unique(),
 		index.Fields("user_id", "created_at"),
 		index.Fields("user_id", "read_at"),
+	}
+}
+
+// AppCard 是应用在论坛里放的一张卡片。应用只给内容（body，一段 JSON，格式见 forum/cardbody.go），长什么样由论坛画。
+//
+// slot 说的是放在哪：home 是首页，t12 是 12 号主题里，u5 是 5 号用户的主页上；后面带 @7 的只给 7 号用户看
+// （比如他答完了题，看到的和别人不一样），过了 until 就不算数了。没有 @ 的给大家看，过了 until 是太久没更新，画成灰的。
+type AppCard struct{ ent.Schema }
+
+func (AppCard) Fields() []ent.Field {
+	return []ent.Field{
+		field.Int("app_id").Immutable(),
+		field.String("slot").MaxLen(40).NotEmpty().Immutable(),
+		field.Int("thread_id").Optional().Nillable().Immutable(), // 放在哪个主题里
+		field.Int("user_id").Optional().Nillable().Immutable(),   // 在谁的主页上；放在主题里的，是谁放进来的
+		field.Int("viewer_id").Optional().Nillable().Immutable(), // 只给谁看，空的是给大家看
+		field.Text("body").Default(""),                           // 空的是放进来了，应用还没给内容
+		field.Bool("hidden").Default(false),                      // 主页上的：本人不想露出来
+		field.Time("until").Optional().Nillable(),
+		field.Time("created_at").Default(now).Immutable(),
+		field.Time("updated_at").Default(now),
+	}
+}
+
+func (AppCard) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("app", App.Type).Ref("cards").Field("app_id").Unique().Required().Immutable(),
+		edge.From("thread", Thread.Type).Ref("app_cards").Field("thread_id").Unique().Immutable(),
+		edge.From("user", User.Type).Ref("app_cards").Field("user_id").Unique().Immutable(),
+	}
+}
+
+func (AppCard) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("app_id", "slot").Unique(),
+		index.Fields("thread_id"),
+		index.Fields("user_id"),
+		index.Fields("viewer_id", "until"),
+	}
+}
+
+// AppHide 是一个用户不想看到这个应用的卡片。
+type AppHide struct{ ent.Schema }
+
+func (AppHide) Fields() []ent.Field {
+	return []ent.Field{
+		field.Int("user_id").Immutable(),
+		field.Int("app_id").Immutable(),
+		field.Time("created_at").Default(now).Immutable(),
+	}
+}
+
+func (AppHide) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("user", User.Type).Ref("app_hides").Field("user_id").Unique().Required().Immutable(),
+		edge.From("app", App.Type).Ref("hides").Field("app_id").Unique().Required().Immutable(),
+	}
+}
+
+func (AppHide) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("user_id", "app_id").Unique(),
+		index.Fields("app_id"),
 	}
 }

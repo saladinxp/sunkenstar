@@ -55,5 +55,18 @@ func iconPath(name string) string {
 	if d, ok := iconPaths[name]; ok {
 		return d
 	}
+	if d, ok := cardIconPaths[name]; ok {
+		return d
+	}
 	return iconPaths[forum.BoardIcons[0]]
+}
+
+// cardIconPaths 是外接应用的卡片多出来的几个（见 forum.CardIcons），版块里选不到。
+var cardIconPaths = map[string]string{
+	"wheel":    "M12 3.5a8.5 8.5 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM12 3.500v17M3.500 12h17M6 6l12 12M18 6 6 18",
+	"cube":     "M12 3.500 19.500 7.700v8.600L12 20.500l-7.500-4.200V7.700zM4.500 7.700 12 12l7.500-4.300M12 12v8.500",
+	"trophy":   "M7.500 4h9v5a4.500 4.500 0 0 1-9 0zM7.500 5.500H4.500c0 3 1 4.500 3.200 4.800M16.500 5.500h3c0 3-1 4.500-3.200 4.800M12 13.500v3.500M8.500 20h7M9.500 20c0-2 1-3 2.500-3s2.500 1 2.500 3",
+	"ticket":   "M3.500 7h17v3.200a2 2 0 0 0 0 3.600V17h-17v-3.200a2 2 0 0 0 0-3.600zM14 7v2M14 11v2M14 15v2",
+	"calendar": "M4.500 6h15v13.500h-15zM4.500 10.500h15M8.500 3.500V7M15.500 3.500V7M8.500 14h.1M12 14h.1M15.500 14h.1",
+	"dice":     "M5 5h14v14H5zM9 9h.1M15 9h.1M12 12h.1M9 15h.1M15 15h.1",
 }

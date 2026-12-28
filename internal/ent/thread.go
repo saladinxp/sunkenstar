@@ -146,6 +146,8 @@ type ThreadEdges struct {
 	Wager *Wager `json:"wager,omitempty"`
 	// Draws holds the value of the draws edge.
 	Draws []*Draw `json:"draws,omitempty"`
+	// AppCards holds the value of the app_cards edge.
+	AppCards []*AppCard `json:"app_cards,omitempty"`
 	// Bookmarks holds the value of the bookmarks edge.
 	Bookmarks []*Bookmark `json:"bookmarks,omitempty"`
 	// Salvages holds the value of the salvages edge.
@@ -162,7 +164,7 @@ type ThreadEdges struct {
 	View *ThreadView `json:"view,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [14]bool
+	loadedTypes [15]bool
 }
 
 // BoardOrErr returns the Board value or an error if the edge
@@ -238,10 +240,19 @@ func (e ThreadEdges) DrawsOrErr() ([]*Draw, error) {
 	return nil, &NotLoadedError{edge: "draws"}
 }
 
+// AppCardsOrErr returns the AppCards value or an error if the edge
+// was not loaded in eager-loading.
+func (e ThreadEdges) AppCardsOrErr() ([]*AppCard, error) {
+	if e.loadedTypes[7] {
+		return e.AppCards, nil
+	}
+	return nil, &NotLoadedError{edge: "app_cards"}
+}
+
 // BookmarksOrErr returns the Bookmarks value or an error if the edge
 // was not loaded in eager-loading.
 func (e ThreadEdges) BookmarksOrErr() ([]*Bookmark, error) {
-	if e.loadedTypes[7] {
+	if e.loadedTypes[8] {
 		return e.Bookmarks, nil
 	}
 	return nil, &NotLoadedError{edge: "bookmarks"}
@@ -250,7 +261,7 @@ func (e ThreadEdges) BookmarksOrErr() ([]*Bookmark, error) {
 // SalvagesOrErr returns the Salvages value or an error if the edge
 // was not loaded in eager-loading.
 func (e ThreadEdges) SalvagesOrErr() ([]*Salvage, error) {
-	if e.loadedTypes[8] {
+	if e.loadedTypes[9] {
 		return e.Salvages, nil
 	}
 	return nil, &NotLoadedError{edge: "salvages"}
@@ -259,7 +270,7 @@ func (e ThreadEdges) SalvagesOrErr() ([]*Salvage, error) {
 // AnonAliasesOrErr returns the AnonAliases value or an error if the edge
 // was not loaded in eager-loading.
 func (e ThreadEdges) AnonAliasesOrErr() ([]*AnonAlias, error) {
-	if e.loadedTypes[9] {
+	if e.loadedTypes[10] {
 		return e.AnonAliases, nil
 	}
 	return nil, &NotLoadedError{edge: "anon_aliases"}
@@ -268,7 +279,7 @@ func (e ThreadEdges) AnonAliasesOrErr() ([]*AnonAlias, error) {
 // WatchesOrErr returns the Watches value or an error if the edge
 // was not loaded in eager-loading.
 func (e ThreadEdges) WatchesOrErr() ([]*ThreadWatch, error) {
-	if e.loadedTypes[10] {
+	if e.loadedTypes[11] {
 		return e.Watches, nil
 	}
 	return nil, &NotLoadedError{edge: "watches"}
@@ -277,7 +288,7 @@ func (e ThreadEdges) WatchesOrErr() ([]*ThreadWatch, error) {
 // HeldPostsOrErr returns the HeldPosts value or an error if the edge
 // was not loaded in eager-loading.
 func (e ThreadEdges) HeldPostsOrErr() ([]*HeldPost, error) {
-	if e.loadedTypes[11] {
+	if e.loadedTypes[12] {
 		return e.HeldPosts, nil
 	}
 	return nil, &NotLoadedError{edge: "held_posts"}
@@ -286,7 +297,7 @@ func (e ThreadEdges) HeldPostsOrErr() ([]*HeldPost, error) {
 // ReadsOrErr returns the Reads value or an error if the edge
 // was not loaded in eager-loading.
 func (e ThreadEdges) ReadsOrErr() ([]*ThreadRead, error) {
-	if e.loadedTypes[12] {
+	if e.loadedTypes[13] {
 		return e.Reads, nil
 	}
 	return nil, &NotLoadedError{edge: "reads"}
@@ -297,7 +308,7 @@ func (e ThreadEdges) ReadsOrErr() ([]*ThreadRead, error) {
 func (e ThreadEdges) ViewOrErr() (*ThreadView, error) {
 	if e.View != nil {
 		return e.View, nil
-	} else if e.loadedTypes[13] {
+	} else if e.loadedTypes[14] {
 		return nil, &NotFoundError{label: threadview.Label}
 	}
 	return nil, &NotLoadedError{edge: "view"}
@@ -707,6 +718,11 @@ func (_m *Thread) QueryWager() *WagerQuery {
 // QueryDraws queries the "draws" edge of the Thread entity.
 func (_m *Thread) QueryDraws() *DrawQuery {
 	return NewThreadClient(_m.config).QueryDraws(_m)
+}
+
+// QueryAppCards queries the "app_cards" edge of the Thread entity.
+func (_m *Thread) QueryAppCards() *AppCardQuery {
+	return NewThreadClient(_m.config).QueryAppCards(_m)
 }
 
 // QueryBookmarks queries the "bookmarks" edge of the Thread entity.

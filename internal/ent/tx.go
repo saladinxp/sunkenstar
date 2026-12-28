@@ -22,10 +22,14 @@ type Tx struct {
 	AnonAlias *AnonAliasClient
 	// App is the client for interacting with the App builders.
 	App *AppClient
+	// AppCard is the client for interacting with the AppCard builders.
+	AppCard *AppCardClient
 	// AppCoin is the client for interacting with the AppCoin builders.
 	AppCoin *AppCoinClient
 	// AppGrant is the client for interacting with the AppGrant builders.
 	AppGrant *AppGrantClient
+	// AppHide is the client for interacting with the AppHide builders.
+	AppHide *AppHideClient
 	// AppNote is the client for interacting with the AppNote builders.
 	AppNote *AppNoteClient
 	// AppVIP is the client for interacting with the AppVIP builders.
@@ -295,8 +299,10 @@ func (tx *Tx) init() {
 	tx.APIToken = NewAPITokenClient(tx.config)
 	tx.AnonAlias = NewAnonAliasClient(tx.config)
 	tx.App = NewAppClient(tx.config)
+	tx.AppCard = NewAppCardClient(tx.config)
 	tx.AppCoin = NewAppCoinClient(tx.config)
 	tx.AppGrant = NewAppGrantClient(tx.config)
+	tx.AppHide = NewAppHideClient(tx.config)
 	tx.AppNote = NewAppNoteClient(tx.config)
 	tx.AppVIP = NewAppVIPClient(tx.config)
 	tx.Attachment = NewAttachmentClient(tx.config)

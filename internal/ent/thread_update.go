@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"sunkenstar/internal/ent/anonalias"
+	"sunkenstar/internal/ent/appcard"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/draw"
@@ -1039,6 +1040,21 @@ func (_u *ThreadUpdate) AddDraws(v ...*Draw) *ThreadUpdate {
 	return _u.AddDrawIDs(ids...)
 }
 
+// AddAppCardIDs adds the "app_cards" edge to the AppCard entity by IDs.
+func (_u *ThreadUpdate) AddAppCardIDs(ids ...int) *ThreadUpdate {
+	_u.mutation.AddAppCardIDs(ids...)
+	return _u
+}
+
+// AddAppCards adds the "app_cards" edges to the AppCard entity.
+func (_u *ThreadUpdate) AddAppCards(v ...*AppCard) *ThreadUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAppCardIDs(ids...)
+}
+
 // AddBookmarkIDs adds the "bookmarks" edge to the Bookmark entity by IDs.
 func (_u *ThreadUpdate) AddBookmarkIDs(ids ...int) *ThreadUpdate {
 	_u.mutation.AddBookmarkIDs(ids...)
@@ -1223,6 +1239,27 @@ func (_u *ThreadUpdate) RemoveDraws(v ...*Draw) *ThreadUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveDrawIDs(ids...)
+}
+
+// ClearAppCards clears all "app_cards" edges to the AppCard entity.
+func (_u *ThreadUpdate) ClearAppCards() *ThreadUpdate {
+	_u.mutation.ClearAppCards()
+	return _u
+}
+
+// RemoveAppCardIDs removes the "app_cards" edge to AppCard entities by IDs.
+func (_u *ThreadUpdate) RemoveAppCardIDs(ids ...int) *ThreadUpdate {
+	_u.mutation.RemoveAppCardIDs(ids...)
+	return _u
+}
+
+// RemoveAppCards removes "app_cards" edges to AppCard entities.
+func (_u *ThreadUpdate) RemoveAppCards(v ...*AppCard) *ThreadUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAppCardIDs(ids...)
 }
 
 // ClearBookmarks clears all "bookmarks" edges to the Bookmark entity.
@@ -1998,6 +2035,51 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(draw.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.AppCardsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.AppCardsTable,
+			Columns: []string{thread.AppCardsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcard.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAppCardsIDs(); len(nodes) > 0 && !_u.mutation.AppCardsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.AppCardsTable,
+			Columns: []string{thread.AppCardsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcard.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AppCardsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.AppCardsTable,
+			Columns: []string{thread.AppCardsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcard.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -3323,6 +3405,21 @@ func (_u *ThreadUpdateOne) AddDraws(v ...*Draw) *ThreadUpdateOne {
 	return _u.AddDrawIDs(ids...)
 }
 
+// AddAppCardIDs adds the "app_cards" edge to the AppCard entity by IDs.
+func (_u *ThreadUpdateOne) AddAppCardIDs(ids ...int) *ThreadUpdateOne {
+	_u.mutation.AddAppCardIDs(ids...)
+	return _u
+}
+
+// AddAppCards adds the "app_cards" edges to the AppCard entity.
+func (_u *ThreadUpdateOne) AddAppCards(v ...*AppCard) *ThreadUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAppCardIDs(ids...)
+}
+
 // AddBookmarkIDs adds the "bookmarks" edge to the Bookmark entity by IDs.
 func (_u *ThreadUpdateOne) AddBookmarkIDs(ids ...int) *ThreadUpdateOne {
 	_u.mutation.AddBookmarkIDs(ids...)
@@ -3507,6 +3604,27 @@ func (_u *ThreadUpdateOne) RemoveDraws(v ...*Draw) *ThreadUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveDrawIDs(ids...)
+}
+
+// ClearAppCards clears all "app_cards" edges to the AppCard entity.
+func (_u *ThreadUpdateOne) ClearAppCards() *ThreadUpdateOne {
+	_u.mutation.ClearAppCards()
+	return _u
+}
+
+// RemoveAppCardIDs removes the "app_cards" edge to AppCard entities by IDs.
+func (_u *ThreadUpdateOne) RemoveAppCardIDs(ids ...int) *ThreadUpdateOne {
+	_u.mutation.RemoveAppCardIDs(ids...)
+	return _u
+}
+
+// RemoveAppCards removes "app_cards" edges to AppCard entities.
+func (_u *ThreadUpdateOne) RemoveAppCards(v ...*AppCard) *ThreadUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAppCardIDs(ids...)
 }
 
 // ClearBookmarks clears all "bookmarks" edges to the Bookmark entity.
@@ -4312,6 +4430,51 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(draw.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.AppCardsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.AppCardsTable,
+			Columns: []string{thread.AppCardsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcard.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAppCardsIDs(); len(nodes) > 0 && !_u.mutation.AppCardsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.AppCardsTable,
+			Columns: []string{thread.AppCardsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcard.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AppCardsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.AppCardsTable,
+			Columns: []string{thread.AppCardsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcard.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

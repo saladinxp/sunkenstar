@@ -227,6 +227,8 @@ type ListData struct {
 
 	Today *TodayData // "今日看点"（一分钟缓存），没有话题也没有最佳楼层时为 nil。首页第一页放在顶上，别的页只在三栏时放在右边
 
+	Apps []*AppCard // 外接应用的卡片，只有首页第一页有，最多两张
+
 	LoggedIn bool // 登录了：排序多一个"关注"
 	HelpTab  bool // 这里有求助帖，或者是求助版：排序多一个"求助"
 
@@ -235,7 +237,7 @@ type ListData struct {
 
 // tri 是窗口够宽时排不排三栏：右边那栏是今日看点，没有可放的就照窄一点时的样子排，不空着一栏。
 // 潮汐的右栏还有签到、社区概况和本周热议，一直有东西。
-func (d ListData) tri(skin string) bool { return d.Today != nil || skin == "tide" }
+func (d ListData) tri(skin string) bool { return d.Today != nil || len(d.Apps) > 0 || skin == "tide" }
 
 // sorts 是列表上的排序标签：有求助帖的地方多一个"求助"，登录了多一个"关注"。
 func (d ListData) sorts() []forum.Sort { return forum.SortsFor(d.LoggedIn, d.HelpTab) }
@@ -324,6 +326,7 @@ type ThreadData struct {
 	Poll        *forum.PollView      // 投票帖的投票，显示在 1 楼正文下面
 	Wager       *forum.WagerView     // 竞猜帖的竞猜，也在 1 楼正文下面
 	Revote      bool                 // 没开 JS 时点了"改投"（?revote=1），投票卡显示成表单
+	App         *AppCard             // 楼主放进来的外接应用卡片，跟在 1 楼后面
 	Draws       []*ent.Draw          // 抽过的楼（第一页才查），显示在 1 楼正文下面
 	SunkDay     string               // 最近一次被"今日沉星"捞起来是哪天，没捞过为空
 	OP          *ent.Post            // 1 楼（没删时），给搜索引擎的结构化数据用；第一页以外也查
@@ -818,6 +821,7 @@ type Viewer struct {
 	Moved      MovedMarks // 挪走、挪来的楼层（见 moveposts.go）
 	Pace       forum.Pace // 慢速模式和定时锁定（见 slowmode.go）
 	Pics       bool       // 星图开着：楼层菜单里能选放不放（见 pics.go）
+	CanCard    bool       // 是楼主，1 楼后面还能放一张外接应用的卡片
 }
 
 // canOnly 表示楼层上放"只看 TA"：有回复、没在只看某人、没删也没折起来。注销了的人不放（见 forum.FloorAuthor）。
@@ -903,7 +907,7 @@ func (v Viewer) canReport(t *ent.Thread, p *ent.Post) bool {
 
 // hasActs 表示楼层底部要不要显示操作区。
 func (v Viewer) hasActs(t *ent.Thread, p *ent.Post) bool {
-	return v.canDelete(t, p) || v.canReply(t) || v.canReport(t, p) || v.canDrawAt(t, p) || v.canTip(t, p) || v.canOnly(t, p) || v.canContext(p) || v.canAccept(t, p) || v.canPics(t, p)
+	return v.canDelete(t, p) || v.canReply(t) || v.canReport(t, p) || v.canDrawAt(t, p) || v.canTip(t, p) || v.canOnly(t, p) || v.canContext(p) || v.canAccept(t, p) || v.canPics(t, p) || v.canCardAt(p)
 }
 
 // canDraw 表示能在这个主题里抽楼（楼主或版主；被禁言了不行）。
@@ -914,10 +918,13 @@ func (v Viewer) canDrawAt(t *ent.Thread, p *ent.Post) bool {
 	return p.Floor == 1 && t.ReplyCount > 0 && v.canDraw(t)
 }
 
+// canCardAt 表示这层楼的操作里放"放一张卡片"：只有楼主自己的 1 楼，有能放的应用、还没放过。
+func (v Viewer) canCardAt(p *ent.Post) bool { return p.Floor == 1 && v.CanCard }
+
 // hasMoreActs 表示这层楼有没有平时收起来的操作（编辑、删除、举报、引用）。
 // 触屏上它们收在"⋯"后面，有才显示"⋯"。
 func (v Viewer) hasMoreActs(t *ent.Thread, p *ent.Post) bool {
-	return v.canEdit(t, p) || v.canDelete(t, p) || v.canReply(t) || (!v.Reported[p.ID] && v.canReport(t, p)) || v.canDrawAt(t, p) || v.canOnly(t, p) || v.canPics(t, p)
+	return v.canEdit(t, p) || v.canDelete(t, p) || v.canReply(t) || (!v.Reported[p.ID] && v.canReport(t, p)) || v.canDrawAt(t, p) || v.canOnly(t, p) || v.canPics(t, p) || v.canCardAt(p)
 }
 
 // deleteNeedsReason 表示删除时要不要填原因：版主删别人的帖子会写管理日志。
@@ -1470,9 +1477,13 @@ type SettingsData struct {
 	MoreDevices int                  // 太多了没列出来的有几个
 	Device      int                  // 哪个是这台
 	Grants      []*ent.AppGrant      // 同意用论坛账号登录的应用
-	Rename      forum.RenameRule     // 能不能自己改用户名
-	Loc         *time.Location
-	Name        string // 没开 JS 提交时保留填的 Passkey 名字
+
+	ProfileCards map[int]bool // 哪些应用在他主页上写了一行：编号 → 露着没有
+	HiddenApps   []*ent.App   // 他收起来的应用
+
+	Rename forum.RenameRule // 能不能自己改用户名
+	Loc    *time.Location
+	Name   string // 没开 JS 提交时保留填的 Passkey 名字
 
 	At            string // Notice 和 Errors 属于哪一节：password、twofactor、passkeys、phone、oauth、devices……
 	TwoFactorForm string // 两步验证那一节里填错了验证码的是哪个小表单：recovery、off
@@ -1689,7 +1700,8 @@ type SetupSite struct {
 // UserData 是个人主页。
 type UserData struct {
 	Profile *ent.User
-	Tab     string // "replies" 是回复标签，"bookmarks" 是收藏标签、"drafts" 是草稿标签（只有本人），"levels" 是等级标签，"badges" 是勋章标签，"pics" 是星图，"following"、"followers" 是关注的人和粉丝，空着是主题标签
+	Apps    []*AppCard // "在玩什么"：外接应用写的几行
+	Tab     string     // "replies" 是回复标签，"bookmarks" 是收藏标签、"drafts" 是草稿标签（只有本人），"levels" 是等级标签，"badges" 是勋章标签，"pics" 是星图，"following"、"followers" 是关注的人和粉丝，空着是主题标签
 	Threads []*ent.Thread
 	Replies []*ent.Post // 回复标签里的楼层（带主题和版块）
 

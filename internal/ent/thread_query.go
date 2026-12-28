@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"sunkenstar/internal/ent/anonalias"
+	"sunkenstar/internal/ent/appcard"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/draw"
@@ -43,6 +44,7 @@ type ThreadQuery struct {
 	withPoll        *PollQuery
 	withWager       *WagerQuery
 	withDraws       *DrawQuery
+	withAppCards    *AppCardQuery
 	withBookmarks   *BookmarkQuery
 	withSalvages    *SalvageQuery
 	withAnonAliases *AnonAliasQuery
@@ -234,6 +236,28 @@ func (_q *ThreadQuery) QueryDraws() *DrawQuery {
 			sqlgraph.From(thread.Table, thread.FieldID, selector),
 			sqlgraph.To(draw.Table, draw.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, thread.DrawsTable, thread.DrawsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryAppCards chains the current query on the "app_cards" edge.
+func (_q *ThreadQuery) QueryAppCards() *AppCardQuery {
+	query := (&AppCardClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(thread.Table, thread.FieldID, selector),
+			sqlgraph.To(appcard.Table, appcard.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, thread.AppCardsTable, thread.AppCardsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -594,6 +618,7 @@ func (_q *ThreadQuery) Clone() *ThreadQuery {
 		withPoll:        _q.withPoll.Clone(),
 		withWager:       _q.withWager.Clone(),
 		withDraws:       _q.withDraws.Clone(),
+		withAppCards:    _q.withAppCards.Clone(),
 		withBookmarks:   _q.withBookmarks.Clone(),
 		withSalvages:    _q.withSalvages.Clone(),
 		withAnonAliases: _q.withAnonAliases.Clone(),
@@ -682,6 +707,17 @@ func (_q *ThreadQuery) WithDraws(opts ...func(*DrawQuery)) *ThreadQuery {
 		opt(query)
 	}
 	_q.withDraws = query
+	return _q
+}
+
+// WithAppCards tells the query-builder to eager-load the nodes that are connected to
+// the "app_cards" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ThreadQuery) WithAppCards(opts ...func(*AppCardQuery)) *ThreadQuery {
+	query := (&AppCardClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withAppCards = query
 	return _q
 }
 
@@ -840,7 +876,7 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 	var (
 		nodes       = []*Thread{}
 		_spec       = _q.querySpec()
-		loadedTypes = [14]bool{
+		loadedTypes = [15]bool{
 			_q.withBoard != nil,
 			_q.withAuthor != nil,
 			_q.withLastPoster != nil,
@@ -848,6 +884,7 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 			_q.withPoll != nil,
 			_q.withWager != nil,
 			_q.withDraws != nil,
+			_q.withAppCards != nil,
 			_q.withBookmarks != nil,
 			_q.withSalvages != nil,
 			_q.withAnonAliases != nil,
@@ -919,6 +956,13 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 		if err := _q.loadDraws(ctx, query, nodes,
 			func(n *Thread) { n.Edges.Draws = []*Draw{} },
 			func(n *Thread, e *Draw) { n.Edges.Draws = append(n.Edges.Draws, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withAppCards; query != nil {
+		if err := _q.loadAppCards(ctx, query, nodes,
+			func(n *Thread) { n.Edges.AppCards = []*AppCard{} },
+			func(n *Thread, e *AppCard) { n.Edges.AppCards = append(n.Edges.AppCards, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -1172,6 +1216,39 @@ func (_q *ThreadQuery) loadDraws(ctx context.Context, query *DrawQuery, nodes []
 		node, ok := nodeids[fk]
 		if !ok {
 			return fmt.Errorf(`unexpected referenced foreign-key "thread_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ThreadQuery) loadAppCards(ctx context.Context, query *AppCardQuery, nodes []*Thread, init func(*Thread), assign func(*Thread, *AppCard)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*Thread)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(appcard.FieldThreadID)
+	}
+	query.Where(predicate.AppCard(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(thread.AppCardsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ThreadID
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "thread_id" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "thread_id" returned %v for node %v`, *fk, n.ID)
 		}
 		assign(node, n)
 	}

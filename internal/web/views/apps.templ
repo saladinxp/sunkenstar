@@ -58,7 +58,7 @@ templ appItem(d AppsData, a forum.AppRow) {
 				<button class="btn btn-sm" type="submit" form={ id + "-key" }>{ i18n.T(ctx, "app.rotate") }</button>
 			</p>
 		}
-		<details open?={ d.bad(a.ID) }>
+		<details open?={ d.bad(a.ID) || d.FaceAt == a.ID || d.At == a.ID && d.Msg != "" }>
 			<summary class="ap-row">
 				<span class={ "ap-logo", appColor(a.Name) } aria-hidden="true">{ initial(a.Name) }</span>
 				<span class="ap-main">
@@ -68,6 +68,9 @@ templ appItem(d AppsData, a forum.AppRow) {
 						<small>{ appHost(a.App) }</small>
 					</span>
 					<span class="ap-tags">
+						for _, k := range forum.AppPlaces(a.App) {
+							<span class={ "xd-tag", templ.KV("off", a.Away) }>{ i18n.T(ctx, "face.tag_"+k) }</span>
+						}
 						for _, x := range appCan(ctx, a.App) {
 							<span>{ x }</span>
 						}
@@ -96,13 +99,141 @@ templ appItem(d AppsData, a forum.AppRow) {
 						{ i18n.T(ctx, "app.today_vip", a.VIPDays) }
 					}
 				</p>
-				@appForm(d, a.App)
 			</div>
+			@appFace(d, a.App)
+			<details class="xd-more" open?={ d.bad(a.ID) }>
+				<summary>
+					@xaIcon("M5 7h14M5 12h14M5 17h14")
+					{ i18n.T(ctx, "face.rest") }
+					<small>{ i18n.T(ctx, "face.rest_open") }</small>
+				</summary>
+				<div class="ap-open">
+					@appForm(d, a.App)
+				</div>
+			</details>
 		</details>
 		<form method="post" action={ templ.SafeURL(appPost(a.ID, "key")) } id={ id + "-key" }></form>
 		<form method="post" action={ templ.SafeURL(appPost(a.ID, "toggle")) } id={ id + "-toggle" }></form>
 		<form method="post" action={ templ.SafeURL(appPost(a.ID, "delete")) } id={ id + "-delete" }></form>
 	</li>
+}
+
+// appFace 是"在论坛里露面"：左边选在哪露、谁看得到，右边是大家现在看到的样子。
+templ appFace(d AppsData, a *ent.App) {
+	{{ in, id := d.face(a), appDOM(a.ID) }}
+	{{ f := d.Faces[a.ID] }}
+	<div class="xd">
+		<form method="post" action={ templ.SafeURL(appPost(a.ID, "face") + "#" + id) } class="xd-l" data-once>
+			<h3>{ i18n.T(ctx, "face.heading") }</h3>
+			<p class="hint">{ i18n.T(ctx, "face.intro") }</p>
+			<div class="xd-spots">
+				for _, k := range forum.CardPlaces {
+					<label class="xd-spot">
+						@facePlaceMap(k)
+						<span>
+							<b>{ i18n.T(ctx, "face.place_"+k) }</b>
+							<input class="tgl" type="checkbox" name="place" value={ k } checked?={ hasPlace(in, k) }/>
+							<small>{ i18n.T(ctx, "face.place_"+k+"_hint") }</small>
+						</span>
+					</label>
+				}
+			</div>
+			if x := d.faceErr(ctx, a.ID, "places"); x != "" {
+				<p class="field-err" role="alert">{ x }</p>
+			}
+			<div class="xd-set">
+				<b id={ id + "-who" }>{ i18n.T(ctx, "face.who") }</b>
+				<span class="seg-radio" role="radiogroup" aria-labelledby={ id + "-who" }>
+					for _, k := range forum.CardAudiences {
+						<label><input type="radio" name="who" value={ k } checked?={ in.Audience == k }/><span>{ i18n.T(ctx, "face.who_"+k) }</span></label>
+					}
+				</span>
+				<b id={ id + "-pos" }>{ i18n.T(ctx, "face.pos") }</b>
+				<span class="seg-radio" role="radiogroup" aria-labelledby={ id + "-pos" }>
+					<label><input type="radio" name="pos" value="1" checked?={ in.Pos != 2 }/><span>{ i18n.T(ctx, "face.pos_1") }</span></label>
+					<label><input type="radio" name="pos" value="2" checked?={ in.Pos == 2 }/><span>{ i18n.T(ctx, "face.pos_2") }</span></label>
+				</span>
+				<label for={ id + "-url" }><b>{ i18n.T(ctx, "face.url") }</b></label>
+				<div>
+					<input id={ id + "-url" } name="card_url" type="url" value={ in.URL } placeholder="https://" autocomplete="off" spellcheck="false"/>
+					if x := d.faceErr(ctx, a.ID, "card_url"); x != "" {
+						<p class="field-err" role="alert">{ x }</p>
+					}
+					<p class="hint">{ i18n.T(ctx, "face.url_hint") }</p>
+				</div>
+			</div>
+			<div class="xd-end">
+				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "face.save") }</button>
+				if a.Places != "" {
+					<button class="btn" type="submit" name="do" value="away" formnovalidate>
+						if a.Away {
+							{ i18n.T(ctx, "face.back") }
+						} else {
+							{ i18n.T(ctx, "face.away") }
+						}
+					</button>
+					<p class="hint">
+						if a.Away {
+							{ i18n.T(ctx, "face.back_hint") }
+						} else {
+							{ i18n.T(ctx, "face.away_hint") }
+						}
+					</p>
+				}
+			</div>
+		</form>
+		<div class="xd-r">
+			if f.Card != nil {
+				<p class="hint">{ i18n.T(ctx, "face.now", i18n.RelTime(ctx, f.Card.UpdatedAt)) }</p>
+				if f.Card.Place == forum.PlaceUser {
+					<ul class="xa-prof xa-prof-one">
+						@profileApp(f.Card)
+					</ul>
+				} else {
+					@AppCardBox(f.Card)
+				}
+			} else {
+				<p class="xd-none">{ i18n.T(ctx, "face.none") }</p>
+			}
+			if f.Why != "" {
+				<p class="callout callout-warn xd-why">{ i18n.T(ctx, "face.why", i18n.RelTime(ctx, f.WhyAt), CardWhy(ctx, f.Why)) }</p>
+			}
+			<ul class="xd-ok">
+				for _, k := range []string{"face.safe_code", "face.safe_net", "face.safe_down"} {
+					<li>
+						@xaIcon("M5 12.500l4.600 4.600L19 7.500")
+						<span>{ i18n.T(ctx, k) }</span>
+					</li>
+				}
+			</ul>
+		</div>
+	</div>
+}
+
+// facePlaceMap 是一张页面的缩略图，亮着的那块就是卡片会在的地方。
+templ facePlaceMap(k string) {
+	<svg class="map" viewBox="0 0 200 104" aria-hidden="true" focusable="false">
+		<path class="m-page" d="M0 0h200v12H0z"></path>
+		<circle class="m-hot" cx="14" cy="6" r="3" opacity=".5"></circle>
+		switch k {
+			case forum.PlaceHome:
+				<path class="m-page" d="M16 20h112v30H16zM16 55h112v49H16zM134 20h50v30h-50zM134 92h50v12h-50z"></path>
+				<path class="m-line" d="M24 65.500h60M24 75.500h54M24 85.500h64M24 95.500h50"></path>
+				<rect class="m-hot" x="134" y="55" width="50" height="32" rx="4"></rect>
+				<path class="m-in" d="M140 80h38"></path>
+			case forum.PlaceThread:
+				<path class="m-page" d="M16 20h118v60H16zM16 85h118v19H16zM140 20h44v42h-44z"></path>
+				<path class="m-line" d="M24 29.500h62M24 37.500h90M24 93.500h70"></path>
+				<rect class="m-hot" x="24" y="45" width="102" height="26" rx="4"></rect>
+				<path class="m-in" d="M30 64h90"></path>
+			default:
+				<path class="m-page" d="M16 20h50v44H16zM72 20h112v84H72z"></path>
+				<circle class="m-face" cx="41" cy="34" r="8"></circle>
+				<path class="m-line" d="M28 49.500h26M82 31.500h78M82 43.500h66M82 55.500h78M82 67.500h70M82 79.500h78"></path>
+				<rect class="m-hot" x="16" y="69" width="50" height="27" rx="4"></rect>
+				<path class="m-in" d="M22 89h38"></path>
+		}
+	</svg>
 }
 
 // appFresh 显示刚生成的密钥，只有这一次。
@@ -274,6 +405,9 @@ templ scopeIcon(k string) {
 			case forum.ScopeModerate:
 				<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"></path>
 				<path d="M9 12l2 2 4-4"></path>
+			case forum.ScopeCard:
+				<rect x="3.5" y="5" width="17" height="14" rx="2.5"></rect>
+				<path d="M7.500 10h4M7.500 14h9"></path>
 		}
 	</svg>
 }
@@ -336,7 +470,7 @@ templ ConnectBack(p Page, name, to string) {
 
 // settingsApps 是"用论坛账号登录过的应用"一节，没登录过就不显示。
 templ settingsApps(d SettingsData) {
-	if len(d.Grants) > 0 {
+	if len(d.Grants) > 0 || len(d.HiddenApps) > 0 {
 		<section class="card settings-sec" id="apps">
 			<header class="settings-head">
 				<h2>{ i18n.T(ctx, "grant.heading") }</h2>
@@ -356,12 +490,34 @@ templ settingsApps(d SettingsData) {
 								<time datetime={ isoTime(g.UsedAt) } title={ fullTime(g.UsedAt) }>{ i18n.T(ctx, "device.seen", i18n.RelTime(ctx, g.UsedAt)) }</time>
 							</span>
 						</span>
+						if on, ok := d.ProfileCards[g.AppID]; ok {
+							<form method="post" action={ templ.SafeURL("/settings/apps/" + itoa(g.AppID) + "/card") }>
+								if on {
+									<button class="btn btn-ghost btn-sm" type="submit" name="show" value="0">{ i18n.T(ctx, "grant.card_off") }</button>
+								} else {
+									<button class="btn btn-ghost btn-sm" type="submit" name="show" value="1">{ i18n.T(ctx, "grant.card_on") }</button>
+								}
+							</form>
+						}
 						<form method="post" action={ templ.SafeURL("/settings/apps/" + itoa(g.AppID) + "/delete") }>
 							<button class="btn btn-ghost btn-sm" type="submit" aria-label={ i18n.T(ctx, "grant.drop_named", g.Edges.App.Name) }>{ i18n.T(ctx, "grant.drop") }</button>
 						</form>
 					</li>
 				}
 			</ul>
+			if len(d.HiddenApps) > 0 {
+				<h3 class="xa-hid-h">{ i18n.T(ctx, "card.hid_heading") }</h3>
+				<ul class="pk-list">
+					for _, a := range d.HiddenApps {
+						<li class="pk-item">
+							<span class="pk-text"><b>{ a.Name }</b></span>
+							<form method="post" action={ templ.SafeURL("/apps/" + itoa(a.ID) + "/hide") }>
+								<button class="btn btn-ghost btn-sm" type="submit" name="show" value="1" aria-label={ i18n.T(ctx, "card.unhide_named", a.Name) }>{ i18n.T(ctx, "card.unhide") }</button>
+							</form>
+						</li>
+					}
+				</ul>
+			}
 		</section>
 	}
 }

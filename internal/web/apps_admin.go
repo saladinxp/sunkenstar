@@ -16,7 +16,7 @@ import (
 func (s *Server) appsAdmin(w http.ResponseWriter, r *http.Request) {
 	s.renderApps(w, r, http.StatusOK, func(d *views.AppsData) {
 		q := r.URL.Query()
-		if k := map[string]string{"save": "rules.saved", "toggle": "rules.saved", "deleted": "app.deleted"}[q.Get("done")]; k != "" {
+		if k := map[string]string{"save": "rules.saved", "toggle": "rules.saved", "deleted": "app.deleted", "face_ok": "face.saved_ok", "face_down": "face.saved_down"}[q.Get("done")]; k != "" {
 			d.At, d.Msg = atoi(q.Get("app"), 0), i18n.T(r.Context(), k)
 		}
 	})
@@ -36,6 +36,10 @@ func (s *Server) renderApps(w http.ResponseWriter, r *http.Request, status int, 
 	}
 	site, https := s.siteURL(r)
 	d := views.AppsData{Rows: rows, Badges: badges, Site: strings.TrimRight(site, "/"), HTTPS: https}
+	if d.Faces, err = s.appFaces(ctx, rows); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	fill(&d)
 	s.render(w, r, status, views.AppsPage(s.page(r, i18n.T(ctx, "app.heading")), d))
 }
@@ -76,6 +80,9 @@ func (s *Server) appSave(w http.ResponseWriter, r *http.Request) {
 		key, a, err = s.svc.CreateApp(ctx, u, in)
 	} else {
 		a, err = s.svc.UpdateApp(ctx, u, id, in)
+	}
+	if err == nil {
+		s.forgetApps()
 	}
 	var fe forum.FormError
 	switch {
@@ -123,6 +130,7 @@ func (s *Server) appKey(w http.ResponseWriter, r *http.Request, a *ent.App) {
 		s.handleErr(w, r, err)
 		return
 	}
+	s.forgetApps()
 	s.log.Info("管理员给外接应用换了密钥", "user", u.Username, "app", a.Name)
 	s.noted(r, "apps", did("apps.key", a.Name))
 	s.appKeyPage(w, r, key, a)
@@ -134,6 +142,7 @@ func (s *Server) appToggle(w http.ResponseWriter, r *http.Request, a *ent.App) {
 		s.handleErr(w, r, err)
 		return
 	}
+	s.forgetApps()
 	s.log.Info("管理员停用或者启用了外接应用", "user", u.Username, "app", a.Name, "off", !a.Disabled)
 	c := forum.OnOff("apps.on", !a.Disabled, a.Disabled)
 	c.Of = a.Name
@@ -147,6 +156,7 @@ func (s *Server) appDelete(w http.ResponseWriter, r *http.Request, a *ent.App) {
 		s.handleErr(w, r, err)
 		return
 	}
+	s.forgetApps()
 	s.log.Info("管理员删了外接应用", "user", u.Username, "app", a.Name)
 	s.noted(r, "apps", undid("apps.delete", a.Name))
 	redirect(w, r, "/admin/apps?done=deleted")

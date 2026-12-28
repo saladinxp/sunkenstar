@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"sunkenstar/internal/forum"
 )
@@ -41,6 +42,9 @@ func TestLuckyDrawExample(t *testing.T) {
 		Name: "幸运转盘", HomeURL: self, Callbacks: self + "/back", Scopes: []string{forum.ScopeMembers, forum.ScopeCoins, forum.ScopeNotify}, CoinCap: 1000,
 	})
 	if err != nil {
+		t.Fatal(err)
+	}
+	if a, err = e.svc.SetAppFace(ctx, mustUser(t, e, "站长"), a.ID, forum.FaceInput{Places: forum.CardPlaces, Audience: forum.CardAll, URL: self + "/forum"}); err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(py, "-I", "../../examples/lucky-draw/lucky.py")
@@ -142,7 +146,7 @@ func TestLuckyDrawExample(t *testing.T) {
 	}
 	contains(t, "页面上的余额", page, "你有 "+strconv.Itoa(have)+" 星砂")
 	// 扣了钱还没发奖时断了：下次点，用同一个 key 接着做，不会扣两回
-	kill := exec.Command(py, "-I", "-c", "import sqlite3,sys;d=sqlite3.connect(sys.argv[1]);d.execute(\"insert into spins values ('spin-broken',?,10,'new')\",(int(sys.argv[2]),));d.commit()", dbFile, strconv.Itoa(me.ID))
+	kill := exec.Command(py, "-I", "-c", "import sqlite3,sys;d=sqlite3.connect(sys.argv[1]);d.execute(\"insert into spins(key,who,won,step) values ('spin-broken',?,10,'new')\",(int(sys.argv[2]),));d.commit()", dbFile, strconv.Itoa(me.ID))
 	if out, err := kill.CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
 	}
@@ -153,6 +157,39 @@ func TestLuckyDrawExample(t *testing.T) {
 		t.Fatalf("断了以后接不上：%d，原来 %d\n%s", mustUser(t, e, "阿猫").Coins, have, page)
 	}
 	have += 5
+	// 首页的卡片：图传上来了，按一下就转，余额对得上；主页上多了一行
+	var front string
+	for range 100 {
+		if _, front = e.do(cat, "GET", "/", nil, nil); strings.Contains(front, "幸运转盘") {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	contains(t, "首页", front, "幸运转盘", "转一次", `<figure class="xa-art"><img src="/uploads/`)
+	press := "/apps/cards/" + cardID(t, front) + "/press"
+	for i := range 5 {
+		_, page = e.do(cat, "POST", press, url.Values{"do": {"spin"}, "agree": {"1"}}, hx)
+		w := regexp.MustCompile(`<b>(\d+)</b>\s*<span>星砂</span>|<b>没中</b>`).FindStringSubmatch(page)
+		if w == nil {
+			t.Fatal("卡片上没说中没中：", page)
+		}
+		n, _ := strconv.Atoi(w[1])
+		have += n - 5
+		if got := mustUser(t, e, "阿猫").Coins; got != have {
+			t.Fatalf("卡片上第 %d 次：中了 %d，应该有 %d，实际 %d", i+1, n, have, got)
+		}
+	}
+	for range 100 {
+		if _, page = e.do(cat, "GET", "/u/"+url.PathEscape("阿猫"), nil, nil); strings.Contains(page, "转过 26 次") { // 前面二十次，断过的一次，再加五次
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	contains(t, "主页", page, "在玩什么", "幸运转盘", "转过 26 次")
+	coins(0)
+	_, page = e.do(cat, "POST", press, url.Values{"do": {"spin"}}, hx)
+	contains(t, "没星砂", page, "要 5 星砂，你还有 0")
+	coins(have)
 	// 别的网站替他点的不算
 	if res, _ = do(http.NewRequest("POST", self+"/spin", strings.NewReader("form=x"))); res.StatusCode != 403 {
 		t.Fatal(res.Status)

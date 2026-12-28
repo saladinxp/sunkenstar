@@ -11,8 +11,10 @@ import (
 	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/apitoken"
 	"sunkenstar/internal/ent/app"
+	"sunkenstar/internal/ent/appcard"
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
+	"sunkenstar/internal/ent/apphide"
 	"sunkenstar/internal/ent/appnote"
 	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/attachment"
@@ -149,8 +151,10 @@ func checkColumn(t, c string) error {
 			apitoken.Table:     apitoken.ValidColumn,
 			anonalias.Table:    anonalias.ValidColumn,
 			app.Table:          app.ValidColumn,
+			appcard.Table:      appcard.ValidColumn,
 			appcoin.Table:      appcoin.ValidColumn,
 			appgrant.Table:     appgrant.ValidColumn,
+			apphide.Table:      apphide.ValidColumn,
 			appnote.Table:      appnote.ValidColumn,
 			appvip.Table:       appvip.ValidColumn,
 			attachment.Table:   attachment.ValidColumn,

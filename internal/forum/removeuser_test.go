@@ -253,7 +253,7 @@ func TestRemoveUserKnowsTables(t *testing.T) {
 		sessions.user_id push_subs.user_id user_tokens.user_id api_tokens.user_id api_tokens.poster_id passkeys.user_id two_factors.user_id identities.user_id
 		bookmarks.user_id thread_watches.user_id thread_reads.user_id drafts.user_id follows.follower_id follows.followee_id blocks.user_id blocks.blocked_id
 		notifications.user_id notifications.actor_id checkins.user_id exp_logs.user_id coin_logs.user_id user_badges.user_id user_frames.user_id
-		held_posts.author_id mail_notes.user_id digests.user_id app_notes.user_id app_grants.user_id
+		held_posts.author_id mail_notes.user_id digests.user_id app_notes.user_id app_grants.user_id app_cards.user_id app_hides.user_id
 		anon_alias.user_id attachments.user_id uploads.user_id old_names.user_id site_note_tos.user_id`)
 	for _, c := range userColumns() {
 		if !slices.Contains(known, c) {

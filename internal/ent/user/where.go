@@ -3160,6 +3160,52 @@ func HasAppNotesWith(preds ...predicate.AppNote) predicate.User {
 	})
 }
 
+// HasAppCards applies the HasEdge predicate on the "app_cards" edge.
+func HasAppCards() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, AppCardsTable, AppCardsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasAppCardsWith applies the HasEdge predicate on the "app_cards" edge with a given conditions (other predicates).
+func HasAppCardsWith(preds ...predicate.AppCard) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newAppCardsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasAppHides applies the HasEdge predicate on the "app_hides" edge.
+func HasAppHides() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, AppHidesTable, AppHidesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasAppHidesWith applies the HasEdge predicate on the "app_hides" edge with a given conditions (other predicates).
+func HasAppHidesWith(preds ...predicate.AppHide) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newAppHidesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasShopOrders applies the HasEdge predicate on the "shop_orders" edge.
 func HasShopOrders() predicate.User {
 	return predicate.User(func(s *sql.Selector) {

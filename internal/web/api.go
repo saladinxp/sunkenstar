@@ -153,7 +153,8 @@ const (
 	kindString  apiKind = "string"
 	kindInt     apiKind = "integer"
 	kindBool    apiKind = "boolean"
-	kindStrings apiKind = "array" // 一组字符串
+	kindStrings apiKind = "array"  // 一组字符串
+	kindObject  apiKind = "object" // 一个 JSON 对象，原样交给 run 自己读
 )
 
 // bi 是一句说明的中文和英文。繁体照中文生成（tools/zhtw），所以要写成写死的文字。
@@ -183,6 +184,7 @@ type apiOp struct {
 	post         bool     // 会发出新帖子，另外限流
 	destroys     bool     // 删东西，MCP 客户端可以据此多问一句
 	shared       bool     // 改了公共的榜单、统计也要重算的东西
+	quiet        bool     // 会一直做、不要紧的（更新卡片）：不扔掉给游客存着的页面，日志里也不一次一行
 	file         bool     // 收的是一个文件，不是 JSON。MCP 里传不了文件，apiCall.w 是空的，要另想办法
 	tool         bi       // MCP 里的说明，空着就和 doc 一样
 	doc          bi
@@ -204,7 +206,7 @@ type apiCall struct {
 	as   *ent.User // 用谁的名字发帖，见 forum.TokenPoster
 	tok  *ent.APIToken
 	app  *ent.App       // 来的是外接应用时才有，这时 tok 是照着它在内存里造的（见 forum.AppToken）
-	args map[string]any // 只有给了的参数，值是 string、int、bool、[]string 里的一种
+	args map[string]any // 只有给了的参数，值是 string、int、bool、[]string、json.RawMessage 里的一种
 }
 
 func (c *apiCall) has(name string) bool { _, ok := c.args[name]; return ok }
@@ -226,6 +228,11 @@ func (c *apiCall) on(name string, def bool) bool {
 }
 
 func (c *apiCall) list(name string) []string { v, _ := c.args[name].([]string); return v }
+
+func (c *apiCall) object(name string) json.RawMessage {
+	v, _ := c.args[name].(json.RawMessage)
+	return v
+}
 
 // may 说明令牌有没有勾 scope。
 func (c *apiCall) may(scope string) bool { return slices.Contains(forum.TokenScopes(c.tok), scope) }
@@ -325,6 +332,16 @@ func (p *apiParam) convert(v any) (any, bool) {
 			out = append(out, t)
 		}
 		return out, true
+	case kindObject:
+		if t, ok := v.(string); ok && json.Valid([]byte(t)) { // AI 有时把对象又写成一段字符串
+			return json.RawMessage(t), strings.HasPrefix(strings.TrimSpace(t), "{")
+		}
+		m, ok := v.(map[string]any)
+		if !ok {
+			return nil, false
+		}
+		b, err := json.Marshal(m)
+		return json.RawMessage(b), err == nil
 	}
 	return nil, false
 }
@@ -421,9 +438,10 @@ func (s *Server) apiDo(w http.ResponseWriter, r *http.Request, key string, tok *
 	out, err := op.run(s, c)
 	if !op.reads() {
 		// 就算中途出了错，前面的几步也可能已经改了。
-		if op.shared {
+		switch {
+		case op.shared:
 			s.forgetShared()
-		} else {
+		case !op.quiet:
 			s.forgetGuest()
 		}
 	}
@@ -437,7 +455,7 @@ func (s *Server) apiDo(w http.ResponseWriter, r *http.Request, key string, tok *
 		s.log.Error("接口出错", "op", op.name, "err", err)
 		return nil, 0, &apiError{status: http.StatusInternalServerError, code: "server", key: "error.500.body"}
 	}
-	if !op.reads() {
+	if !op.reads() && !op.quiet {
 		s.log.Info("用接口改了东西", "op", op.name, "token", tok.Name, "user", c.me.Username, "ip", client(ctx).ip)
 	}
 	switch x := out.(type) {

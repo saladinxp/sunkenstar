@@ -92,6 +92,7 @@ templ UserPage(p Page, d UserData) {
 					</dl>
 					@badgeStrip(d)
 				</header>
+				@profileApps(d)
 			</aside>
 			<section class="profile-content">
 				if d.showMod() {

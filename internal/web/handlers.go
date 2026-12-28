@@ -72,6 +72,13 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /p/{id}/accept", s.requireUser(s.acceptAnswer))
 	mux.HandleFunc("GET /t/{id}/draw", s.requireUser(s.drawPage))
 	mux.HandleFunc("POST /t/{id}/draw", s.requireUser(s.draw))
+	mux.HandleFunc("GET /t/{id}/card", s.requireUser(s.cardPlacePage))
+	mux.HandleFunc("POST /t/{id}/card", s.requireUser(s.cardPlace))
+	mux.HandleFunc("GET /apps/{id}", s.appAbout)
+	mux.HandleFunc("POST /apps/{id}/hide", s.requireUser(s.appHide))
+	mux.HandleFunc("GET /apps/cards/{id}", s.cardShow)
+	mux.HandleFunc("POST /apps/cards/{id}/press", s.requireUser(s.cardPress))
+	mux.HandleFunc("POST /apps/cards/{id}/remove", s.requireUser(s.cardTake))
 	mux.HandleFunc("GET /live", s.liveStream)
 	mux.HandleFunc("POST /p/{id}/react", s.requireUser(s.react))
 	mux.HandleFunc("POST /t/{id}/bookmark", s.requireUser(s.bookmark))
@@ -186,6 +193,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /settings/2fa/off", s.requireUser(s.twoFactorOff))
 	mux.HandleFunc("POST /settings/devices/{id}/delete", s.requireUser(s.deviceDelete))
 	mux.HandleFunc("POST /settings/apps/{id}/delete", s.requireUser(s.grantDrop))
+	mux.HandleFunc("POST /settings/apps/{id}/card", s.requireUser(s.grantShow))
 	mux.HandleFunc("POST /settings/devices/others", s.requireUser(s.devicesOthers))
 	mux.HandleFunc("POST /settings/dm", s.requireUser(s.setDMOpen))
 	mux.HandleFunc("POST /settings/pics", s.requireUser(s.setPicsHidden))
@@ -335,6 +343,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/apps", s.requireAdmin(s.confirm("confirm.app", s.appSave)))
 	mux.HandleFunc("POST /admin/apps/{id}", s.requireAdmin(s.confirm("confirm.app", s.appSave)))
 	mux.HandleFunc("POST /admin/apps/{id}/key", s.requireAdmin(s.confirm("confirm.app", s.appDo(s.appKey))))
+	mux.HandleFunc("POST /admin/apps/{id}/face", s.requireAdmin(s.confirm("confirm.app", s.appDo(s.appFace))))
 	mux.HandleFunc("POST /admin/apps/{id}/toggle", s.requireAdmin(s.appDo(s.appToggle)))
 	mux.HandleFunc("POST /admin/apps/{id}/delete", s.requireAdmin(s.confirm("confirm.app", s.appDo(s.appDelete))))
 	mux.HandleFunc("GET /admin/webhooks", s.requireAdmin(s.hooksAdmin))
@@ -556,6 +565,7 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board, lock
 		if d.Art, err = s.svc.HeroArt(ctx); err != nil {
 			s.log.Error("读首屏插画设置失败", "err", err)
 		}
+		d.Apps = s.homeCards(ctx)
 	}
 	// "今日看点"也一样，读不出来就不显示。版块页也要：窗口够宽时排成三栏，右边放的就是它。
 	if d.Today, err = s.cachedToday(ctx); err != nil {
@@ -787,6 +797,10 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 			s.serverError(w, r, err)
 			return
 		}
+	}
+	if hasOP && t.DeletedAt == nil {
+		d.App, d.Viewer.CanCard = s.threadCard(ctx, t, v.User)
+		d.Viewer.CanCard = d.Viewer.CanCard && !v.Muted
 	}
 	if s.skinOf(r) == "tide" && t.ReplyCount > 0 {
 		// 潮汐风格侧栏的楼层深度尺要标出楼主说话的楼层，别的风格用不上，不查。
@@ -1364,6 +1378,7 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 		}
 		d.CanBlock = d.Blocking || !forum.CanModerate(u)
 	}
+	d.Apps = s.userCards(ctx, u.ID)
 	pics, err := s.userPics(ctx, u, self)
 	if err != nil {
 		return d, err
