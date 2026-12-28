@@ -90,7 +90,11 @@ async function watch(context, url, list) {
     u => !own(u.href) && /^https?:$/.test(u.protocol),
     r => r.abort(),
   );
-  context.on('weberror', e => problems.push(`脚本出错：${e.error().message}（${e.page()?.url()}）`));
+  context.on('weberror', e => {
+    // 跳走时没回来的请求断了，Safari 报成"没有权限"。都是自己站上的，不会真的没权限
+    if (/ due to access control checks\.$/.test(e.error().message)) return;
+    problems.push(`脚本出错：${e.error().message}（${e.page()?.url()}）`);
+  });
   context.on('console', m => {
     const at = m.location().url;
     if (m.type() !== 'error' || (at && !own(at)) || /^Failed to load resource/.test(m.text())) return;

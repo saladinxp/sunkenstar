@@ -2176,7 +2176,9 @@ fieldset > .sx-h { float: left; width: 100%; }
   .um-num b { font-size: 15px; font-weight: 500; }
   .um-coins, .um-num .um-zero { display: none; }
   .um-when b { font-size: 12px; }
-  .um-when b + small::before { content: "· "; }
+  /* 窄得一行放不下时，"加入"掉到下一行，点留在上一行末尾 */
+  .um-when { flex-wrap: wrap; row-gap: 2px; }
+  .um-when b:has(+ small)::after { content: " ·"; }
   .um-end { grid-row: 1; grid-column: 4; }
   .um-ip { flex-wrap: wrap; }
 }
@@ -5458,7 +5460,7 @@ form.board-mods-add input[type=text] { flex: 1 1 auto; min-width: 0; max-width: 
   .draft-note:is([data-state="failed"], [data-state="gone"], [data-state="newer"], [data-state="other"]) { gap: 8px; }
   /* 字占满一行（减掉前面的圆点），按钮一起排在下一行 */
   .draft-note:is([data-state="failed"], [data-state="gone"], [data-state="newer"], [data-state="other"]) > span[data-on] { flex: 1 1 calc(100% - 14px); min-width: 0; }
-  .compose-tools:has(> .draft-note:is([data-state="failed"], [data-state="gone"], [data-state="newer"], [data-state="other"])) { flex-wrap: wrap; }
+  .compose-tools:has(> .draft-note:is([data-state="restored"], [data-state="failed"], [data-state="gone"], [data-state="newer"], [data-state="other"])) { flex-wrap: wrap; }
 }
 
 /* 草稿箱：个人主页的"草稿"标签。每条和"回复"标签一个样子，右边多两个按钮；手机上按钮在时间那一行的右边 */
