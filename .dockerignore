@@ -7,4 +7,5 @@ dist/
 *.db-wal
 *.db-shm
 node_modules/
+e2e/
 docs/screenshots/

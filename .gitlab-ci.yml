@@ -1,6 +1,6 @@
-# 沉星（SunkenStar）的 GitLab CI：每次推送都检查和测试（SQLite 和 PostgreSQL 都跑）。发版用 .github/workflows/release.yml。
+# 沉星（SunkenStar）的 GitLab CI：每次推送都检查和测试（SQLite 和 PostgreSQL 都跑，再用浏览器走一遍）。发版用 .github/workflows/release.yml。
 
-stages: [test, build]
+stages: [test, build, browser]
 
 variables:
   GOPATH: $CI_PROJECT_DIR/.go
@@ -40,4 +40,20 @@ build:
     - ./sunkenstar version
   artifacts:
     paths: [sunkenstar]
+    expire_in: 1 week
+
+browser:
+  stage: browser
+  # 版本要和 e2e/package.json 里的一样，浏览器已经装在里面
+  image: mcr.microsoft.com/playwright:v1.63.0-noble
+  needs: [build]
+  variables:
+    SUNKENSTAR_BIN: $CI_PROJECT_DIR/sunkenstar
+  script:
+    - cd e2e
+    - npm ci
+    - npx playwright test
+  artifacts:
+    when: on_failure
+    paths: [e2e/test-results/]
     expire_in: 1 week

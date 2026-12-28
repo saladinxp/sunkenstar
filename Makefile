@@ -15,7 +15,7 @@ LDFLAGS := -s -w \
 	-X sunkenstar/internal/update.PublicKey=$(SUNKENSTAR_UPDATE_PUBKEY) \
 	-X sunkenstar/internal/update.DefaultFeed=$(SUNKENSTAR_UPDATE_FEED)
 
-.PHONY: all generate notices build test test-pg vet run seed docker keygen clean
+.PHONY: all generate notices build test test-pg test-browser vet run seed docker keygen clean
 
 all: generate vet test build
 
@@ -41,6 +41,10 @@ test:
 test-pg:
 	@test -n "$$SUNKENSTAR_TEST_PG_DSN" || { echo "请先设置 SUNKENSTAR_TEST_PG_DSN，例如 postgres://user:pass@127.0.0.1:5432/sunkenstar_test?sslmode=disable"; exit 1; }
 	go test -count=1 ./...
+
+## test-browser：真的开一个论坛，用浏览器走一遍（要 Node 20 以上，第一次会下载一个 Chromium）
+test-browser:
+	cd e2e && npm ci && npx playwright install chromium && npx playwright test
 
 vet:
 	go vet ./...

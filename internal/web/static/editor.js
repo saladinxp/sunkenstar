@@ -865,7 +865,9 @@
     return r;
   };
   P.focus = function () {
-    var r = this.sel();
+    var r = this.sel(), s = getSelection();
+    // 光标已经在里面就别再放一遍：刚点开、还没打字的粗体、颜色只记在光标上，一放就没了
+    if (document.activeElement === this.el && s.rangeCount && this.el.contains(s.anchorNode) && this.el.contains(s.focusNode)) return;
     this.el.focus({ preventScroll: true });
     this.pick(r);
   };
@@ -1050,15 +1052,32 @@
         case "color": exec("foreColor", val ? colorHex(val) : "#0f0000"); break;
         case "size": exec("fontSize", SIZES[val] || "3"); break;
         case "fx": exec("fontName", val ? "fx-" + val : "fx-none"); break;
-        case "list": v.list("insertUnorderedList"); break;
-        case "olist": v.list("insertOrderedList"); break;
-        case "head": v.head(+val); break;
-        case "quote": v.shell("blockquote", function () { return el("blockquote"); }); break;
-        case "center": v.shell(".fx-center", function () { return el("div", "fx-center"); }); break;
+        case "list": v.hold(function () { v.list("insertUnorderedList"); }); break;
+        case "olist": v.hold(function () { v.list("insertOrderedList"); }); break;
+        case "head": v.hold(function () { v.head(+val); }); break;
+        case "quote": v.hold(function () { v.shell("blockquote", function () { return el("blockquote"); }); }); break;
+        case "center": v.hold(function () { v.shell(".fx-center", function () { return el("div", "fx-center"); }); }); break;
         case "code": v.code(ph); break;
         case "clear": v.plain(); break;
       }
     });
+  };
+
+  // 刚点开、刚关掉还没打字的粗体、颜色这些，浏览器只记在光标上，把这一行换成列表、引用就忘了。
+  // 先打一个字，让它们落到字上，换好了再拿掉。空的一行直接删，浏览器会接着用它的样子；
+  // 前面还有字，或者有颜色、特效的，删了就接不上，换成看不见的占位。
+  P.hold = function (fn) {
+    var v = this, r = v.sel(), n, line;
+    if (!r.collapsed || v.inside("pre") || !document.execCommand("insertText", false, "x")) { fn(); return; }
+    fn();
+    r = v.sel();
+    n = line = r.startContainer;
+    while (line !== v.el && !isBlock(line)) line = line.parentNode;
+    if (n.data !== "x" || line.textContent === "x" && !v.inside("font")) { exec("delete"); return; }
+    n.data = ZW;
+    r.setStart(n, 1);
+    r.collapse(true);
+    v.pick(r);
   };
 
   // 列表：浏览器会换掉文字节点，把光标挪到这一行最前面。按光标前面有几个字放回去。

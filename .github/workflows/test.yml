@@ -45,6 +45,33 @@ jobs:
           go-version-file: go.mod
       - run: go test -count=1 ./...
 
+  browser:
+    name: 测试（浏览器）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: 装浏览器
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps --only-shell chromium
+      - name: 真的开一个论坛，走一遍
+        working-directory: e2e
+        run: npx playwright test
+      - name: 没过的留下截图和录像
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: browser-results
+          path: e2e/test-results/
+          retention-days: 7
+          overwrite: true
+
   databases:
     name: 测试（PostgreSQL、MariaDB）
     runs-on: ubuntu-latest

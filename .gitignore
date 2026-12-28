@@ -7,3 +7,6 @@
 *.db-shm
 .env
 node_modules/
+# 浏览器检查跑出来的
+/e2e/.bin/
+/e2e/test-results/
