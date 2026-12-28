@@ -684,6 +684,28 @@ func TestWebhookStale(t *testing.T) {
 	}
 }
 
+// 没送到、等着再试的时候把地址删了：不再试，排着的也不留。
+func TestWebhookDeleteWhileRetrying(t *testing.T) {
+	k := newHookSink(t)
+	k.status.Store(503)
+	x := newHookSite(t, k.URL)
+	x.web.SetHookPace([]time.Duration{200 * time.Millisecond, time.Millisecond}, 0)
+	runHooks(t, x.web)
+	x.reply(t, "一")
+	k.next(t, "第一次")
+	x.reply(t, "二")
+	x.wait(t, "等着再试", 2)
+	if err := x.svc.DeleteWebhook(context.Background(), x.boss, x.id); err != nil {
+		t.Fatal(err)
+	}
+	x.wait(t, "删了以后", 0)
+	select {
+	case g := <-k.got:
+		t.Errorf("删了还在发：%s", g.raw)
+	default:
+	}
+}
+
 // 正在切换服务器时先不发：切过去了由新站发，没切成的恢复以后再发。
 func TestWebhookFrozen(t *testing.T) {
 	k := newHookSink(t)

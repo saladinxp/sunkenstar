@@ -669,6 +669,15 @@ func (s *Server) hookRun(ctx context.Context, id string, l *hookLine) {
 	}
 }
 
+// hookAt 是现在的设置里编号是 id 的地址，删掉了 there 是 false。
+func (s *Server) hookAt(ctx context.Context, id string) (w forum.Webhook, there bool, err error) {
+	ws, err := s.svc.Webhooks(ctx)
+	if i := slices.IndexFunc(ws, func(w forum.Webhook) bool { return w.ID == id }); i >= 0 {
+		return ws[i], true, err
+	}
+	return w, false, err
+}
+
 // hookNext 发下一批，返回隔多久再来；都发完了 more 是 false。
 // 每次都读一遍现在的设置：发着的时候可能改了地址、停了、删了，停了和删了的不发，排着的也不留。
 func (s *Server) hookNext(ctx context.Context, id string, l *hookLine) (rest time.Duration, more bool, err error) {
@@ -683,18 +692,17 @@ func (s *Server) hookNext(ctx context.Context, id string, l *hookLine) (rest tim
 	if s.svc.Gate().Frozen() { // 正在切换服务器：等恢复了再发，切过去了的由新站发
 		return h.rest, true, nil
 	}
-	ws, err := s.svc.Webhooks(ctx)
+	w, there, err := s.hookAt(ctx, id)
 	if err != nil {
 		return 0, false, err
 	}
-	i := slices.IndexFunc(ws, func(w forum.Webhook) bool { return w.ID == id })
-	if i < 0 || ws[i].Off {
+	if !there || w.Off {
 		if err := s.svc.DropHookJobs(ctx, id, 0); err != nil {
 			return 0, false, err
 		}
-		return 0, !h.idle(id, l, i < 0), nil
+		return 0, !h.idle(id, l, !there), nil
 	}
-	w, take := ws[i], 1
+	take := 1
 	if w.Kind().Chat() {
 		take = hookTake
 	}
@@ -736,6 +744,9 @@ func (s *Server) hookNext(ctx context.Context, id string, l *hookLine) (rest tim
 		}
 		if !pause(ctx, max(wait, e.Wait)) {
 			return 0, true, nil // 还没试完就要退出了：不删，下次启动重新发
+		}
+		if now, there, err := s.hookAt(ctx, id); err == nil && (!there || now.Off) {
+			return 0, true, nil // 等着再试的时候停了、删了：不试了
 		}
 		err = hook.Send(out, h.client, userAgent, w.URL, w.Secret, ms)
 	}
