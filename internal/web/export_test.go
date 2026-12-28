@@ -151,6 +151,9 @@ func (s *Server) SetPush(rt http.RoundTripper, wait, online time.Duration) {
 // SetHookNet 换掉群通知往外发用的连接。
 func (s *Server) SetHookNet(rt http.RoundTripper) { s.hooks.client.Transport = rt }
 
+// SetHookSoon 换掉等着再试时来了新的、隔多久就马上试。
+func (s *Server) SetHookSoon(d time.Duration) { s.hooks.soon = d }
+
 // SetCardNet 换掉抓网址用的网络（测试里换成假的）。
 func (s *Server) SetCardNet(rt http.RoundTripper) {
 	s.cards.mu.Lock()

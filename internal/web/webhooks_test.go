@@ -31,6 +31,7 @@ type hookSink struct {
 }
 
 type hookGot struct {
+	code int // 回了什么
 	head http.Header
 	raw  []byte
 	v    map[string]any
@@ -40,10 +41,10 @@ func newHookSink(t *testing.T) *hookSink {
 	k := &hookSink{got: make(chan hookGot, 100)}
 	k.status.Store(200)
 	k.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		g := hookGot{head: r.Header}
+		g := hookGot{head: r.Header, code: int(k.status.Load())}
 		g.raw, _ = io.ReadAll(r.Body)
 		_ = json.Unmarshal(g.raw, &g.v)
-		w.WriteHeader(int(k.status.Load()))
+		w.WriteHeader(g.code)
 		k.got <- g
 	}))
 	t.Cleanup(k.Close)
@@ -153,7 +154,7 @@ func TestWebhooks(t *testing.T) {
 	k.status.Store(410)
 	res, html = e.do(admin, "POST", "/admin/webhooks/"+id+"/test", nil, nil)
 	expect(t, res, 200)
-	contains(t, "没送到", html, "没送到：410", "那边不认这个地址", `class="pg-num-bad"`)
+	contains(t, "没送到", html, "那边不认这个地址", "（410）。", `class="pg-num-bad"`)
 	k.next(t, "试发没成")
 	k.status.Store(200)
 
@@ -260,18 +261,13 @@ func TestWebhooks(t *testing.T) {
 		t.Errorf("没审过的内容出去了：%s", g.raw)
 	}
 
-	// 对方出错会再试，编号不变；试完还不行就记下来，后面的只试一次
+	// 对方出错会一直再试，编号不变；页面上写着没送到、几点再试；好了就补上，后面的跟着来
 	k.status.Store(500)
 	res, _ = e.do(admin, "POST", th+"/reply", url.Values{"body": {"对方挂了"}}, nil)
 	expect(t, res, 303)
 	first := k.next(t, "第一次")
-	for range 2 {
-		if g := k.next(t, "再试"); g.v["id"] != first.v["id"] {
-			t.Error("重发的编号变了")
-		}
-	}
-	for end := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) { // 收到第三次以后，这边记下来要一小会儿
-		if _, html = e.do(admin, "GET", "/admin/webhooks", nil, nil); strings.Contains(html, "没送到：500") {
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) { // 收到以后，这边记下来要一小会儿
+		if _, html = e.do(admin, "GET", "/admin/webhooks", nil, nil); strings.Contains(html, "没送到：那边出错了") {
 			break
 		}
 		if time.Now().After(end) {
@@ -280,11 +276,24 @@ func TestWebhooks(t *testing.T) {
 	}
 	res, _ = e.do(admin, "POST", th+"/reply", url.Values{"body": {"还挂着"}}, nil)
 	expect(t, res, 303)
-	k.next(t, "还挂着")
 	k.status.Store(200)
 	res, _ = e.do(admin, "POST", th+"/reply", url.Values{"body": {"好了"}}, nil)
 	expect(t, res, 303)
-	k.next(t, "好了").want(t, "好了", "data.post.excerpt", "好了")
+	tries, done := 1, map[any]int{}
+	for len(done) < 3 { // 正好在它拿后面的去试的时候好了，后面的会先到，这里不管先后（见 TestWebhookDown）
+		g := k.next(t, "再试")
+		if g.v["id"] == first.v["id"] {
+			if tries++; string(g.raw) != string(first.raw) {
+				t.Errorf("重发的和第一次的不一样：%s", g.raw)
+			}
+		}
+		if g.code == 200 {
+			done[g.at("data.post.excerpt")]++
+		}
+	}
+	if tries < 3 || done["对方挂了"] != 1 || done["还挂着"] != 1 || done["好了"] != 1 {
+		t.Errorf("第一条试了 %d 次，送到的：%v", tries, done)
+	}
 	if logs := e.logs.String(); strings.Contains(logs, "SECRETKEY") || strings.Contains(logs, secret) || !strings.Contains(logs, "Webhook 没送到") {
 		t.Error("日志里不能有地址和密钥，要有没送到")
 	}
@@ -483,15 +492,16 @@ func TestWebhookSets(t *testing.T) {
 // hookSite 是测重启用的：同一个数据库，关掉一个再开一个。
 type hookSite struct {
 	*env
-	boss *ent.User
-	th   int
-	id   string // 接的那个地址
+	admin *http.Client
+	boss  *ent.User
+	th    int
+	id    string // 接的那个地址
 }
 
 func newHookSite(t *testing.T, url string) *hookSite {
 	x := &hookSite{env: newEnvArgs(t, "--base-url", "http://forum.example.com")}
 	x.web.SetHookPace([]time.Duration{time.Hour}, 0) // 没送到就一直等着再试，好在这时候关掉
-	regUser(t, x.env, "站长")
+	x.admin = regUser(t, x.env, "站长")
 	x.boss = mustUser(t, x.env, "站长")
 	ctx := context.Background()
 	th, err := x.svc.CreateThread(ctx, x.boss, 1, "重启", "看看丢不丢")
@@ -536,6 +546,20 @@ func (x *hookSite) wait(t *testing.T, what string, n int) {
 		}
 		if time.Now().After(end) {
 			t.Fatalf("%s：还排着 %d 条，应为 %d", what, w[x.id], n)
+		}
+	}
+}
+
+// page 等后台那页上出现 text，返回整页。
+func (x *hookSite) page(t *testing.T, text string) string {
+	t.Helper()
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(time.Millisecond) {
+		_, html := x.do(x.admin, "GET", "/admin/webhooks", nil, nil)
+		if strings.Contains(html, text) {
+			return html
+		}
+		if time.Now().After(end) {
+			t.Fatalf("页面上应该写着 %q", text)
 		}
 	}
 }
@@ -656,15 +680,12 @@ func TestWebhookStale(t *testing.T) {
 	x.reply(t, "新的")
 	k.next(t, "新的").want(t, "新的", "data.post.excerpt", "新的")
 	x.wait(t, "老的删了", 0)
-	admin := x.client(false)
-	res, _ := x.do(admin, "POST", "/login", url.Values{"login": {"站长"}, "password": {"password-站长"}}, nil)
-	expect(t, res, 303)
-	_, html := x.do(admin, "GET", "/admin/webhooks", nil, nil)
-	contains(t, "后台那页", html, "有 2 条放了超过一天，不发了。")
+	_, html := x.do(x.admin, "GET", "/admin/webhooks", nil, nil)
+	contains(t, "后台那页", html, "有 2 条过了一天还没送到，不发了。")
 	stop()
 
 	old(time.Now())
-	_, html = x.do(admin, "GET", "/admin/webhooks", nil, nil)
+	_, html = x.do(x.admin, "GET", "/admin/webhooks", nil, nil)
 	contains(t, "后台那页", html, "还有 1 条在排队")
 	ws, err := x.svc.Webhooks(ctx)
 	if err != nil {
@@ -684,20 +705,154 @@ func TestWebhookStale(t *testing.T) {
 	}
 }
 
-// 没送到、等着再试的时候把地址删了：不再试，排着的也不留。
+// 对方一直不行：隔一阵再试，越隔越久，不是试几次就算了；站长试发送到了，不等到点就补上。
+func TestWebhookDown(t *testing.T) {
+	k := newHookSink(t)
+	k.status.Store(502)
+	x := newHookSite(t, k.URL)
+	const steps = 4
+	x.web.SetHookPace([]time.Duration{time.Millisecond, time.Millisecond, time.Millisecond, time.Millisecond, time.Hour}, 0)
+	stop := runHooks(t, x.web)
+	x.reply(t, "一")
+	for range steps + 1 {
+		k.next(t, "一").want(t, "一", "data.post.excerpt", "一")
+	}
+	x.page(t, "还有 1 条在排队，"+time.Now().Add(time.Hour).Format("2006-01-02 ")) // 开始等了
+	x.reply(t, "二")                                                         // 刚试过，不会因为来了新的就又试
+	x.wait(t, "都留着", 2)
+	time.Sleep(50 * time.Millisecond)
+	if len(k.got) > 0 {
+		t.Fatal("该隔一小时再试")
+	}
+	contains(t, "后台那页", x.page(t, "还有 2 条在排队，"), "没送到：那边出错了，过一会儿再试（502）。")
+
+	k.status.Store(200) // 修好了，站长点"发一条试试"
+	res, _ := x.do(x.admin, "POST", "/admin/webhooks/"+x.id+"/test", nil, nil)
+	expect(t, res, 303)
+	k.next(t, "试发").want(t, "试发", "event", "ping")
+	for _, s := range []string{"一", "二"} {
+		k.next(t, s).want(t, s, "data.post.excerpt", s)
+	}
+	x.wait(t, "补完了", 0)
+	stop()
+	if logs := x.logs.String(); strings.Count(logs, "Webhook 没送到") != 1 || !strings.Contains(logs, "Webhook 又送到了") {
+		t.Errorf("没送到只说一次，通了再说一声：%s", logs)
+	}
+}
+
+// 等着再试的时候来了新的，离上次试过了一会儿就马上试，不用等到点。
+func TestWebhookSoon(t *testing.T) {
+	k := newHookSink(t)
+	k.status.Store(502)
+	x := newHookSite(t, k.URL)
+	x.web.SetHookSoon(0)
+	runHooks(t, x.web)
+	x.reply(t, "三")
+	k.next(t, "三")
+	k.status.Store(200)
+	x.page(t, "还有 1 条在排队，") // 开始等了
+	x.reply(t, "四")
+	for _, s := range []string{"三", "四"} {
+		k.next(t, s).want(t, s, "data.post.excerpt", s)
+	}
+	x.wait(t, "又补完了", 0)
+}
+
+// 只有一条对方怎么都收不了、别的收得到：不让它挡着后面的。
+func TestWebhookPoison(t *testing.T) {
+	var mu sync.Mutex
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var v struct {
+			Data struct{ Post struct{ Excerpt string } }
+		}
+		_ = json.NewDecoder(r.Body).Decode(&v)
+		mu.Lock()
+		defer mu.Unlock()
+		got = append(got, v.Data.Post.Excerpt)
+		if v.Data.Post.Excerpt == "坏的" {
+			w.WriteHeader(500)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	x := newHookSite(t, srv.URL)
+	for _, s := range []string{"一", "坏的", "二", "三"} {
+		x.reply(t, s)
+	}
+	x.web.SaveHooks(context.Background()) // 后台任务还没开：先都排上
+	x.wait(t, "都排上了", 4)
+	x.web.SetHookPace([]time.Duration{time.Millisecond}, 0)
+	runHooks(t, x.web)
+	x.wait(t, "都发完了", 0)
+	x.reply(t, "四")
+	x.wait(t, "照常", 0)
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		mu.Lock()
+		s := strings.Join(got, " ")
+		mu.Unlock()
+		if strings.HasSuffix(s, "四") {
+			if s != "一 坏的 坏的 坏的 二 坏的 三 四" {
+				t.Errorf("发的先后：%s", s)
+			}
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatalf("卡住了：%s", s)
+		}
+	}
+	x.wait(t, "一条不剩", 0)
+}
+
+// 对方说太快了、要等多久，就等多久：来了新的也不提前试，更不拿后面的去试。
+func TestWebhookSlowDown(t *testing.T) {
+	got := make(chan string, 99)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got <- string(b)
+		if len(got) == 6 { // 前几次没说要等多久
+			w.Header().Set("Retry-After", "300")
+		}
+		w.WriteHeader(429)
+	}))
+	t.Cleanup(srv.Close)
+	x := newHookSite(t, srv.URL)
+	x.reply(t, "一")
+	x.reply(t, "二")
+	x.web.SaveHooks(context.Background()) // 后台任务还没开：先都排上
+	x.web.SetHookPace([]time.Duration{time.Millisecond}, 0)
+	x.web.SetHookSoon(0)
+	runHooks(t, x.web)
+	for end := time.Now().Add(10 * time.Second); len(got) < 6; time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("只试了 %d 次", len(got))
+		}
+	}
+	x.page(t, "还有 2 条在排队，")
+	x.reply(t, "三")
+	x.wait(t, "都留着", 3)
+	time.Sleep(50 * time.Millisecond)
+	if len(got) != 6 {
+		t.Errorf("没等够就又发了：%d 次", len(got))
+	}
+	for range len(got) {
+		if s := <-got; !strings.Contains(s, `"excerpt":"一"`) {
+			t.Errorf("拿后面的去试了：%s", s)
+		}
+	}
+}
+
+// 没送到、等着再试的时候把地址删了：不再试，排着的也马上不留。
 func TestWebhookDeleteWhileRetrying(t *testing.T) {
 	k := newHookSink(t)
 	k.status.Store(503)
 	x := newHookSite(t, k.URL)
-	x.web.SetHookPace([]time.Duration{200 * time.Millisecond, time.Millisecond}, 0)
 	runHooks(t, x.web)
 	x.reply(t, "一")
 	k.next(t, "第一次")
 	x.reply(t, "二")
 	x.wait(t, "等着再试", 2)
-	if err := x.svc.DeleteWebhook(context.Background(), x.boss, x.id); err != nil {
-		t.Fatal(err)
-	}
+	res, _ := x.do(x.admin, "POST", "/admin/webhooks/"+x.id+"/delete", nil, nil)
+	expect(t, res, 303)
 	x.wait(t, "删了以后", 0)
 	select {
 	case g := <-k.got:

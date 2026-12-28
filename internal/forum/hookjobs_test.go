@@ -15,8 +15,13 @@ func TestHookJobs(t *testing.T) {
 		ctx := context.Background()
 		now := time.Now()
 		s.Now = func() time.Time { return now }
-		add := func(n int, to map[string]int) (dropped int) {
+		const most = 5
+		add := func(n int, last map[string]int) (dropped int) {
 			t.Helper()
+			var to []forum.HookTo
+			for id, l := range last {
+				to = append(to, forum.HookTo{ID: id, Last: l, Max: most})
+			}
 			d, err := s.QueueHook(ctx, to, hook.Message{ID: fmt.Sprint("d", n), Event: forum.HookPost, JSON: []byte(`{"n":"<字>"}`), Text: fmt.Sprint("第", n, "条\n第二行")})
 			if err != nil {
 				t.Fatal(err)
@@ -44,23 +49,23 @@ func TestHookJobs(t *testing.T) {
 		if js, err = s.HookJobs(ctx, "a", last, 9); err != nil || len(js) != 1 || js[0].Delivery != "d3" {
 			t.Fatalf("接着取的不对：%v %v", js, err)
 		}
-		if err := s.DropHookJobs(ctx, "a", last); err != nil {
+		if err := s.DropHookJobs(ctx, "a", 0, last); err != nil {
 			t.Fatal(err)
 		}
 		waiting(1, 3) // 别的地址的不动
 
 		// 排满了丢最早的；正在发的不算排着的，不丢
 		sending := map[string]int{"a": js[0].ID}
-		for i := range forum.MaxHookJobs {
+		for i := range most {
 			if n := add(100+i, sending); n != 0 {
 				t.Fatalf("第 %d 条：还没满就丢了 %d 条", i, n)
 			}
 		}
-		waiting(forum.MaxHookJobs+1, 3)
+		waiting(most+1, 3)
 		if n := add(999, sending); n != 1 {
 			t.Fatalf("满了应该丢 1 条，丢了 %d", n)
 		}
-		waiting(forum.MaxHookJobs+1, 3)
+		waiting(most+1, 3)
 		if js, err = s.HookJobs(ctx, "a", 0, 2); err != nil || js[0].Delivery != "d3" || js[1].Delivery != "d101" {
 			t.Fatalf("丢错了：%v %v", js, err)
 		}
@@ -75,10 +80,24 @@ func TestHookJobs(t *testing.T) {
 		if n, err := s.ExpireHookJobs(ctx, "b"); err != nil || n != 3 {
 			t.Fatalf("应该丢 3 条：%d %v", n, err)
 		}
-		waiting(forum.MaxHookJobs+1, 1)
-		if err := s.DropHookJobs(ctx, "a", 0); err != nil {
+		waiting(most+1, 1)
+		if err := s.DropHookJobs(ctx, "a", 0, 0); err != nil {
 			t.Fatal(err)
 		}
 		waiting(0, 1)
+
+		// 只删中间的
+		for i := 1; i <= 3; i++ {
+			add(i, map[string]int{"a": 0})
+		}
+		if js, err = s.HookJobs(ctx, "a", 0, 9); err != nil || len(js) != 3 {
+			t.Fatal(js, err)
+		}
+		if err := s.DropHookJobs(ctx, "a", js[0].ID, js[1].ID); err != nil {
+			t.Fatal(err)
+		}
+		if js, err = s.HookJobs(ctx, "a", 0, 9); err != nil || len(js) != 2 || js[0].Delivery != "d1" || js[1].Delivery != "d3" {
+			t.Fatalf("应该只剩两头的：%v %v", js, err)
+		}
 	})
 }

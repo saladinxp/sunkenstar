@@ -19,8 +19,9 @@ type HookState struct {
 	Err     string    // 上次没送到的原因，空的是送到了
 	Sent    int       // 送到了几条
 	Waiting int       // 还排着几条
+	Next    time.Time // 没送到，等着再试：几点再试，零值是没在等
 	Dropped int       // 攒太多丢了几条
-	Old     int       // 放了超过一天，没发就丢了的有几条
+	Old     int       // 过了一天还没送到，丢了几条
 }
 
 // HooksData 是后台的"群通知"页。
@@ -325,11 +326,18 @@ func hookLast(ctx context.Context, st HookState) string {
 	s := i18n.T(ctx, "hook.none")
 	switch {
 	case st.Err != "":
-		s = i18n.T(ctx, "hook.last_bad", bakTime(st.At), st.Err)
+		why := HookWhy(ctx, st.Err)
+		if why != st.Err { // 原话也留着，查毛病时用得上
+			why = i18n.T(ctx, "hook.last_why", why, st.Err)
+		}
+		s = i18n.T(ctx, "hook.last_bad", bakTime(st.At), why)
 	case !st.At.IsZero():
 		s = i18n.T(ctx, "hook.last_ok", bakTime(st.At), st.Sent)
 	}
-	if st.Waiting > 0 {
+	switch {
+	case st.Waiting > 0 && !st.Next.IsZero():
+		s += i18n.T(ctx, "hook.waiting_next", st.Waiting, bakTime(st.Next))
+	case st.Waiting > 0:
 		s += i18n.T(ctx, "hook.waiting", st.Waiting)
 	}
 	if st.Dropped > 0 {

@@ -27,8 +27,11 @@ import (
 // ---- Webhook：有新帖、有举报时通知别处 ----
 //
 // 业务层的事件（事务提交以后）放进 in，后台一个任务一件件看：有没有人要、内容是什么，再给每个地址排上（存进 hook_jobs 表）。
-// 每个地址一个任务，按先后一条条发，发完了从表里删，一个地址慢或者挂了不耽误别的。没送到的歇一会儿再试；
-// 一直送不到的地址，后面的只试一次，通了再照旧。
+// 每个地址一个任务，按先后一条条发，发完了从表里删，一个地址慢或者挂了不耽误别的。
+//
+// 没送到、过一会儿可能就好了的（连不上、对方出错、发得太快），这个地址先停下来，隔一阵再试，越隔越久，最多隔半小时，
+// 后面的都排着；过了一天还没送到的才丢。来了新的、站长改了地址、试发送到了，不等到点就试。
+// 只有一条对方怎么都收不了、别的收得到的，不让它挡着后面的（hookPast）。
 //
 // 重启、升级时没发完的还在表里，起来以后接着发（hookResume）；关的时候刚发生、还没看的也先存进去（SaveHooks）。
 //
@@ -37,14 +40,19 @@ import (
 const (
 	hookIn   = 1000 // 还没看的事件最多攒多少
 	hookTake = 30   // 一次读几条出来并成一条群消息，放得下几条见 hook.Kind.Batch
+	hookPoor = 3    // 连着几次没送到，就看看是不是只有这一条对方收不了
 	hookText = 120  // 群消息里带正文开头的多少个字
 	hookLong = 500  // JSON 里带多少个字
 )
 
+// hookRetries 是没送到时隔多久再试，后面一直按最后一个来，一天里试五十来次。
+var hookRetries = []time.Duration{10 * time.Second, time.Minute, 5 * time.Minute, 15 * time.Minute, 30 * time.Minute}
+
 type hookHub struct {
 	in      chan forum.Event
 	client  *http.Client
-	retries []time.Duration               // 没送到时隔多久再试
+	retries []time.Duration               // 见 hookRetries
+	soon    time.Duration                 // 等着再试的时候来了新的，离上次试过了这么久就马上试
 	gap     func(hook.Kind) time.Duration // 两条之间隔多久
 	rest    time.Duration                 // 数据库读不了、正在切换服务器时，隔多久再看
 	seen    chan struct{}                 // hookLoop 退出时关上
@@ -56,17 +64,20 @@ type hookHub struct {
 
 // hookLine 是一个地址发到哪了和最近的情况，排着的在数据库里。
 type hookLine struct {
-	last    int  // 拿去发了的最后一条的编号，这次启动不再拿它和它前面的：万一删不掉，也不会一遍遍地发
+	last    int  // 发完了的（或者正在发的）最后一条的编号，这次启动不再拿它和它前面的：万一删不掉，也不会一遍遍地发
 	more    bool // 又排上了新的
 	running bool
-	bad     bool // 上一条怎么试都没送到
+	fails   int           // 连着几次没送到了
+	step    int           // 下次按 hookRetries 的第几个等
+	soon    time.Time     // 等着再试的时候，过了这个时间来了新的就马上试；没在等是零值
+	kick    chan struct{} // 别等了，马上试
 	state   views.HookState
 }
 
 func newHookHub() *hookHub {
 	return &hookHub{
 		in: make(chan forum.Event, hookIn), client: hook.NewClient(), lines: map[string]*hookLine{}, seen: make(chan struct{}),
-		retries: []time.Duration{10 * time.Second, time.Minute}, gap: hook.Kind.Gap, rest: 5 * time.Second,
+		retries: hookRetries, soon: time.Minute, gap: hook.Kind.Gap, rest: 5 * time.Second,
 	}
 }
 
@@ -206,10 +217,13 @@ func (s *Server) hookOne(ctx context.Context, e forum.Event) error {
 	if err != nil {
 		return err
 	}
-	h, to := s.hooks, map[string]int{}
+	h, to := s.hooks, make([]forum.HookTo, len(ws))
 	h.mu.Lock()
-	for _, w := range ws {
-		to[w.ID] = h.line(w.ID).last
+	for i, w := range ws {
+		to[i] = forum.HookTo{ID: w.ID, Last: h.line(w.ID).last, Max: forum.MaxHookJobs}
+		if w.Kind().Chat() {
+			to[i].Max = forum.MaxHookJobsChat
+		}
 	}
 	h.mu.Unlock()
 	dropped, err := s.svc.QueueHook(ctx, to, m)
@@ -221,8 +235,8 @@ func (s *Server) hookOne(ctx context.Context, e forum.Event) error {
 		h.line(id).state.Dropped += n
 	}
 	h.mu.Unlock()
-	for id := range to {
-		h.wake(s, id)
+	for _, w := range to {
+		h.wake(s, w.ID)
 	}
 	return nil
 }
@@ -611,7 +625,7 @@ func joinLines(lines ...string) string {
 	return strings.Join(slices.DeleteFunc(lines, func(l string) bool { return l == "" }), "\n")
 }
 
-// wake 让 id 这个地址开始发；已经在发的，发完手上的会再看一遍。
+// wake 在 id 这个地址排上了新的时候让它开始发；已经在发的，发完手上的会再看一遍。
 func (h *hookHub) wake(s *Server, id string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -621,6 +635,10 @@ func (h *hookHub) wake(s *Server, id string) {
 	l := h.line(id)
 	l.more = true
 	if l.running {
+		if !l.soon.IsZero() && !time.Now().Before(l.soon) {
+			l.soon = time.Time{}
+			l.hurry()
+		}
 		return
 	}
 	l.running = true
@@ -631,10 +649,27 @@ func (h *hookHub) wake(s *Server, id string) {
 func (h *hookHub) line(id string) *hookLine {
 	l := h.lines[id]
 	if l == nil {
-		l = &hookLine{}
+		l = &hookLine{kick: make(chan struct{}, 1)}
 		h.lines[id] = l
 	}
 	return l
+}
+
+func (l *hookLine) hurry() {
+	select {
+	case l.kick <- struct{}{}:
+	default:
+	}
+}
+
+// kick 让等着再试的马上试，还不行再从头慢慢等：站长改了地址、试发送到了。停用、删掉了的也靠它马上收工。
+func (h *hookHub) kick(id string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if l := h.lines[id]; l != nil && l.running {
+		l.step = 0
+		l.hurry()
+	}
 }
 
 // idle 在没有要发的时候收工。看的时候又排上了新的，返回 false，再看一遍。gone 是这个地址删掉了。
@@ -651,113 +686,171 @@ func (h *hookHub) idle(id string, l *hookLine, gone bool) bool {
 	return true
 }
 
+// hookStep 是做完一步以后怎么办。
+type hookStep struct {
+	rest  time.Duration // 隔多久再来
+	retry bool          // 没送到，等着再试（见 await），rest 是对方说的至少要等多久
+	done  bool          // 都发完了
+}
+
 // hookRun 把一个地址排着的发完。要退出时没发完的留在数据库里。
 func (s *Server) hookRun(ctx context.Context, id string, l *hookLine) {
-	defer s.hooks.runs.Done()
+	h := s.hooks
+	defer h.runs.Done()
 	for ctx.Err() == nil {
-		rest, more, err := s.hookNext(ctx, id, l)
-		if err != nil {
+		step, err := s.hookNext(ctx, id, l)
+		switch {
+		case err != nil:
 			if ctx.Err() == nil {
 				s.log.Error("Webhook：排着的读不出来", "err", err)
 			}
-			rest, more = s.hooks.rest, true
-		}
-		if !more {
+			pause(ctx, h.rest)
+		case step.done:
 			return
+		case step.retry:
+			h.await(ctx, l, step.rest)
+		default:
+			pause(ctx, step.rest)
 		}
-		pause(ctx, rest)
 	}
 }
 
-// hookAt 是现在的设置里编号是 id 的地址，删掉了 there 是 false。
-func (s *Server) hookAt(ctx context.Context, id string) (w forum.Webhook, there bool, err error) {
-	ws, err := s.svc.Webhooks(ctx)
-	if i := slices.IndexFunc(ws, func(w forum.Webhook) bool { return w.ID == id }); i >= 0 {
-		return ws[i], true, err
+// await 等着再试，least 是对方说的至少要等多久。等到点的，下次隔得更久；提前试的不算。
+func (h *hookHub) await(ctx context.Context, l *hookLine, least time.Duration) {
+	h.mu.Lock()
+	d, now := max(h.retries[min(l.step, len(h.retries)-1)], least), time.Now()
+	l.soon, l.state.Next = now.Add(max(h.soon, least)), now.Add(d)
+	h.mu.Unlock()
+	t := time.NewTimer(d)
+	defer t.Stop()
+	up := 0
+	select {
+	case <-t.C:
+		up = 1
+	case <-l.kick:
+	case <-ctx.Done():
 	}
-	return w, false, err
+	h.mu.Lock()
+	l.step += up
+	l.soon, l.state.Next = time.Time{}, time.Time{}
+	h.mu.Unlock()
 }
 
-// hookNext 发下一批，返回隔多久再来；都发完了 more 是 false。
-// 每次都读一遍现在的设置：发着的时候可能改了地址、停了、删了，停了和删了的不发，排着的也不留。
-func (s *Server) hookNext(ctx context.Context, id string, l *hookLine) (rest time.Duration, more bool, err error) {
+// hookNext 发下一批。每次都读一遍现在的设置：发着的时候可能改了地址、停了、删了，停了和删了的不发，排着的也不留。
+func (s *Server) hookNext(ctx context.Context, id string, l *hookLine) (hookStep, error) {
 	h := s.hooks
 	h.mu.Lock()
 	l.more = false
-	last, tries := l.last, h.retries
-	if l.bad {
-		tries = nil
-	}
+	done := l.last
 	h.mu.Unlock()
 	if s.svc.Gate().Frozen() { // 正在切换服务器：等恢复了再发，切过去了的由新站发
-		return h.rest, true, nil
+		return hookStep{rest: h.rest}, nil
 	}
-	w, there, err := s.hookAt(ctx, id)
+	ws, err := s.svc.Webhooks(ctx)
 	if err != nil {
-		return 0, false, err
+		return hookStep{}, err
 	}
-	if !there || w.Off {
-		if err := s.svc.DropHookJobs(ctx, id, 0); err != nil {
-			return 0, false, err
+	i := slices.IndexFunc(ws, func(w forum.Webhook) bool { return w.ID == id })
+	if i < 0 || ws[i].Off {
+		if err := s.svc.DropHookJobs(ctx, id, 0, 0); err != nil {
+			return hookStep{}, err
 		}
-		return 0, !h.idle(id, l, !there), nil
+		return hookStep{done: h.idle(id, l, i < 0)}, nil
 	}
-	take := 1
-	if w.Kind().Chat() {
-		take = hookTake
-	}
-	js, err := s.svc.HookJobs(ctx, id, last, take)
+	w := ws[i]
+	ms, last, at, err := s.hookBatch(ctx, w, done)
 	if err != nil {
-		return 0, false, err
+		return hookStep{}, err
 	}
-	if len(js) == 0 {
-		return 0, !h.idle(id, l, false), nil
+	if len(ms) == 0 {
+		return hookStep{done: h.idle(id, l, false)}, nil
 	}
-	if s.svc.Now().Sub(js[0].CreatedAt) > forum.HookJobKeep {
+	if s.svc.Now().Sub(at) > forum.HookJobKeep {
 		n, err := s.svc.ExpireHookJobs(ctx, id)
 		if err != nil {
-			return 0, false, err
+			return hookStep{}, err
 		}
 		h.mu.Lock()
 		l.state.Old += n
 		h.mu.Unlock()
-		s.log.Warn("Webhook：排了超过一天的不发了", "name", w.Name, "count", n)
-		return 0, true, nil
+		s.log.Warn("Webhook：过了一天还没送到的不发了", "name", w.Name, "count", n)
+		return hookStep{}, nil
 	}
-	ms := make([]hook.Message, len(js))
-	for i, j := range js {
-		ms[i] = hook.Message{ID: j.Delivery, Event: j.Event, JSON: []byte(j.Payload), Text: j.Message}
-	}
-	ms = ms[:w.Kind().Batch(ms)]
-	last = js[len(ms)-1].ID
-	h.mu.Lock()
-	l.last = last
-	h.mu.Unlock()
 
-	// 正在往外发的不因为要退出就断掉：断在半路不知道对方收到没有，下次又发一遍。
-	out := context.WithoutCancel(ctx)
-	err = hook.Send(out, h.client, userAgent, w.URL, w.Secret, ms)
-	for _, wait := range tries {
-		var e *hook.Error
-		if err == nil || !errors.As(err, &e) || !e.Retry {
-			break
-		}
-		if !pause(ctx, max(wait, e.Wait)) {
-			return 0, true, nil // 还没试完就要退出了：不删，下次启动重新发
-		}
-		if now, there, err := s.hookAt(ctx, id); err == nil && (!there || now.Off) {
-			return 0, true, nil // 等着再试的时候停了、删了：不试了
-		}
-		err = hook.Send(out, h.client, userAgent, w.URL, w.Secret, ms)
-	}
+	h.setLast(l, last)
+	err = s.hookSend(ctx, w, ms)
 	h.note(id, err, len(ms))
-	if err != nil {
-		s.log.Warn("Webhook 没送到", "name", w.Name, "event", ms[0].Event, "err", err)
+	var e *hook.Error
+	if errors.As(err, &e) && e.Retry {
+		if l.fails++; l.fails == 1 { // 只有这个任务动它；后面的几十次不用都写进日志
+			s.log.Warn("Webhook 没送到，过一阵再试", "name", w.Name, "event", ms[0].Event, "err", err)
+		}
+		busy := e.Status == http.StatusTooManyRequests || e.Wait > 0
+		if busy || l.fails < hookPoor || !s.hookPast(ctx, w, last) {
+			h.setLast(l, done)
+			return hookStep{retry: true, rest: e.Wait}, nil
+		}
+		// 后面的收得到：再试它最后一次，还不行就不等它了。
+		if !pause(ctx, h.gap(w.Kind())) {
+			return hookStep{}, nil
+		}
+		err = s.hookSend(ctx, w, ms)
+		h.note(id, err, len(ms))
 	}
-	if err := s.svc.DropHookJobs(out, id, last); err != nil { // 发下一批时会再删一遍
+	switch {
+	case err != nil:
+		s.log.Warn("Webhook 没送到，不再试了", "name", w.Name, "event", ms[0].Event, "err", err)
+	case l.fails > 0:
+		s.log.Info("Webhook 又送到了", "name", w.Name, "tries", l.fails+1)
+	}
+	h.mu.Lock()
+	l.fails, l.step = 0, 0
+	h.mu.Unlock()
+	if err := s.svc.DropHookJobs(context.WithoutCancel(ctx), id, 0, last); err != nil { // 发下一批时会再删一遍
 		s.log.Error("Webhook：发完的删不掉", "err", err)
 	}
-	return h.gap(w.Kind()), true, nil
+	return hookStep{rest: h.gap(w.Kind())}, nil
+}
+
+// hookPast 越过一直没送到的那一批，把后面的一批发出去试试，看是不是只有那一批对方收不了。
+func (s *Server) hookPast(ctx context.Context, w forum.Webhook, after int) bool {
+	ms, last, _, err := s.hookBatch(ctx, w, after)
+	if err != nil || len(ms) == 0 || !pause(ctx, s.hooks.gap(w.Kind())) || s.hookSend(ctx, w, ms) != nil {
+		return false
+	}
+	s.hooks.note(w.ID, nil, len(ms))
+	if err := s.svc.DropHookJobs(context.WithoutCancel(ctx), w.ID, after, last); err != nil {
+		s.log.Error("Webhook：发完的删不掉", "err", err)
+	}
+	return true
+}
+
+// hookBatch 是 w 排在 after 后面、该一起发的几条，last 是最后一条的编号，at 是第一条什么时候排上的。
+func (s *Server) hookBatch(ctx context.Context, w forum.Webhook, after int) (ms []hook.Message, last int, at time.Time, err error) {
+	take := 1
+	if w.Kind().Chat() {
+		take = hookTake
+	}
+	js, err := s.svc.HookJobs(ctx, w.ID, after, take)
+	if err != nil || len(js) == 0 {
+		return nil, 0, at, err
+	}
+	for _, j := range js {
+		ms = append(ms, hook.Message{ID: j.Delivery, Event: j.Event, JSON: []byte(j.Payload), Text: j.Message})
+	}
+	n := w.Kind().Batch(ms)
+	return ms[:n], js[n-1].ID, js[0].CreatedAt, nil
+}
+
+// hookSend 往外发。正在发的不因为要退出就断掉：断在半路不知道对方收到没有，下次又发一遍。
+func (s *Server) hookSend(ctx context.Context, w forum.Webhook, ms []hook.Message) error {
+	return hook.Send(context.WithoutCancel(ctx), s.hooks.client, userAgent, w.URL, w.Secret, ms)
+}
+
+func (h *hookHub) setLast(l *hookLine, id int) {
+	h.mu.Lock()
+	l.last = id
+	h.mu.Unlock()
 }
 
 // note 记下最近一次送到没有，后台那页上看。
@@ -765,7 +858,6 @@ func (h *hookHub) note(id string, err error, n int) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	l := h.line(id)
-	l.bad = err != nil
 	l.state.At, l.state.Err = time.Now(), ""
 	if err != nil {
 		l.state.Err = err.Error()
@@ -879,6 +971,7 @@ func (s *Server) hookSave(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		s.handleErr(w, r, err)
 	default:
+		s.hooks.kick(x.ID)
 		s.log.Info("管理员改了 Webhook", "user", currentUser(ctx).Username, "name", x.Name, "kind", x.Kind())
 		switch {
 		case id != "":
@@ -921,6 +1014,7 @@ func (s *Server) hookToggle(w http.ResponseWriter, r *http.Request) {
 	if x.Off {
 		done = "off"
 	}
+	s.hooks.kick(x.ID)
 	hookDone(w, r, x.ID, done)
 }
 
@@ -948,6 +1042,7 @@ func (s *Server) hookTry(w http.ResponseWriter, r *http.Request, x forum.Webhook
 		})
 		return
 	}
+	s.hooks.kick(x.ID) // 通了，排着的也别等了
 	hookDone(w, r, x.ID, "sent")
 }
 
@@ -963,6 +1058,7 @@ func (s *Server) hookDelete(w http.ResponseWriter, r *http.Request) {
 		delete(s.hooks.lines, id)
 	}
 	s.hooks.mu.Unlock()
+	s.hooks.kick(id)
 	s.log.Info("管理员删了 Webhook", "user", currentUser(ctx).Username, "id", id)
 	hookDone(w, r, "", "delete")
 }
