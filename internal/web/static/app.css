@@ -3757,7 +3757,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .dm-none-icon { width: 64px; height: 64px; margin-bottom: 6px; }
 
 /* 对话页：上面一张对方的名片，下面一张卡片里是消息和输入框 */
-.dm-room { display: grid; gap: 12px; max-width: 820px; margin: 0 auto; }
+.dm-room { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-width: 820px; margin: 0 auto; }
 .dm-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
 .dm-back { display: grid; flex: none; place-items: center; width: 32px; height: 32px; margin-left: -6px; border-radius: 50%; color: var(--ink-2); }
 .dm-back:hover { background: var(--soft); color: var(--accent); }

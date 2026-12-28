@@ -9,7 +9,7 @@ const small = { viewport: { width: 320, height: 640 }, isMobile: true, hasTouch:
 const looks = [
   ['潮汐 电脑', { skin: 'tide', lang: 'zh-CN' }],
   ['缪斯 手机 英文', { skin: 'muse', lang: 'en', mode: 'dark', ...phone }],
-  ['纳米缪斯 小手机', { skin: 'nano', lang: 'zh-CN', ...small }],
+  ['纳米缪斯 小手机 英文', { skin: 'nano', lang: 'en', ...small }], // 英文最宽，小屏幕上最容易撑开
   ['清爽 手机 繁体', { skin: 'clean', lang: 'zh-TW', mode: 'dark', ...phone }],
   ['潮汐 大屏幕 英文', { skin: 'tide', lang: 'en', viewport: { width: 2560, height: 1300 } }],
 ];
@@ -66,7 +66,11 @@ for (const [name, options] of looks) {
         const path = queue.shift();
         const before = problems.length;
         const r = await page.goto(path);
-        if (!/^text\/html/.test(r.headers()['content-type'])) continue; // 接口的说明这些
+        if (!/^text\/html/.test(r.headers()['content-type'])) {
+          // 接口的说明这些：Safari 用自己的查看器显示，查看器往里塞样式会报错，不是我们的
+          problems.push(...problems.splice(before).filter(x => !x.startsWith('控制台：')));
+          continue;
+        }
         const wrong = r.ok() ? await page.evaluate(look) : [];
         for (const w of [...wrong, ...problems.splice(before)]) bad.push(`${path} ${w}`);
         const links = await page.$$eval('a[href]:not([download])', as => as.map(a => a.href));

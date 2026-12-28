@@ -18,9 +18,11 @@ async function pickBoard(page) {
 async function newThread(page, title, body) {
   await page.goto('/new');
   await pickBoard(page);
+  const similar = page.waitForResponse(/\/similar\?/); // 写标题时会去问有没有相似的，问完再走：没问完就走，Safari 会报请求断了
   await page.fill('#title', title);
   await page.click('#body-ve');
   await page.keyboard.type(body);
+  await similar;
   await page.click('form[action="/new"] button[type=submit]');
   await page.waitForURL(/\/t\/\d+/);
   return new URL(page.url()).pathname;

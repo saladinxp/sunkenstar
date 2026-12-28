@@ -2399,7 +2399,10 @@
       if (c && c.verb === "get" && !(ev && /^(click|submit|input|change|toggle)$/.test(ev.type))) return;
       reqFailed(failBox.getAttribute("data-" + k));
     };
-    document.addEventListener("htmx:sendError", function (e) { say(e, "net"); });
+    // 点了链接正要走，没回来的请求会断掉，Safari 把它当成网断了：不是断网，不说。
+    var leaving = 0;
+    window.addEventListener("beforeunload", function () { leaving = Date.now(); });
+    document.addEventListener("htmx:sendError", function (e) { if (Date.now() - leaving > 3000) say(e, "net"); });
     document.addEventListener("htmx:timeout", function (e) { say(e, "net"); });
     document.addEventListener("htmx:responseError", function (e) {
       var st = e.detail.xhr ? e.detail.xhr.status : 0;

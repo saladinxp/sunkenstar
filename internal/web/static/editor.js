@@ -627,14 +627,16 @@
 
     e.addEventListener("input", function (ev) {
       if (ev.isComposing) return;
+      v.mend();
       v.changed(ev.inputType);
     });
-    e.addEventListener("compositionend", function () { setTimeout(function () { v.changed("insertCompositionText"); }, 0); });
+    e.addEventListener("compositionend", function () { setTimeout(function () { v.mend(); v.changed("insertCompositionText"); }, 0); });
     e.addEventListener("beforeinput", function (ev) {
       if (ev.inputType === "historyUndo" || ev.inputType === "historyRedo") {
         ev.preventDefault();
         v.undo(ev.inputType === "historyRedo" ? 1 : -1);
       }
+      if (/^delete/.test(ev.inputType) && e.querySelector("font")) v.was = v.inks();
     });
     e.addEventListener("keydown", function (ev) { v.key(ev); });
     e.addEventListener("paste", function (ev) { v.paste(ev); });
@@ -1065,8 +1067,9 @@
     v.run(function () {
       if (val && v.fontIs(k, val)) val = ""; // 选中的字全都已经是这样了：去掉
       switch (k) {
-        case "bold": case "italic": case "underline": exec(k); break;
-        case "strike": exec("strikeThrough"); break;
+        case "bold": case "italic": exec(k); break;
+        case "underline": v.flip("underline", "u, ins"); break;
+        case "strike": v.flip("strikeThrough", "s, strike, del"); break;
         case "color": exec("foreColor", val ? colorHex(val) : "#0f0000"); break;
         case "size": exec("fontSize", SIZES[val] || "3"); break;
         case "fx": exec("fontName", val ? "fx-" + val : "fx-none"); break;
@@ -1079,6 +1082,7 @@
         case "clear": v.plain(); break;
       }
     });
+    v.was = v.sel().collapsed && v.el.querySelector("font") ? v.inks() : null;
   };
 
   // 光标外面那层 <font> 写的颜色（color）、大小（size）、特效（face），没有是空的。
@@ -1094,7 +1098,8 @@
     var val = function (c) { try { return String(document.queryCommandValue(c)).replace(/['"\s]/g, "").toLowerCase(); } catch (e) { return ""; } };
     var c = val("foreColor").match(/^(?:rgb\(15,0,|#0f000)(\d)\)?$/), z = val("fontSize"), f = val("fontName");
     return {
-      bold: on("bold"), italic: on("italic"), underline: on("underline"), strikeThrough: on("strikeThrough"),
+      bold: on("bold") && (v.font("face") !== "fx-glow" || !!v.inside("b, strong")), // 发光的字本来就粗，不算点开的
+      italic: on("italic"), underline: on("underline"), strikeThrough: on("strikeThrough"),
       foreColor: c ? "#0f000" + c[1] : v.font("color") || "#0f0000",
       fontSize: z === "3" ? z : v.font("size") || (/^[256]$/.test(z) && !v.inside(HEAD) ? z : "3"),
       fontName: /^fx-/.test(f) ? f : v.font("face") || "fx-none"
@@ -1106,19 +1111,107 @@
     if (!v.sel().collapsed || v.inside("pre")) { fn(); return; }
     var was = v.pen(), head = v.inside(HEAD);
     fn();
-    var now = v.pen();
-    head = head || v.inside(HEAD); // 标题自己就是粗的，分不清是不是点开的：粗体不管
-    Object.keys(was).forEach(function (k) { if (was[k] !== now[k] && !(head && k === "bold")) exec(k, was[k]); });
+    if (head || v.inside(HEAD)) delete was.bold; // 标题自己就是粗的，分不清是不是点开的：粗体不管
+    v.dip(was);
+  };
+  // 接着打的字要是 want 这样，不一样的点一下。
+  P.dip = function (want) {
+    var now = this.pen();
+    Object.keys(want).forEach(function (k) { if (want[k] !== now[k]) exec(k, want[k]); });
+  };
+
+  // 下划线、删除线。Safari 里光标在这种字里时关不掉：问它一直说开着，换行、变列表以后又回来，再点也开不了。
+  // 关了以后还说开着的，就把光标挪到这一层外面，别的样式照旧。
+  P.flip = function (c, tags) {
+    var v = this, on = function () { try { return document.queryCommandState(c); } catch (e) { return false; } };
+    var was = v.sel().collapsed && on(), n;
+    exec(c);
+    if (!was || !on() || !v.inside(tags)) return;
+    var pen = v.pen(), z = document.createTextNode(ZW), x = document.createRange(), r = v.sel();
+    while ((n = v.inside(tags))) {
+      x.setStart(r.startContainer, r.startOffset);
+      x.setEndAfter(n);
+      var rest = x.extractContents();
+      n.after(z);
+      if (rest.textContent.replace(/\u200b/g, "") || rest.querySelector("img")) z.after(rest);
+      r = document.createRange();
+      r.setStart(z, 1);
+      v.place(r);
+    }
+    pen[c] = false;
+    v.dip(pen);
+  };
+
+  // 浏览器会弄丢字的颜色、大小、特效：Safari 在挪整行的字时（变列表、退格把两行并到一起），
+  // Chrome、Safari 在又粗又红的字后面关掉红色接着打时，丢的是前面打好的字。动之前记下每个字的，动完缺的补回去。
+  var INK = { color: "#0f0000", size: "3", face: "fx-none" }; // 后面是"没有"
+  P.inks = function () {
+    var w = document.createTreeWalker(this.el, NodeFilter.SHOW_TEXT), out = [], n;
+    out.text = "";
+    while ((n = w.nextNode())) {
+      var a = { n: n, len: n.length };
+      for (var p = n.parentNode; p !== this.el; p = p.parentNode) {
+        if (p.tagName === "B" || p.tagName === "STRONG") a.b = a.b || p;
+        if (p.tagName === "FONT") Object.keys(INK).forEach(function (k) { a[k] = a[k] || p.getAttribute(k) || ""; });
+      }
+      out.push(a);
+      out.text += n.data;
+    }
+    return out;
+  };
+  P.mend = function () {
+    var was = this.was;
+    this.was = null;
+    if (was) this.reink(was);
+  };
+  P.reink = function (was) {
+    var v = this, now = v.inks(), more = now.text.length - was.text.length, r = v.sel(), x = document.createRange(), put = [], at = 0;
+    var count = function (n, i) { x.selectNodeContents(v.el); x.setEnd(n, i); return x.toString().length; };
+    var from = count(r.startContainer, r.startOffset), to = count(r.endContainer, r.endOffset);
+    // 光标前面多了（刚打的）或者后面少了（刚删的）几个字，别的都没动；不是这样就不管
+    var head = from - Math.max(more, 0);
+    if (head < 0 || now.text.slice(0, head) !== was.text.slice(0, head) || now.text.slice(from) !== was.text.slice(from - more)) return;
+    now.forEach(function (a) {
+      for (var i = 0, len; i < a.len; i += len) {
+        var p = at + i, q = p < head ? p : p - more, j = 0;
+        len = a.len - i;
+        if (p < head) len = Math.min(len, head - p);
+        else if (p < from) { len = Math.min(len, from - p); continue; }
+        while (q >= was[j].len) q -= was[j++].len;
+        len = Math.min(len, was[j].len - q);
+        var miss = Object.keys(INK).filter(function (k) { return was[j][k] && was[j][k] !== INK[k] && !a[k]; });
+        if (miss.length) put.push({ a: a, i: i, len: len, miss: miss, was: was[j] });
+      }
+      at += a.len;
+    });
+    if (!put.length) return;
+    put.reverse().forEach(function (o) { // 从后往前切，前面的位置不变
+      var n = o.a.n, f = el("font"), b = o.a.b;
+      if (o.i + o.len < n.length) n.splitText(o.i + o.len);
+      if (o.i) n = n.splitText(o.i);
+      o.miss.forEach(function (k) { f.setAttribute(k, o.was[k]); });
+      n.replaceWith(f);
+      f.appendChild(n);
+      if (b && !o.was.b && b.textContent === n.data) { while (b.firstChild) b.parentNode.insertBefore(b.firstChild, b); b.remove(); } // 发光的字本来就粗，它当成了加粗
+    });
+    var w = document.createTreeWalker(v.el, NodeFilter.SHOW_TEXT), t, y = document.createRange(), a0 = 0, set = false;
+    while ((t = w.nextNode())) {
+      if (!set && (from === to ? from <= a0 + t.length : from < a0 + t.length)) { y.setStart(t, from - a0); set = true; }
+      if (set && to <= a0 + t.length) { y.setEnd(t, to - a0); break; }
+      a0 += t.length;
+    }
+    if (set) v.place(y);
   };
 
   // 列表：浏览器会换掉文字节点，把光标挪到这一行最前面。按光标前面有几个字放回去。
   P.list = function (cmd) {
-    var r = this.sel(), x = document.createRange(), w, n;
-    if (!r.collapsed || r.startContainer.nodeType !== 3) { exec(cmd); return; }
+    var r = this.sel(), x = document.createRange(), was = this.inks(), w, n;
+    if (!r.collapsed || r.startContainer.nodeType !== 3) { exec(cmd); this.reink(was); return; }
     x.selectNodeContents(this.el);
     x.setEnd(r.startContainer, r.startOffset);
     var left = x.toString().length;
     exec(cmd);
+    this.reink(was);
     w = document.createTreeWalker(this.el, NodeFilter.SHOW_TEXT);
     while ((n = w.nextNode())) {
       if (left <= n.length) { x.setStart(n, left); x.collapse(true); this.place(x); return; }
