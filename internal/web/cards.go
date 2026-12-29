@@ -150,6 +150,9 @@ func (s *Server) askApp(ctx context.Context, a *ent.App, event, id string, data 
 	req.Header.Set("X-SunkenStar-Event", event)
 	req.Header.Set("X-SunkenStar-Delivery", id)
 	req.Header.Set("X-SunkenStar-Signature", hook.Sign(a.KeyHash, body))
+	// 接着用上次的连接时，对方可能刚好把它关了（不少程序空闲 5 秒就关），读到的是"断了"。编号是同一个，重发不会扣两次，
+	// 让 net/http 自己换一条连接再发；值是 nil 的头不会真的发出去
+	req.Header["Idempotency-Key"] = nil
 	res, err := s.apps.client.Do(req)
 	if err != nil {
 		var ue *url.Error

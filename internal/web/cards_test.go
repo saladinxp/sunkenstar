@@ -30,6 +30,7 @@ type fakeApp struct {
 	asked []obj
 	key   string
 	say   func(e obj) (int, string)
+	cut   int // 接下来几次听完就把连接断掉，不回话
 }
 
 func newFakeApp(t *testing.T) *fakeApp {
@@ -49,6 +50,19 @@ func newFakeApp(t *testing.T) *fakeApp {
 			t.Error(err)
 		}
 		f.asked = append(f.asked, e)
+		if _, ok := r.Header["Idempotency-Key"]; ok {
+			t.Error("只给自己看的头发出去了")
+		}
+		if f.cut > 0 {
+			f.cut--
+			c, _, err := http.NewResponseController(w).Hijack()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			_ = c.Close()
+			return
+		}
 		status, body := f.say(e)
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
@@ -215,6 +229,20 @@ func TestCardPress(t *testing.T) {
 		contains(t, body, page, "它现在没有回应", "到现在星砂没有扣")
 		_, page = e.do(admin, "GET", "/admin/apps", nil, nil)
 		contains(t, "后台", page, why)
+	}
+	// 接着用的那条连接刚好被应用关了：自己换一条再问，编号不变
+	f.reply(200, `{"card":{"title":"转盘","text":"换了一条"}}`)
+	_, had := f.last()
+	f.mu.Lock()
+	f.cut = 1
+	f.mu.Unlock()
+	_, page = e.do(admin, "POST", press, url.Values{"do": {"spin"}, "agree": {"1"}}, hx) // 一个人连着只能点 10 下，换个人点
+	contains(t, "连接断了", page, "换了一条")
+	f.mu.Lock()
+	x, y := f.asked[len(f.asked)-2], f.asked[len(f.asked)-1]
+	f.mu.Unlock()
+	if _, now := f.last(); now != had+2 || x["id"] != y["id"] {
+		t.Fatal("该用同一个编号问两次：", now-had, x["id"], y["id"])
 	}
 	// 应用关了：连不上，说的是人话
 	f.Close()
