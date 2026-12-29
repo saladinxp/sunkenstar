@@ -290,3 +290,85 @@ body::before { background: none; }
     .tri .today-best:only-of-type .today-quote { -webkit-line-clamp: 4; }
   }
 }
+
+/* ---------- 星图（底子见 app.css） ----------
+   一本相册：没有星盘，首页那架纸飞机画成一条细线飞过去；日期写在图的上面，标题一直写在图的下面，同一层楼的几张只写一次。
+   选择器写三层是因为 app.css 里黑夜那几条就这么重。 */
+:root[data-sky][data-mode] {
+  --n-bg: var(--card); --n-sky: none; --n-ink: var(--ink); --n-ink-2: var(--ink-2); --n-star: var(--accent); --n-on: var(--accent); --n-line: var(--accent);
+  --n-frame: color-mix(in srgb, var(--accent) 7%, var(--card)); --n-edge: var(--rule); --n-top: color-mix(in srgb, var(--card) 94%, transparent);
+}
+:root[data-sky][data-mode="dark"] { --n-bg: var(--bg); }
+@media (prefers-color-scheme: dark) { :root[data-sky][data-mode="auto"] { --n-bg: var(--bg); } }
+:root[data-sky] body::after { display: none; }
+.pics-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; margin-bottom: 34px; padding: 22px 0 0; }
+.pics-chart {
+  top: 2px; right: 196px; bottom: auto; width: 372px; height: 115px;
+  background: color-mix(in srgb, var(--accent) 62%, transparent);
+  -webkit-mask: url("clean-plane.svg") 50% / contain no-repeat;
+  mask: url("clean-plane.svg") 50% / contain no-repeat;
+}
+.pics-head h1 { font-size: 34px; font-weight: 700; letter-spacing: .04em; }
+.pics-lead { grid-row: 2; margin-top: 6px; font-size: 14.5px; }
+.pics-tabs { grid-area: 1 / 2 / 3 / 3; gap: 2px; margin: 0; padding: 3px; border-radius: 11px; background: color-mix(in srgb, var(--accent) 7%, var(--card)); }
+.pics-tabs a { padding: 7px 18px; border: 0; border-radius: 8px; font-size: 14px; }
+.pics-tabs .on { background: var(--card); box-shadow: 0 1px 4px color-mix(in srgb, var(--ink) 14%, transparent); color: var(--accent-ink); }
+.pics-tabs .on::before { display: none; }
+.pics-row { grid-column: 1 / -1; gap: 0 26px; margin-top: 22px; border-bottom: 1px solid var(--rule); }
+.pics-row a, .pics-row > a:first-child, .pics-rest > summary { height: 42px; margin-bottom: -1px; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--ink-2); font-size: 14px; }
+.pics-row a:hover, .pics-rest > summary:hover { border-color: transparent; color: var(--ink); }
+.pics-row a.on { border-color: var(--accent); background: none; color: var(--accent-ink); font-weight: 700; }
+.pics-row .b-ico { stroke: var(--bc); opacity: 1; }
+.pics-row .num { font-family: var(--sans); }
+
+.pics-day { display: block; padding-bottom: 44px; }
+.pics-day::before { display: none; }
+.pics-date { position: static; display: flex; align-items: baseline; gap: 7px; padding: 0 0 16px; font-size: 14px; line-height: 1.3; }
+.pics-date::before { display: none; }
+.pics-date b { order: 1; margin: 0; font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: 0; }
+.pics-date .span, .pics-date .long { font-size: 20px; }
+.pics-date span { color: var(--ink); font-size: 15px; font-weight: 600; }
+.pics-date span + span { order: 2; margin-left: 5px; color: var(--ink-2); font-size: 14px; font-weight: 400; }
+
+/* 一格里有一截是写字的，剩下的图是宽的 --shape 倍高，挑哪张图放哪格按它算 */
+.pics { --c: .94; --shape: .73; --gap: 20px; row-gap: 26px; }
+@container (min-width: 760px) { .pics { --c: .94; } }
+.pics-body + .pics-body { margin-top: 26px; }
+.pics-mix .pics-day { padding-bottom: 26px; }
+.pic-a { display: flex; flex-direction: column; }
+.pic-frame { flex: 1; height: auto; min-height: 0; border-radius: 10px; }
+.pic:not(.same) .pic-cap { position: static; flex: none; padding: 9px 2px 0; border-radius: 0; background: none; color: var(--ink); opacity: 1; }
+.pic:not(.same) .pic-title { -webkit-line-clamp: 1; font-size: 14px; }
+.pic:not(.same) .pic-by { margin-top: 1px; color: var(--ink-2); font-size: 12.5px; }
+.pic:not(.same):hover .pic-title { color: var(--accent-ink); }
+.pic.same.big:not(:hover) .pic-cap { opacity: 0; }
+.pic-tag { border-radius: 7px; }
+.pics-more a { border-radius: var(--r-sm); }
+
+/* 个人主页上的 */
+.wall .pics-date { padding: 0 0 12px; }
+.wall .pics-date b { order: 0; }
+.wall .pics-date span { color: var(--ink-2); font-size: 13px; font-weight: 400; }
+.wall .pics-date em { order: 3; }
+
+/* 窄一点就飞到标题旁边去，不压着下面那行字 */
+@media (max-width: 1000px) { .pics-chart { top: 4px; width: 180px; height: 56px; } }
+
+@media (max-width: 700px) {
+  .pics-head { margin-bottom: 22px; padding-top: 6px; }
+  .pics-chart { top: -8px; right: 2px; width: 118px; height: 37px; }
+  .pics-head h1 { font-size: 27px; }
+  .pics-lead { max-width: none; font-size: 13.5px; }
+  .pics-tabs a { padding: 4px 12px; font-size: 13px; }
+  .pics-row { gap: 0 20px; margin-top: 12px; padding: 0 14px; }
+  .pics-day { padding-bottom: 32px; }
+  .pics-date { padding-bottom: 12px; }
+  .pics-date b { font-size: 22px; }
+  .pics-body { margin: 0; }
+  .pics { --n: 2; --c: 1.25; --shape: 1; --gap: 12px; row-gap: 18px; }
+  .pics-body + .pics-body { margin-top: 18px; }
+  .pics-mix .pics-day { padding-bottom: 18px; }
+  .pic-frame { border-radius: 9px; }
+  .pic:not(.same) .pic-title { font-size: 13px; }
+  .pic:not(.same) .pic-by { font-size: 12px; }
+}

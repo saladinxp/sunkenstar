@@ -6737,7 +6737,8 @@ input.tf-code::placeholder { letter-spacing: .12em; }
 
 /* ---------- 星图 ----------
    黑夜是夜空，白天是印在纸上的星图：配色的底色上用主题色画线（html 上的 data-sky）。图按天分段，左边是日期，一条线把每天连起来。
-   有脚本时每块图放哪一格由 app.js 定，拼满不留洞；没有脚本时浏览器自己往格子里填。 */
+   有脚本时每块图放哪一格由 app.js 定，拼满不留洞；没有脚本时浏览器自己往格子里填。
+   这里是潮汐的样子，也是别的风格的底子；缪斯、纳米、简约各自的在自己的 skin-*.css 最后面。 */
 :root[data-sky] {
   --n-bg: var(--bg); --n-dots: none;
   --n-sky: linear-gradient(180deg, color-mix(in srgb, var(--accent) 9%, var(--bg)) 0, color-mix(in srgb, var(--accent) 4%, var(--bg)) 420px, var(--bg) 900px);
@@ -6791,7 +6792,7 @@ input.tf-code::placeholder { letter-spacing: .12em; }
 .pics-row > a:first-child, .pics-rest > summary { padding: 0 14px; }
 .pics-row a:hover, .pics-rest > summary:hover { border-color: color-mix(in srgb, var(--n-on) 60%, transparent); }
 .pics-row a.on { border-color: var(--n-on); background: color-mix(in srgb, var(--n-on) 20%, var(--n-frame)); font-weight: 600; }
-.pics-row .b-ico { width: 16px; height: 16px; opacity: .8; }
+.pics-row .b-ico { width: 16px; height: 16px; stroke: currentColor; opacity: .8; }
 .pics-row .num { color: var(--n-ink-2); font: 400 12px var(--mono); }
 .pics-row a:focus-visible, .pics-rest > summary:focus-visible, .pics-tabs a:focus-visible { outline: 2px solid var(--n-on); outline-offset: 2px; }
 .pics-rest > summary { cursor: pointer; list-style: none; }

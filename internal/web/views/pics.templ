@@ -70,7 +70,7 @@ templ picsRow(d PicsData) {
 }
 
 templ picsBoard(d PicsData, b PicBoard) {
-	<a href={ templ.SafeURL(picsURL(b.Board, d.At.Mix)) } class={ templ.KV("on", d.on(b)) } { currentAttr(d.on(b))... }>
+	<a href={ templ.SafeURL(picsURL(b.Board, d.At.Mix)) } class={ boardVar(b.Board.Color), templ.KV("on", d.on(b)) } { currentAttr(d.on(b))... }>
 		@boardIcon(b.Board)
 		{ b.Name }
 		<span class="num">{ fmtNum(ctx, b.N) }</span>

@@ -287,4 +287,16 @@ test('星图：发了照片就在，点开看大图，后退关上还在星图',
   await page.goBack();
   await expect(page.locator('#lightbox')).toBeHidden();
   await expect(page).toHaveURL(/\/pics$/);
+
+  // 四种风格各有各的样子：图和标题都看得见；简约的标题在图下面，别的压在图上
+  for (const skin of ['tide', 'muse', 'nano', 'clean']) {
+    const p = await open('', { skin });
+    await p.goto('/pics');
+    const tile = p.locator('.pic.big').first();
+    await expect(tile.locator('.pic-img')).toBeVisible();
+    await expect(tile.locator('.pic-cap')).toHaveCSS('opacity', '1');
+    await expect(tile).toHaveCSS('transform', 'none'); // 等它升上来停住
+    const [img, cap] = [await tile.locator('.pic-img').boundingBox(), await tile.locator('.pic-cap').boundingBox()];
+    expect(cap.y >= img.y + img.height - 1, skin).toBe(skin === 'clean');
+  }
 });

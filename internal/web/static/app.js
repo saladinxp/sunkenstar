@@ -3359,7 +3359,7 @@
       return out;
     }
     function pack(grid) {
-      var ts = list(grid, ".pic"), m = ts.length, cell = 1 / (num("--c") || 1), all = combos(n), best = [], i;
+      var ts = list(grid, ".pic"), m = ts.length, cell = 1 / (num("--shape") || num("--c") || 1), all = combos(n), best = [], i; // 标题写在图下面的（简约），图比格子扁，另外给 --shape
       var ps = ts.map(function (t, i) {
         var img = pic(t);
         return { t: t, i: i, r: img.getAttribute("width") / img.getAttribute("height"), big: !!img.getAttribute("data-big") };
@@ -3405,6 +3405,12 @@
         var big = t.classList.contains("big"), post = t.getAttribute("data-post");
         t.classList.toggle("again", big && !!said[post]);
         if (big) said[post] = true;
+      });
+      var told = {}; // 标题一直写着的风格（简约）：同一层楼的几张，最前面那张写
+      ts.slice().sort(function (a, b) { return a.style.gridRowStart - b.style.gridRowStart || a.style.gridColumnStart - b.style.gridColumnStart; }).forEach(function (t) {
+        var post = t.getAttribute("data-post");
+        t.classList.toggle("same", !!told[post]);
+        told[post] = true;
       });
     }
     function layout() {

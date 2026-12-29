@@ -595,7 +595,7 @@ func picsBoard(d PicsData, b PicBoard) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var31 = []any{templ.KV("on", d.on(b))}
+			var templ_7745c5c3_Var31 = []any{boardVar(b.Board.Color), templ.KV("on", d.on(b))}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var31...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

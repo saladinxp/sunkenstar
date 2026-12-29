@@ -100,7 +100,7 @@ func NewPics(at forum.PicAt, items []forum.PicItem, next *forum.PicAt, loc *time
 // rangeClass 让几天、几个月合成一段的日期小一点，左边那一栏放得下。
 func rangeClass(big string) string {
 	switch n := len([]rune(big)); {
-	case n > 5:
+	case n > 5 || n > 2 && strings.Contains(big, "月"): // 汉字宽，“5月–2月”也得用最小的
 		return "long"
 	case n > 2:
 		return "span"

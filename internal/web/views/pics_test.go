@@ -256,3 +256,12 @@ func TestPicsRow(t *testing.T) {
 		t.Error("只多一个不用收")
 	}
 }
+
+// 左边那一栏窄：带汉字的“5月–2月”和“20–23”一样是五个字，占的地方多得多。
+func TestRangeClass(t *testing.T) {
+	for in, want := range map[string]string{"9": "", "29": "", "5–9": "span", "20–23": "span", "5月–2月": "long", "11月–12月": "long", "Nov–Dec": "long"} {
+		if got := rangeClass(in); got != want {
+			t.Errorf("rangeClass(%q) = %q，应该是 %q", in, got, want)
+		}
+	}
+}

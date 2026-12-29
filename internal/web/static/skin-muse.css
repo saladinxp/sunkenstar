@@ -219,9 +219,9 @@ body::after {
 .m-ring-1 { width: 182px; height: 182px; margin: -91px 0 0 -91px; border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }
 .m-ring-2 {
   width: 240px; height: 240px; margin: -120px 0 0 -120px;
-  background: repeating-conic-gradient(color-mix(in srgb, var(--accent) 45%, transparent) 0 .6deg, transparent .6deg 6deg);
-  -webkit-mask: radial-gradient(circle, transparent 112px, #000 113px, #000 119px, transparent 120px);
-  mask: radial-gradient(circle, transparent 112px, #000 113px, #000 119px, transparent 120px);
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+  -webkit-mask: url("muse-ticks.svg") 50% / 100% no-repeat;
+  mask: url("muse-ticks.svg") 50% / 100% no-repeat;
   animation: spin 160s linear infinite;
 }
 
@@ -547,4 +547,183 @@ body::after {
     .tri .today-card { padding: 16px 18px 18px; }
     .tri .today-best:only-of-type .today-quote { max-width: none; -webkit-line-clamp: 4; }
   }
+}
+
+/* ---------- 星图（底子见 app.css） ----------
+   还是首页那扇舷窗，星盘成了右边的仪表盘，版块排在窗子最下面一条；图切角，日期是大数字，左边一把刻度尺，亮的那段跟着日期走。
+   选择器写三层是因为 app.css 里黑夜那几条就这么重。 */
+:root[data-sky][data-mode] {
+  --n-bg: var(--bg); --n-ink: var(--ink); --n-ink-2: var(--ink-2); --n-star: var(--accent); --n-on: var(--accent); --n-line: var(--accent);
+  --n-frame: color-mix(in srgb, var(--accent) 10%, var(--card)); --n-edge: var(--rule); --n-top: color-mix(in srgb, var(--card) 90%, transparent);
+  --n-sky: radial-gradient(80% 42% at 62% 0%, var(--glow-a), transparent), radial-gradient(60% 70% at 0% 80%, var(--glow-b), transparent);
+}
+:root[data-sky] body::after {
+  background: var(--accent);
+  opacity: .05;
+  -webkit-mask: url("honeycomb.svg") 0 0 / 56px 100px, linear-gradient(90deg, #000, transparent 30%, transparent 70%, #000);
+  -webkit-mask-composite: source-in;
+  mask: url("honeycomb.svg") 0 0 / 56px 100px, linear-gradient(90deg, #000, transparent 30%, transparent 70%, #000);
+  mask-composite: intersect;
+}
+.pics-head {
+  --bg: var(--d-bg); --ink: var(--d-ink); --ink-2: var(--d-ink-2); --accent: var(--d-accent); --on-accent: var(--d-on-accent); --line: var(--d-line);
+  --n-ink: var(--d-ink); --n-ink-2: var(--d-ink-2); --n-on: var(--d-accent);
+  --pad: clamp(26px, 4vw, 50px);
+  --floor: color-mix(in srgb, var(--bg) 84%, transparent);
+  isolation: isolate;
+  overflow: hidden;
+  margin: -6px 0 34px;
+  padding: 26px var(--pad) 0;
+  background:
+    linear-gradient(var(--space-tint), var(--space-tint)),
+    linear-gradient(90deg, var(--floor), color-mix(in srgb, var(--bg) 40%, transparent) 36%, transparent 60%),
+    linear-gradient(0deg, var(--bg) 4%, transparent 50%),
+    linear-gradient(270deg, var(--bg) 120px, transparent 400px),
+    url("muse-orbit.webp") var(--ship, -118px) 60% / cover no-repeat,
+    var(--bg);
+  background-blend-mode: color, normal, normal, normal, normal;
+  clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+}
+.pics-head::before {
+  content: "STAR CHART";
+  display: block;
+  min-height: 14px;
+  padding-left: 38px;
+  background: linear-gradient(var(--accent), var(--accent)) 0 50% / 26px 2px no-repeat;
+  color: var(--accent);
+  font: 500 10px/1.4 var(--orb);
+  letter-spacing: .24em;
+}
+.pics-head:lang(en)::before { content: ""; } /* 标题就是英文，不用再写一遍 */
+.pics-head::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, var(--accent), transparent) 0 0 / 34% 2px no-repeat,
+    repeating-linear-gradient(125deg, transparent 0 5px, var(--accent) 5px 8px) right 32px top 14px / 54px 7px no-repeat,
+    linear-gradient(90deg, transparent, var(--accent)) 100% 100% / 23% 2px no-repeat;
+  opacity: .8;
+  pointer-events: none;
+}
+.pics-head h1 { margin-top: 12px; font-size: 46px; font-weight: 700; letter-spacing: .14em; text-shadow: 0 0 26px color-mix(in srgb, var(--accent) 45%, transparent); }
+.pics-lead { margin-top: 8px; font-size: 14.5px; }
+/* 仪表盘：中间是真的北天，外面一圈刻度、四个准星，一道扫描 */
+.pics-chart {
+  --d: 372px;
+  z-index: -1;
+  top: 50%;
+  right: 26px;
+  bottom: auto;
+  width: var(--d);
+  height: var(--d);
+  margin-top: -206px;
+  border-radius: 50%;
+  background:
+    url("star-chart.svg") 50% / 86% no-repeat,
+    linear-gradient(var(--accent), var(--accent)) 50% 0 / 1.5px 26px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) 50% 100% / 1.5px 26px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) 0 50% / 26px 1.5px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) 100% 50% / 26px 1.5px no-repeat,
+    radial-gradient(circle, color-mix(in srgb, var(--bg) 74%, transparent) 50%, color-mix(in srgb, var(--bg) 30%, transparent) 66%, transparent 70%);
+  -webkit-mask: none;
+  mask: none;
+}
+.pics-chart::before, .pics-chart::after { content: ""; position: absolute; inset: 0; border-radius: 50%; }
+/* 外圈的刻度用 SVG，左边的尺子用小图块平铺：很密的重复渐变 WebKit 画不准，会糊成一块块 */
+.pics-chart::before {
+  background: var(--accent);
+  opacity: .55;
+  -webkit-mask: url("muse-ticks.svg") 50% / 100% no-repeat;
+  mask: url("muse-ticks.svg") 50% / 100% no-repeat;
+}
+.pics-chart::after {
+  inset: 7%;
+  background: conic-gradient(from 300deg, transparent 64%, color-mix(in srgb, var(--accent) 34%, transparent) 99.6%, var(--accent) 99.8%);
+  opacity: .42;
+}
+.pics-tabs { gap: 10px; margin-top: 20px; }
+.pics-tabs a { padding: 8px 20px; border: 0; background: color-mix(in srgb, var(--ink) 10%, transparent); clip-path: var(--cut-s); color: var(--ink); font-size: 14px; letter-spacing: .06em; }
+.pics-tabs a:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.pics-tabs .on, .pics-tabs .on:hover { background: var(--accent); color: var(--on-accent); }
+.pics-tabs .on::before { display: none; }
+.pics-row { gap: 4px; margin: 24px calc(var(--pad) * -1) 0; padding: 8px var(--pad); border-top: 1px solid var(--line); background: var(--floor); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.pics-row a, .pics-rest > summary { height: 32px; padding: 0 13px; border: 0; border-radius: 0; background: none; clip-path: var(--cut-s); color: var(--ink-2); }
+.pics-row a:hover, .pics-rest > summary:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--ink); }
+.pics-row a.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
+.pics-head:not(:has(.pics-row)) { padding-bottom: 28px; }
+/* 切了角的，外面的线会被切掉，画在里面 */
+.pics-row a:focus-visible, .pics-rest > summary:focus-visible, .pics-tabs a:focus-visible, .pics-more a:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+
+.pics-day { grid-template-columns: 124px minmax(0, 1fr); padding-bottom: 30px; }
+.pics-day::before, .pics-day:last-child::before {
+  top: 2px;
+  bottom: 30px;
+  left: 0;
+  width: 9px;
+  background:
+    linear-gradient(var(--n-line), var(--n-line)) 0 0 / 1px 100% no-repeat,
+    linear-gradient(var(--n-line) 1px, transparent 1px) 0 0 / 100% 50px,
+    linear-gradient(var(--n-line) 1px, transparent 1px) 0 0 / 5px 10px repeat-y;
+  opacity: .42;
+}
+.pics-date { padding: 0 8px 0 24px; font-family: var(--mono); font-size: 12.5px; }
+.pics-date::before { top: 0; width: 4px; height: 34px; clip-path: none; }
+.pics-date b { margin-bottom: 11px; font: 500 38px/.95 var(--num); letter-spacing: .02em; }
+.pics-date .span { font-size: 21px; line-height: 1.35; letter-spacing: 0; }
+.pics-date .long { font: 600 16px/1.5 var(--sans); letter-spacing: 0; }
+.pics-date span + span { display: inline-block; margin-top: 5px; padding: 1px 8px; background: var(--accent-soft); clip-path: var(--cut-s); color: var(--accent-ink); font: 600 12px/1.6 var(--sans); }
+
+.pics { --c: .64; --gap: 10px; }
+@container (min-width: 760px) { .pics { --c: .62; } }
+.pic { --k: 14px; }
+.pic.big { --k: 24px; }
+.pic-frame { border-radius: 0; clip-path: polygon(0 0, calc(100% - var(--k)) 0, 100% var(--k), 100% 100%, var(--k) 100%, 0 calc(100% - var(--k))); }
+.pic-frame::after { content: ""; position: absolute; top: 0; left: 0; width: 38px; height: 2px; background: var(--d-accent); }
+.pic.big .pic-frame::after { width: 96px; }
+.pic-cap { padding-left: 20px; border-radius: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, var(--k) 100%, 0 calc(100% - var(--k))); }
+.pic.big .pic-cap { padding: 70px 20px 18px 34px; }
+.pic.big .pic-title { font-size: 17px; letter-spacing: .04em; }
+.pic.big .pic-title::before { content: ""; display: inline-block; width: 4px; height: 14px; margin: 0 12px -1px 2px; background: var(--d-accent); box-shadow: 6px 0 0 color-mix(in srgb, var(--d-accent) 45%, transparent); transform: skewX(-24deg); }
+.pic.big .pic-by { font-family: var(--mono); }
+.pic-a:focus-visible .pic-frame { outline: 3px solid var(--d-accent); outline-offset: -3px; }
+.pic-tag { top: 10px; right: 18px; border-radius: 0; }
+.pic-off button { border-radius: 0; }
+.pics-more a { border: 0; border-radius: 0; background: var(--accent); clip-path: var(--cut-s); color: var(--on-accent); }
+.pics-more a:hover { background: color-mix(in srgb, var(--accent) 86%, var(--ink)); }
+
+/* 个人主页上的 */
+.sky { border-radius: 0; clip-path: var(--cut); }
+.wall .pics-date { padding-left: 16px; font-family: var(--sans); }
+.wall .pics-date::before { top: 3px; width: 4px; height: 16px; }
+
+/* 窄一点就把船和仪表盘往右挪，不压着下面那行字 */
+@media (max-width: 1000px) {
+  .pics-head { --ship: -14px; }
+  .pics-chart { right: -104px; }
+}
+
+@media (max-width: 700px) {
+  .pics-head { margin: 0 0 22px; padding: 20px 18px 0; --pad: 18px; --ship: -118px; }
+  .pics-head h1 { font-size: 34px; }
+  .pics-lead { max-width: 12.5em; font-size: 14px; }
+  .pics-chart { --d: 230px; right: -78px; margin-top: -148px; }
+  .pics-row { margin: 18px -18px 0; padding: 7px 14px; }
+  .pics-day { padding-bottom: 24px; }
+  .pics-date { align-items: center; padding: 0 0 12px 14px; }
+  .pics-date::before { top: 0; height: 27px; }
+  .pics-date b { margin: 0; font-size: 27px; }
+  .pics-date .span { font-size: 22px; }
+  .pics-date span + span { margin: 0; }
+  .pics-body { margin: 0; }
+  .pics { --c: .86; --gap: 5px; }
+  .pics-body + .pics-body { margin-top: 5px; }
+  .pics-mix .pics-day { padding-bottom: 5px; }
+  .pic { --k: 9px; }
+  .pic.big { --k: 15px; }
+  .pic-frame::after { width: 22px; }
+  .pic.big .pic-frame::after { width: 54px; }
+  .pic.big .pic-cap { padding: 44px 12px 12px 22px; }
+  .pic.big .pic-title { font-size: 14.5px; }
+  .pic-tag { right: 11px; }
 }

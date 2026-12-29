@@ -159,6 +159,42 @@ body::before {
 
 We try hard not to rename variables between versions; class names change now and then. **If a variable can do it, don't write a selector**, and your theme will last. Avoid `!important`.
 
+### The gallery
+
+The gallery (`/pics`) looks different in each of the four styles, so you start from whichever one your theme is based on. Colors and corners follow the variables above. To change more:
+
+| Where | Variable | What it controls |
+|---|---|---|
+| `:root[data-sky][data-mode]` | `--n-bg` `--n-sky` | The page background, and the gradient on top of it |
+| same | `--n-dots` | The stars in the sky; `none` removes them |
+| same | `--n-ink` `--n-ink-2` | Text, secondary text |
+| same | `--n-star` `--n-on` | Small stars and lines, the selected item |
+| `.pics` | `--n` | Tiles per row, 2 to 5 |
+| `.pics` | `--c` | Tile height divided by width; `1` is square |
+| `.pics` | `--gap` | Space between tiles |
+| `.pics` | `--shape` | Height divided by width of the picture itself. Only `clean` needs it, because the title takes the bottom of the tile; change it along with `--c` |
+
+The first group needs the full `:root[data-sky][data-mode]`; plain `:root` won't override dark mode. Write `[data-mode="light"]` to change light mode only.
+
+| Selector | What it is |
+|---|---|
+| `.pics-head` | The top block: title, description, Latest / Shuffle |
+| `.pics-chart` | The drawing: star chart, radar dial, paper plane |
+| `.pics-row` | The row of boards |
+| `.pics-day` `.pics-date` | One day, and its date on the left |
+| `.pic` `.pic.big` | A picture, a large one |
+| `.pic-cap` | The title and name on a picture |
+| `.wall` | The gallery on a profile; its tiles are also `.pic` |
+
+For example, square tiles packed closer, and a dark green sky at night:
+
+```css
+.pics { --c: 1; --gap: 4px; }
+:root[data-sky][data-mode="dark"] { --n-bg: #07140f; --n-sky: linear-gradient(#0f2c21, #07140f 900px); }
+```
+
+Leave `grid-area` and `position` on `.pic` alone: which picture goes where is worked out by the page. Set the number of columns on phones separately, inside `@media (max-width: 700px)`.
+
 ## Pictures
 
 A pack can't load anything from another site; it won't install if it does. Two ways around that:
