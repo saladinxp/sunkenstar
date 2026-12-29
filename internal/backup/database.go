@@ -98,6 +98,24 @@ func removeSQLite(path string) {
 	}
 }
 
+// WriteTo 导出到 path，一边导出一边写，写到一半出错时半截的文件留给调用的人删。path 已经存在时报错。
+func WriteTo(ctx context.Context, src Source, path string) error {
+	if src.TempDir == "" {
+		src.TempDir = filepath.Dir(path)
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err = Dump(ctx, src, f); err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
+
 // WriteFile 导出到 path。先写到同目录的临时文件，完整写完才改名，目录里不会出现半截的备份。
 // 备份里有密码哈希和邮箱，文件权限是 0600。
 func WriteFile(ctx context.Context, src Source, path string) (*Manifest, error) {

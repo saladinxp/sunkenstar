@@ -437,6 +437,168 @@ func TestSelfTestFailure(t *testing.T) {
 	}
 }
 
+// 备份要多久都行，只要还在往前写：上亿层楼的站要备份几个小时。
+func TestSlowBackup(t *testing.T) {
+	f := newFixture(t)
+	f.publish("v0.2.0", "new-binary v0.2.0", nil)
+	stall := 400 * time.Millisecond
+	seen := make(chan int64, 100)
+	var u *Updater
+	u = f.updater(func(o *Options) {
+		o.Stall = stall
+		o.Backup = func(ctx context.Context, dest string) error {
+			if d, ok := ctx.Deadline(); ok {
+				t.Errorf("备份不该有总的时限：%v", time.Until(d))
+			}
+			if base := filepath.Base(dest); !strings.HasPrefix(base, partPrefix) {
+				t.Errorf("没写完的备份不能叫正式的名字：%s", base)
+			}
+			w, err := os.Create(dest)
+			if err != nil {
+				return err
+			}
+			defer w.Close()
+			for end := time.Now().Add(4 * stall); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				if _, err := w.WriteString("rows"); err != nil {
+					return err
+				}
+				if n := u.Status().Progress.Done; n > 0 {
+					select {
+					case seen <- n:
+					default:
+					}
+				}
+			}
+			return nil
+		}
+	})
+	if err := u.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waitPhase(t, u, PhaseRestarting)
+	if readFile(t, f.exe) != "new-binary v0.2.0" {
+		t.Fatal("慢慢备份完也应该装上")
+	}
+	if len(seen) == 0 {
+		t.Error("备份到哪了应该看得见")
+	}
+	rec, err := LoadRecord(f.dataDir)
+	if err != nil || rec == nil || !strings.HasPrefix(filepath.Base(rec.Backup), "pre-upgrade-v0.1.0-") {
+		t.Fatalf("升级记录里的备份：%+v %v", rec, err)
+	}
+	if !strings.HasPrefix(readFile(t, rec.Backup), "rowsrows") {
+		t.Error("备份的内容不对")
+	}
+}
+
+// 备份停住不动就放弃，留在旧版本。
+func TestStuckBackup(t *testing.T) {
+	f := newFixture(t)
+	f.publish("v0.2.0", "new-binary v0.2.0", nil)
+	u := f.updater(func(o *Options) {
+		o.Stall = 200 * time.Millisecond
+		o.Backup = func(ctx context.Context, dest string) error {
+			if err := os.WriteFile(dest, []byte("half"), 0o600); err != nil {
+				return err
+			}
+			<-ctx.Done()
+			return ctx.Err()
+		}
+	})
+	if err := u.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.Start(); err != nil {
+		t.Fatal(err)
+	}
+	if st := waitPhase(t, u, PhaseFailed); !strings.Contains(st.Progress.Err, "没动") {
+		t.Errorf("要说清楚是备份停住了：%q", st.Progress.Err)
+	}
+	if readFile(t, f.exe) != "old-binary" {
+		t.Fatal("没备份成不应该换程序")
+	}
+	if left, _ := os.ReadDir(filepath.Join(f.dataDir, "backups")); len(left) > 0 {
+		t.Errorf("留下了半截的备份：%v", left)
+	}
+	// 失败以后能再试，这次备份是好的。
+	u.opt.Backup = func(_ context.Context, dest string) error { return os.WriteFile(dest, []byte("db"), 0o600) }
+	if err := u.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waitPhase(t, u, PhaseRestarting)
+}
+
+// 站长自己另有备份的，升级前不备份；改了设置马上算数。
+func TestNoBackup(t *testing.T) {
+	f := newFixture(t)
+	f.publish("v0.2.0", "new-binary v0.2.0", nil)
+	u := f.updater(func(o *Options) {
+		o.NoBackup = true
+		o.Backup = func(context.Context, string) error { t.Error("设置了不备份"); return nil }
+	})
+	if !u.Status().NoBackup {
+		t.Error("页面上要说升级前不备份")
+	}
+	u.SetBackup(true)
+	if u.Status().NoBackup {
+		t.Error("改成要备份没算数")
+	}
+	u.SetBackup(false)
+	if err := u.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waitPhase(t, u, PhaseRestarting)
+	if readFile(t, f.exe) != "new-binary v0.2.0" {
+		t.Fatal("没装上")
+	}
+	if rec, _ := LoadRecord(f.dataDir); rec == nil || rec.Backup != "" {
+		t.Errorf("没备份就不能说有备份：%+v", rec)
+	}
+	if _, err := os.Stat(filepath.Join(f.dataDir, "backups")); err == nil {
+		t.Error("不备份就不用建 backups")
+	}
+}
+
+// 以前备份到一半被打断的，下次备份时清掉；别人正在写的和别的文件不动。
+func TestSweepBackups(t *testing.T) {
+	dir := t.TempDir()
+	old := time.Now().Add(-25 * time.Hour)
+	for name, stale := range map[string]bool{
+		".part-pre-upgrade-v0.1.0-20261201-000000.db": true, ".tmp-1.tar.zst": true, ".snapshot-1.db": true,
+		".part-pre-upgrade-v0.1.0-20261202-000000.db": false, ".tmp-2.tar.zst": false,
+		"pre-upgrade-v0.1.0-20261201-000000.db": true, "sunkenstar-backup-20261201-030000.tar.zst": true, "notes.txt": true,
+	} {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if stale {
+			if err := os.Chtimes(p, old, old); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	sweepBackups(dir)
+	var left []string
+	files, _ := os.ReadDir(dir)
+	for _, f := range files {
+		left = append(left, f.Name())
+	}
+	want := ".part-pre-upgrade-v0.1.0-20261202-000000.db .tmp-2.tar.zst notes.txt pre-upgrade-v0.1.0-20261201-000000.db sunkenstar-backup-20261201-030000.tar.zst"
+	if got := strings.Join(left, " "); got != want {
+		t.Errorf("留下的：%s", got)
+	}
+}
+
 func TestBadSignature(t *testing.T) {
 	f := newFixture(t)
 	f.publish("v0.2.0", "new-binary v0.2.0", nil)

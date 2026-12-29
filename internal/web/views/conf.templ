@@ -327,8 +327,9 @@ templ updateModeForm(d UpdateData) {
 			@label("upd.mode_heading", "UPGRADE MODE")
 		</div>
 		if d.Locked != "" {
-			<p class="callout">{ i18n.T(ctx, "conf.locked", d.Locked) }</p>
-		} else {
+			<p class="callout">{ i18n.T(ctx, "conf.locked", d.lockedAll()) }</p>
+		}
+		if d.Locked == "" || d.BackupLocked == "" {
 			<form method="post" action="/admin/update/mode#upd-mode" class="card captcha-form">
 				if d.ModeOK {
 					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "upd.mode_saved") }</p>
@@ -336,17 +337,30 @@ templ updateModeForm(d UpdateData) {
 				if d.ModeErr != "" {
 					<p class="callout callout-warn" role="alert">{ d.ModeErr }</p>
 				}
-				<fieldset class="captcha-places">
-					<legend>{ i18n.T(ctx, "upd.mode_legend") }</legend>
-					for _, m := range updateModes() {
-						<label class="check captcha-place">
-							<input type="radio" name="mode" value={ m } checked?={ d.Mode == m }/>
-							<span>
-								<b>{ i18n.T(ctx, "upd.m."+m) }</b>
-								<span class="hint">{ i18n.T(ctx, "upd.m."+m+"_hint") }</span>
-							</span>
-						</label>
-					}
+				if d.Locked == "" {
+					<fieldset class="captcha-places">
+						<legend>{ i18n.T(ctx, "upd.mode_legend") }</legend>
+						for _, m := range updateModes() {
+							<label class="check captcha-place">
+								<input type="radio" name="mode" value={ m } checked?={ d.Mode == m }/>
+								<span>
+									<b>{ i18n.T(ctx, "upd.m."+m) }</b>
+									<span class="hint">{ i18n.T(ctx, "upd.m."+m+"_hint") }</span>
+								</span>
+							</label>
+						}
+					</fieldset>
+				}
+				<fieldset class="captcha-places upd-before" disabled?={ d.BackupLocked != "" }>
+					<legend>{ i18n.T(ctx, "upd.before_legend") }</legend>
+					<input type="hidden" name="has_backup" value="1"/>
+					<label class="check captcha-place">
+						<input type="checkbox" name="backup" value="1" checked?={ !d.NoBackup }/>
+						<span>
+							<b>{ i18n.T(ctx, "upd.backup_first") }</b>
+							<span class="hint">{ confLockHint(ctx, d.BackupLocked, i18n.T(ctx, "upd.backup_first_hint")) }</span>
+						</span>
+					</label>
 				</fieldset>
 				<div class="form-actions">
 					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>

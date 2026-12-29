@@ -1989,9 +1989,11 @@ type UpdateData struct {
 	Built  string
 	Live   bool // 是轮询拿到的区块（升级刚结束时显示"刷新页面"）
 
-	Locked  string // 在线升级的方式是用环境变量设的
-	ModeErr string // 没存成的原因
-	ModeOK  bool   // 刚存好升级的方式
+	Locked string // 在线升级的方式是用环境变量设的
+	// BackupLocked：升级前备不备份是用环境变量设的
+	BackupLocked string
+	ModeErr      string // 没存成的原因
+	ModeOK       bool   // 刚存好升级的方式
 
 	// 图片上传：存储方式（local、s3、imghost）、存在哪、单张最大几 MB（0 表示不能上传）。
 	Storage, StorageName string
@@ -2042,7 +2044,26 @@ func updPhase(ctx context.Context, p update.Progress) string {
 	if p.Phase == update.PhaseDownloading {
 		return i18n.T(ctx, "update.phase.downloading", p.Percent())
 	}
+	if p.Phase == update.PhaseBackingUp && p.Done > 0 {
+		return i18n.T(ctx, "update.phase.backup_size", backup.Size(p.Done))
+	}
 	return i18n.T(ctx, "update.phase."+string(p.Phase))
+}
+
+// lockedAll 是用环境变量设的几项：两样都改不了时一起写出来，只有备份那样改不了的写在框下面。
+func (d UpdateData) lockedAll() string {
+	if d.BackupLocked != "" {
+		return LockedList([]string{d.Locked, d.BackupLocked})
+	}
+	return d.Locked
+}
+
+// applyHint 是升级按钮上面的说明：会不会先备份。
+func (d UpdateData) applyHint() string {
+	if d.NoBackup {
+		return "upd.apply_hint_nobackup"
+	}
+	return "upd.apply_hint"
 }
 
 // updMeter：下载阶段按下载进度，之后的阶段进度条是满的。

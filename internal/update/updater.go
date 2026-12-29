@@ -40,6 +40,12 @@ const (
 	maxSignature  = 4 << 10
 	autoFrom      = 4 // 自动升级的时间窗口：服务器本地时间 [4, 6) 点
 	autoTo        = 6
+
+	// 下载、校验、试运行加起来最多多久。备份不算在里面：上亿层楼要几十分钟到几小时，时限写死了，大站就永远升不了级。
+	prepareLimit = 20 * time.Minute
+	// 备份停住不动多久才放弃。不管总共多久，只看备份文件还在不在变大。
+	backupStall = 30 * time.Minute
+	backupTick  = 2 * time.Second
 )
 
 var (
@@ -47,6 +53,8 @@ var (
 	ErrNoUpdate = say.New("已经是最新版本")
 	ErrBusy     = say.New("正在升级，请稍等")
 	ErrBlocked  = say.New("这种部署方式不能在线安装")
+
+	errStalled = say.New("备份停在那里半个小时没动，已经放弃。看看硬盘是不是满了、数据库还连不连得上")
 )
 
 // Options 是 Updater 的设置。
@@ -58,8 +66,10 @@ type Options struct {
 	Current   string // 当前版本
 	DataDir   string
 
-	// Backup 把数据库备份到 dest。为 nil 时不备份。
+	// Backup 把数据库备份到 dest，要一边备份一边往 dest 里写：它不再变大，就当成卡住了。为 nil 时不备份。
 	Backup func(ctx context.Context, dest string) error
+	// NoBackup 是站长自己另有备份（云数据库的快照、PostgreSQL 的增量备份），升级前不用再整个备份一遍。
+	NoBackup bool
 	// BackupExt 是备份文件的扩展名，默认 .db（SQLite 的 VACUUM INTO）。
 	BackupExt string
 	// OnRestart 在新程序换好以后调用，参数是程序文件路径。为 nil 时不重启（命令行升级）。
@@ -72,6 +82,7 @@ type Options struct {
 	Container func() bool                                          // 是否在容器里运行
 	SelfTest  func(ctx context.Context, bin, version string) error // 运行新程序确认它能用
 	Now       func() time.Time
+	Stall     time.Duration // 备份停住多久算卡住
 }
 
 // Phase 是升级进行到哪一步。
@@ -89,6 +100,7 @@ const (
 )
 
 // Progress 是正在进行（或刚结束）的升级的进度。
+// 下载时 Done 是下载了多少，Total 是一共多少；备份时 Done 是备份文件现在多大，一共多大不知道，Total 是 0。
 type Progress struct {
 	Phase   Phase
 	Target  string
@@ -121,6 +133,8 @@ type Status struct {
 	Current string
 	Exe     string
 	Image   string // 在容器里时，镜像里那份程序是哪一版；和 Current 不一样就是在后台升级过
+
+	NoBackup bool // 升级前不备份数据库
 
 	Enabled  bool   // 会检查更新
 	Disabled string // 不检查的原因（文案键）
@@ -177,6 +191,9 @@ func New(opt Options) *Updater {
 	if opt.Now == nil {
 		opt.Now = time.Now
 	}
+	if opt.Stall == 0 {
+		opt.Stall = backupStall
+	}
 	// 记录和页面上显示的备份位置用绝对路径，看得明白。
 	if abs, err := filepath.Abs(opt.DataDir); err == nil && opt.DataDir != "" {
 		opt.DataDir = abs
@@ -205,6 +222,19 @@ func (u *Updater) SetMode(mode string) {
 	u.opt.Mode = mode
 }
 
+// SetBackup 换升级前备不备份（后台改了设置），马上生效。
+func (u *Updater) SetBackup(on bool) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.opt.NoBackup = !on
+}
+
+func (u *Updater) backsUp() bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.opt.Backup != nil && !u.opt.NoBackup
+}
+
 func (u *Updater) mode() string {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -226,6 +256,7 @@ func (u *Updater) Status() Status {
 	u.mu.Lock()
 	st := Status{
 		Mode:      u.opt.Mode,
+		NoBackup:  u.opt.NoBackup,
 		Current:   u.opt.Current,
 		Exe:       u.exe,
 		Image:     u.image,
@@ -436,12 +467,15 @@ func (u *Updater) claim() (m *Manifest, signed [2][]byte, err error) {
 func (u *Updater) setPhase(p Phase) {
 	u.mu.Lock()
 	u.prog.Phase = p
+	if p == PhaseBackingUp {
+		u.prog.Done, u.prog.Total = 0, 0
+	}
 	u.mu.Unlock()
 }
 
 // install 下载、校验、自检、备份、替换程序文件，最后请求重启。
 func (u *Updater) install(ctx context.Context, m *Manifest, signed [2][]byte) (err error) {
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Minute)
+	prep, cancel := context.WithTimeout(ctx, prepareLimit)
 	defer cancel()
 	asset := m.Assets[Platform()]
 	u.opt.Log.Info("开始在线升级", "from", u.opt.Current, "to", m.Version)
@@ -462,7 +496,7 @@ func (u *Updater) install(ctx context.Context, m *Manifest, signed [2][]byte) (e
 	}
 	matchOwner(work, u.opt.DataDir)
 
-	pkg, err := u.download(ctx, work, asset)
+	pkg, err := u.download(prep, work, asset)
 	if err != nil {
 		return err
 	}
@@ -502,14 +536,18 @@ func (u *Updater) install(ctx context.Context, m *Manifest, signed [2][]byte) (e
 			return err
 		}
 	}
-	if err := u.opt.SelfTest(ctx, bin, m.Version); err != nil {
+	if err := u.opt.SelfTest(prep, bin, m.Version); err != nil {
 		return err
 	}
 
-	u.setPhase(PhaseBackingUp)
-	backup, err := u.backup(ctx)
-	if err != nil {
-		return err
+	backup := ""
+	if u.backsUp() {
+		u.setPhase(PhaseBackingUp)
+		if backup, err = u.BackupFrom(ctx, Canon(u.opt.Current)); err != nil {
+			return err
+		}
+	} else {
+		u.opt.Log.Info("设置的是升级前不备份数据库")
 	}
 
 	u.setPhase(PhaseInstalling)
@@ -553,15 +591,10 @@ func (u *Updater) install(ctx context.Context, m *Manifest, signed [2][]byte) (e
 	return nil
 }
 
-// backup 在升级前备份数据库，返回备份文件路径；不需要备份时返回空串。
-func (u *Updater) backup(ctx context.Context) (string, error) {
-	return u.BackupFrom(ctx, Canon(u.opt.Current))
-}
-
-// BackupFrom 备份数据库，文件名里写着是 from 这一版留下的。
+// BackupFrom 备份数据库，返回备份文件路径；不需要备份时返回空串。文件名里写着是 from 这一版留下的。
 // 不是在线升级、自己换了程序或者镜像的，迁移数据库以前也用它。
 func (u *Updater) BackupFrom(ctx context.Context, from string) (string, error) {
-	if u.opt.Backup == nil {
+	if !u.backsUp() {
 		return "", nil
 	}
 	dir := filepath.Join(u.opt.DataDir, "backups")
@@ -569,18 +602,64 @@ func (u *Updater) BackupFrom(ctx context.Context, from string) (string, error) {
 		return "", err
 	}
 	matchOwner(dir, u.opt.DataDir)
+	sweepBackups(dir)
 	ext := u.opt.BackupExt
 	if ext == "" {
 		ext = ".db"
 	}
-	dest := filepath.Join(dir, fmt.Sprintf("pre-upgrade-%s-%s%s", from, u.opt.Now().UTC().Format("20060102-150405"), ext))
-	if err := u.opt.Backup(ctx, dest); err != nil {
-		os.Remove(dest)
+	name := fmt.Sprintf("pre-upgrade-%s-%s%s", from, u.opt.Now().UTC().Format("20060102-150405"), ext)
+	// 写完了才改成正式的名字：大站要备份很久，中途断电、重启的话，不能留下一个看着像备份、其实只有半截的。
+	dest, part := filepath.Join(dir, name), filepath.Join(dir, partPrefix+name)
+	if err := u.watched(ctx, part); err != nil {
+		os.Remove(part)
+		return "", say.Errorf("升级前备份数据库失败：%w", err)
+	}
+	if err := os.Rename(part, dest); err != nil {
+		os.Remove(part)
 		return "", say.Errorf("升级前备份数据库失败：%w", err)
 	}
 	matchOwner(dest, u.opt.DataDir)
 	pruneBackups(dir, keepBackups)
 	return dest, nil
+}
+
+// watched 备份到 part，隔一会儿看一眼它有没有接着在写：在写就一直等，多久都行；停住太久才放弃。
+func (u *Updater) watched(ctx context.Context, part string) error {
+	ctx, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		t := time.NewTicker(min(backupTick, u.opt.Stall/4))
+		defer t.Stop()
+		var size int64
+		var wrote time.Time
+		moved := time.Now()
+		for {
+			select {
+			case <-done:
+				return
+			case <-t.C:
+			}
+			fi, err := os.Stat(part)
+			if err == nil && (fi.Size() != size || !fi.ModTime().Equal(wrote)) {
+				size, wrote, moved = fi.Size(), fi.ModTime(), time.Now()
+				u.mu.Lock()
+				if u.prog.Phase == PhaseBackingUp {
+					u.prog.Done = size
+				}
+				u.mu.Unlock()
+			} else if time.Since(moved) >= u.opt.Stall {
+				stop(errStalled)
+				return
+			}
+		}
+	}()
+	err := u.opt.Backup(ctx, part)
+	if err != nil && errors.Is(context.Cause(ctx), errStalled) {
+		return errStalled
+	}
+	return err
 }
 
 // Run 是后台任务：启动后过几分钟检查一次，之后每 12 小时检查一次；

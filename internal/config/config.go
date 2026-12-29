@@ -45,9 +45,10 @@ type Config struct {
 
 	TrustedProxies []netip.Prefix // 只信任这些地址发来的 X-Forwarded-For / X-Forwarded-Proto
 
-	Update      string // 在线升级：manual（默认）、auto、notify、off
-	UpdateURL   string // 更新源（latest.json 的地址），留空用编译时写入的地址
-	UpdateToken string // 更新源是私有仓库时的访问令牌，只从环境变量读，免得出现在进程列表里
+	Update       string // 在线升级：manual（默认）、auto、notify、off
+	UpdateBackup bool   // 升级前先备份数据库；站长自己另有备份的可以关掉
+	UpdateURL    string // 更新源（latest.json 的地址），留空用编译时写入的地址
+	UpdateToken  string // 更新源是私有仓库时的访问令牌，只从环境变量读，免得出现在进程列表里
 
 	BackupKeep int // 每天自动备份、保留最近几份；0 表示不自动备份
 
@@ -375,6 +376,7 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	proxies := fs.String("trusted-proxies", env("SUNKENSTAR_TRUSTED_PROXIES", "127.0.0.1/8,::1/128"), say.T("信任的反向代理地址段，逗号分隔 (SUNKENSTAR_TRUSTED_PROXIES)"))
 	fs.StringVar(&c.Update, "update", env("SUNKENSTAR_UPDATE", update.ModeManual), say.F("在线升级：%s (SUNKENSTAR_UPDATE)", say.List(update.Modes)))
 	fs.StringVar(&c.UpdateURL, "update-url", env("SUNKENSTAR_UPDATE_URL", update.DefaultFeed), say.T("更新源地址 (SUNKENSTAR_UPDATE_URL)"))
+	upBackup := fs.String("update-backup", env("SUNKENSTAR_UPDATE_BACKUP", "true"), say.T("升级前先备份整个数据库；自己另有备份的大站可以填 false (SUNKENSTAR_UPDATE_BACKUP)"))
 	c.UpdateToken = os.Getenv("SUNKENSTAR_UPDATE_TOKEN")
 	fs.StringVar(&c.Timezone, "timezone", env("SUNKENSTAR_TIMEZONE", ""), say.T("站点时区，比如 Asia/Shanghai，签到按它换日；留空用服务器的时区 (SUNKENSTAR_TIMEZONE)"))
 	keep := fs.String("backup-keep", env("SUNKENSTAR_BACKUP_KEEP", "7"), say.T("每天凌晨 3 点自动备份，保留最近几份；0 表示不自动备份 (SUNKENSTAR_BACKUP_KEEP)"))
@@ -546,6 +548,9 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	c.Update = strings.ToLower(strings.TrimSpace(c.Update))
 	if !update.ValidMode(c.Update) {
 		return nil, say.Errorf("SUNKENSTAR_UPDATE 不支持 %q（可选 %s）", c.Update, say.List(update.Modes))
+	}
+	if c.UpdateBackup, err = strconv.ParseBool(strings.TrimSpace(*upBackup)); err != nil {
+		return nil, say.Errorf("SUNKENSTAR_UPDATE_BACKUP 要填 true 或 false：%q", *upBackup)
 	}
 	if c.UpdateURL != "" {
 		u, err := url.Parse(c.UpdateURL)

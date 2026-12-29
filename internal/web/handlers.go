@@ -1964,14 +1964,15 @@ func (s *Server) boardUpdate(w http.ResponseWriter, r *http.Request) {
 func (s *Server) updateData() views.UpdateData {
 	x := s.ext()
 	return views.UpdateData{
-		Status:      s.upd.Status(),
-		DB:          s.svc.Dialect(),
-		Commit:      version.Commit,
-		Built:       version.Date,
-		Storage:     x.cfg.UploadStorage,
-		StorageName: x.store.Name(),
-		UploadMB:    x.cfg.UploadMaxMB,
-		Locked:      s.lockedText(config.KeyUpdate),
+		Status:       s.upd.Status(),
+		DB:           s.svc.Dialect(),
+		Commit:       version.Commit,
+		Built:        version.Date,
+		Storage:      x.cfg.UploadStorage,
+		StorageName:  x.store.Name(),
+		UploadMB:     x.cfg.UploadMaxMB,
+		Locked:       s.lockedText(config.KeyUpdate),
+		BackupLocked: s.lockedText(config.KeyUpdateBackup),
 	}
 }
 

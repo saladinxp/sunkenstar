@@ -224,6 +224,7 @@ The settings below can also come from environment variables, or from `config.env
 | `SUNKENSTAR_FILE_MAX_MB` | `0` | Largest attachment in MB; `0` turns attachments off |
 | `SUNKENSTAR_BACKUP_KEEP` | `7` | How many daily backups to keep; `0` turns them off |
 | `SUNKENSTAR_UPDATE` | `manual` | Upgrades: `manual`, `auto`, `notify` or `off` |
+| `SUNKENSTAR_UPDATE_BACKUP` | `true` | Back up the whole database before an upgrade |
 
 [`.env.example`](.env.example) lists the rest, and `sunkenstar serve -h` shows the flags. Secrets can't be passed as flags, because flags are visible in the process list.
 
@@ -269,6 +270,8 @@ SQLite is a good choice up to a few hundred thousand posts. We ran it with 10 mi
 | Docker, Compose or a panel | Use the "Upgrade" page in the admin panel, or pull a new image: `docker compose pull && docker compose up -d` |
 
 An upgrade from the admin panel checks the release's ed25519 signature, backs up the database, and restarts in place within a second or two. If the new version fails to start, the old one comes back by itself. Database changes are applied when the new version starts.
+
+The backup can take as long as it needs, and the site keeps working meanwhile. On PostgreSQL, expect about 12 seconds per million posts. If you run a large forum and have backups of your own (cloud database snapshots, PostgreSQL incremental backups), you can untick "Back up the whole database first" on the "Upgrade" page, or set `SUNKENSTAR_UPDATE_BACKUP=false`. Make sure that your backup is recent and that you can restore it.
 
 **With Docker**, images from v0.10.0 on can be upgraded from the admin panel too. For an older image, pull a new one once first.
 

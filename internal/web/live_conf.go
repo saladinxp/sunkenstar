@@ -120,6 +120,7 @@ func (s *Server) changeConf(set []config.Setting) error {
 	if cfg.Update != old.cfg.Update {
 		s.upd.SetMode(cfg.Update)
 	}
+	s.upd.SetBackup(cfg.UpdateBackup)
 	if o := cfg.Origin(); o != "" && cfg.BaseURL != old.cfg.BaseURL {
 		if err := s.cop.AddTrustedOrigin(o); err != nil { // 和启动时一样，见 New
 			s.log.Error("跨站防护没记下新的对外网址", "err", err)

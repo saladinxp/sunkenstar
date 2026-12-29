@@ -202,6 +202,22 @@ func copyFile(src, dst string) error {
 	return nil
 }
 
+// partPrefix 是还没写完的备份的文件名开头。
+const partPrefix = ".part-"
+
+// sweepBackups 删掉以前备份到一半被打断留下的文件：论坛多大它就有多大，一直放着占地方。
+// 一天没动过的才删：每天的自动备份可能正在写，它的快照写好以后还要读很久。
+func sweepBackups(dir string) {
+	for _, p := range []string{partPrefix + "pre-upgrade-*", ".tmp-*.tar.zst", ".snapshot-*.db"} {
+		left, _ := filepath.Glob(filepath.Join(dir, p))
+		for _, f := range left {
+			if fi, err := os.Stat(f); err == nil && time.Since(fi.ModTime()) > 24*time.Hour {
+				_ = os.Remove(f)
+			}
+		}
+	}
+}
+
 // pruneBackups 只保留最近 keep 份升级前的数据库备份。
 func pruneBackups(dir string, keep int) {
 	files, _ := filepath.Glob(filepath.Join(dir, "pre-upgrade-*"))

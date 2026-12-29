@@ -76,6 +76,14 @@ func TestBackupBeforeMigrate(t *testing.T) {
 		t.Fatalf("换回旧的不用备份：%v", f)
 	}
 
+	// 站长自己另有备份的不备份。
+	cfg.UpdateBackup = false
+	openAs("0.11.5")
+	if f := saved(); len(f) != 2 {
+		t.Fatalf("设置了不备份：%v", f)
+	}
+	cfg.UpdateBackup = true
+
 	// 备份不了也要能打开。
 	if err := os.RemoveAll(filepath.Join(dir, "backups")); err != nil {
 		t.Fatal(err)

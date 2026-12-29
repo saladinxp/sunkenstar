@@ -866,15 +866,34 @@ func (s *Server) updateMode(w http.ResponseWriter, r *http.Request) {
 	if !s.parseForm(w, r) {
 		return
 	}
-	mode := r.PostForm.Get("mode")
-	if !update.ValidMode(mode) {
-		http.Error(w, "bad request", http.StatusBadRequest)
+	was := s.ext().cfg.Update
+	mode, noBackup := was, !s.ext().cfg.UpdateBackup
+	var set []config.Setting
+	var what []string
+	if s.lockedText(config.KeyUpdate) == "" {
+		if mode = r.PostForm.Get("mode"); !update.ValidMode(mode) {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		set = append(set, config.Setting{Key: config.KeyUpdate, Value: mode})
+		what = append(what, say.T("在线升级 ")+mode)
+	}
+	// 没勾的框浏览器不会交上来。has_backup 说明页面上有这个框，免得把没提到当成不要备份。
+	if r.PostForm.Get("has_backup") != "" && s.lockedText(config.KeyUpdateBackup) == "" {
+		off := r.PostForm.Get("backup") == ""
+		set = append(set, config.Setting{Key: config.KeyUpdateBackup, Value: strconv.FormatBool(!off)})
+		if off != noBackup {
+			what = append(what, map[bool]string{true: say.T("升级前不备份"), false: say.T("升级前先备份")}[off])
+		}
+		noBackup = off
+	}
+	if len(set) == 0 { // 都是用环境变量设的
+		redirect(w, r, "/admin/update#upd-mode")
 		return
 	}
-	was := s.ext().cfg.Update
-	if s.saveConf(r, "update", say.T("在线升级 ")+mode, []config.Setting{{Key: config.KeyUpdate, Value: mode}}, func(msg string) {
+	if s.saveConf(r, "update", say.List(what), set, func(msg string) {
 		d := s.updateData()
-		d.Mode, d.ModeErr = mode, msg
+		d.Mode, d.NoBackup, d.ModeErr = mode, noBackup, msg
 		s.render(w, r, http.StatusInternalServerError, views.UpdatePage(s.page(r, i18n.T(r.Context(), "admin.update_page")), d))
 	}) {
 		if was == update.ModeOff && mode != was { // 刚打开，马上看看有没有新的

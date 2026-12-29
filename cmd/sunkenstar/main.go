@@ -124,7 +124,7 @@ func open(ctx context.Context, cfg *config.Config) (*forum.Service, func(), erro
 	if err != nil {
 		return nil, nil, err
 	}
-	if older {
+	if wantsBackup(cfg, log, older) {
 		backupOlder(ctx, cfg, log, from)
 	}
 	return openNow(ctx, cfg)
@@ -206,6 +206,7 @@ func backupRemote(cfg *config.Config) *backup.Remote {
 func newUpdater(cfg *config.Config, log *slog.Logger, onRestart func(string)) *update.Updater {
 	opt := update.Options{
 		Mode:      cfg.Update,
+		NoBackup:  !cfg.UpdateBackup,
 		Feed:      cfg.UpdateURL,
 		Token:     cfg.UpdateToken,
 		PublicKey: update.PublicKey,
@@ -222,8 +223,7 @@ func newUpdater(cfg *config.Config, log *slog.Logger, onRestart func(string)) *u
 	case "postgres":
 		opt.BackupExt = backup.Ext
 		opt.Backup = func(ctx context.Context, dest string) error {
-			_, err := backup.WriteFile(ctx, backupSource(cfg), dest)
-			return err
+			return backup.WriteTo(ctx, backupSource(cfg), dest)
 		}
 	}
 	return update.New(opt)
@@ -295,7 +295,7 @@ func serve(args []string) (err error) {
 		if err != nil {
 			return err
 		}
-		if older {
+		if wantsBackup(cfg, log, older) {
 			if starting, err = web.NewStarting(cfg, log); err != nil {
 				return err
 			}
@@ -540,13 +540,21 @@ func upgradeCmd(args []string) error {
 		return errors.New(blockText(ctx, st))
 	}
 	if !yes {
-		say.Printf("\n安装 %s？会先备份数据库。[y/N] ", m.Version)
+		if st.NoBackup {
+			say.Printf("\n安装 %s？设置的是升级前不备份数据库。[y/N] ", m.Version)
+		} else {
+			say.Printf("\n安装 %s？会先备份数据库。[y/N] ", m.Version)
+		}
 		if !confirmed(ctx, os.Stdin) {
 			say.Println("已取消。")
 			return nil
 		}
 	}
-	say.Println("正在下载和校验……")
+	if st.NoBackup {
+		say.Println("正在下载和校验……")
+	} else {
+		say.Println("正在下载、校验和备份数据库，论坛大的话要等一阵……")
+	}
 	if err := upd.Install(ctx); err != nil {
 		return err
 	}

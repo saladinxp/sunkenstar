@@ -51,6 +51,7 @@ const (
 	KeyLang          = "SUNKENSTAR_LANG"
 	KeyTimezone      = "SUNKENSTAR_TIMEZONE"
 	KeyUpdate        = "SUNKENSTAR_UPDATE"
+	KeyUpdateBackup  = "SUNKENSTAR_UPDATE_BACKUP"
 )
 
 // OAuthKeys 是一个第三方登录的两项：应用的 ID 和密钥。
@@ -218,9 +219,10 @@ var liveFields = map[string]liveField{
 		def: defaultBackupPrefix,
 	},
 
-	KeyLang:     liveText(func(c *Config) *string { return &c.Lang }, "zh-CN"),
-	KeyTimezone: liveText(func(c *Config) *string { return &c.Timezone }, ""),
-	KeyUpdate:   liveText(func(c *Config) *string { return &c.Update }, update.ModeManual),
+	KeyLang:         liveText(func(c *Config) *string { return &c.Lang }, "zh-CN"),
+	KeyTimezone:     liveText(func(c *Config) *string { return &c.Timezone }, ""),
+	KeyUpdate:       liveText(func(c *Config) *string { return &c.Update }, update.ModeManual),
+	KeyUpdateBackup: liveBool(func(c *Config) *bool { return &c.UpdateBackup }, "true"),
 }
 
 const defaultBackupPrefix = "backups/"

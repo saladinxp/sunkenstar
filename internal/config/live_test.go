@@ -44,7 +44,7 @@ func TestLiveSaveAndReload(t *testing.T) {
 		"SUNKENSTAR_BACKUP_S3_BUCKET": "bak", "SUNKENSTAR_BACKUP_S3_ENDPOINT": "https://b.example.com", "SUNKENSTAR_BACKUP_S3_REGION": "r2",
 		"SUNKENSTAR_BACKUP_S3_ACCESS_KEY_ID": "bak-ak", "SUNKENSTAR_BACKUP_S3_SECRET_ACCESS_KEY": "bak-sk",
 		"SUNKENSTAR_BACKUP_S3_VIRTUAL_HOST": "false", "SUNKENSTAR_BACKUP_S3_PREFIX": "a/b/",
-		KeyLang: "en", KeyTimezone: "Asia/Tokyo", KeyUpdate: "notify",
+		KeyLang: "en", KeyTimezone: "Asia/Tokyo", KeyUpdate: "notify", KeyUpdateBackup: "false",
 	}
 	var set, clear []Setting
 	var keys []string
@@ -139,6 +139,7 @@ func TestLiveRefuses(t *testing.T) {
 		"没这种语言":      {{KeyLang, "fr"}},
 		"没这个时区":      {{KeyTimezone, "Mars/Base"}},
 		"没这种升级方式":    {{KeyUpdate, "yes"}},
+		"升级前备份填错":    {{KeyUpdateBackup, "maybe"}},
 		"对象存储没填全":    {{"SUNKENSTAR_UPLOAD_STORAGE", "s3"}},
 		"短信没填全":      {{"SUNKENSTAR_SMS_PROVIDER", "aliyun"}},
 		"没有这种存法":     {{"SUNKENSTAR_UPLOAD_STORAGE", "ftp"}},

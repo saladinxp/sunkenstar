@@ -87,6 +87,14 @@ func olderData(ctx context.Context, cfg *config.Config, log *slog.Logger) (from 
 	return last, update.Newer(cur, last), nil
 }
 
+// wantsBackup 是换了新版本以后要不要先备份：站长说了自己另有备份的不用。
+func wantsBackup(cfg *config.Config, log *slog.Logger, older bool) bool {
+	if older && !cfg.UpdateBackup {
+		log.Info("换了新版本，设置的是升级前不备份数据库", "to", update.Canon(version.Version))
+	}
+	return older && cfg.UpdateBackup
+}
+
 // backupOlder 在迁移以前备份。没备份成也接着启动：迁移只加不删，论坛起不来更糟，所以只在日志里说。
 func backupOlder(ctx context.Context, cfg *config.Config, log *slog.Logger, from string) {
 	log.Info("换了新版本，迁移数据库以前先备份", "from", from, "to", update.Canon(version.Version))

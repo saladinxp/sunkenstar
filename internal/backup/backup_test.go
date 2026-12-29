@@ -784,6 +784,32 @@ func TestExtraColumn(t *testing.T) {
 	}
 }
 
+// 升级前的备份边写边看进度，直接写到给的那个文件，不另外放临时文件。
+func TestWriteTo(t *testing.T) {
+	ctx := context.Background()
+	dsn := sqliteDSN(t)
+	fill(t, openSvc(t, "sqlite", dsn))
+	path := filepath.Join(t.TempDir(), ".part-x"+Ext)
+	if err := WriteTo(ctx, Source{Driver: "sqlite", DSN: dsn, TempDir: t.TempDir()}, path); err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Stat(path)
+	if err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("%v %v", fi, err)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if _, err := Restore(ctx, "sqlite", sqliteDSN(t), f, RestoreOptions{}); err != nil {
+		t.Errorf("恢复不了：%v", err)
+	}
+	if err := WriteTo(ctx, Source{Driver: "sqlite", DSN: dsn, TempDir: t.TempDir()}, path); err == nil {
+		t.Error("文件已存在时应该报错")
+	}
+}
+
 func TestWriteFile(t *testing.T) {
 	ctx := context.Background()
 	dsn := sqliteDSN(t)

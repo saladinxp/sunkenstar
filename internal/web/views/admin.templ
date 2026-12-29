@@ -435,7 +435,13 @@ templ updateInner(d UpdateData) {
 				<div class="upd-run" role="status">
 					<p class="upd-head"><span class="upd-spin" aria-hidden="true"></span>{ i18n.T(ctx, "upd.running", d.Progress.Target) }</p>
 					<p class="upd-phase">{ updPhase(ctx, d.Progress) }</p>
-					<span class={ updMeter(d.Progress) }><i></i></span>
+					// 备份时不画进度条：一共要写多少不知道，画一条满的会以为快好了
+					if d.Progress.Phase != update.PhaseBackingUp {
+						<span class={ updMeter(d.Progress) }><i></i></span>
+					}
+					if d.Progress.Phase == update.PhaseBackingUp {
+						<p class="hint">{ i18n.T(ctx, "upd.backup_hint") }</p>
+					}
 					<p class="hint">{ i18n.T(ctx, "upd.running_hint") }</p>
 				</div>
 			} else {
@@ -532,7 +538,7 @@ templ updateCheck(d UpdateData) {
 				</div>
 			}
 			if d.CanApply {
-				<p class="hint">{ i18n.T(ctx, "upd.apply_hint") }</p>
+				<p class="hint">{ i18n.T(ctx, d.applyHint()) }</p>
 				if d.inContainer() {
 					<p class="hint">{ i18n.T(ctx, "upd.image_hint") }</p>
 				}

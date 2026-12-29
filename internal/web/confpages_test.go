@@ -559,6 +559,63 @@ func TestConfLocaleAndUpdate(t *testing.T) {
 	if !strings.Contains(e.configFile(), "SUNKENSTAR_UPDATE=auto") {
 		t.Errorf("\n%s", e.configFile())
 	}
+
+	// 升级前备不备份：默认备份；没勾的框浏览器不交，有 has_backup 才算是要关掉。
+	contains(t, "默认先备份", html, `name="backup" value="1" checked`)
+	if c := e.reload(); !c.UpdateBackup {
+		t.Error("没提到备份的提交不能把备份关掉")
+	}
+	res, _ = e.do(admin, "POST", "/admin/update/mode", vals("mode", "auto", "has_backup", "1"), nil)
+	goesTo(t, "关掉升级前的备份", res, "/admin/update?saved=1#upd-mode")
+	if c := e.reload(); c.UpdateBackup || c.Update != "auto" {
+		t.Errorf("\n%s", e.configFile())
+	}
+	if _, html = e.do(admin, "GET", "/admin/update", nil, nil); strings.Contains(html, `name="backup" value="1" checked`) {
+		t.Error("关掉了还勾着")
+	}
+	_, html = e.do(admin, "GET", "/admin/log", nil, nil)
+	contains(t, "管理日志", html, "Back up the database before upgrading") // 上面把站点改成英文了
+	res, _ = e.do(admin, "POST", "/admin/update/mode", vals("mode", "auto", "has_backup", "1", "backup", "1"), nil)
+	goesTo(t, "再打开", res, "/admin/update?saved=1#upd-mode")
+	if c := e.reload(); !c.UpdateBackup {
+		t.Errorf("\n%s", e.configFile())
+	}
+}
+
+// 一样用环境变量或参数设的，另一样还能在后台改。
+func TestUpdateModeLocked(t *testing.T) {
+	e, admin := confEnv(t, "--update", "notify")
+	_, html := e.do(admin, "GET", "/admin/update", nil, nil)
+	contains(t, "升级方式锁住", html, "--update", `name="backup"`)
+	if strings.Contains(html, `name="mode"`) {
+		t.Error("锁住的不该能选")
+	}
+	res, _ := e.do(admin, "POST", "/admin/update/mode", vals("mode", "auto", "has_backup", "1"), nil)
+	goesTo(t, "只改备份", res, "/admin/update?saved=1#upd-mode")
+	if s := e.configFile(); strings.Contains(s, "SUNKENSTAR_UPDATE=") || !strings.Contains(s, "SUNKENSTAR_UPDATE_BACKUP=false") {
+		t.Errorf("\n%s", s)
+	}
+
+	e, admin = confEnv(t, "--update-backup=false")
+	_, html = e.do(admin, "GET", "/admin/update", nil, nil)
+	contains(t, "备份锁住", html, "--update-backup", `name="mode"`, "<fieldset class=\"captcha-places upd-before\" disabled")
+	res, _ = e.do(admin, "POST", "/admin/update/mode", vals("mode", "off", "has_backup", "1", "backup", "1"), nil)
+	goesTo(t, "只改方式", res, "/admin/update?saved=1#upd-mode")
+	if s := e.configFile(); strings.Contains(s, "UPDATE_BACKUP") || !strings.Contains(s, "SUNKENSTAR_UPDATE=off") {
+		t.Errorf("\n%s", s)
+	}
+
+	e, admin = confEnv(t, "--update", "off", "--update-backup=false")
+	_, html = e.do(admin, "GET", "/admin/update", nil, nil)
+	contains(t, "都锁住", html, "--update、--update-backup")
+	if strings.Contains(html, `action="/admin/update/mode`) {
+		t.Error("都改不了就不用显示表单")
+	}
+	res, _ = e.do(admin, "POST", "/admin/update/mode", vals("mode", "auto", "has_backup", "1"), nil)
+	goesTo(t, "都改不了", res, "/admin/update#upd-mode")
+	if s := e.configFile(); s != "" {
+		t.Errorf("锁住的不该写进文件：\n%s", s)
+	}
 }
 
 // 配置文件写不进去：不换上，说清楚为什么，填的东西还在。
