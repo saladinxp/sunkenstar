@@ -34,11 +34,11 @@ func TestDigestFlow(t *testing.T) {
 		t.Fatalf("普通用户不能改：%d", resp.StatusCode)
 	}
 	bad := url.Values{"digest": {"1"}, "days": {"30"}, "limit": {"abc"}}
-	if resp, html := e.do(admin, "POST", "/admin/mail/notes", bad, nil); resp.StatusCode != 422 || !strings.Contains(html, `<option value="30" selected>`) {
+	if resp, html := e.do(admin, "POST", "/admin/mail/notes", bad, nil); resp.StatusCode != 422 || !strings.Contains(html, `name="days" value="30" checked`) {
 		t.Fatalf("数量没填对时，选了的要留着：%d", resp.StatusCode)
 	}
 	e.do(admin, "POST", "/admin/mail/notes", set, nil)
-	if _, html := e.do(admin, "GET", "/admin/mail", nil, nil); !strings.Contains(html, `<option value="7" selected>`) || !strings.Contains(html, "今天发了 0 封，最多 30 封") {
+	if _, html := e.do(admin, "GET", "/admin/mail", nil, nil); !strings.Contains(html, `name="days" value="7" checked`) || !strings.Contains(html, "今天发了 0 封，最多 30 封") {
 		t.Fatal("后台该显示选了 7 天")
 	}
 	if _, html := e.do(e.client(true), "GET", "/privacy", nil, nil); !strings.Contains(html, "你 7 天没来的时候") || strings.Contains(html, "提醒邮件") {

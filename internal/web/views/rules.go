@@ -3,6 +3,7 @@ package views
 import (
 	"context"
 	"strconv"
+	"strings"
 	"time"
 
 	"sunkenstar/internal/forum"
@@ -36,6 +37,33 @@ type NumbersData struct {
 // PaceFields 是发帖限制那几个数字在表单里的名字。
 var PaceFields = []string{"wait", "gap", "threads", "replies", "edit"}
 
+// pace 是"发帖限制"最上面那句：开着几项，各是多少。
+func (d NumbersData) pace(ctx context.Context) deskNow {
+	var on []string
+	for _, name := range PaceFields {
+		if v := d.Values[name]; v != "" && v != "0" {
+			on = append(on, i18n.T(ctx, "pace.now_"+name, v))
+		}
+	}
+	if len(on) == 0 {
+		return deskNow{"minus", "gray", i18n.T(ctx, "pace.none"), i18n.T(ctx, "pace.none_text")}
+	}
+	return deskNow{"shield", "ok", i18n.T(ctx, "pace.on", len(on)), strings.Join(on, i18n.T(ctx, "pace.sep"))}
+}
+
+// hide 是"多人举报"最上面那句：几个人举报就藏，还是没开。
+func (d NumbersData) hide(ctx context.Context) deskNow {
+	n, days := d.Values["people"], d.Values["days"]
+	if n == "" || n == "0" {
+		return deskNow{"minus", "gray", i18n.T(ctx, "rephide.now_off"), i18n.T(ctx, "rephide.now_off_text")}
+	}
+	text := i18n.T(ctx, "rephide.now_all")
+	if days != "0" {
+		text = i18n.T(ctx, "rephide.now_days", days)
+	}
+	return deskNow{"shield", "ok", i18n.T(ctx, "rephide.now_on", n), text}
+}
+
 // 经验和星砂页上的两组。
 var (
 	expFields  = []string{"exp_checkin", "exp_streak", "exp_thread", "exp_reply", "exp_comment", "exp_cap"}
@@ -66,6 +94,28 @@ type IPBanData struct {
 	Read                bool
 	Errors              map[string]string
 	Done                string // ban、unban：刚做完的事
+}
+
+// now 是最上面那句：现在拦着几个。
+func (d IPBanData) now(ctx context.Context) deskNow {
+	n := 0
+	for _, b := range d.Bans {
+		if !b.Expired(d.Now) {
+			n++
+		}
+	}
+	if n == 0 {
+		return deskNow{"ok", "ok", i18n.T(ctx, "ipban.now_none"), i18n.T(ctx, "ipban.now_text")}
+	}
+	return deskNow{"ban", "red", i18n.T(ctx, "ipban.now_on", n), i18n.T(ctx, "ipban.now_text")}
+}
+
+// kind 是表单里选的哪一种。
+func (d IPBanData) kind() string {
+	if d.Read {
+		return "read"
+	}
+	return "all"
 }
 
 // ipUntil 是到什么时候。

@@ -355,7 +355,7 @@ func TestCaptchaFlow(t *testing.T) {
 	}
 	res, html = e.do(admin, "GET", "/admin/captcha", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "后台", html, "Cloudflare Turnstile</b> 能用", "<code>test-site-key</code>", `value="register" checked`, `value="forgot" checked`, `value="login">`, `value="thread">`)
+	contains(t, "后台", html, "只用 Cloudflare Turnstile", "<code>test-site-key</code>", `value="register" checked`, `value="forgot" checked`, `value="login">`, `value="thread">`)
 	if strings.Contains(html, "test-secret") {
 		t.Error("后台不能显示 secret")
 	}

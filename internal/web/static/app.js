@@ -1752,7 +1752,20 @@
     t.addEventListener("input", function () { n.textContent = Array.from(t.value).length + " / " + t.maxLength; });
   });
   document.querySelectorAll("[data-see-in]").forEach(function (t) {
-    t.addEventListener("input", function () { seeText(document.getElementById(t.getAttribute("data-see-in")), t.value); });
+    t.addEventListener("input", function () {
+      t.getAttribute("data-see-in").split(" ").forEach(function (id) { seeText(document.getElementById(id), t.value); });
+    });
+  });
+  // 导航和页脚：每行竖线前面的是名字（和 views.linkNames 一样）
+  document.querySelectorAll("[data-links-form]").forEach(function (f) {
+    f.addEventListener("input", function (e) {
+      var see = f.closest(".dk-split").querySelector('[data-see="' + e.target.name + '"]');
+      if (!see) return;
+      var names = e.target.value.split("\n").map(function (l) { return l.split("|")[0].trim(); }).filter(Boolean);
+      see.textContent = names.length ? "" : see.getAttribute("data-empty");
+      see.classList.toggle("is-empty", !names.length);
+      names.forEach(function (n) { var s = document.createElement("span"); s.textContent = n; see.appendChild(s); });
+    });
   });
   document.querySelectorAll("[data-notice-form]").forEach(function (f) {
     var see = document.querySelector('[data-see="notice"]'), link = see.querySelector('[data-see="link"]');

@@ -60,51 +60,67 @@ templ captchaPic(token, action, where string) {
 	</div>
 }
 
-// CaptchaAdminPage 是后台的"人机验证"：Turnstile 的 key 配好了没有（配好了能选用哪种），勾选在哪些地方验证。
+// CaptchaAdminPage 是后台的"人机验证"：现在用的哪种、在哪些地方验证；Turnstile 的 key 配好了能选用哪种。
 templ CaptchaAdminPage(p Page, d CaptchaAdminData) {
-	@Layout(p) {
-		<div class="admin-wrap">
-			@adminNav(p, "captcha")
-			<div class="admin-main captcha-admin">
-				<p class="chip-mono">CAPTCHA</p>
-				<h1 class="form-title">{ i18n.T(ctx, "captcha.heading") }</h1>
-				<p class="inv-intro">{ i18n.T(ctx, "captcha.intro") }</p>
-				if d.Saved {
-					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "captcha.saved") }</p>
+	@deskPage(p, "captcha", i18n.T(ctx, "captcha.heading"), i18n.T(ctx, "captcha.intro"), nil) {
+		if d.Saved {
+			<p class="callout callout-ok" role="status">{ i18n.T(ctx, "captcha.saved") }</p>
+		}
+		switch d.Done {
+			case "turnstile":
+				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "captcha.ts_saved") }</p>
+			case "off":
+				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "captcha.ts_off") }</p>
+		}
+		<section class="card dk-card">
+			{{ now := d.now(ctx) }}
+			@deskLead(now.Icon, now.Tone, now.Title, now.Text)
+			<form method="post" action="/admin/captcha">
+				if d.Configured {
+					<div class="dk-f">
+						<fieldset>
+							<legend class="dk-l">{ i18n.T(ctx, "captcha.kinds") }</legend>
+							<div class="dk-kinds dk-kinds-1">
+								for _, kind := range forum.CaptchaKinds {
+									@deskKind("kind", kind, d.Settings.Kind, captchaIcons[kind], "blue", i18n.T(ctx, "captcha.kind."+captchaKind(kind)), i18n.T(ctx, "captcha.kind."+captchaKind(kind)+"_hint"))
+								}
+							</div>
+						</fieldset>
+						<p class="hint">{ i18n.T(ctx, "captcha.escape") }</p>
+					</div>
 				}
-				switch d.Done {
-					case "turnstile":
-						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "captcha.ts_saved") }</p>
-					case "off":
-						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "captcha.ts_off") }</p>
-				}
-				<div class="card mail-card captcha-status">
-					<p class="mail-status">
-						<span class="mail-dot" aria-hidden="true"></span>
-						<span>
-							<b>{ i18n.T(ctx, "captcha.pic") }</b>
-							{ i18n.T(ctx, "captcha.on") }
-						</span>
-					</p>
-					<p class="hint">{ i18n.T(ctx, "captcha.pic_hint") }</p>
-					<p class={ "mail-status", templ.KV("mail-off", !d.Configured) }>
-						<span class="mail-dot" aria-hidden="true"></span>
-						<span>
-							<b>Cloudflare Turnstile</b>
-							if d.Configured {
-								{ i18n.T(ctx, "captcha.on") }
-							} else {
-								{ i18n.T(ctx, "captcha.off") }
-							}
-						</span>
-					</p>
-					if d.Configured {
-						<p class="hint captcha-key">{ i18n.T(ctx, "captcha.site_key") }<code>{ d.SiteKey }</code></p>
-					} else {
-						<p class="hint">{ i18n.T(ctx, "captcha.setup_hint") }</p>
+				<fieldset class="dk-rows">
+					<legend class="sr-only">{ i18n.T(ctx, "captcha.places") }</legend>
+					for _, place := range forum.CaptchaPlaces {
+						@deskRow(captchaTiles[place][0], captchaTiles[place][1], "place", place, d.Settings.On(place), i18n.T(ctx, "captcha.place."+place), i18n.T(ctx, "captcha.place."+place+"_hint"), false)
 					}
-					<details class="tf-more" id="turnstile" open?={ d.Turnstile.broken() }>
-						<summary>
+				</fieldset>
+				if d.SMS {
+					<p class="dk-f dk-note">{ i18n.T(ctx, "captcha.sms_note") }</p>
+				}
+				@deskSave("")
+			</form>
+		</section>
+		<section class="card dk-card" id="turnstile">
+			<header>
+				<h2>Cloudflare Turnstile</h2>
+				if d.Configured {
+					<span class="dk-chip is-ok">{ i18n.T(ctx, "captcha.on") }</span>
+				} else {
+					<span class="dk-chip is-gray">{ i18n.T(ctx, "captcha.off") }</span>
+				}
+			</header>
+			<div class="dk-go">
+				@deskTile("cloud", "warn")
+				<div>
+					if d.Configured {
+						<p>{ i18n.T(ctx, "captcha.site_key") }<code>{ d.SiteKey }</code></p>
+						<p class="hint">{ i18n.T(ctx, "captcha.privacy_hint") }</p>
+					} else {
+						<p>{ i18n.T(ctx, "captcha.setup_hint") }</p>
+					}
+					<details open?={ d.Turnstile.broken() }>
+						<summary class="btn btn-ghost btn-sm">
 							if d.Configured {
 								{ i18n.T(ctx, "captcha.ts_change") }
 							} else {
@@ -114,46 +130,7 @@ templ CaptchaAdminPage(p Page, d CaptchaAdminData) {
 						@turnstileConf(d.Turnstile)
 					</details>
 				</div>
-				<form method="post" action="/admin/captcha" class="card captcha-form">
-					if d.Configured {
-						<fieldset class="captcha-places captcha-kinds">
-							<legend>{ i18n.T(ctx, "captcha.kinds") }</legend>
-							for _, kind := range forum.CaptchaKinds {
-								<label class="check captcha-place">
-									<input type="radio" name="kind" value={ kind } checked?={ d.Settings.Kind == kind }/>
-									<span>
-										<b>{ i18n.T(ctx, "captcha.kind."+captchaKind(kind)) }</b>
-										<span class="hint">{ i18n.T(ctx, "captcha.kind."+captchaKind(kind)+"_hint") }</span>
-									</span>
-								</label>
-							}
-						</fieldset>
-					}
-					<fieldset class="captcha-places">
-						<legend>{ i18n.T(ctx, "captcha.places") }</legend>
-						for _, place := range forum.CaptchaPlaces {
-							<label class="check captcha-place">
-								<input type="checkbox" name="place" value={ place } checked?={ d.Settings.On(place) }/>
-								<span>
-									<b>{ i18n.T(ctx, "captcha.place."+place) }</b>
-									<span class="hint">{ i18n.T(ctx, "captcha.place."+place+"_hint") }</span>
-								</span>
-							</label>
-						}
-					</fieldset>
-					if d.SMS {
-						<p class="hint">{ i18n.T(ctx, "captcha.sms_note") }</p>
-					}
-					<div class="form-actions">
-						<span class="hint">{ i18n.T(ctx, "captcha.save_hint") }</span>
-						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "captcha.save") }</button>
-					</div>
-				</form>
-				if d.Configured {
-					<p class="hint captcha-escape">{ i18n.T(ctx, "captcha.escape") }</p>
-					<p class="hint captcha-escape">{ i18n.T(ctx, "captcha.privacy_hint") }</p>
-				}
 			</div>
-		</div>
+		</section>
 	}
 }

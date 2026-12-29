@@ -117,103 +117,148 @@ templ StopPage(p Page, mono, title, text, login string) {
 }
 
 // logoForm 是"站名和外观"页的 logo 和网站图标。
-templ logoForm(d SiteData) {
-	<div class="section-title" id="logo">
-		@label("look.logo_heading", "LOGO")
-	</div>
-	<form method="post" action="/admin/site/logo" enctype="multipart/form-data" class="card site-form" data-once>
-		if d.LogoErr != "" {
-			<p class="callout callout-warn" role="alert">{ d.LogoErr }</p>
-		}
-		if !d.Upload {
-			<p class="callout">{ i18n.T(ctx, "upload.disabled") }</p>
-		}
-		<div class="logo-pair">
-			<div class="field">
-				<label for="logo-file">{ i18n.T(ctx, "look.logo") }</label>
-				if d.Look.Logo != "" {
-					<p class="logo-now"><img src={ d.Look.Logo } alt={ i18n.T(ctx, "look.now") }/></p>
-				}
-				<input id="logo-file" name="logo" type="file" accept="image/*" disabled?={ !d.Upload }/>
-				<p class="hint">{ i18n.T(ctx, "look.logo_hint", d.MaxMB) }</p>
-				if d.Look.Logo != "" {
-					<label class="check"><input type="checkbox" name="logo_off" value="1"/> { i18n.T(ctx, "look.logo_off") }</label>
-				}
-				<label class="check"><input type="checkbox" name="logo_only" value="1" checked?={ d.Look.LogoOnly }/> { i18n.T(ctx, "look.logo_only") }</label>
+templ logoForm(stage Stage, d SiteData) {
+	<section class="card dk-card" id="logo">
+		<header>
+			<h2>{ i18n.T(ctx, "look.logo_heading") }</h2>
+		</header>
+		<form method="post" action="/admin/site/logo" enctype="multipart/form-data" data-once>
+			if d.LogoErr != "" {
+				<p class="callout callout-warn" role="alert">{ d.LogoErr }</p>
+			}
+			if !d.Upload {
+				<p class="callout">{ i18n.T(ctx, "upload.disabled") }</p>
+			}
+			<div class="dk-f dk-pair logo-pair">
+				<div>
+					<label class="dk-l" for="logo-file">{ i18n.T(ctx, "look.logo") }</label>
+					<p class="logo-now">
+						if d.Look.Logo != "" {
+							<img src={ d.Look.Logo } alt={ i18n.T(ctx, "look.now") }/>
+						} else {
+							@Mark(stage, 40)
+						}
+					</p>
+					<input id="logo-file" name="logo" type="file" accept="image/*" disabled?={ !d.Upload }/>
+					<p class="hint">{ i18n.T(ctx, "look.logo_hint", d.MaxMB) }</p>
+				</div>
+				<div>
+					<label class="dk-l" for="icon-file">{ i18n.T(ctx, "look.icon") }</label>
+					<p class="logo-now">
+						if d.Look.Icon != "" {
+							<img class="icon-now" src={ d.Look.Icon } width="32" height="32" alt={ i18n.T(ctx, "look.now") }/>
+						} else {
+							@Mark(stage, 32)
+						}
+					</p>
+					<input id="icon-file" name="icon" type="file" accept="image/*" disabled?={ !d.Upload }/>
+					<p class="hint">{ i18n.T(ctx, "look.icon_hint") }</p>
+				</div>
 			</div>
-			<div class="field">
-				<label for="icon-file">{ i18n.T(ctx, "look.icon") }</label>
-				if d.Look.Icon != "" {
-					<p class="logo-now"><img class="icon-now" src={ d.Look.Icon } width="32" height="32" alt={ i18n.T(ctx, "look.now") }/></p>
+			<div class="dk-f">
+				@deskSwitch("logo_only", d.Look.LogoOnly, i18n.T(ctx, "look.logo_only"), "", false)
+				if d.Look.Logo != "" {
+					@deskSwitch("logo_off", false, i18n.T(ctx, "look.logo_off"), "", false)
 				}
-				<input id="icon-file" name="icon" type="file" accept="image/*" disabled?={ !d.Upload }/>
-				<p class="hint">{ i18n.T(ctx, "look.icon_hint") }</p>
 				if d.Look.Icon != "" {
-					<label class="check"><input type="checkbox" name="icon_off" value="1"/> { i18n.T(ctx, "look.icon_off") }</label>
+					@deskSwitch("icon_off", false, i18n.T(ctx, "look.icon_off"), "", false)
 				}
 			</div>
-		</div>
-		<div class="form-actions">
-			<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
-		</div>
-	</form>
+			@deskSave("")
+		</form>
+	</section>
 }
 
 // cssForm 是"站名和外观"页的自定义样式。
 templ cssForm(d SiteData) {
-	<div class="section-title" id="css">
-		@label("look.css_heading", "CSS")
-	</div>
-	<form method="post" action="/admin/site/css" class="card site-form">
-		@field("css-text", i18n.T(ctx, "look.css"), i18n.T(ctx, "look.css_hint"), errText(ctx, d.Errors, "css")) {
-			<textarea id="css-text" name="css" rows="9" class="mono-area" spellcheck="false" autocapitalize="off" placeholder=".brand-name { letter-spacing: 0; }">{ d.CSS }</textarea>
-		}
-		<div class="form-actions">
-			<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
-		</div>
-	</form>
+	<section class="card dk-card" id="css">
+		<header>
+			<h2><label for="css-text">{ i18n.T(ctx, "look.css_heading") }</label></h2>
+		</header>
+		<form method="post" action="/admin/site/css">
+			<div class="dk-f">
+				<textarea id="css-text" name="css" rows="7" class="mono-area" spellcheck="false" autocapitalize="off" placeholder=".brand-name { letter-spacing: 0; }">{ d.CSS }</textarea>
+				@fieldErr(d.Errors, "css")
+			</div>
+			@deskSave(i18n.T(ctx, "look.css_hint"))
+		</form>
+	</section>
 }
 
-// LinksAdminPage 是后台的"导航和页脚"：每行一个链接，不用一条一条加。
+// LinksAdminPage 是后台的"导航和页脚"：左边每行一个链接，不用一条一条加；右边是它们在页面上的位置（有脚本时跟着填的变）。
 templ LinksAdminPage(p Page, d LinksAdminData) {
-	@Layout(p) {
-		<div class="admin-wrap">
-			@adminNav(p, "links")
-			<div class="admin-main site-admin">
-				<p class="chip-mono">LINKS</p>
-				<h1 class="form-title">{ i18n.T(ctx, "links.heading") }</h1>
-				<p class="inv-intro">{ i18n.T(ctx, "links.intro") }</p>
-				if d.Done {
-					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
-				}
-				<form method="post" action="/admin/links" class="card site-form">
+	@deskPage(p, "links", i18n.T(ctx, "links.heading"), i18n.T(ctx, "links.intro"), nil) {
+		if d.Done {
+			<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
+		}
+		<div class="dk-split">
+			<section class="card dk-card">
+				<form method="post" action="/admin/links" data-links-form>
 					@linkArea("nav", d.Form.Nav, i18n.T(ctx, "links.nav"), i18n.T(ctx, "links.nav_hint", forum.MaxNavLinks), i18n.T(ctx, "links.nav_eg"), d.Errors)
-					@linkArea("foot", d.Form.Foot, i18n.T(ctx, "links.foot"), i18n.T(ctx, "links.foot_hint", forum.MaxFootLinks), i18n.T(ctx, "links.foot_eg"), d.Errors)
 					@linkArea("friends", d.Form.Friends, i18n.T(ctx, "links.friends"), i18n.T(ctx, "links.friends_hint", forum.MaxFriends), i18n.T(ctx, "links.friends_eg"), d.Errors)
-					@field("copyright", i18n.T(ctx, "links.copyright"), "", errText(ctx, d.Errors, "copyright")) {
+					@linkArea("foot", d.Form.Foot, i18n.T(ctx, "links.foot"), i18n.T(ctx, "links.foot_hint", forum.MaxFootLinks), i18n.T(ctx, "links.foot_eg"), d.Errors)
+					<div class="dk-f">
+						<label class="dk-l" for="copyright">{ i18n.T(ctx, "links.copyright") }</label>
 						<input id="copyright" name="copyright" type="text" value={ d.Form.Copyright } maxlength="60" placeholder={ "© 2026 " + p.SiteName } autocomplete="off"/>
-					}
-					<div class="mail-login">
-						@field("icp", i18n.T(ctx, "links.icp"), i18n.T(ctx, "links.icp_hint"), errText(ctx, d.Errors, "icp")) {
+						@fieldErr(d.Errors, "copyright")
+					</div>
+					<div class="dk-f dk-pair">
+						<div>
+							<label class="dk-l" for="icp">{ i18n.T(ctx, "links.icp") }</label>
 							<input id="icp" name="icp" type="text" value={ d.Form.ICP } maxlength="60" placeholder="沪ICP备12345678号-1" autocomplete="off"/>
-						}
-						@field("police", i18n.T(ctx, "links.police"), i18n.T(ctx, "links.police_hint"), errText(ctx, d.Errors, "police")) {
+							@fieldErr(d.Errors, "icp")
+							<p class="hint">{ i18n.T(ctx, "links.icp_hint") }</p>
+						</div>
+						<div>
+							<label class="dk-l" for="police">{ i18n.T(ctx, "links.police") }</label>
 							<input id="police" name="police" type="text" value={ d.Form.Police } maxlength="60" placeholder="沪公网安备 31010602000000号" autocomplete="off"/>
-						}
+							@fieldErr(d.Errors, "police")
+							<p class="hint">{ i18n.T(ctx, "links.police_hint") }</p>
+						</div>
 					</div>
-					<div class="form-actions">
-						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
-					</div>
+					@deskSave("")
 				</form>
+			</section>
+			<div class="dk-see dk-stick">
+				<p>
+					@lineIcon(deskIcons["eye"], 16)
+					{ i18n.T(ctx, "links.see") }
+				</p>
+				<div class="card dk-card nt-page ln-page">
+					<div class="nt-top" aria-hidden="true"><i></i><i></i><i></i></div>
+					@linkSee("nav", i18n.T(ctx, "links.nav"), linkNames(d.Form.Nav))
+					<div class="nt-lines" aria-hidden="true"><i></i><i></i><i></i></div>
+					@linkSee("friends", i18n.T(ctx, "links.friends"), linkNames(d.Form.Friends))
+					<div class="ln-foot">
+						@linkSee("foot", i18n.T(ctx, "links.foot"), linkNames(d.Form.Foot))
+						@linkSee("copyright", i18n.T(ctx, "links.copyright"), linkNames(d.Form.Copyright))
+						@linkSee("icp", "", linkNames(d.Form.ICP))
+						@linkSee("police", "", linkNames(d.Form.Police))
+					</div>
+				</div>
 			</div>
 		</div>
 	}
 }
 
 templ linkArea(name, value, label, hint, eg string, errs map[string]string) {
-	@field("links-"+name, label, hint, errText(ctx, errs, name)) {
+	<div class="dk-f">
+		<label class="dk-l" for={ "links-" + name }>{ label }<small>{ hint }</small></label>
 		<textarea id={ "links-" + name } name={ name } rows="4" class="mono-area" spellcheck="false" placeholder={ eg }>{ value }</textarea>
-	}
+		@fieldErr(errs, name)
+	</div>
+}
+
+// linkSee 是右边那一小页里的一处：填了的显示名字，没填的画一条虚线、写着这里放什么。
+templ linkSee(name, label string, names []string) {
+	<p class={ "ln-" + name, templ.KV("is-empty", len(names) == 0) } data-see={ name } data-empty={ label }>
+		if len(names) == 0 {
+			{ label }
+		}
+		for _, x := range names {
+			<span>{ x }</span>
+		}
+	</p>
 }
 
 // NoticeAdminPage 是后台的"公告和关站"：左边填，右边是大家看到的样子（有脚本时跟着填的变）。

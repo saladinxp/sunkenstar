@@ -2,7 +2,6 @@ package views
 
 import (
 	"sunkenstar/internal/ent"
-	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 )
 
@@ -144,23 +143,4 @@ templ renameRow(d UserData) {
 			<p class="hint">{ i18n.T(ctx, "rename.before", joinNames(ctx, d.OldNames)) }</p>
 		}
 	}
-}
-
-// renameRule 是后台注册规则页上的"用户能不能自己改名"。
-templ renameRule(now string) {
-	<fieldset class="nm-rule">
-		<legend>
-			{ i18n.T(ctx, "rename.rule") }
-			<small>{ i18n.T(ctx, "rename.rule_more") }</small>
-		</legend>
-		<div class="pills">
-			for _, v := range forum.RenameChoices {
-				<label class="pill">
-					<input type="radio" name="rename" value={ v } checked?={ v == now }/>
-					<span>{ i18n.T(ctx, "rename."+v) }</span>
-				</label>
-			}
-		</div>
-		<p class="hint">{ i18n.T(ctx, "rename.rule_hint") }</p>
-	</fieldset>
 }

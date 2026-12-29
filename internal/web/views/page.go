@@ -1826,6 +1826,14 @@ type HeroForm struct {
 	Errors  map[string]string // 字段名 → 文案键
 }
 
+// tone 是缪斯首屏的底色选的哪一种。
+func (d HeroForm) tone() string {
+	if d.Form.Follow {
+		return "auto"
+	}
+	return "dark"
+}
+
 // BackupData 是管理页"备份"区块的数据。
 type BackupData struct {
 	backup.Status
@@ -1984,10 +1992,6 @@ type UpdateData struct {
 	BackupLocked string
 	ModeErr      string // 没存成的原因
 	ModeOK       bool   // 刚存好升级的方式
-
-	// 图片上传：存储方式（local、s3、imghost）、存在哪、单张最大几 MB（0 表示不能上传）。
-	Storage, StorageName string
-	UploadMB             int
 }
 
 // polling：升级进行中，区块每秒刷新一次。
@@ -2040,6 +2044,35 @@ func updPhase(ctx context.Context, p update.Progress) string {
 	return i18n.T(ctx, "update.phase."+string(p.Phase))
 }
 
+// now 是最上面那句：是不是最新的，什么时候查的。
+func (d UpdateData) now(ctx context.Context) deskNow {
+	when := ""
+	if !d.CheckedAt.IsZero() {
+		when = i18n.T(ctx, "upd.checked", i18n.RelTime(ctx, d.CheckedAt))
+	}
+	switch {
+	case d.waitingRestart():
+		return deskNow{"clock", "blue", i18n.T(ctx, "upd.waiting_restart", d.Last.To), when}
+	case !d.Enabled:
+		return deskNow{"minus", "gray", i18n.T(ctx, "upd.now_off"), i18n.T(ctx, d.Disabled)}
+	case d.CheckedAt.IsZero():
+		return deskNow{"up", "gray", i18n.T(ctx, "upd.never"), i18n.T(ctx, "upd.never_text")}
+	case d.Available:
+		return deskNow{"up", "blue", i18n.T(ctx, "upd.found", d.Latest.Version), when}
+	case d.CheckErr != "":
+		return deskNow{"up", "gray", i18n.T(ctx, "upd.unknown"), when}
+	}
+	return deskNow{"ok", "ok", i18n.T(ctx, "upd.latest"), when}
+}
+
+// backupAt 是升级前的备份放在哪，没备份的空着。
+func (d UpdateData) backupAt(ctx context.Context) string {
+	if d.Last == nil || d.Last.Backup == "" {
+		return ""
+	}
+	return i18n.T(ctx, "upd.backup_at", d.Last.Backup)
+}
+
 // lockedAll 是用环境变量设的几项：两样都改不了时一起写出来，只有备份那样改不了的写在框下面。
 func (d UpdateData) lockedAll() string {
 	if d.BackupLocked != "" {
@@ -2072,7 +2105,6 @@ func updBlock(ctx context.Context, d UpdateData) string {
 }
 
 // buildDate 把编译时间（GoReleaser 写的是 RFC 3339）显示成日期。
-// storageText 是后台"系统"里图片存储那一行。
 // heroImageHint 是首屏插画"图片地址"的说明：不能上传时提示可以用图床。
 func heroImageHint(ctx context.Context, upload bool) string {
 	if upload {
@@ -2087,16 +2119,6 @@ func heroImageErr(ctx context.Context, d HeroForm) string {
 		return d.FileErr
 	}
 	return errText(ctx, d.Errors, "image")
-}
-
-func storageText(ctx context.Context, d UpdateData) string {
-	switch {
-	case d.UploadMB == 0:
-		return i18n.T(ctx, "admin.storage_off")
-	case d.Storage == "local":
-		return i18n.T(ctx, "admin.storage_local", d.UploadMB) // 路径很长，备份那里已经显示了数据目录
-	}
-	return i18n.T(ctx, "admin.storage_"+d.Storage, d.StorageName, d.UploadMB)
 }
 
 func buildDate(s string) string {

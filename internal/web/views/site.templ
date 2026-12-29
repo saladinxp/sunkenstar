@@ -5,48 +5,84 @@ import (
 	"sunkenstar/internal/theme"
 )
 
-// SiteAdminPage 是后台的"站名和外观"：站名、简介、默认风格和配色，保存以后马上生效。
+// SiteAdminPage 是后台的"站名和外观"：左边填站名、简介，挑默认风格和配色，右边是大家看到的样子；下面是 logo、网址、语言这些。
 templ SiteAdminPage(p Page, d SiteData) {
-	@Layout(p) {
-		<div class="admin-wrap">
-			@adminNav(p, "site")
-			<div class="admin-main site-admin">
-				<p class="chip-mono">SITE</p>
-				<h1 class="form-title">{ i18n.T(ctx, "admin.site_page") }</h1>
-				if d.Done {
-					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
-				}
-				if d.SaveErr != "" {
-					<p class="callout callout-warn" role="alert">{ i18n.T(ctx, "mail.save_failed", d.File, d.SaveErr) }</p>
-				}
-				<form method="post" action="/admin/site" class="card site-form" data-once>
-					@field("site_name", i18n.T(ctx, "setup.site_name"), lockHintFor(ctx, d.Locked, "site_name", i18n.T(ctx, "setup.site_name_hint")), errText(ctx, d.Errors, "site_name")) {
-						<input id="site_name" name="site_name" type="text" value={ d.Form.Name } maxlength="40" placeholder={ i18n.T(ctx, "site.name") } autocomplete="off" disabled?={ d.Locked["site_name"] != "" }/>
-					}
-					@field("site_desc", i18n.T(ctx, "setup.site_desc"), lockHintFor(ctx, d.Locked, "site_desc", ""), errText(ctx, d.Errors, "site_desc")) {
-						<input id="site_desc" name="site_desc" type="text" value={ d.Form.Desc } maxlength="200" placeholder={ i18n.T(ctx, "site.desc") } autocomplete="off" disabled?={ d.Locked["site_desc"] != "" }/>
-					}
-					@lookFields(d.Form.Skin, d.Form.Theme, d.Packs, d.Locked, sentences(ctx, i18n.T(ctx, "site.look_hint"), i18n.T(ctx, "look.color_note"))) {
-						<label class="swatch-opt pick-opt color-opt">
-							<input type="radio" name="theme" value={ theme.Custom } checked?={ d.Form.Theme == theme.Custom } disabled?={ d.Locked["theme"] != "" }/>
-							<input type="color" name="color" value={ d.color() } aria-label={ i18n.T(ctx, "look.color_pick") } disabled?={ d.Locked["theme"] != "" } data-color-pick/>
-							<span>{ i18n.T(ctx, "look.color") }</span>
-						</label>
-					}
-					if msg := errText(ctx, d.Errors, "color"); msg != "" {
-						<p class="field-err" role="alert">{ msg }</p>
-					}
-					<div class="form-actions">
-						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+	@deskPage(p, "site", i18n.T(ctx, "admin.site_page"), i18n.T(ctx, "site.intro"), nil) {
+		if d.Done {
+			<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
+		}
+		if d.SaveErr != "" {
+			<p class="callout callout-warn" role="alert">{ i18n.T(ctx, "mail.save_failed", d.File, d.SaveErr) }</p>
+		}
+		<div class="dk-split">
+			<section class="card dk-card">
+				<form method="post" action="/admin/site" data-once>
+					<div class="dk-f">
+						<label class="dk-l" for="site_name">{ i18n.T(ctx, "setup.site_name") }</label>
+						<input id="site_name" name="site_name" type="text" value={ d.Form.Name } maxlength="40" placeholder={ i18n.T(ctx, "site.name") } autocomplete="off" disabled?={ d.Locked["site_name"] != "" } data-see-in="see-tab see-name"/>
+						@fieldErr(d.Errors, "site_name")
+						<p class="hint">{ lockHintFor(ctx, d.Locked, "site_name", i18n.T(ctx, "setup.site_name_hint")) }</p>
 					</div>
+					<div class="dk-f">
+						<label class="dk-l" for="site_desc">{ i18n.T(ctx, "setup.site_desc") }</label>
+						<input id="site_desc" name="site_desc" type="text" value={ d.Form.Desc } maxlength="200" placeholder={ i18n.T(ctx, "site.desc") } autocomplete="off" disabled?={ d.Locked["site_desc"] != "" } data-see-in="see-desc"/>
+						@fieldErr(d.Errors, "site_desc")
+						if h := lockHintFor(ctx, d.Locked, "site_desc", ""); h != "" {
+							<p class="hint">{ h }</p>
+						}
+					</div>
+					<div class="dk-f dk-looks">
+						@lookFields(d.Form.Skin, d.Form.Theme, d.Packs, d.Locked, sentences(ctx, i18n.T(ctx, "site.look_hint"), i18n.T(ctx, "look.color_note"))) {
+							<label class="swatch-opt pick-opt color-opt">
+								<input type="radio" name="theme" value={ theme.Custom } checked?={ d.Form.Theme == theme.Custom } disabled?={ d.Locked["theme"] != "" }/>
+								<input type="color" name="color" value={ d.color() } aria-label={ i18n.T(ctx, "look.color_pick") } disabled?={ d.Locked["theme"] != "" } data-color-pick/>
+								<span>{ i18n.T(ctx, "look.color") }</span>
+							</label>
+						}
+						if msg := errText(ctx, d.Errors, "color"); msg != "" {
+							<p class="field-err" role="alert">{ msg }</p>
+						}
+					</div>
+					@deskSave("")
 				</form>
-				<p class="card pk-link"><a href="/admin/site/packs">{ i18n.T(ctx, "pack.heading") } →</a> <span class="hint">{ i18n.T(ctx, "pack.link_hint") }</span></p>
-				@logoForm(d)
-				@baseForm(d.Base)
-				@localeForm(d.Locale)
-				@cssForm(d)
+			</section>
+			<div class="dk-see dk-stick">
+				<p>
+					@lineIcon(deskIcons["eye"], 16)
+					{ i18n.T(ctx, "notice.see") }
+				</p>
+				<div class="card dk-card st-page">
+					<div class="st-tab">
+						<span>
+							if d.Look.Icon != "" {
+								<img src={ d.Look.Icon } width="16" height="16" alt=""/>
+							} else {
+								@Mark(p.stage(), 16)
+							}
+							<b id="see-tab" data-empty={ i18n.T(ctx, "site.name") }>{ d.seeName(ctx) }</b>
+						</span>
+					</div>
+					<p class="st-head">
+						@siteMark(p, 30)
+						if !p.Look.LogoOnly || p.Look.Logo == "" {
+							<b id="see-name" data-empty={ i18n.T(ctx, "site.name") }>{ d.seeName(ctx) }</b>
+						} else {
+							<b id="see-name" hidden></b>
+						}
+					</p>
+					<p class="st-desc" id="see-desc" data-empty={ i18n.T(ctx, "site.desc") }>{ d.seeDesc(ctx) }</p>
+					<div class="nt-lines" aria-hidden="true"><i></i><i></i><i></i></div>
+				</div>
+				<a class="card dk-card st-pack" href="/admin/site/packs">
+					@deskTile("brush", "plum")
+					<span><b>{ i18n.T(ctx, "pack.heading") }</b><small>{ i18n.T(ctx, "pack.link_hint") }</small></span>
+				</a>
 			</div>
 		</div>
+		@logoForm(p.stage(), d)
+		@baseForm(d.Base)
+		@localeForm(d.Locale)
+		@cssForm(d)
 	}
 }
 

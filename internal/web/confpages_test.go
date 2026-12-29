@@ -598,7 +598,7 @@ func TestUpdateModeLocked(t *testing.T) {
 
 	e, admin = confEnv(t, "--update-backup=false")
 	_, html = e.do(admin, "GET", "/admin/update", nil, nil)
-	contains(t, "备份锁住", html, "--update-backup", `name="mode"`, "<fieldset class=\"captcha-places upd-before\" disabled")
+	contains(t, "备份锁住", html, "--update-backup", `name="mode"`, `name="backup" value="1" checked disabled`)
 	res, _ = e.do(admin, "POST", "/admin/update/mode", vals("mode", "off", "has_backup", "1", "backup", "1"), nil)
 	goesTo(t, "只改方式", res, "/admin/update?saved=1#upd-mode")
 	if s := e.configFile(); strings.Contains(s, "UPDATE_BACKUP") || !strings.Contains(s, "SUNKENSTAR_UPDATE=off") {

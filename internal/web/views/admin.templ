@@ -227,7 +227,7 @@ templ adminPage(p Page, here, chip, title, intro string) {
 
 // UpdatePage 是后台的"升级"：现在的版本、有没有新的。
 templ UpdatePage(p Page, d UpdateData) {
-	@adminPage(p, "update", "SYSTEM", i18n.T(ctx, "admin.update_page"), i18n.T(ctx, "admin.update_intro")) {
+	@deskPage(p, "update", i18n.T(ctx, "admin.update_page"), i18n.T(ctx, "admin.update_intro"), nil) {
 		@UpdatePanel(d)
 		@updateModeForm(d)
 	}
@@ -241,9 +241,9 @@ templ BackupPage(p Page, d BackupData) {
 	}
 }
 
-// FrontPage 是后台的"首页展示"：首屏插画和每日话题。
+// FrontPage 是后台的"首页展示"：首屏插画和每日话题，左边填，右边是现在的样子。
 templ FrontPage(p Page, d FrontData) {
-	@adminPage(p, "front", "FRONT PAGE", i18n.T(ctx, "admin.front"), i18n.T(ctx, "admin.front_intro")) {
+	@deskPage(p, "front", i18n.T(ctx, "admin.front"), i18n.T(ctx, "admin.front_intro"), nil) {
 		@heroPanel(d.Hero)
 		@topicsPanel(d.Topics)
 	}
@@ -291,11 +291,81 @@ templ BoardNewPage(p Page, d BoardsData) {
 // 表单用 multipart 提交：能上传时可以直接选一张图片，不能上传时只填地址。
 // "去掉插画"是同一个表单里的另一个提交按钮，提交到另一个地址（表单不能嵌套）。
 templ heroPanel(d HeroForm) {
-	<section id="hero">
-		<div class="section-title">
-			@label("admin.hero", "HERO ART")
-		</div>
-		<div class="card hero-card">
+	<div class="dk-split" id="hero">
+		<section class="card dk-card">
+			<header>
+				<h2>{ i18n.T(ctx, "admin.hero") }</h2>
+			</header>
+			<form method="post" action="/admin/hero" enctype="multipart/form-data">
+				<div class="dk-f dk-stack">
+					if d.Upload {
+						@field("hero-file", i18n.T(ctx, "hero.file"), i18n.T(ctx, "hero.file_hint", d.MaxMB), d.FileErr) {
+							<input id="hero-file" name="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"/>
+						}
+					}
+					@field("hero-image", i18n.T(ctx, "hero.image"), heroImageHint(ctx, d.Upload), heroImageErr(ctx, d)) {
+						<input id="hero-image" name="image" type="text" inputmode="url" value={ d.Form.Image } maxlength="1000" autocomplete="off" spellcheck="false" placeholder="https://"/>
+					}
+				</div>
+				<div class="dk-f">
+					<div class="dk-pair">
+						<fieldset>
+							<legend class="dk-l">{ i18n.T(ctx, "hero.layout") }</legend>
+							<div class="dk-pick">
+								for _, v := range forum.HeroLayouts {
+									@pickRadio("layout", v, d.Form.Layout, i18n.T(ctx, "hero.layout."+v))
+								}
+							</div>
+							@fieldErr(d.Errors, "layout")
+						</fieldset>
+						<fieldset>
+							<legend class="dk-l">{ i18n.T(ctx, "hero.focus") }</legend>
+							<div class="dk-pick">
+								for _, v := range forum.HeroFocuses {
+									@pickRadio("focus", v, d.Form.Focus, i18n.T(ctx, "hero.focus."+v))
+								}
+							</div>
+							@fieldErr(d.Errors, "focus")
+						</fieldset>
+					</div>
+					<p class="hint">{ i18n.T(ctx, "hero.layout_hint") }</p>
+				</div>
+				<div class="dk-f">
+					<fieldset>
+						<legend class="dk-l">{ i18n.T(ctx, "hero.tone") }</legend>
+						<div class="dk-pick">
+							@pickRadio("tone", "dark", d.tone(), i18n.T(ctx, "hero.tone.dark"))
+							@pickRadio("tone", "auto", d.tone(), i18n.T(ctx, "hero.tone.auto"))
+						</div>
+					</fieldset>
+					<p class="hint">{ i18n.T(ctx, "hero.tone_hint") }</p>
+				</div>
+				<div class="dk-f dk-pair">
+					<div>
+						<label class="dk-l" for="hero-credit">{ i18n.T(ctx, "hero.credit") }</label>
+						<input id="hero-credit" name="credit" type="text" value={ d.Form.Credit } maxlength="60" autocomplete="off"/>
+						@fieldErr(d.Errors, "credit")
+					</div>
+					<div>
+						<label class="dk-l" for="hero-credit-url">{ i18n.T(ctx, "hero.credit_url") }</label>
+						<input id="hero-credit-url" name="credit_url" type="text" inputmode="url" value={ d.Form.CreditURL } maxlength="500" autocomplete="off" spellcheck="false" placeholder="https://"/>
+						@fieldErr(d.Errors, "credit_url")
+					</div>
+				</div>
+				<div class="dk-foot dk-save">
+					<p>{ i18n.T(ctx, "hero.where") }</p>
+					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "hero.save") }</button>
+					if d.Saved.On() {
+						<button class="btn btn-ghost" type="submit" formaction="/admin/hero/remove" formenctype="application/x-www-form-urlencoded" formnovalidate>{ i18n.T(ctx, "hero.remove") }</button>
+					}
+				</div>
+			</form>
+		</section>
+		<div class="dk-see dk-stick">
+			<p>
+				@lineIcon(deskIcons["eye"], 16)
+				{ i18n.T(ctx, "hero.preview") }
+			</p>
 			<div class={ "hero-preview", templ.KV("art-"+d.Saved.Layout+" focus-"+d.Saved.Focus, d.Saved.On()), templ.KV("tone-auto", d.Saved.Follow) }>
 				if d.Saved.On() {
 					<img src={ d.Saved.Image } alt={ i18n.T(ctx, "hero.preview") } decoding="async" referrerpolicy="no-referrer"/>
@@ -303,97 +373,36 @@ templ heroPanel(d HeroForm) {
 					<p>{ i18n.T(ctx, "hero.none") }</p>
 				}
 			</div>
-			<form method="post" action="/admin/hero" enctype="multipart/form-data" class="hero-form">
-				if d.Upload {
-					@field("hero-file", i18n.T(ctx, "hero.file"), i18n.T(ctx, "hero.file_hint", d.MaxMB), d.FileErr) {
-						<input id="hero-file" name="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"/>
-					}
-				}
-				@field("hero-image", i18n.T(ctx, "hero.image"), heroImageHint(ctx, d.Upload), heroImageErr(ctx, d)) {
-					<input id="hero-image" name="image" type="text" inputmode="url" value={ d.Form.Image } maxlength="1000" autocomplete="off" spellcheck="false" placeholder="https://"/>
-				}
-				<div class="hero-choices">
-					<fieldset class={ "field", templ.KV("has-err", d.Errors["layout"] != "") }>
-						<legend>{ i18n.T(ctx, "hero.layout") }</legend>
-						<div class="seg-radio">
-							for _, v := range forum.HeroLayouts {
-								<label>
-									<input type="radio" name="layout" value={ v } checked?={ v == d.Form.Layout }/>
-									<span>{ i18n.T(ctx, "hero.layout."+v) }</span>
-								</label>
-							}
-						</div>
-						if d.Errors["layout"] != "" {
-							<p class="field-err">{ errText(ctx, d.Errors, "layout") }</p>
-						}
-					</fieldset>
-					<fieldset class={ "field", templ.KV("has-err", d.Errors["focus"] != "") }>
-						<legend>{ i18n.T(ctx, "hero.focus") }</legend>
-						<div class="seg-radio">
-							for _, v := range forum.HeroFocuses {
-								<label>
-									<input type="radio" name="focus" value={ v } checked?={ v == d.Form.Focus }/>
-									<span>{ i18n.T(ctx, "hero.focus."+v) }</span>
-								</label>
-							}
-						</div>
-						if d.Errors["focus"] != "" {
-							<p class="field-err">{ errText(ctx, d.Errors, "focus") }</p>
-						}
-					</fieldset>
-				</div>
-				<p class="hint hero-layout-hint">{ i18n.T(ctx, "hero.layout_hint") }</p>
-				<div class="hero-choices">
-					<fieldset class="field">
-						<legend>{ i18n.T(ctx, "hero.tone") }</legend>
-						<div class="seg-radio">
-							<label>
-								<input type="radio" name="tone" value="dark" checked?={ !d.Form.Follow }/>
-								<span>{ i18n.T(ctx, "hero.tone.dark") }</span>
-							</label>
-							<label>
-								<input type="radio" name="tone" value="auto" checked?={ d.Form.Follow }/>
-								<span>{ i18n.T(ctx, "hero.tone.auto") }</span>
-							</label>
-						</div>
-					</fieldset>
-				</div>
-				<p class="hint hero-layout-hint">{ i18n.T(ctx, "hero.tone_hint") }</p>
-				<div class="field-row">
-					@field("hero-credit", i18n.T(ctx, "hero.credit"), "", errText(ctx, d.Errors, "credit")) {
-						<input id="hero-credit" name="credit" type="text" value={ d.Form.Credit } maxlength="60" autocomplete="off"/>
-					}
-					@field("hero-credit-url", i18n.T(ctx, "hero.credit_url"), "", errText(ctx, d.Errors, "credit_url")) {
-						<input id="hero-credit-url" name="credit_url" type="text" inputmode="url" value={ d.Form.CreditURL } maxlength="500" autocomplete="off" spellcheck="false" placeholder="https://"/>
-					}
-				</div>
-				<div class="form-actions">
-					<p class="hint">{ i18n.T(ctx, "hero.where") }</p>
-					if d.Saved.On() {
-						<button class="btn btn-ghost" type="submit" formaction="/admin/hero/remove" formenctype="application/x-www-form-urlencoded" formnovalidate>{ i18n.T(ctx, "hero.remove") }</button>
-					}
-					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "hero.save") }</button>
-				</div>
-			</form>
 		</div>
-	</section>
+	</div>
 }
 
 // topicsPanel 是"每日话题"区块：一行一个话题，每天按顺序轮到一个，显示在首页顶上。
 templ topicsPanel(d TopicsForm) {
-	<section id="topics">
-		<div class="section-title">
-			@label("admin.topics", "DAILY TOPICS")
-		</div>
-		<form method="post" action="/admin/topics" class="card topics-card">
-			<div class="topics-edit">
-				@field("topics-text", i18n.T(ctx, "topics.label"), i18n.T(ctx, "topics.hint", forum.MaxTopics, forum.MaxTopicRunes), errText(ctx, d.Errors, "topics")) {
+	<div class="dk-split" id="topics">
+		<section class="card dk-card">
+			<header>
+				<h2><label for="topics-text">{ i18n.T(ctx, "admin.topics") }</label></h2>
+			</header>
+			<form method="post" action="/admin/topics">
+				<div class="dk-f">
 					<textarea id="topics-text" name="topics" rows="8" maxlength="12000" spellcheck="false" placeholder={ i18n.T(ctx, "topics.placeholder") }>{ d.Text }</textarea>
-				}
-			</div>
-			<div class="topics-now">
+					@fieldErr(d.Errors, "topics")
+					<p class="hint">{ i18n.T(ctx, "topics.hint", forum.MaxTopics, forum.MaxTopicRunes) }</p>
+				</div>
+				<div class="dk-foot dk-save">
+					<p>{ i18n.T(ctx, "topics.where") }</p>
+					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "topics.save") }</button>
+				</div>
+			</form>
+		</section>
+		<div class="dk-see dk-stick">
+			<p>
+				@lineIcon(deskIcons["clock"], 16)
+				{ i18n.T(ctx, "topics.today") }
+			</p>
+			<div class="card topics-now">
 				if d.HasToday {
-					<p class="topics-now-label">{ i18n.T(ctx, "topics.today") }</p>
 					<p class="topics-now-q">{ d.Today.Text }</p>
 					if d.Own {
 						<p class="hint">{ i18n.T(ctx, "topics.count", d.Count) }</p>
@@ -404,12 +413,8 @@ templ topicsPanel(d TopicsForm) {
 					<p class="hint">{ i18n.T(ctx, "topics.off") }</p>
 				}
 			</div>
-			<div class="form-actions">
-				<p class="hint">{ i18n.T(ctx, "topics.where") }</p>
-				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "topics.save") }</button>
-			</div>
-		</form>
-	</section>
+		</div>
+	</div>
 }
 
 // UpdatePanel 是"系统与升级"区块。升级进行中时每秒用 HTMX 刷新一次自己；
@@ -427,159 +432,140 @@ templ UpdatePanel(d UpdateData) {
 }
 
 templ updateInner(d UpdateData) {
-	<div class="card upd-card">
-		<dl class="upd-sys">
-			<div>
-				<dt>{ i18n.T(ctx, "admin.version") }</dt>
-				<dd class="mono">{ d.Current }</dd>
-				if d.inContainer() && d.Image != d.Current {
-					<dd class="muted small">{ i18n.T(ctx, "upd.image", d.Image) }</dd>
+	<div class="card dk-card">
+		if d.Progress.Running() {
+			@deskLead("busy", "blue", i18n.T(ctx, "upd.running", d.Progress.Target), updPhase(ctx, d.Progress))
+			// 备份时不画进度条：一共要写多少不知道，画一条满的会以为快好了
+			if d.Progress.Phase != update.PhaseBackingUp {
+				<div class="upd-go"><span class={ updMeter(d.Progress) }><i></i></span></div>
+			}
+			<div class="dk-foot" role="status">
+				if d.Progress.Phase == update.PhaseBackingUp {
+					<p>{ i18n.T(ctx, "upd.backup_hint") }</p>
 				}
+				<p>{ i18n.T(ctx, "upd.running_hint") }</p>
 			</div>
-			<div>
-				<dt>{ i18n.T(ctx, "upd.build") }</dt>
-				<dd class="mono">{ d.Commit } · { buildDate(d.Built) }</dd>
-			</div>
-			<div>
-				<dt>{ i18n.T(ctx, "admin.db") }</dt>
-				<dd>{ d.DB }</dd>
-			</div>
-			<div>
-				<dt>{ i18n.T(ctx, "admin.storage") }</dt>
-				<dd>{ storageText(ctx, d) }</dd>
-			</div>
-			<div>
-				<dt>{ i18n.T(ctx, "upd.mode") }</dt>
-				<dd>{ i18n.T(ctx, "update.mode."+d.Mode) }</dd>
-			</div>
-		</dl>
-		<div class="upd-body">
-			if d.Progress.Running() {
-				<div class="upd-run" role="status">
-					<p class="upd-head"><span class="upd-spin" aria-hidden="true"></span>{ i18n.T(ctx, "upd.running", d.Progress.Target) }</p>
-					<p class="upd-phase">{ updPhase(ctx, d.Progress) }</p>
-					// 备份时不画进度条：一共要写多少不知道，画一条满的会以为快好了
-					if d.Progress.Phase != update.PhaseBackingUp {
-						<span class={ updMeter(d.Progress) }><i></i></span>
-					}
-					if d.Progress.Phase == update.PhaseBackingUp {
-						<p class="hint">{ i18n.T(ctx, "upd.backup_hint") }</p>
-					}
-					<p class="hint">{ i18n.T(ctx, "upd.running_hint") }</p>
-				</div>
-			} else {
-				@updateMessages(d)
-				if !d.Enabled {
-					<p class="upd-off">{ i18n.T(ctx, d.Disabled) }</p>
-				} else {
-					@updateCheck(d)
+		} else {
+			{{ now := d.now(ctx) }}
+			@deskLead(now.Icon, now.Tone, now.Title, now.Text) {
+				if d.Enabled {
+					<form method="post" action="/admin/update/check" hx-post="/admin/update/check" hx-target="#update" hx-swap="outerHTML" hx-disabled-elt="find button">
+						<button class="btn btn-ghost" type="submit">{ i18n.T(ctx, "upd.check") }</button>
+					</form>
 				}
 			}
-		</div>
+			@updateMessages(d)
+			if d.Enabled && d.Available && !d.waitingRestart() {
+				@updateNew(d)
+			}
+			<dl class="dk-facts">
+				<div>
+					<dt>{ i18n.T(ctx, "admin.version") }</dt>
+					<dd>{ d.Current }</dd>
+					if d.inContainer() && d.Image != d.Current {
+						<dd class="hint">{ i18n.T(ctx, "upd.image", d.Image) }</dd>
+					}
+				</div>
+				<div>
+					<dt>{ i18n.T(ctx, "upd.build") }</dt>
+					<dd>{ d.Commit } · { buildDate(d.Built) }</dd>
+				</div>
+				<div>
+					<dt>{ i18n.T(ctx, "admin.db") }</dt>
+					<dd><a href="/admin/database">{ d.DB }</a></dd>
+				</div>
+				if d.lastDone() {
+					<div>
+						<dt>{ i18n.T(ctx, "upd.last") }</dt>
+						<dd>{ d.Last.From } → { d.Last.To }</dd>
+						<dd class="hint">{ i18n.RelTime(ctx, d.Last.Finished) }</dd>
+					</div>
+				}
+			</dl>
+		}
 	</div>
 }
 
+// updateMessages 是上一次升级的结果，要留意的才写。
 templ updateMessages(d UpdateData) {
 	if d.Progress.Phase == update.PhaseFailed {
-		<div class="upd-msg upd-bad" role="alert">
-			<b>{ i18n.T(ctx, "upd.failed", d.Progress.Target) }</b>
-			<span>{ d.Progress.Err }</span>
-			<span class="muted">{ i18n.T(ctx, "upd.failed_hint") }</span>
-		</div>
+		@updMsg("warn", "red", i18n.T(ctx, "upd.failed", d.Progress.Target), d.Progress.Err, i18n.T(ctx, "upd.failed_hint"))
 	}
 	if d.justUpgraded() {
-		<div class="upd-msg upd-good" role="status">
-			<b>{ i18n.T(ctx, "upd.done", d.Last.From, d.Last.To) }</b>
-			if d.Last.Backup != "" {
-				<span class="muted small">{ i18n.T(ctx, "upd.backup_at", d.Last.Backup) }</span>
-			}
+		@updMsg("ok", "ok", i18n.T(ctx, "upd.done", d.Last.From, d.Last.To), "", d.backupAt(ctx)) {
 			if d.Live {
-				<a class="upd-reload" href="/admin/update">{ i18n.T(ctx, "upd.reload") }</a>
+				<a class="btn btn-primary btn-sm" href="/admin/update">{ i18n.T(ctx, "upd.reload") }</a>
 			}
-		</div>
+		}
 	}
 	if d.rolledBack() {
-		<div class="upd-msg upd-bad" role="alert">
-			<b>{ i18n.T(ctx, "upd.rolled_back", d.Last.To, d.Last.From) }</b>
-			<span>{ d.Last.Error }</span>
-		</div>
+		@updMsg("back", "red", i18n.T(ctx, "upd.rolled_back", d.Last.To, d.Last.From), d.Last.Error, "")
 	}
 	if d.wentBack() {
-		<div class="upd-msg" role="status">
-			<b>{ i18n.T(ctx, "upd.went_back", d.Last.To, d.Last.From) }</b>
-		</div>
+		@updMsg("back", "blue", i18n.T(ctx, "upd.went_back", d.Last.To, d.Last.From), "", "")
 	}
 	if d.lastIs(update.StatusFailed, true) {
-		<div class="upd-msg upd-bad" role="alert">
-			<b>{ i18n.T(ctx, "upd.failed_hard", d.Last.To) }</b>
-			<span>{ d.Last.Error }</span>
-		</div>
+		@updMsg("warn", "red", i18n.T(ctx, "upd.failed_hard", d.Last.To), d.Last.Error, "")
 	}
-	if d.waitingRestart() {
-		<div class="upd-msg" role="status">
-			<b>{ i18n.T(ctx, "upd.waiting_restart", d.Last.To) }</b>
-		</div>
+	if d.Enabled && d.CheckErr != "" {
+		@updMsg("warn", "warn", i18n.T(ctx, "upd.check_failed"), d.CheckErr, "")
 	}
 }
 
-templ updateCheck(d UpdateData) {
-	<div class="upd-row">
-		<p class="upd-status">
-			if d.CheckedAt.IsZero() {
-				<span>{ i18n.T(ctx, "upd.never") }</span>
-			} else if d.Available {
-				<span class="upd-found">{ i18n.T(ctx, "upd.found", d.Latest.Version) }</span>
-			} else if d.CheckErr == "" {
-				<span>{ i18n.T(ctx, "upd.latest") }</span>
-			} else {
-				<span>{ i18n.T(ctx, "upd.check_failed") }</span>
+// updMsg 是一条结果：图标、一句话、原因（程序报的，用等宽字）、再补一句。
+templ updMsg(icon, tone, title, detail, hint string) {
+	<div
+		class="dk-go upd-told"
+		if tone == "red" {
+			role="alert"
+		} else {
+			role="status"
+		}
+	>
+		@deskTile(icon, tone)
+		<div>
+			<h3>{ title }</h3>
+			if detail != "" {
+				<p class="upd-why">{ detail }</p>
 			}
-			if !d.CheckedAt.IsZero() {
-				<span class="muted small">{ i18n.T(ctx, "upd.checked", i18n.RelTime(ctx, d.CheckedAt)) }</span>
+			if hint != "" {
+				<p class="hint">{ hint }</p>
+			}
+			{ children... }
+		</div>
+	</div>
+}
+
+// updateNew 是有新版本时的说明和升级按钮。
+templ updateNew(d UpdateData) {
+	<div class="dk-f upd-new">
+		<p class="dk-l">
+			<span>{ d.Latest.Version }<small>{ updDate(d.Latest.Date) }</small></span>
+			if d.Latest.URL != "" {
+				<a href={ templ.URL(d.Latest.URL) } target="_blank" rel="noopener">{ i18n.T(ctx, "upd.details") }</a>
 			}
 		</p>
-		<form method="post" action="/admin/update/check" hx-post="/admin/update/check" hx-target="#update" hx-swap="outerHTML" hx-disabled-elt="find button">
-			<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "upd.check") }</button>
-		</form>
+		if d.Latest.Notes != "" {
+			<div class="post-body upd-notes">
+				@templ.Raw(notesHTML(d.Latest.Notes))
+			</div>
+		}
+		if d.CanApply {
+			<form method="post" action="/admin/update/apply" hx-post="/admin/update/apply" hx-target="#update" hx-swap="outerHTML" hx-confirm={ i18n.T(ctx, "upd.confirm", d.Latest.Version) } hx-disabled-elt="find button">
+				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "upd.apply", d.Latest.Version) }</button>
+			</form>
+			<p class="hint">{ i18n.T(ctx, d.applyHint()) }</p>
+			if d.inContainer() {
+				<p class="hint">{ i18n.T(ctx, "upd.image_hint") }</p>
+			}
+		} else {
+			<p class="upd-block">{ updBlock(ctx, d) }</p>
+			if d.inContainer() {
+				<p class="hint">{ i18n.T(ctx, "upd.pull") }</p>
+				<pre class="upd-cmd"><code>docker compose pull { "&&" } docker compose up -d</code></pre>
+			}
+		}
 	</div>
-	if d.CheckErr != "" {
-		<p class="form-error">{ d.CheckErr }</p>
-	}
-	if d.Available {
-		<div class="upd-new">
-			<p class="upd-ver">
-				<span class="badge badge-op">NEW</span>
-				<b class="mono">{ d.Latest.Version }</b>
-				<span class="muted small">{ updDate(d.Latest.Date) }</span>
-				if d.Latest.URL != "" {
-					<a class="upd-link" href={ templ.URL(d.Latest.URL) } target="_blank" rel="noopener">{ i18n.T(ctx, "upd.details") }</a>
-				}
-			</p>
-			if d.Latest.Notes != "" {
-				<div class="post-body upd-notes">
-					@templ.Raw(notesHTML(d.Latest.Notes))
-				</div>
-			}
-			if d.CanApply {
-				<p class="hint">{ i18n.T(ctx, d.applyHint()) }</p>
-				if d.inContainer() {
-					<p class="hint">{ i18n.T(ctx, "upd.image_hint") }</p>
-				}
-				<form method="post" action="/admin/update/apply" hx-post="/admin/update/apply" hx-target="#update" hx-swap="outerHTML" hx-confirm={ i18n.T(ctx, "upd.confirm", d.Latest.Version) } hx-disabled-elt="find button">
-					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "upd.apply", d.Latest.Version) }</button>
-				</form>
-			} else {
-				<p class="upd-block">{ updBlock(ctx, d) }</p>
-				if d.inContainer() {
-					<p class="hint">{ i18n.T(ctx, "upd.pull") }</p>
-					<pre class="upd-cmd"><code>docker compose pull { "&&" } docker compose up -d</code></pre>
-				}
-			}
-		</div>
-	}
-	if d.lastDone() && !d.justUpgraded() {
-		<p class="hint">{ i18n.T(ctx, "upd.last", d.Last.From, d.Last.To, i18n.RelTime(ctx, d.Last.Finished)) }</p>
-	}
 }
 
 // BackupPanel 是"备份"区块：自动备份的设置、立即备份、备份列表，以及换服务器用的迁移令牌。

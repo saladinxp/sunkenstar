@@ -123,7 +123,7 @@ func TestTopicsAndRankings(t *testing.T) {
 		t.Fatal("写了话题以后今天应该有话题", err)
 	}
 	_, html = e.do(alice, "GET", "/admin/front", nil, nil)
-	for _, s := range []string{`<section id="topics">`, "今天轮到", today.Text, "一共 2 个话题"} {
+	for _, s := range []string{`id="topics"`, "今天轮到", today.Text, "一共 2 个话题"} {
 		if !strings.Contains(html, s) {
 			t.Fatalf("后台话题区块应该有 %q", s)
 		}

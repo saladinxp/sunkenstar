@@ -1,7 +1,9 @@
 package views
 
 import (
+	"cmp"
 	"context"
+	"strings"
 	"time"
 
 	"sunkenstar/internal/config"
@@ -38,11 +40,32 @@ func (d SiteData) color() string {
 	return "#2f6fd0"
 }
 
+// seeName、seeDesc 是右边小样里的站名和简介，没填的显示默认的。
+func (d SiteData) seeName(ctx context.Context) string {
+	return cmp.Or(d.Form.Name, i18n.T(ctx, "site.name"))
+}
+
+func (d SiteData) seeDesc(ctx context.Context) string {
+	return cmp.Or(d.Form.Desc, i18n.T(ctx, "site.desc"))
+}
+
 // LinksAdminData 是后台的"导航和页脚"页。
 type LinksAdminData struct {
 	Form   forum.LinksInput
 	Errors map[string]string
 	Done   bool
+}
+
+// linkNames 是一行一个链接的框里填了哪些名字：竖线前面的那一半，和 app.js 里的一样。
+func linkNames(text string) []string {
+	var out []string
+	for line := range strings.Lines(text) {
+		name, _, _ := strings.Cut(line, "|")
+		if name = strings.TrimSpace(name); name != "" {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 // NoticeAdminData 是后台的"公告和关站"页。

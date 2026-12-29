@@ -76,7 +76,7 @@ templ turnstileConf(f ConfForm) {
 	if f.Locked != "" {
 		<p class="callout">{ i18n.T(ctx, "conf.locked", f.Locked) }</p>
 	} else {
-		<form method="post" action="/admin/captcha/turnstile#turnstile" class="conf-form" data-once autocomplete="off">
+		<form method="post" action="/admin/captcha/turnstile#turnstile" class="dk-stack" data-once autocomplete="off">
 			@confTop(f)
 			<ol class="conf-steps">
 				<li>{ i18n.T(ctx, "captcha.step1") } <a href="https://dash.cloudflare.com/?to=/:account/turnstile" target="_blank" rel="noopener">{ i18n.T(ctx, "oauth.console") }</a></li>
@@ -94,89 +94,93 @@ templ turnstileConf(f ConfForm) {
 
 // StorageAdminPage 是后台的"图片和附件"：能不能传图、传附件，多大，图片存在哪。
 templ StorageAdminPage(p Page, d StorageData) {
-	@adminPage(p, "storage", "IMAGES", i18n.T(ctx, "store.heading"), i18n.T(ctx, "store.intro")) {
+	@deskPage(p, "storage", i18n.T(ctx, "store.heading"), i18n.T(ctx, "store.intro"), nil) {
 		switch d.Done {
 			case "tested":
 				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "store.saved_tested") }</p>
 			case "saved":
 				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
 		}
-		<form method="post" action="/admin/storage" class="card mail-form conf-form store-form" data-once autocomplete="off">
-			@confTop(d.Form)
-			<div class="mail-login">
-				@confNum(d.Form, "st", "max", i18n.T(ctx, "store.max"), i18n.T(ctx, "store.max_hint"), "MB", "100", d.MaxLocked)
-				@confNum(d.Form, "st", "file", i18n.T(ctx, "store.file"), i18n.T(ctx, "store.file_hint", FileExtText()), "MB", "100", d.FileLocked)
-				<div class="field">
-					<span class="field-label">{ i18n.T(ctx, "store.covers_label") }</span>
-					<label class="check"><input type="checkbox" name="covers" value="1" checked?={ d.Form.V["covers"] == "1" } disabled?={ d.CoversLocked != "" }/> { i18n.T(ctx, "store.covers") }</label>
-					<p class="hint">{ confLockHint(ctx, d.CoversLocked, i18n.T(ctx, "store.covers_hint")) }</p>
-				</div>
-			</div>
-			if d.Form.Locked != "" {
-				<p class="callout">{ i18n.T(ctx, "conf.locked", d.Form.Locked) }</p>
-			} else {
-				<fieldset class="mail-presets">
-					<legend>{ i18n.T(ctx, "store.where") }</legend>
-					<div class="mail-chips">
+		<section class="card dk-card">
+			if d.Form.calm() {
+				{{ now := d.now(ctx) }}
+				@deskLead(now.Icon, now.Tone, now.Title, now.Text)
+			}
+			<form method="post" action="/admin/storage" class="store-form" data-once autocomplete="off">
+				@confTop(d.Form)
+				@deskNum("pic", "blue", "st-max", "max", d.Form.V["max"], i18n.T(ctx, "store.max"), confLockHint(ctx, d.MaxLocked, i18n.T(ctx, "store.max_hint")), "MB", errText(ctx, d.Form.Errors, "max"), 100, d.MaxLocked != "")
+				@deskNum("clip", "plum", "st-file", "file", d.Form.V["file"], i18n.T(ctx, "store.file"), confLockHint(ctx, d.FileLocked, i18n.T(ctx, "store.file_hint", FileExtText())), "MB", errText(ctx, d.Form.Errors, "file"), 100, d.FileLocked != "")
+				@deskRow("play", "warn", "covers", "1", d.Form.V["covers"] == "1", i18n.T(ctx, "store.covers_label"), confLockHint(ctx, d.CoversLocked, i18n.T(ctx, "store.covers_hint")), d.CoversLocked != "")
+				if d.Form.Locked != "" {
+					<p class="dk-f dk-note">{ i18n.T(ctx, "conf.locked", d.Form.Locked) }</p>
+				} else {
+					<div class="dk-f mail-presets">
+						<fieldset>
+							<legend class="dk-l">{ i18n.T(ctx, "store.where") }</legend>
+							<div class="dk-kinds dk-kinds-3">
+								for _, k := range storageKinds {
+									@deskKind("kind", k, d.Form.V["kind"], storageIcons[k], "blue", i18n.T(ctx, "store.k."+k), i18n.T(ctx, "store.k."+k+"_what"))
+								}
+							</div>
+						</fieldset>
 						for _, k := range storageKinds {
-							<label class="mail-chip">
-								<input type="radio" name="kind" value={ k } checked?={ d.Form.V["kind"] == k }/>
-								<span>{ i18n.T(ctx, "store.k."+k) }</span>
-							</label>
+							<p class="hint mail-tip" data-p={ k }>{ i18n.T(ctx, "store.tip."+k) }</p>
 						}
+						<div class="store-part dk-stack" data-p={ config.StorageS3 }>
+							<div class="mail-login">
+								@confText(d.Form, "s3", "endpoint", i18n.T(ctx, "s3.endpoint"), i18n.T(ctx, "s3.endpoint_hint"), "https://")
+								@confText(d.Form, "s3", "region", i18n.T(ctx, "s3.region"), "", "auto")
+								@confText(d.Form, "s3", "bucket", i18n.T(ctx, "s3.bucket"), "", "")
+								@confText(d.Form, "s3", "public", i18n.T(ctx, "s3.public"), i18n.T(ctx, "s3.public_hint"), "https://img.example.com")
+								@confText(d.Form, "s3", "key", "Access Key ID", "", "")
+								@confSecret(d.Form, "s3", "secret", "Secret Access Key", "")
+							</div>
+							@deskSwitch("vhost", d.Form.V["vhost"] == "1", i18n.T(ctx, "s3.vhost"), "", false)
+							@s3Guide()
+						</div>
+						<div class="store-part dk-stack" data-p={ config.StorageImgHost }>
+							<div class="mail-login">
+								@confText(d.Form, "ih", "ih_url", i18n.T(ctx, "imghost.url"), "", "https://img.example.com/api/v1/upload")
+								@confText(d.Form, "ih", "ih_result", i18n.T(ctx, "imghost.result"), i18n.T(ctx, "imghost.result_hint"), "data.links.url")
+								@confText(d.Form, "ih", "ih_field", i18n.T(ctx, "imghost.field"), "", "file")
+								@confText(d.Form, "ih", "ih_form", i18n.T(ctx, "imghost.form"), i18n.T(ctx, "imghost.form_hint"), "a=1&b=2")
+							</div>
+							@field("ih-ih_header", i18n.T(ctx, "imghost.header"), imghostHeaderHint(ctx, d.Form), errText(ctx, d.Form.Errors, "ih_header")) {
+								<input id="ih-ih_header" name="ih_header" type="password" value={ d.Form.V["ih_header"] } maxlength="1000" autocomplete="new-password"/>
+							}
+						</div>
 					</div>
-					for _, k := range storageKinds {
-						<p class="hint mail-tip" data-p={ k }>{ i18n.T(ctx, "store.tip."+k) }</p>
+				}
+				@confFail(d.Form)
+				<div class="dk-foot dk-save">
+					<p>{ i18n.T(ctx, "store.save_hint") }</p>
+					<button class="btn btn-primary" type="submit" data-busy={ i18n.T(ctx, "conf.trying") }>{ i18n.T(ctx, "settings.save") }</button>
+					if d.Form.Fail != "" {
+						<button class="btn btn-ghost" type="submit" name="force" value="1">{ i18n.T(ctx, "mail.save_anyway") }</button>
 					}
-				</fieldset>
-				<div class="store-part" data-p={ config.StorageS3 }>
-					<div class="mail-login">
-						@confText(d.Form, "s3", "endpoint", i18n.T(ctx, "s3.endpoint"), i18n.T(ctx, "s3.endpoint_hint"), "https://")
-						@confText(d.Form, "s3", "region", i18n.T(ctx, "s3.region"), "", "auto")
-						@confText(d.Form, "s3", "bucket", i18n.T(ctx, "s3.bucket"), "", "")
-						@confText(d.Form, "s3", "public", i18n.T(ctx, "s3.public"), i18n.T(ctx, "s3.public_hint"), "https://img.example.com")
-						@confText(d.Form, "s3", "key", "Access Key ID", "", "")
-						@confSecret(d.Form, "s3", "secret", "Secret Access Key", "")
-					</div>
-					<label class="check conf-check"><input type="checkbox" name="vhost" value="1" checked?={ d.Form.V["vhost"] == "1" }/> { i18n.T(ctx, "s3.vhost") }</label>
-					@s3Guide()
 				</div>
-				<div class="store-part" data-p={ config.StorageImgHost }>
-					<div class="mail-login">
-						@confText(d.Form, "ih", "ih_url", i18n.T(ctx, "imghost.url"), "", "https://img.example.com/api/v1/upload")
-						@confText(d.Form, "ih", "ih_result", i18n.T(ctx, "imghost.result"), i18n.T(ctx, "imghost.result_hint"), "data.links.url")
-						@confText(d.Form, "ih", "ih_field", i18n.T(ctx, "imghost.field"), "", "file")
-						@confText(d.Form, "ih", "ih_form", i18n.T(ctx, "imghost.form"), i18n.T(ctx, "imghost.form_hint"), "a=1&b=2")
-					</div>
-					@field("ih-ih_header", i18n.T(ctx, "imghost.header"), imghostHeaderHint(ctx, d.Form), errText(ctx, d.Form.Errors, "ih_header")) {
-						<input id="ih-ih_header" name="ih_header" type="password" value={ d.Form.V["ih_header"] } maxlength="1000" autocomplete="new-password"/>
-					}
-				</div>
-			}
-			@confFail(d.Form)
-			@confButtons(d.Form, "", i18n.T(ctx, "store.save_hint"), true)
-		</form>
+			</form>
+		</section>
 		@picCleanForm(d)
-		<form method="post" action="/admin/storage/cards#cards" class="card mail-form note-form" id="cards" data-once>
-			<h2>{ i18n.T(ctx, "cards.heading") }</h2>
-			<p class="hint">{ i18n.T(ctx, "cards.intro") }</p>
-			if d.Done == "cards" {
-				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
-			}
-			<label class="check mail-verify">
-				<input type="checkbox" name="on" value="1" checked?={ d.CardsOn }/>
-				<span>
-					<b>{ i18n.T(ctx, "cards.on") }</b>
-					<span class="hint">{ i18n.T(ctx, "cards.rules") }</span>
-				</span>
-			</label>
-			<div class="form-actions">
-				<p class="hint">{ i18n.T(ctx, "cards.ip") }</p>
-				<span class="mail-btns">
-					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
-				</span>
-			</div>
-		</form>
+		<section class="card dk-card" id="cards">
+			<header>
+				<h2 id="cards-h">{ i18n.T(ctx, "cards.heading") }</h2>
+				@deskToggle("cards-form", "on", "cards-h", d.CardsOn, "")
+			</header>
+			<form method="post" action="/admin/storage/cards#cards" id="cards-form" data-once>
+				if d.Done == "cards" {
+					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
+				}
+				<div class="dk-go">
+					@deskTile("link", "blue")
+					<div>
+						<p>{ i18n.T(ctx, "cards.intro") }</p>
+						<p class="hint">{ i18n.T(ctx, "cards.rules") }</p>
+					</div>
+				</div>
+				@deskOnly(i18n.T(ctx, "cards.ip"))
+			</form>
+		</section>
 		@picsForm(d)
 	}
 }
@@ -259,24 +263,29 @@ templ backupConf(d BackupConfData) {
 
 // baseForm 是论坛的对外网址：先用 IP 装、后来绑了域名的，在这里换。
 templ baseForm(d BaseData) {
-	<div class="section-title" id="base">
-		@label("base.heading", "PUBLIC URL")
-	</div>
-	<form method="post" action="/admin/site/url#base" class="card site-form">
-		@confTop(d.Form)
-		if d.Here != "" && d.Locked == "" {
-			<p class="callout callout-warn">{ i18n.T(ctx, "base.here", d.Here) }</p>
-		}
-		@field("base-url", i18n.T(ctx, "setup.base_url"), confLockHint(ctx, d.Locked, i18n.T(ctx, "base.hint")), errText(ctx, d.Form.Errors, "base_url")) {
-			<input id="base-url" name="base_url" type="text" inputmode="url" value={ d.Form.V["base_url"] } maxlength="300" placeholder="https://bbs.example.com" autocomplete="off" spellcheck="false" disabled?={ d.Locked != "" }/>
-		}
-		<p class="hint">{ i18n.T(ctx, "base.after") }</p>
-		if d.Locked == "" {
-			<div class="form-actions">
-				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+	<section class="card dk-card" id="base">
+		<header>
+			<h2><label for="base-url">{ i18n.T(ctx, "base.heading") }</label></h2>
+		</header>
+		<form method="post" action="/admin/site/url#base">
+			@confTop(d.Form)
+			if d.Here != "" && d.Locked == "" {
+				<p class="callout callout-warn">{ i18n.T(ctx, "base.here", d.Here) }</p>
+			}
+			<div class="dk-go">
+				@deskTile("link", "blue")
+				<div>
+					<input id="base-url" name="base_url" type="text" inputmode="url" value={ d.Form.V["base_url"] } maxlength="300" placeholder="https://bbs.example.com" autocomplete="off" spellcheck="false" disabled?={ d.Locked != "" }/>
+					@fieldErr(d.Form.Errors, "base_url")
+					<p>{ confLockHint(ctx, d.Locked, i18n.T(ctx, "base.hint")) }</p>
+					<p class="hint">{ i18n.T(ctx, "base.after") }</p>
+				</div>
 			</div>
-		}
-	</form>
+			if d.Locked == "" {
+				@deskSave("")
+			}
+		</form>
+	</section>
 }
 
 // noBase 说还没设对外网址，所以这里用不了，带上去哪里设。
@@ -286,80 +295,73 @@ templ noBase(msg string) {
 
 // localeForm 是"站名和外观"页上的默认语言和时区。
 templ localeForm(d LocaleData) {
-	<div class="section-title" id="locale">
-		@label("locale.heading", "LANGUAGE & TIME")
-	</div>
-	<form method="post" action="/admin/site/locale#locale" class="card site-form">
-		@confTop(d.Form)
-		<div class="mail-login">
-			@field("lc-lang", i18n.T(ctx, "locale.lang"), confLockHint(ctx, d.LangLocked, i18n.T(ctx, "locale.lang_hint")), errText(ctx, d.Form.Errors, "lang")) {
-				<select id="lc-lang" name="lang" disabled?={ d.LangLocked != "" }>
-					for _, l := range i18n.Supported {
-						<option value={ l.Code } selected?={ l.Code == d.Form.V["lang"] }>{ l.Name }</option>
-					}
-				</select>
-			}
-			@field("lc-zone", i18n.T(ctx, "locale.zone"), confLockHint(ctx, d.ZoneLocked, i18n.T(ctx, "locale.zone_hint", d.Now.Format("01-02 15:04"))), errText(ctx, d.Form.Errors, "timezone")) {
-				<select id="lc-zone" name="timezone" disabled?={ d.ZoneLocked != "" }>
-					<option value="" selected?={ d.Form.V["timezone"] == "" }>{ i18n.T(ctx, "locale.zone_server", time.Now().Format("-07:00")) }</option>
-					for _, z := range d.zoneList() {
-						<option value={ z } selected?={ d.Form.V["timezone"] == z }>{ zoneName(ctx, z, d.Now) }</option>
-					}
-				</select>
-			}
-		</div>
-		<div class="form-actions">
-			<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
-		</div>
-	</form>
+	<section class="card dk-card" id="locale">
+		<header>
+			<h2>{ i18n.T(ctx, "locale.heading") }</h2>
+		</header>
+		<form method="post" action="/admin/site/locale#locale">
+			@confTop(d.Form)
+			<div class="dk-f dk-pair">
+				<div>
+					<label class="dk-l" for="lc-lang">{ i18n.T(ctx, "locale.lang") }</label>
+					<select id="lc-lang" name="lang" disabled?={ d.LangLocked != "" }>
+						for _, l := range i18n.Supported {
+							<option value={ l.Code } selected?={ l.Code == d.Form.V["lang"] }>{ l.Name }</option>
+						}
+					</select>
+					@fieldErr(d.Form.Errors, "lang")
+					<p class="hint">{ confLockHint(ctx, d.LangLocked, i18n.T(ctx, "locale.lang_hint")) }</p>
+				</div>
+				<div>
+					<label class="dk-l" for="lc-zone">{ i18n.T(ctx, "locale.zone") }</label>
+					<select id="lc-zone" name="timezone" disabled?={ d.ZoneLocked != "" }>
+						<option value="" selected?={ d.Form.V["timezone"] == "" }>{ i18n.T(ctx, "locale.zone_server", time.Now().Format("-07:00")) }</option>
+						for _, z := range d.zoneList() {
+							<option value={ z } selected?={ d.Form.V["timezone"] == z }>{ zoneName(ctx, z, d.Now) }</option>
+						}
+					</select>
+					@fieldErr(d.Form.Errors, "timezone")
+					<p class="hint">{ confLockHint(ctx, d.ZoneLocked, i18n.T(ctx, "locale.zone_hint", d.Now.Format("01-02 15:04"))) }</p>
+				</div>
+			</div>
+			@deskSave("")
+		</form>
+	</section>
 }
 
 // updateModeForm 是选在线升级的方式。
 templ updateModeForm(d UpdateData) {
 	<section id="upd-mode">
-		<div class="section-title">
-			@label("upd.mode_heading", "UPGRADE MODE")
-		</div>
+		<h2 class="pg-h">{ i18n.T(ctx, "upd.mode_heading") }</h2>
 		if d.Locked != "" {
 			<p class="callout">{ i18n.T(ctx, "conf.locked", d.lockedAll()) }</p>
 		}
 		if d.Locked == "" || d.BackupLocked == "" {
-			<form method="post" action="/admin/update/mode#upd-mode" class="card captcha-form">
-				if d.ModeOK {
-					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "upd.mode_saved") }</p>
-				}
-				if d.ModeErr != "" {
-					<p class="callout callout-warn" role="alert">{ d.ModeErr }</p>
-				}
-				if d.Locked == "" {
-					<fieldset class="captcha-places">
-						<legend>{ i18n.T(ctx, "upd.mode_legend") }</legend>
-						for _, m := range updateModes() {
-							<label class="check captcha-place">
-								<input type="radio" name="mode" value={ m } checked?={ d.Mode == m }/>
-								<span>
-									<b>{ i18n.T(ctx, "upd.m."+m) }</b>
-									<span class="hint">{ i18n.T(ctx, "upd.m."+m+"_hint") }</span>
-								</span>
-							</label>
-						}
-					</fieldset>
-				}
-				<fieldset class="captcha-places upd-before" disabled?={ d.BackupLocked != "" }>
-					<legend>{ i18n.T(ctx, "upd.before_legend") }</legend>
-					<input type="hidden" name="has_backup" value="1"/>
-					<label class="check captcha-place">
-						<input type="checkbox" name="backup" value="1" checked?={ !d.NoBackup }/>
-						<span>
-							<b>{ i18n.T(ctx, "upd.backup_first") }</b>
-							<span class="hint">{ confLockHint(ctx, d.BackupLocked, i18n.T(ctx, "upd.backup_first_hint")) }</span>
-						</span>
-					</label>
-				</fieldset>
-				<div class="form-actions">
-					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
-				</div>
-			</form>
+			<div class="card dk-card">
+				<form method="post" action="/admin/update/mode#upd-mode">
+					if d.ModeOK {
+						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "upd.mode_saved") }</p>
+					}
+					if d.ModeErr != "" {
+						<p class="callout callout-warn" role="alert">{ d.ModeErr }</p>
+					}
+					if d.Locked == "" {
+						<div class="dk-f">
+							<fieldset>
+								<legend class="dk-l">{ i18n.T(ctx, "upd.mode_legend") }</legend>
+								<div class="dk-kinds">
+									for _, m := range updateModes() {
+										@deskKind("mode", m, d.Mode, modeTiles[m][0], modeTiles[m][1], i18n.T(ctx, "upd.m."+m), i18n.T(ctx, "upd.m."+m+"_hint"))
+									}
+								</div>
+							</fieldset>
+						</div>
+					}
+					@deskRow("save", "ok", "backup", "1", !d.NoBackup, i18n.T(ctx, "upd.backup_first"), confLockHint(ctx, d.BackupLocked, i18n.T(ctx, "upd.backup_first_hint")), d.BackupLocked != "")
+					<input type="hidden" name="has_backup" value="1" disabled?={ d.BackupLocked != "" }/>
+					@deskSave("")
+				</form>
+			</div>
 		}
 	</section>
 }

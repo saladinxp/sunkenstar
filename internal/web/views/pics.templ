@@ -209,43 +209,51 @@ templ picsIcon(size string) {
 
 // picsForm 是后台"图片和附件"页的星图那张卡。
 templ picsForm(d StorageData) {
-	<form method="post" action="/admin/storage/pics#pics" class="card mail-form note-form" id="pics" data-once>
-		<h2>{ i18n.T(ctx, "pics.title") }</h2>
-		<p class="muted">{ i18n.T(ctx, "pics.intro") }</p>
-		if d.Done == "pics" {
-			<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
-		}
-		<label class="check mail-verify">
-			<input type="checkbox" name="on" value="1" checked?={ d.Pics.On }/>
-			<span>
-				<b>{ i18n.T(ctx, "pics.enable") }</b>
-				<span class="hint">{ i18n.T(ctx, "pics.rules") }</span>
-			</span>
-		</label>
-		<fieldset class="pics-boards">
-			<legend>{ i18n.T(ctx, "pics.boards") }</legend>
-			for _, b := range d.PicBoards {
-				<label class="check"><input type="checkbox" name="board" value={ itoa(b.ID) } checked?={ !d.Pics.Skips(b.ID) }/> { b.Name }</label>
+	<section class="card dk-card" id="pics">
+		<header>
+			<h2 id="pics-h">{ i18n.T(ctx, "pics.title") }</h2>
+			@deskToggle("pics-form", "on", "pics-h", d.Pics.On, "")
+		</header>
+		<form method="post" action="/admin/storage/pics#pics" id="pics-form" data-once>
+			if d.Done == "pics" {
+				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
 			}
-		</fieldset>
-		<div class="form-actions">
-			<p class="hint">
-				if d.Pics.On {
-					{ i18n.T(ctx, "pics.count", d.PicsGood) }
-					if d.PicsBusy {
-						{ i18n.T(ctx, "pics.busy") }
+			<div class="dk-go">
+				<span class="dk-tile is-plum" aria-hidden="true">
+					@picsIcon("20")
+				</span>
+				<div>
+					<p>{ i18n.T(ctx, "pics.intro") }</p>
+					<p class="hint">{ i18n.T(ctx, "pics.rules") }</p>
+				</div>
+			</div>
+			<div class="dk-f">
+				<fieldset>
+					<legend class="dk-l">{ i18n.T(ctx, "pics.boards") }</legend>
+					<div class="dk-pick">
+						for _, b := range d.PicBoards {
+							<label><input type="checkbox" name="board" value={ itoa(b.ID) } checked?={ !d.Pics.Skips(b.ID) }/><span>{ b.Name }</span></label>
+						}
+					</div>
+				</fieldset>
+			</div>
+			<div class="dk-foot dk-save">
+				<p>
+					if d.Pics.On {
+						{ i18n.T(ctx, "pics.count", d.PicsGood) }
+						if d.PicsBusy {
+							{ i18n.T(ctx, "pics.busy") }
+						}
+						if d.PicsFew > 0 {
+							{ i18n.T(ctx, "pics.few", d.PicsFew) }
+						}
+						<a href="/pics">{ i18n.T(ctx, "pics.go") }</a>
+					} else {
+						{ i18n.T(ctx, "pics.old") }
 					}
-					if d.PicsFew > 0 {
-						{ i18n.T(ctx, "pics.few", d.PicsFew) }
-					}
-					<a href="/pics">{ i18n.T(ctx, "pics.go") }</a>
-				} else {
-					{ i18n.T(ctx, "pics.old") }
-				}
-			</p>
-			<span class="mail-btns">
+				</p>
 				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
-			</span>
-		</div>
-	</form>
+			</div>
+		</form>
+	</section>
 }

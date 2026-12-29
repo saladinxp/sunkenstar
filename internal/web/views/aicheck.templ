@@ -9,82 +9,69 @@ import (
 
 // AIAdminPage 是后台的"AI 审查"：选一家、填密钥，试过两条编的帖子才存；接上以后能改查哪些人、怎么处理，能试一段文字。
 templ AIAdminPage(p Page, d AIData) {
-	@Layout(p) {
-		<div class="admin-wrap">
-			@adminNav(p, "ai")
-			<div class="admin-main ai-admin">
-				<p class="chip-mono">SPAM CHECK</p>
-				<h1 class="form-title">{ i18n.T(ctx, "ai.heading") }</h1>
-				<p class="inv-intro">{ i18n.T(ctx, "ai.intro") }</p>
-				switch d.Done {
-					case "tested":
-						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "ai.saved_tested") }</p>
-					case "saved":
-						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
-					case "rules":
-						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "ai.rules_saved") }</p>
-					case "off":
-						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "ai.turned_off") }</p>
-				}
-				if d.SaveErr != "" {
-					<p class="callout callout-warn" role="alert">{ i18n.T(ctx, "mail.save_failed", d.File, d.SaveErr) }</p>
-				}
-				@aiNow(d)
-				@aiForm(d)
-				if d.On {
-					@aiRules(d)
-					@aiTry(d)
-					if len(d.Locked) == 0 {
-						<details class="tf-more ai-off">
-							<summary>{ i18n.T(ctx, "ai.off_title") }</summary>
-							<form method="post" action="/admin/ai/off" class="mail-off-form">
-								<p class="hint">{ i18n.T(ctx, "ai.off_text") }</p>
-								<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "mail.off_btn") }</button>
-							</form>
-						</details>
-					}
-				}
-			</div>
-		</div>
+	@deskPage(p, "ai", i18n.T(ctx, "ai.heading"), i18n.T(ctx, "ai.intro"), nil) {
+		switch d.Done {
+			case "tested":
+				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "ai.saved_tested") }</p>
+			case "saved":
+				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
+			case "rules":
+				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "ai.rules_saved") }</p>
+			case "off":
+				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "ai.turned_off") }</p>
+		}
+		if d.SaveErr != "" {
+			<p class="callout callout-warn" role="alert">{ i18n.T(ctx, "mail.save_failed", d.File, d.SaveErr) }</p>
+		}
+		@aiNow(d)
+		@aiForm(d)
+		if d.On {
+			@aiRules(d)
+			@aiTry(d)
+			if len(d.Locked) == 0 {
+				@deskOff("/admin/ai/off", i18n.T(ctx, "ai.off_title"), i18n.T(ctx, "ai.off_text"))
+			}
+		}
 	}
 }
 
 // aiNow 是现在的情况：接着哪家、最近查得怎么样、帖子会发给谁。
 templ aiNow(d AIData) {
-	<div class="card mail-card mail-now">
-		if d.On {
-			<p class="mail-status"><span class="mail-dot" aria-hidden="true"></span><span>{ i18n.T(ctx, "ai.on", d.Company, d.Model) }</span></p>
+	<section class="card dk-card">
+		if !d.On {
+			@deskLead("robot", "gray", i18n.T(ctx, "ai.off"), i18n.T(ctx, "ai.off_hint"))
+		} else {
 			if d.LastErr != "" {
-				<div class="callout callout-warn ai-last" role="status">
-					<p>{ i18n.T(ctx, "ai.last_err", bakTime(d.ErrAt)) }</p>
-					<p>{ d.LastErr }</p>
-				</div>
+				@deskLead("warn", "warn", i18n.T(ctx, "ai.last_err", bakTime(d.ErrAt)), d.LastErr)
+				<p class="dk-f dk-note">{ i18n.T(ctx, "ai.on", d.Company, d.Model) }</p>
+			} else {
+				@deskLead("robot", "ok", i18n.T(ctx, "ai.on", d.Company, d.Model), d.usage(ctx)) {
+					if d.Stats.Open > 0 {
+						<a class="btn btn-primary btn-sm" href="/admin/reports">{ i18n.T(ctx, "ai.s_open", d.Stats.Open) }</a>
+					}
+				}
 			}
-			<dl class="ai-stats">
+			<dl class="dk-nums">
 				<div><dt>{ i18n.T(ctx, "ai.s_checked", forum.AIStatDays) }</dt><dd>{ itoa(d.Stats.Checked) }</dd></div>
 				<div><dt>{ i18n.T(ctx, "ai.s_caught") }</dt><dd>{ itoa(d.Stats.Caught) }</dd></div>
 				<div><dt>{ i18n.T(ctx, "ai.s_removed") }</dt><dd>{ itoa(d.Stats.Removed) }</dd></div>
 				<div><dt>{ i18n.T(ctx, "ai.s_restored") }</dt><dd>{ itoa(d.Stats.Restored) }</dd></div>
 			</dl>
-			<p class="hint">
-				{ d.usage(ctx) }
-				if d.Stats.Open > 0 {
-					<a class="ai-open" href="/admin/reports">{ i18n.T(ctx, "ai.s_open", d.Stats.Open) }</a>
+			<div class="dk-foot">
+				if d.LastErr != "" {
+					<p>{ d.usage(ctx) }</p>
 				}
-			</p>
-			<p class="hint ai-privacy">{ d.privacy(ctx) }</p>
-			if d.Policy != "" {
-				<details class="held-src ai-policy">
-					<summary>{ i18n.T(ctx, "ai.privacy_own") }</summary>
-					<textarea readonly rows="7" data-select spellcheck="false" aria-label={ i18n.T(ctx, "ai.privacy_own") }>{ d.Policy }</textarea>
-					<p class="hint"><a href="/admin/policies">{ i18n.T(ctx, "ai.privacy_go") }</a></p>
-				</details>
-			}
-		} else {
-			<p class="mail-status mail-off"><span class="mail-dot" aria-hidden="true"></span><span>{ i18n.T(ctx, "ai.off") }</span></p>
-			<p class="hint">{ i18n.T(ctx, "ai.off_hint") }</p>
+				<p>{ d.privacy(ctx) }</p>
+				if d.Policy != "" {
+					<details class="held-src ai-policy">
+						<summary>{ i18n.T(ctx, "ai.privacy_own") }</summary>
+						<textarea readonly rows="7" data-select spellcheck="false" aria-label={ i18n.T(ctx, "ai.privacy_own") }>{ d.Policy }</textarea>
+						<p><a href="/admin/policies">{ i18n.T(ctx, "ai.privacy_go") }</a></p>
+					</details>
+				}
+			</div>
 		}
-	</div>
+	</section>
 }
 
 // aiForm 是接哪一家。和"邮件"页一样，只有选了"其他"才要填地址（app.css 里收起来）。
@@ -92,120 +79,107 @@ templ aiForm(d AIData) {
 	if len(d.Locked) > 0 {
 		<p class="callout">{ i18n.T(ctx, "ai.locked", MailData{Locked: d.Locked}.locked()) }</p>
 	} else {
-		<form method="post" action="/admin/ai#ai-err" class="card mail-form ai-form" data-once autocomplete="off">
-			if len(d.Errors) > 0 {
-				<span id="ai-err"></span>
-			}
-			<fieldset class="mail-presets">
-				<legend>{ i18n.T(ctx, "ai.provider") }</legend>
-				<div class="mail-chips">
+		<section class="card dk-card">
+			<header>
+				<h2 id="ai-h">{ i18n.T(ctx, "ai.provider") }</h2>
+			</header>
+			<form method="post" action="/admin/ai#ai-err" class="mail-form ai-form" data-once autocomplete="off">
+				if len(d.Errors) > 0 {
+					<span id="ai-err"></span>
+				}
+				<div class="dk-f mail-presets" role="radiogroup" aria-labelledby="ai-h">
+					<div class="dk-pick">
+						for _, x := range ai.Providers {
+							@pickRadio("provider", x.Key, d.Form.Provider, i18n.T(ctx, "ai.p."+x.Key))
+						}
+					</div>
+					@fieldErr(d.Errors, "provider")
 					for _, x := range ai.Providers {
-						<label class="mail-chip">
-							<input type="radio" name="provider" value={ x.Key } checked?={ x.Key == d.Form.Provider }/>
-							<span>{ i18n.T(ctx, "ai.p."+x.Key) }</span>
-						</label>
+						<p class="hint mail-tip" data-p={ x.Key }>{ aiTip(ctx, x) }</p>
 					}
 				</div>
-				if msg := errText(ctx, d.Errors, "provider"); msg != "" {
-					<p class="field-err" role="alert">{ msg }</p>
-				}
-				for _, x := range ai.Providers {
-					<p class="hint mail-tip" data-p={ x.Key }>{ aiTip(ctx, x) }</p>
-				}
-			</fieldset>
-			<div class="ai-url">
-				@field("ai-url", i18n.T(ctx, "ai.url"), "", errText(ctx, d.Errors, "url")) {
-					<input id="ai-url" name="url" type="text" inputmode="url" value={ d.Form.URL } maxlength="500" placeholder="https://api.example.com/v1" autocomplete="off" autocapitalize="off" spellcheck="false"/>
-				}
-			</div>
-			<div class="mail-login">
-				@field("ai-key", i18n.T(ctx, "ai.key"), d.keyHint(ctx), errText(ctx, d.Errors, "key")) {
-					<input id="ai-key" name="key" type="password" value={ d.Form.Key } maxlength="1000" autocomplete="new-password"/>
-				}
-				@field("ai-model", i18n.T(ctx, "ai.model"), i18n.T(ctx, "ai.model_hint"), errText(ctx, d.Errors, "model")) {
-					<input id="ai-model" name="model" type="text" value={ d.Form.Model } maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false"/>
-				}
-			</div>
-			if d.Fail != "" {
-				<div class="callout callout-warn mail-fail" id="ai-err" role="alert">
-					<p><b>{ i18n.T(ctx, "ai.try_failed") }</b></p>
-					<p>{ d.Fail }</p>
+				<div class="dk-f dk-stack">
+					<div class="ai-url">
+						@field("ai-url", i18n.T(ctx, "ai.url"), "", errText(ctx, d.Errors, "url")) {
+							<input id="ai-url" name="url" type="text" inputmode="url" value={ d.Form.URL } maxlength="500" placeholder="https://api.example.com/v1" autocomplete="off" autocapitalize="off" spellcheck="false"/>
+						}
+					</div>
+					<div class="mail-login">
+						@field("ai-key", i18n.T(ctx, "ai.key"), d.keyHint(ctx), errText(ctx, d.Errors, "key")) {
+							<input id="ai-key" name="key" type="password" value={ d.Form.Key } maxlength="1000" autocomplete="new-password"/>
+						}
+						@field("ai-model", i18n.T(ctx, "ai.model"), i18n.T(ctx, "ai.model_hint"), errText(ctx, d.Errors, "model")) {
+							<input id="ai-model" name="model" type="text" value={ d.Form.Model } maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false"/>
+						}
+					</div>
+					if d.Fail != "" {
+						<div class="callout callout-warn mail-fail" id="ai-err" role="alert">
+							<p><b>{ i18n.T(ctx, "ai.try_failed") }</b></p>
+							<p>{ d.Fail }</p>
+						</div>
+					}
 				</div>
-			}
-			<div class="form-actions">
-				<p class="hint">{ i18n.T(ctx, "ai.save_hint") }</p>
-				<span class="mail-btns">
+				<div class="dk-foot dk-save">
+					<p>{ i18n.T(ctx, "ai.save_hint") }</p>
 					<button class="btn btn-primary" type="submit" data-busy={ i18n.T(ctx, "ai.saving") }>{ i18n.T(ctx, "mail.save") }</button>
 					if d.Fail != "" {
 						<button class="btn btn-ghost" type="submit" name="force" value="1">{ i18n.T(ctx, "mail.save_anyway") }</button>
 					}
-				</span>
-			</div>
-		</form>
+				</div>
+			</form>
+		</section>
 	}
 }
 
 // aiRules 是"怎么查"：查哪些人、一天查几条、觉得是广告时怎么办、站里的规矩。
 templ aiRules(d AIData) {
-	<section id="rules" class="ai-sec">
-		<div class="section-title">
-			@label("ai.rules", "RULES")
-		</div>
-		<form method="post" action="/admin/ai/rules#rules" class="card mail-form">
-			<div class="ai-nums">
-				@field("ai-posts", i18n.T(ctx, "review.posts_label"), i18n.T(ctx, "review.posts_hint"), errText(ctx, d.RuleErrs, "posts")) {
-					<input id="ai-posts" name="posts" type="number" inputmode="numeric" min="0" max={ itoa(forum.MaxAIPosts) } value={ d.Rules.Posts }/>
-				}
-				@field("ai-days", i18n.T(ctx, "review.days_label"), i18n.T(ctx, "ai.days_hint"), errText(ctx, d.RuleErrs, "days")) {
-					<input id="ai-days" name="days" type="number" inputmode="numeric" min="0" max={ itoa(forum.MaxAIDays) } value={ d.Rules.Days }/>
-				}
-				@field("ai-per-day", i18n.T(ctx, "ai.per_day"), i18n.T(ctx, "ai.per_day_hint"), errText(ctx, d.RuleErrs, "per_day")) {
-					<input id="ai-per-day" name="per_day" type="number" inputmode="numeric" min="1" max={ itoa(forum.MaxAIPerDay) } required value={ d.Rules.PerDay }/>
-				}
+	<section class="card dk-card" id="rules">
+		<header>
+			<h2>{ i18n.T(ctx, "ai.rules") }<small>{ i18n.T(ctx, "ai.who_hint") }</small></h2>
+		</header>
+		<form method="post" action="/admin/ai/rules#rules">
+			@deskNum("post", "blue", "ai-posts", "posts", d.Rules.Posts, i18n.T(ctx, "review.posts_label"), i18n.T(ctx, "review.posts_hint"), "", errText(ctx, d.RuleErrs, "posts"), forum.MaxAIPosts, false)
+			@deskNum("clock", "plum", "ai-days", "days", d.Rules.Days, i18n.T(ctx, "review.days_label"), i18n.T(ctx, "ai.days_hint"), "", errText(ctx, d.RuleErrs, "days"), forum.MaxAIDays, false)
+			@deskNum("shield", "ok", "ai-per-day", "per_day", d.Rules.PerDay, i18n.T(ctx, "ai.per_day"), i18n.T(ctx, "ai.per_day_hint"), "", errText(ctx, d.RuleErrs, "per_day"), forum.MaxAIPerDay, false)
+			<div class="dk-f">
+				<fieldset>
+					<legend class="dk-l">{ i18n.T(ctx, "ai.act") }</legend>
+					<div class="dk-kinds">
+						@deskKind("act", forum.AIHide, d.Rules.Act, "eye", "warn", i18n.T(ctx, "ai.act_hide"), i18n.T(ctx, "ai.act_hide_hint"))
+						@deskKind("act", forum.AIFlag, d.Rules.Act, "bell", "blue", i18n.T(ctx, "ai.act_flag"), i18n.T(ctx, "ai.act_flag_hint"))
+					</div>
+					@fieldErr(d.RuleErrs, "act")
+				</fieldset>
 			</div>
-			<fieldset class="ai-act">
-				<legend>{ i18n.T(ctx, "ai.act") }</legend>
-				for _, x := range []string{forum.AIHide, forum.AIFlag} {
-					<label class="check mail-verify">
-						<input type="radio" name="act" value={ x } checked?={ d.Rules.Act == x }/>
-						<span>
-							<b>{ i18n.T(ctx, "ai.act_"+x) }</b>
-							<span class="hint">{ i18n.T(ctx, "ai.act_"+x+"_hint") }</span>
-						</span>
-					</label>
-				}
-				if msg := errText(ctx, d.RuleErrs, "act"); msg != "" {
-					<p class="field-err">{ msg }</p>
-				}
-			</fieldset>
-			@field("ai-notes", i18n.T(ctx, "ai.notes"), i18n.T(ctx, "ai.notes_hint"), errText(ctx, d.RuleErrs, "notes")) {
-				<textarea id="ai-notes" name="notes" rows="4" maxlength={ itoa(forum.MaxAINotes) } placeholder={ i18n.T(ctx, "ai.notes_ph") }>{ d.Rules.Notes }</textarea>
-			}
-			<div class="form-actions">
-				<p class="hint">{ i18n.T(ctx, "ai.who_hint") }</p>
-				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "mail.save") }</button>
+			<div class="dk-f">
+				<label class="dk-l" for="ai-notes">{ i18n.T(ctx, "ai.notes") }</label>
+				<textarea id="ai-notes" name="notes" rows="3" maxlength={ itoa(forum.MaxAINotes) } placeholder={ i18n.T(ctx, "ai.notes_ph") }>{ d.Rules.Notes }</textarea>
+				@fieldErr(d.RuleErrs, "notes")
+				<p class="hint">{ i18n.T(ctx, "ai.notes_hint") }</p>
 			</div>
+			@deskSave("")
 		</form>
 	</section>
 }
 
 // aiTry 是"试一试"：贴一段文字，看看现在接的这家怎么说。
 templ aiTry(d AIData) {
-	<section id="try" class="ai-sec">
-		<div class="section-title">
-			@label("words.try", "TRY IT")
-		</div>
-		<form method="post" action="/admin/ai/test#try" class="card words-try-card" hx-post="/admin/ai/test" hx-target="#ai-result" hx-swap="innerHTML" hx-disabled-elt="find button">
-			<label class="sr-only" for="ai-sample">{ i18n.T(ctx, "words.try") }</label>
-			<textarea id="ai-sample" name="sample" rows="4" maxlength={ itoa(AISampleMax) } placeholder={ i18n.T(ctx, "ai.try_ph") }>{ aiSample(d.Try) }</textarea>
-			<div class="words-try-bar">
-				<span class="hint">{ i18n.T(ctx, "ai.try_hint") }</span>
-				<button class="btn btn-ghost" type="submit">{ i18n.T(ctx, "words.try_btn") }</button>
+	<section class="card dk-card" id="try">
+		<header>
+			<h2><label for="ai-sample">{ i18n.T(ctx, "words.try") }</label></h2>
+		</header>
+		<form method="post" action="/admin/ai/test#try" hx-post="/admin/ai/test" hx-target="#ai-result" hx-swap="innerHTML" hx-disabled-elt="find button">
+			<div class="dk-f">
+				<textarea id="ai-sample" name="sample" rows="4" maxlength={ itoa(AISampleMax) } placeholder={ i18n.T(ctx, "ai.try_ph") }>{ aiSample(d.Try) }</textarea>
+				<div id="ai-result" class="words-result" aria-live="polite">
+					if d.Try != nil {
+						@AITryResult(*d.Try)
+					}
+				</div>
 			</div>
-			<div id="ai-result" class="words-result" aria-live="polite">
-				if d.Try != nil {
-					@AITryResult(*d.Try)
-				}
+			<div class="dk-foot dk-save">
+				<p>{ i18n.T(ctx, "ai.try_hint") }</p>
+				<button class="btn btn-ghost" type="submit">{ i18n.T(ctx, "words.try_btn") }</button>
 			</div>
 		</form>
 	</section>

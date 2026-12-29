@@ -69,9 +69,8 @@ func smsProviders() []string { return sms.Providers }
 
 // StorageData 是后台的"图片存储"。
 type StorageData struct {
-	Form  ConfForm
-	Where string // 现在存在哪
-	Done  string
+	Form ConfForm
+	Done string
 	// MaxLocked、FileLocked、CoversLocked：这几项是用环境变量设的。
 	MaxLocked, FileLocked, CoversLocked string
 	Clean                               PicCleanData
@@ -84,6 +83,30 @@ type StorageData struct {
 }
 
 var storageKinds = []string{config.StorageLocal, config.StorageS3, config.StorageImgHost}
+
+var storageIcons = map[string]string{config.StorageLocal: "server", config.StorageS3: "cloud", config.StorageImgHost: "link"}
+
+// modeTiles 是每种升级方式的图标和颜色。
+var modeTiles = map[string][2]string{"manual": {"up", "blue"}, "auto": {"clock", "ok"}, "notify": {"bell", "plum"}, "off": {"minus", "gray"}}
+
+// calm：没有填错、没存成的，最上面能说现在怎么样。
+func (f ConfForm) calm() bool { return len(f.Errors) == 0 && f.Fail == "" && f.SaveErr == "" }
+
+// now 是"图片和附件"最上面那句：图片存在哪，能传多大。
+func (d StorageData) now(ctx context.Context) deskNow {
+	size := func(key string) string {
+		if v := d.Form.V[key]; v != "" && v != "0" {
+			return i18n.T(ctx, "store.now_"+key, v)
+		}
+		return i18n.T(ctx, "store.now_no_"+key)
+	}
+	k := d.Form.V["kind"]
+	title := i18n.T(ctx, "store.now_"+k)
+	if k == config.StorageS3 && d.Form.V["bucket"] != "" {
+		title = i18n.T(ctx, "store.now_bucket", d.Form.V["bucket"])
+	}
+	return deskNow{storageIcons[k], "ok", title, sentences(ctx, size("max"), size("file"))}
+}
 
 // storageGuide 是各家对象存储的几项怎么填。
 var storageGuide = [][4]string{

@@ -21,6 +21,11 @@ templ deskPage(p Page, here, title, intro string, act templ.Component) {
 	}
 }
 
+// deskLink 是标题右边去别的页的按钮。
+templ deskLink(url, key string) {
+	<p class="pg-act"><a class="btn btn-ghost btn-sm" href={ templ.SafeURL(url) }>{ i18n.T(ctx, key) }</a></p>
+}
+
 // deskToggle 是一页或者一张卡标题右边的开关，管的是页面里 id 为 form 的那张表单里的 name，by 是标题的 id。
 // 有脚本时一点就连着表单一起存（ask 不是空的，打开前先问一句）；没有脚本时跟着"保存"一起存。
 templ deskToggle(form, name, by string, on bool, ask string) {
@@ -66,6 +71,11 @@ templ fieldErr(errs map[string]string, fields ...string) {
 
 // deskSwitch 是表单里的一行开关：左边名字和说明，右边开关。整行都能点。
 templ deskSwitch(name string, on bool, title, hint string, locked bool) {
+	@deskTick(name, "1", on, title, hint, locked)
+}
+
+// deskTick 是好几行开关共用一个名字时的一行，value 是勾上以后交的值。
+templ deskTick(name, value string, on bool, title, hint string, locked bool) {
 	<label class="dk-sw">
 		<span>
 			<b>{ title }</b>
@@ -73,8 +83,87 @@ templ deskSwitch(name string, on bool, title, hint string, locked bool) {
 				<small>{ hint }</small>
 			}
 		</span>
-		<input class="tgl" type="checkbox" role="switch" name={ name } value="1" checked?={ on } disabled?={ locked }/>
+		<input class="tgl" type="checkbox" role="switch" name={ name } value={ value } checked?={ on } disabled?={ locked }/>
 	</label>
+}
+
+// deskNum 是一行填数字的：小图标、名字和说明、右边的数字框。说明是错误时换成出错的话。
+templ deskNum(icon, tone, id, name, value, label, hint, unit, errMsg string, max int, locked bool) {
+	<div class={ "dk-num", templ.KV("has-err", errMsg != "") }>
+		@deskTile(icon, tone)
+		<div>
+			<label for={ id }>{ label }</label>
+			if errMsg != "" {
+				<p class="field-err">{ errMsg }</p>
+			} else if hint != "" {
+				<p>{ hint }</p>
+			}
+		</div>
+		<span class="num-in">
+			<input id={ id } name={ name } type="number" inputmode="numeric" min="0" max={ itoa(max) } value={ value } required?={ !locked } disabled?={ locked }/>
+			if unit != "" {
+				<span>{ unit }</span>
+			}
+		</span>
+	</div>
+}
+
+// deskRow 是带小图标的一行开关，和 deskNum 一样的排法。
+templ deskRow(icon, tone, name, value string, on bool, title, hint string, locked bool) {
+	<label class="dk-num">
+		@deskTile(icon, tone)
+		<span>
+			<b>{ title }</b>
+			<small>{ hint }</small>
+		</span>
+		<input class="tgl" type="checkbox" role="switch" name={ name } value={ value } checked?={ on } disabled?={ locked }/>
+	</label>
+}
+
+// deskKind 是几张大一点的选项里的一张（外面套 .dk-kinds）：小图标、名字、一句说明。
+templ deskKind(name, value, now, icon, tone, title, hint string) {
+	<label>
+		<input type="radio" name={ name } value={ value } checked?={ value == now }/>
+		<span>
+			@deskTile(icon, tone)
+			<span>
+				{ title }
+				if hint != "" {
+					<small>{ hint }</small>
+				}
+			</span>
+		</span>
+	</label>
+}
+
+// deskOff 是一页最下面收着的"关掉"：点开说清楚会怎样，再点一下才关。
+templ deskOff(action, title, text string) {
+	<details class="card dk-card dk-off">
+		<summary>{ title }</summary>
+		<form method="post" action={ templ.SafeURL(action) }>
+			<p>{ text }</p>
+			<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "mail.off_btn") }</button>
+		</form>
+	</details>
+}
+
+// deskOnly 是一张表单里只有标题右边那个开关时，最下面的一条：有脚本时一点就存，保存只给没有脚本的人。
+templ deskOnly(hint string) {
+	<div class="dk-foot dk-save">
+		<p>{ hint }</p>
+		<noscript><button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button></noscript>
+	</div>
+}
+
+// deskSave 是表单最下面的一条：左边一句说明，右边保存。
+templ deskSave(hint string) {
+	<div class="dk-foot dk-save">
+		if hint != "" {
+			<p>{ hint }</p>
+		}
+		{ children... }
+		<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+	</div>
 }
 
 // deskTile 是彩色方块里的小图标，tone 是 ok、warn、red、blue、plum、gray。

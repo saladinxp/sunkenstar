@@ -7,258 +7,243 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// numberField 是一个数字框，后面跟着单位。
-templ numberField(d NumbersData, name, label, hint, unit string, max int) {
-	@field("n-"+name, label, hint, errText(ctx, d.Errors, name)) {
-		<span class="num-in">
-			<input id={ "n-" + name } name={ name } type="number" inputmode="numeric" min="0" max={ itoa(max) } value={ d.Values[name] } required/>
-			if unit != "" {
-				<span>{ unit }</span>
-			}
-		</span>
-	}
-}
-
 // lineList 是每行一个的名单。
-templ lineList(name, text, label, hint, placeholder, errMsg string) {
-	@field("r-"+name, label, hint, errMsg) {
-		<textarea id={ "r-" + name } name={ name } rows="4" spellcheck="false" autocomplete="off" placeholder={ placeholder }>{ text }</textarea>
-	}
+templ lineList(name, text, label, hint, placeholder, errMsg string, rows int) {
+	<div class="dk-list">
+		<label class="dk-l" for={ "r-" + name }>{ label }</label>
+		<textarea id={ "r-" + name } name={ name } rows={ itoa(rows) } spellcheck="false" autocomplete="off" placeholder={ placeholder }>{ text }</textarea>
+		if errMsg != "" {
+			<p class="field-err">{ errMsg }</p>
+		} else {
+			<p class="hint">{ hint }</p>
+		}
+	</div>
 }
 
 // RegisterRulesPage 是后台的"注册规则"。
 templ RegisterRulesPage(p Page, d RegisterRulesData) {
-	@Layout(p) {
-		<div class="admin-wrap">
-			@adminNav(p, "register")
-			<div class="admin-main">
-				<p class="chip-mono">SIGN-UP RULES</p>
-				<h1 class="form-title">{ i18n.T(ctx, "rules.register") }</h1>
-				<p class="inv-intro">
-					{ i18n.T(ctx, "rules.register_intro") }
-					<a href="/admin/invites#mode">{ i18n.T(ctx, "rules.to_mode") }</a>
-				</p>
-				if d.Saved {
-					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "rules.saved") }</p>
-				}
-				<form method="post" action="/admin/register" class="card rules-form">
-					@lineList("names", d.Names, i18n.T(ctx, "rules.names"), d.namesHint(ctx), "admin*\n*客服*", errText(ctx, d.Errors, "names"))
-					<div class="rules-two">
-						@lineList("mail_deny", d.MailDeny, i18n.T(ctx, "rules.mail_deny"), i18n.T(ctx, "rules.mail_deny_hint"), "mailinator.com", errText(ctx, d.Errors, "mail_deny"))
-						@lineList("mail_only", d.MailOnly, i18n.T(ctx, "rules.mail_only"), i18n.T(ctx, "rules.mail_only_hint"), "qq.com\ngmail.com", errText(ctx, d.Errors, "mail_only"))
-					</div>
-					@field("r-ip", i18n.T(ctx, "rules.per_ip"), i18n.T(ctx, "rules.per_ip_hint"), errText(ctx, d.Errors, "reg_per_ip")) {
-						<span class="num-in">
-							<input id="r-ip" name="reg_per_ip" type="number" inputmode="numeric" min="0" max={ itoa(forum.MaxRuleNumber) } value={ d.PerIP } required/>
-							<span>{ i18n.T(ctx, "rules.unit_accounts") }</span>
-						</span>
-					}
-					@renameRule(d.Rename)
-					<div class="form-actions">
-						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
-					</div>
-				</form>
-			</div>
-		</div>
+	@deskPage(p, "register", i18n.T(ctx, "rules.register"), i18n.T(ctx, "rules.register_intro"), deskLink("/admin/invites#mode", "rules.to_mode")) {
+		if d.Saved {
+			<p class="callout callout-ok" role="status">{ i18n.T(ctx, "rules.saved") }</p>
+		}
+		<section class="card dk-card">
+			<form method="post" action="/admin/register">
+				<div class="dk-f">
+					@lineList("names", d.Names, i18n.T(ctx, "rules.names"), d.namesHint(ctx), "admin*\n*客服*", errText(ctx, d.Errors, "names"), 9)
+				</div>
+				<div class="dk-f dk-pair">
+					@lineList("mail_deny", d.MailDeny, i18n.T(ctx, "rules.mail_deny"), i18n.T(ctx, "rules.mail_deny_hint"), "mailinator.com", errText(ctx, d.Errors, "mail_deny"), 4)
+					@lineList("mail_only", d.MailOnly, i18n.T(ctx, "rules.mail_only"), i18n.T(ctx, "rules.mail_only_hint"), "qq.com\ngmail.com", errText(ctx, d.Errors, "mail_only"), 4)
+				</div>
+				@deskNum("server", "blue", "r-ip", "reg_per_ip", d.PerIP, i18n.T(ctx, "rules.per_ip"), i18n.T(ctx, "rules.per_ip_hint"), i18n.T(ctx, "rules.unit_accounts"), errText(ctx, d.Errors, "reg_per_ip"), forum.MaxRuleNumber, false)
+				<div class="dk-f">
+					<fieldset>
+						<legend class="dk-l">
+							{ i18n.T(ctx, "rename.rule") }
+							<small>{ i18n.T(ctx, "rename.rule_more") }</small>
+						</legend>
+						<div class="dk-pick">
+							for _, v := range forum.RenameChoices {
+								@pickRadio("rename", v, d.Rename, i18n.T(ctx, "rename."+v))
+							}
+						</div>
+						<p class="hint">{ i18n.T(ctx, "rename.rule_hint") }</p>
+					</fieldset>
+				</div>
+				@deskSave("")
+			</form>
+		</section>
 	}
 }
 
 // PacePage 是后台的"发帖限制"。
 templ PacePage(p Page, d NumbersData) {
-	@Layout(p) {
-		<div class="admin-wrap">
-			@adminNav(p, "pace")
-			<div class="admin-main">
-				<p class="chip-mono">POSTING LIMITS</p>
-				<h1 class="form-title">{ i18n.T(ctx, "rules.pace") }</h1>
-				<p class="inv-intro">{ i18n.T(ctx, "rules.pace_intro") }</p>
-				if d.Saved {
-					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "rules.saved") }</p>
+	@deskPage(p, "pace", i18n.T(ctx, "rules.pace"), i18n.T(ctx, "rules.pace_intro"), nil) {
+		if d.Saved {
+			<p class="callout callout-ok" role="status">{ i18n.T(ctx, "rules.saved") }</p>
+		}
+		<section class="card dk-card">
+			if len(d.Errors) == 0 {
+				{{ now := d.pace(ctx) }}
+				@deskLead(now.Icon, now.Tone, now.Title, now.Text)
+			}
+			<form method="post" action="/admin/pace">
+				for _, name := range PaceFields {
+					@deskNum(numTiles[name][0], numTiles[name][1], "n-"+name, name, d.Values[name], i18n.T(ctx, "rules."+name), i18n.T(ctx, "rules."+name+"_hint"), i18n.T(ctx, "rules."+name+"_unit"), errText(ctx, d.Errors, name), forum.MaxRuleNumber, false)
 				}
-				<form method="post" action="/admin/pace" class="card rules-form">
-					<div class="rules-two">
-						for _, name := range PaceFields {
-							@numberField(d, name, i18n.T(ctx, "rules."+name), i18n.T(ctx, "rules."+name+"_hint"), i18n.T(ctx, "rules."+name+"_unit"), forum.MaxRuleNumber)
-						}
-					</div>
-					<div class="form-actions">
-						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
-					</div>
-				</form>
-			</div>
-		</div>
+				@deskSave(i18n.T(ctx, "pace.zero"))
+			</form>
+		</section>
 	}
 }
 
 // ReportHidePage 是后台的"多人举报"：几个人举报就先藏起来。
 templ ReportHidePage(p Page, d NumbersData) {
-	@Layout(p) {
-		<div class="admin-wrap">
-			@adminNav(p, "rephide")
-			<div class="admin-main">
-				<p class="chip-mono">AUTO-HIDE</p>
-				<h1 class="form-title">{ i18n.T(ctx, "rephide.heading") }</h1>
-				<p class="inv-intro">{ i18n.T(ctx, "rephide.intro") }</p>
-				if d.Saved {
-					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "rules.saved") }</p>
+	@deskPage(p, "rephide", i18n.T(ctx, "rephide.heading"), i18n.T(ctx, "rephide.intro"), deskLink("/admin/reports", "rephide.queue_link")) {
+		if d.Saved {
+			<p class="callout callout-ok" role="status">{ i18n.T(ctx, "rules.saved") }</p>
+		}
+		<section class="card dk-card">
+			if len(d.Errors) == 0 {
+				{{ now := d.hide(ctx) }}
+				@deskLead(now.Icon, now.Tone, now.Title, now.Text)
+			}
+			<form method="post" action="/admin/report-hide">
+				@deskNum("people", "blue", "n-people", "people", d.Values["people"], i18n.T(ctx, "rephide.people"), i18n.T(ctx, "rephide.people_hint"), i18n.T(ctx, "rephide.people_unit"), errText(ctx, d.Errors, "people"), forum.MaxReportHide, false)
+				@deskNum("clock", "plum", "n-days", "days", d.Values["days"], i18n.T(ctx, "rephide.days"), i18n.T(ctx, "rephide.days_hint"), i18n.T(ctx, "rephide.days_unit"), errText(ctx, d.Errors, "days"), forum.MaxReportHideDays, false)
+				@deskSave("")
+			</form>
+		</section>
+		<section class="card dk-card">
+			<header>
+				<h2>{ i18n.T(ctx, "rephide.not") }</h2>
+			</header>
+			<ul class="dk-lines">
+				for _, key := range []string{"staff", "kept", "replied", "seen"} {
+					<li>
+						@lineIcon(deskIcons["ok"], 16)
+						{ i18n.T(ctx, "rephide.not_"+key) }
+					</li>
 				}
-				<form method="post" action="/admin/report-hide" class="card rules-form">
-					<div class="rules-two">
-						@numberField(d, "people", i18n.T(ctx, "rephide.people"), i18n.T(ctx, "rephide.people_hint"), i18n.T(ctx, "rephide.people_unit"), forum.MaxReportHide)
-						@numberField(d, "days", i18n.T(ctx, "rephide.days"), i18n.T(ctx, "rephide.days_hint"), i18n.T(ctx, "rephide.days_unit"), forum.MaxReportHideDays)
-					</div>
-					<div class="form-actions">
-						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
-					</div>
-				</form>
-				<section class="rephide-not">
-					<h2>{ i18n.T(ctx, "rephide.not") }</h2>
-					<ul>
-						for _, key := range []string{"staff", "kept", "replied", "seen"} {
-							<li>{ i18n.T(ctx, "rephide.not_"+key) }</li>
-						}
-					</ul>
-				</section>
-				<p class="review-queue-link">
-					<a href="/admin/reports">
-						{ i18n.T(ctx, "rephide.queue_link") }
-						if p.OpenReports > 0 {
-							<span class="nav-count">{ itoa(p.OpenReports) }</span>
-						}
-					</a>
-				</p>
-			</div>
-		</div>
+			</ul>
+		</section>
 	}
 }
 
-// PointsPage 是后台的"经验和星砂"。
+// PointsPage 是后台的"经验和星砂"：左边经验，右边星砂。
 templ PointsPage(p Page, d NumbersData) {
-	@Layout(p) {
-		<div class="admin-wrap">
-			@adminNav(p, "points")
-			<div class="admin-main">
-				<p class="chip-mono">EXP & STARDUST</p>
-				<h1 class="form-title">{ i18n.T(ctx, "points.heading") }</h1>
-				<p class="inv-intro">
-					{ i18n.T(ctx, "points.intro") }
-					<a href={ templ.SafeURL(userURL(p.User.Username) + "?tab=levels") }>{ i18n.T(ctx, "points.to_levels") }</a>
-				</p>
-				if d.Saved {
-					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "points.saved") }</p>
-				}
-				<form method="post" action="/admin/points" class="card rules-form">
-					<h2>{ i18n.T(ctx, "points.exp") }</h2>
-					<div class="rules-two">
-						for _, name := range expFields {
-							@numberField(d, name, i18n.T(ctx, "points."+name), pointHint(ctx, name), "", forum.PointMax(name))
-						}
-					</div>
-					<h2>{ i18n.T(ctx, "points.coin") }</h2>
-					<div class="rules-two">
-						for _, name := range coinFields {
-							@numberField(d, name, i18n.T(ctx, "points."+name), pointHint(ctx, name), "", forum.PointMax(name))
-						}
-					</div>
-					<div class="form-actions">
-						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
-						<button class="btn btn-ghost" type="submit" name="do" value="reset" formnovalidate>{ i18n.T(ctx, "points.reset") }</button>
-					</div>
-				</form>
+	@deskPage(p, "points", i18n.T(ctx, "points.heading"), i18n.T(ctx, "points.intro"), pointLevels(p.User.Username)) {
+		if d.Saved {
+			<p class="callout callout-ok" role="status">{ i18n.T(ctx, "points.saved") }</p>
+		}
+		<form method="post" action="/admin/points">
+			<div class="dk-two pt-two">
+				@pointCard(d, i18n.T(ctx, "points.exp"), i18n.T(ctx, "points.exp_what"), expFields)
+				@pointCard(d, i18n.T(ctx, "points.coin"), i18n.T(ctx, "points.coin_what"), coinFields)
 			</div>
-		</div>
+			<div class="card dk-foot dk-save dk-bar">
+				<p>{ i18n.T(ctx, "points.foot") }</p>
+				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+				<button class="btn btn-ghost" type="submit" name="do" value="reset" formnovalidate>{ i18n.T(ctx, "points.reset") }</button>
+			</div>
+		</form>
 	}
+}
+
+templ pointCard(d NumbersData, title, text string, fields []string) {
+	<section class="card dk-card">
+		<header>
+			<h2>{ title }<small>{ text }</small></h2>
+		</header>
+		for _, name := range fields {
+			@deskNum(numTiles[name][0], numTiles[name][1], "n-"+name, name, d.Values[name], i18n.T(ctx, "points."+name), pointHint(ctx, name), "", errText(ctx, d.Errors, name), forum.PointMax(name), false)
+		}
+	</section>
+}
+
+// pointLevels 是去自己的等级表。
+templ pointLevels(username string) {
+	<p class="pg-act"><a class="btn btn-ghost btn-sm" href={ templ.SafeURL(userURL(username) + "?tab=levels") }>{ i18n.T(ctx, "points.to_levels") }</a></p>
 }
 
 // IPBanPage 是后台的"封 IP"。
 templ IPBanPage(p Page, d IPBanData) {
-	@Layout(p) {
-		<div class="admin-wrap">
-			@adminNav(p, "ip")
-			<div class="admin-main">
-				<p class="chip-mono">IP BANS</p>
-				<h1 class="form-title">{ i18n.T(ctx, "ipban.heading") }</h1>
-				<p class="inv-intro">{ i18n.T(ctx, "ipban.intro", d.Mine) }</p>
-				if d.Done == "ban" || d.Done == "unban" {
-					<p class="callout callout-ok" role="status">
-						if d.Done == "ban" {
-							{ i18n.T(ctx, "ipban.done") }
-						} else {
-							{ i18n.T(ctx, "ipban.undone") }
-						}
-					</p>
-				}
-				<form method="post" action="/admin/ip" class="card rules-form">
-					<div class="rules-two">
-						@field("ip-net", i18n.T(ctx, "ipban.net"), i18n.T(ctx, "ipban.net_hint"), errText(ctx, d.Errors, "net")) {
-							<input id="ip-net" name="net" type="text" maxlength="60" value={ d.Net } placeholder="203.0.113.7" spellcheck="false" autocomplete="off" required/>
-						}
-						@field("ip-dur", i18n.T(ctx, "ipban.duration"), "", errText(ctx, d.Errors, "duration")) {
-							<select id="ip-dur" name="duration">
-								for _, dur := range forum.BanDurations {
-									<option value={ dur } selected?={ dur == d.Duration }>{ i18n.T(ctx, "ban.dur."+dur) }</option>
-								}
-							</select>
-						}
-					</div>
-					<fieldset class="ip-kinds">
-						<legend>{ i18n.T(ctx, "ipban.kind") }</legend>
-						<label>
-							<input type="radio" name="kind" value="all" checked?={ !d.Read }/>
-							<span><b>{ i18n.T(ctx, "ipban.kind_all") }</b> <span class="hint">{ i18n.T(ctx, "ipban.kind_all_hint") }</span></span>
-						</label>
-						<label>
-							<input type="radio" name="kind" value="read" checked?={ d.Read }/>
-							<span><b>{ i18n.T(ctx, "ipban.kind_read") }</b> <span class="hint">{ i18n.T(ctx, "ipban.kind_read_hint") }</span></span>
-						</label>
-					</fieldset>
-					@field("ip-note", i18n.T(ctx, "ipban.note"), i18n.T(ctx, "ipban.note_hint"), errText(ctx, d.Errors, "note")) {
-						<input id="ip-note" name="note" type="text" maxlength="100" value={ d.Note } autocomplete="off"/>
-					}
-					<div class="form-actions">
-						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "ipban.add") }</button>
-					</div>
-				</form>
-				<div class="section-title" id="list">
-					@label("ipban.list", "BLOCKED")
-					if len(d.Bans) > 0 {
-						<span class="inv-total">{ itoa(len(d.Bans)) }</span>
-					}
-				</div>
-				if len(d.Bans) == 0 {
-					<p class="empty">{ i18n.T(ctx, "ipban.empty") }</p>
+	@deskPage(p, "ip", i18n.T(ctx, "ipban.heading"), i18n.T(ctx, "ipban.intro"), nil) {
+		if d.Done == "ban" || d.Done == "unban" {
+			<p class="callout callout-ok" role="status">
+				if d.Done == "ban" {
+					{ i18n.T(ctx, "ipban.done") }
 				} else {
-					<ul class="card mg-list ip-list">
-						for _, b := range d.Bans {
-							<li class={ "mg-row", templ.KV("is-off", b.Expired(d.Now)) }>
-								<div>
-									<p class="mg-name">
-										<b class="ip-net">{ b.Net }</b>
-										if b.Read {
-											<span class="tag">{ i18n.T(ctx, "ipban.kind_read") }</span>
-										} else {
-											<span class="tag tag-warn">{ i18n.T(ctx, "ipban.kind_all") }</span>
-										}
-									</p>
-									<p class="mg-sub">
-										<span>{ d.ipUntil(ctx, b) }</span>
-										if !strings.Contains(b.Net, "/") {
-											<a href={ templ.SafeURL("/admin/users?q=" + url.QueryEscape(b.Net)) }>{ i18n.T(ctx, "members.same_ip") }</a>
-										}
-										if b.Note != "" {
-											<span>{ b.Note }</span>
-										}
-									</p>
-								</div>
-								<form method="post" action="/admin/ip/remove">
-									<input type="hidden" name="net" value={ b.Net }/>
-									<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "ipban.remove") }</button>
-								</form>
-							</li>
-						}
-					</ul>
+					{ i18n.T(ctx, "ipban.undone") }
 				}
-			</div>
-		</div>
+			</p>
+		}
+		<section class="card dk-card">
+			{{ now := d.now(ctx) }}
+			@deskLead(now.Icon, now.Tone, now.Title, now.Text)
+			<form method="post" action="/admin/ip">
+				<div class="dk-f dk-pair">
+					<div>
+						<label class="dk-l" for="ip-net">{ i18n.T(ctx, "ipban.net") }</label>
+						<input id="ip-net" name="net" type="text" maxlength="60" value={ d.Net } placeholder="203.0.113.7" spellcheck="false" autocomplete="off" required/>
+						@fieldErr(d.Errors, "net")
+						<p class="hint">{ i18n.T(ctx, "ipban.net_hint") }</p>
+					</div>
+					<div>
+						<label class="dk-l" for="ip-note">{ i18n.T(ctx, "ipban.note") }<small>{ i18n.T(ctx, "ipban.note_hint") }</small></label>
+						<input id="ip-note" name="note" type="text" maxlength="100" value={ d.Note } autocomplete="off"/>
+						@fieldErr(d.Errors, "note")
+					</div>
+				</div>
+				<div class="dk-f">
+					<fieldset>
+						<legend class="dk-l">{ i18n.T(ctx, "ipban.duration") }</legend>
+						<div class="dk-pick">
+							for _, dur := range forum.BanDurations {
+								@pickRadio("duration", dur, d.Duration, i18n.T(ctx, "ban.dur."+dur))
+							}
+						</div>
+						@fieldErr(d.Errors, "duration")
+					</fieldset>
+				</div>
+				<div class="dk-f">
+					<fieldset>
+						<legend class="dk-l">{ i18n.T(ctx, "ipban.kind") }</legend>
+						<div class="dk-kinds">
+							@deskKind("kind", "all", d.kind(), "ban", "red", i18n.T(ctx, "ipban.kind_all"), i18n.T(ctx, "ipban.kind_all_hint"))
+							@deskKind("kind", "read", d.kind(), "eye", "warn", i18n.T(ctx, "ipban.kind_read"), i18n.T(ctx, "ipban.kind_read_hint"))
+						</div>
+					</fieldset>
+				</div>
+				<div class="dk-foot dk-save">
+					<p>{ i18n.T(ctx, "ipban.mine", d.Mine) }</p>
+					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "ipban.add") }</button>
+				</div>
+			</form>
+		</section>
+		<section class="card dk-card" id="list">
+			<header>
+				<h2>{ i18n.T(ctx, "ipban.list") }</h2>
+				if len(d.Bans) > 0 {
+					<span class="dk-chip is-gray">{ itoa(len(d.Bans)) }</span>
+				}
+			</header>
+			if len(d.Bans) == 0 {
+				<p class="dk-none">{ i18n.T(ctx, "ipban.empty") }</p>
+			} else {
+				<ul class="dk-care ip-list">
+					for _, b := range d.Bans {
+						<li class={ templ.KV("is-past", b.Expired(d.Now)) }>
+							if b.Read {
+								@deskTile("eye", "warn")
+							} else {
+								@deskTile("ban", "red")
+							}
+							<div>
+								<b class="ip-net">{ b.Net }</b>
+								<p>
+									<span>{ d.ipUntil(ctx, b) }</span>
+									if !strings.Contains(b.Net, "/") {
+										<a href={ templ.SafeURL("/admin/users?q=" + url.QueryEscape(b.Net)) }>{ i18n.T(ctx, "members.same_ip") }</a>
+									}
+									if b.Note != "" {
+										<span>{ b.Note }</span>
+									}
+								</p>
+							</div>
+							if b.Read {
+								<span class="dk-chip is-warn">{ i18n.T(ctx, "ipban.kind_read") }</span>
+							} else {
+								<span class="dk-chip is-red">{ i18n.T(ctx, "ipban.kind_all") }</span>
+							}
+							<form method="post" action="/admin/ip/remove">
+								<input type="hidden" name="net" value={ b.Net }/>
+								<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "ipban.remove") }</button>
+							</form>
+						</li>
+					}
+				</ul>
+			}
+		</section>
 	}
 }

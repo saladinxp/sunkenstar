@@ -27,6 +27,30 @@ func captchaKind(kind string) string {
 	return kind
 }
 
+// captchaIcons、captchaTiles 是后台那页上每种验证、每个地方的图标。
+var (
+	captchaIcons = map[string]string{forum.CaptchaAuto: "shield", forum.CaptchaImage: "pic", forum.CaptchaTurnstile: "cloud"}
+	captchaTiles = map[string][2]string{"register": {"people", "blue"}, "forgot": {"mail", "plum"}, "login": {"key", "ok"}, "thread": {"post", "warn"}}
+)
+
+// now 是最上面那句：用的哪种，在哪些地方验证。
+func (d CaptchaAdminData) now(ctx context.Context) deskNow {
+	var on []string
+	for _, place := range forum.CaptchaPlaces {
+		if d.Settings.On(place) {
+			on = append(on, i18n.T(ctx, "captcha.place."+place))
+		}
+	}
+	if len(on) == 0 {
+		return deskNow{"warn", "warn", i18n.T(ctx, "captcha.now_none"), i18n.T(ctx, "captcha.now_none_text")}
+	}
+	kind := "image"
+	if d.Configured {
+		kind = captchaKind(d.Settings.Kind)
+	}
+	return deskNow{"shield", "ok", i18n.T(ctx, "captcha.now_"+kind), i18n.T(ctx, "captcha.now_at", strings.Join(on, i18n.T(ctx, "captcha.now_sep")))}
+}
+
 // captchaLang 是验证框用的语言：跟着页面走。
 func captchaLang(ctx context.Context) string {
 	return strings.ToLower(i18n.Lang(ctx))
