@@ -6490,6 +6490,8 @@ a.post-edited:hover { color: var(--accent); }
 .captcha-place b { font-weight: 600; }
 .captcha-place .hint { margin: 0; line-height: 1.6; }
 .captcha-places + .upd-before { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+/* 浏览器会把 legend 骑在上边框上，浮动的不会；在网格里浮动本身不起作用 */
+.captcha-places + .upd-before > legend { float: left; margin-bottom: -4px; }
 .captcha-form .form-actions { margin-top: 16px; flex-wrap: wrap; }
 .captcha-form .form-actions .hint { display: block; flex: 1 1 240px; font-family: inherit; font-size: 12px; line-height: 1.6; }
 .captcha-escape { margin: 14px 0 0; font-size: 12.5px; line-height: 1.7; }
