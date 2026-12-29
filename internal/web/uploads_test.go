@@ -164,9 +164,9 @@ func TestUploadFlow(t *testing.T) {
 	expect(t, res, http.StatusOK)
 
 	// 后台显示图片存在哪。
-	_, html = e.do(admin, "GET", "/admin/update", nil, nil)
+	_, html = e.do(admin, "GET", "/admin/storage", nil, nil)
 	_, bak := e.do(admin, "GET", "/admin/backup", nil, nil)
-	if !strings.Contains(html, "存在本地") || !strings.Contains(bak, `name="uploads"`) {
+	if !strings.Contains(html, "图片存在这台服务器上") || !strings.Contains(bak, `name="uploads"`) {
 		t.Fatal("后台应该显示图片存储方式和「包括图片和附件」选项")
 	}
 
