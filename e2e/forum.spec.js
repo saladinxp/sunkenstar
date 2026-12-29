@@ -113,14 +113,14 @@ test('站长看别人的楼层：时间跟在名字后面，移上来才出现�
     await boss.goto(new URL(page.url()).pathname);
     const at = () => lastFloor(boss).evaluate(e => {
       const r = s => e.querySelector(s).getBoundingClientRect(), [name, time, head, rest, reply] = ['.post-author', '.post-time', '.post-head', '.act-rest', '.act-reply'].map(r);
-      return { drop: Math.round(time.top - name.top), left: rest.left >= head.left - 1, right: rest.right <= reply.left, row: Math.abs(rest.top - head.top) < 12, time: Math.round(time.top) };
+      return { drop: Math.round(time.top - name.top), left: rest.left >= head.left - 1, right: rest.right <= reply.left, row: Math.abs(rest.top - head.top) < 12, at: [time.top - e.getBoundingClientRect().top, head.height].map(Math.round) };
     });
     const before = await at();
     expect(before.drop, `${width} 宽，时间没掉到下一行`).toBeLessThan(10);
     expect(before).toMatchObject({ left: true, right: true, row: true });
     await lastFloor(boss).locator('.post-body').hover();
     await expect(lastFloor(boss).locator('.act-move')).toHaveCSS('opacity', '1');
-    expect((await at()).time, '移上来那一行不跳').toBe(before.time);
+    expect((await at()).at, '移上来那一行不跳').toEqual(before.at); // 和这层楼的顶上比：移过去时页面也许会滚一下
   }
 });
 
