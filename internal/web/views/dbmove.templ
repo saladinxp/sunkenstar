@@ -1,0 +1,212 @@
+package views
+
+import (
+	"sunkenstar/internal/backup"
+	"sunkenstar/internal/dbmove"
+	"sunkenstar/internal/i18n"
+)
+
+// DBMovePanel 是换数据库换到哪一步了。要等的时候隔几秒自己刷新；重启那几秒请求会失败，htmx 接着问，起来以后就显示换好了。
+templ DBMovePanel(m DBMove) {
+	if every := m.poll(); every != "" {
+		<section id="dbmove" hx-get="/admin/database" hx-trigger={ every } hx-swap="outerHTML">
+			@dbmInner(m)
+		</section>
+	} else {
+		<section id="dbmove">
+			@dbmInner(m)
+		</section>
+	}
+}
+
+templ dbmInner(m DBMove) {
+	{{ icon, tone, title, text := m.lead(ctx) }}
+	<div class="card dk-card">
+		@deskLead(icon, tone, title, text) {
+			if m.Phase == dbmove.Copying || m.Phase == dbmove.Follow && !m.Ready {
+				@dbmStop()
+			}
+		}
+		if m.Phase == dbmove.Copying {
+			<div class="dbm-prog">
+				<p>
+					<b>{ m.what(ctx) }</b>
+					<span>{ m.left(ctx) }</span>
+				</p>
+				<progress class="dbm-bar" value={ itoa(m.percent()) } max="100" aria-label={ m.what(ctx) }></progress>
+			</div>
+		}
+		if m.Phase != dbmove.Done {
+			@dbmWay(m)
+		}
+		if m.Err != "" && m.Phase == dbmove.Follow {
+			<p class="callout callout-warn dbm-err" role="alert">{ i18n.T(ctx, "dbm.not_switched", m.Err) }</p>
+		}
+		switch  {
+			case m.Ready:
+				@dbmReady(m)
+			case m.Phase == dbmove.Wait:
+				@dbmWait(m)
+			case m.Phase == dbmove.Done:
+				@dbmDone(m)
+			default:
+				<div class="dk-foot">
+					if m.Phase == dbmove.Copying || m.Phase == dbmove.Follow {
+						<p>{ i18n.T(ctx, "dbm.busy_hint") }</p>
+					} else {
+						<p>{ i18n.T(ctx, "dbm.switch_hint") }</p>
+					}
+					<noscript><p><a href="/admin/database">{ i18n.T(ctx, "dbm.reload") }</a></p></noscript>
+				</div>
+		}
+	</div>
+}
+
+// dbmWay 是三步：复制一份、跟上新帖、换过去。
+templ dbmWay(m DBMove) {
+	<ol class="dbm-way">
+		for i, s := range m.steps(ctx) {
+			<li class={ s.Class }>
+				<i aria-hidden="true">
+					if s.Class == "ok" {
+						@lineIcon(deskIcons["ok"], 15)
+					} else {
+						{ itoa(i + 1) }
+					}
+				</i>
+				<b>{ s.Title }</b>
+				<span>{ s.Text }</span>
+			</li>
+		}
+	</ol>
+}
+
+templ dbmStop() {
+	<form method="post" action="/admin/database/move/stop" hx-post="/admin/database/move/stop" hx-confirm={ i18n.T(ctx, "dbm.stop_ask") } hx-disabled-elt="find button">
+		<button class="btn btn-ghost" type="submit">{ i18n.T(ctx, "dbm.stop") }</button>
+	</form>
+}
+
+// dbmReady 是跟上了、可以换了：两边对照，换的时候会怎样。
+templ dbmReady(m DBMove) {
+	<div class="dbm-eq">
+		<div>
+			<small>{ i18n.T(ctx, "dbm.old") }</small>
+			<b>{ dbName(m.From) }</b>
+			<small>{ m.size(ctx, m.OldSize) }</small>
+		</div>
+		@lineIcon(dbmArrow, 20)
+		<div class="new">
+			<small>{ i18n.T(ctx, "dbm.new") }</small>
+			<b>{ m.place() }</b>
+			<small>{ m.size(ctx, m.Size) }</small>
+		</div>
+	</div>
+	<ul class="dbm-list">
+		if m.Own {
+			<li>{ i18n.T(ctx, "dbm.will_pause", m.pause(ctx)) }</li>
+		} else {
+			<li>{ m.confText(ctx, "ask") }</li>
+		}
+		<li>{ i18n.T(ctx, "dbm.will_login") }</li>
+		<li>{ i18n.T(ctx, "dbm.will_safe") }</li>
+	</ul>
+	<div class="dk-foot dk-save">
+		<p>{ i18n.T(ctx, "dbm.stop_hint") }</p>
+		@dbmStop()
+		<form class="btn-primary-form" method="post" action="/admin/database/move/switch">
+			<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "dbm.go") }</button>
+		</form>
+	</div>
+}
+
+// dbmWait 是两边一样了，设置要站长自己改。
+templ dbmWait(m DBMove) {
+	<div class="dbs-do">
+		<ol>
+			<li>
+				<b>{ m.confText(ctx, "conf") }</b>
+				<pre class="upd-cmd"><code>{ m.lines() }</code></pre>
+			</li>
+			<li>
+				<b>{ i18n.T(ctx, "dbm.then_restart") }</b>
+				if m.Restart != "" {
+					<pre class="upd-cmd"><code>{ m.Restart }</code></pre>
+				}
+			</li>
+		</ol>
+	</div>
+	<div class="dk-foot dk-save">
+		<p>{ i18n.T(ctx, "dbm.wait_hint") }</p>
+		<form method="post" action="/admin/database/move/back">
+			<button class="btn btn-ghost" type="submit">{ i18n.T(ctx, "dbm.back") }</button>
+		</form>
+	</div>
+}
+
+templ dbmDone(m DBMove) {
+	<div class="dk-f dbm-old">
+		<p class="dk-l">{ i18n.T(ctx, "dbm.kept") }</p>
+		<p>
+			{ m.From.Label() }
+			if m.OldSize > 0 && m.From.Driver == "sqlite" {
+				{ " · " + backup.Size(m.OldSize) }
+			}
+		</p>
+		<p>{ i18n.T(ctx, "dbm.kept_text") }</p>
+	</div>
+	<div class="dk-foot dk-save">
+		<p>{ i18n.T(ctx, "dbm.backup_hint") }</p>
+		<form method="post" action="/admin/database/move/done">
+			<button class="btn btn-ghost" type="submit">{ i18n.T(ctx, "dbm.ok") }</button>
+		</form>
+	</div>
+}
+
+// dbmStart 是还没开始换：怎么装，填新数据库的连接信息。to 是换成什么。
+templ dbmStart(m DBMove, to string) {
+	@dbmWay(m)
+	if m.Fail != "" || m.Err != "" || m.Stuck {
+		<div class="callout callout-warn dbm-err" role="alert">
+			switch  {
+				case m.Fail != "":
+					<p>{ i18n.T(ctx, m.Fail) }</p>
+					if m.Raw != "" {
+						<p class="setup-raw">{ m.Raw }</p>
+					}
+				case m.Stuck:
+					<p>{ i18n.T(ctx, "dbm.left_over") }</p>
+				default:
+					<p>{ i18n.T(ctx, "dbm.failed") }</p>
+					<p class="setup-raw">{ m.Err }</p>
+			}
+		</div>
+	}
+	<details class="dbm-how">
+		<summary>{ i18n.T(ctx, "dbm.how_" + to) }</summary>
+		if to == "apart" {
+			<p>
+				{ i18n.T(ctx, "dbm.how_apart_text") }
+				<a href={ templ.SafeURL(BigSiteDoc(ctx)) } target="_blank" rel="noopener">{ i18n.T(ctx, "dbs.doc") }</a>
+			</p>
+		} else if m.Container {
+			<p>{ i18n.T(ctx, "dbm.how_box_text") }</p>
+		} else {
+			<p>{ i18n.T(ctx, "setup.pg_step1_text") }</p>
+			<pre class="upd-cmd"><code>{ setupPGCmds }</code></pre>
+		}
+	</details>
+	<form method="post" action="/admin/database/move" class="dbm-form">
+		<div class="dk-f">
+			<p class="dk-l">
+				{ i18n.T(ctx, "dbm.form") }
+				<small>{ i18n.T(ctx, "dbm.form_hint") }</small>
+			</p>
+			@pgFields(m.PG, "", m.Errors)
+		</div>
+		<div class="dk-foot dk-save">
+			<p>{ i18n.T(ctx, "dbm.start_hint", m.Now.moveTime(ctx)) }</p>
+			<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "dbm.start") }</button>
+		</div>
+	</form>
+}

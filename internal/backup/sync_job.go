@@ -3,15 +3,29 @@ package backup
 import (
 	"context"
 	"errors"
+	"io"
 	"slices"
 	"time"
 
 	"sunkenstar/internal/say"
 )
 
-// SyncJob 是新站这一侧的同步：追变更、逐段核对修复、切换。命令行 sunkenstar sync 用它。
+// Origin 是数据从哪来：换服务器时是旧站（SyncClient，走网络），换数据库时是自己正在用的这个（见 internal/dbmove）。
+type Origin interface {
+	Changes(ctx context.Context, req ChangesRequest) (io.ReadCloser, error)
+	Sums(ctx context.Context, req SumsRequest) ([]TableSums, error)
+	Rows(ctx context.Context, req RowsRequest) (io.ReadCloser, error)
+	// Freeze 冻结写入，d 以后自动解冻；Thaw 恢复写入；Finish 是切换完成，以后一直只读。
+	Freeze(ctx context.Context, d time.Duration) (*FreezeResult, error)
+	Thaw(ctx context.Context) error
+	Finish(ctx context.Context, movedTo string) error
+	// FetchUploads 把 dir 里缺的图片补齐，返回补了几张、多少字节。
+	FetchUploads(ctx context.Context, dir string) (int, int64, error)
+}
+
+// SyncJob 是新的那一侧的同步：追变更、逐段核对修复、切换。sunkenstar sync 和后台的换数据库用它。
 type SyncJob struct {
-	Client  *SyncClient
+	Client  Origin
 	Applier *Applier
 	Cursor  *SyncCursor
 	Uploads string // 本地存图片的目录，为空时不同步图片
@@ -79,7 +93,10 @@ type VerifyStats struct {
 }
 
 // Verify 两边同时算每段的校验值，对不上的段整段重拉。
-func (j *SyncJob) Verify(ctx context.Context) (*VerifyStats, error) {
+func (j *SyncJob) Verify(ctx context.Context) (*VerifyStats, error) { return j.verify(ctx, nil) }
+
+// verify 只核对 names 这几张表，为空时是所有表。
+func (j *SyncJob) verify(ctx context.Context, names []string) (*VerifyStats, error) {
 	size := j.bucket()
 	type result struct {
 		sums []TableSums
@@ -87,10 +104,10 @@ func (j *SyncJob) Verify(ctx context.Context) (*VerifyStats, error) {
 	}
 	ch := make(chan result, 1)
 	go func() {
-		s, err := j.Client.Sums(ctx, SumsRequest{Bucket: size})
+		s, err := j.Client.Sums(ctx, SumsRequest{Tables: names, Bucket: size})
 		ch <- result{s, err}
 	}()
-	local, lerr := j.Applier.Sums(ctx, nil, size)
+	local, lerr := j.Applier.Sums(ctx, names, size)
 	r := <-ch
 	if r.err != nil {
 		return nil, r.err
@@ -192,8 +209,11 @@ func (j *SyncJob) Cutover(ctx context.Context, movedTo string, freeze time.Durat
 	tell(CutoverStep{N: 3, Name: "verify"})
 	repaired := 0
 	var last *VerifyStats
+	// 第一遍核对所有表，后面几遍只看上一遍对不上的：旧站冻结着，已经一样的表不会再变。
+	// 重拉时删掉一行可能连带改到别的表，但那张表里指着它的行旧站上没有，上一遍也一定对不上。
+	var again []string
 	for round := 0; ; round++ {
-		vs, err := j.Verify(ctx)
+		vs, err := j.verify(ctx, again)
 		if err != nil {
 			return err
 		}
@@ -217,7 +237,7 @@ func (j *SyncJob) Cutover(ctx context.Context, movedTo string, freeze time.Durat
 			return errors.New(msg)
 		}
 		repaired += vs.Segments
-		last = vs
+		last, again = vs, vs.Tables
 	}
 	tell(CutoverStep{N: 3, Name: "verify", Done: true, Count: repaired})
 

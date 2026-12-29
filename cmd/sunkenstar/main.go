@@ -40,6 +40,7 @@ import (
 	"sunkenstar/internal/backup"
 	"sunkenstar/internal/config"
 	"sunkenstar/internal/db"
+	"sunkenstar/internal/dbmove"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/say"
@@ -255,6 +256,10 @@ func serve(args []string) (err error) {
 				}
 				err = say.Errorf("启动时崩溃：%v", p)
 			}
+			var rr *update.RestartRequest
+			if errors.As(err, &rr) { // 是新数据库用不了，换回旧的再启动一次，不怪新版本
+				return
+			}
 			if err != nil && boot.Pending() {
 				log.Error("新版本启动失败，换回旧版本", "to", boot.To(), "err", err)
 				err = boot.Rollback(err)
@@ -267,6 +272,34 @@ func serve(args []string) (err error) {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	// 在后台换了数据库，这是用新数据库第一次启动：成了要确认，没成要换回旧的。
+	exe, exeErr := update.Relaunch(cfg.DataDir) // 重启用的，趁程序文件还没被换掉先记下
+	canRestart := update.CanExec && exeErr == nil
+	moved := dbmove.Begin(cfg, log)
+	if moved.Pending() {
+		defer func() {
+			if p := recover(); p != nil {
+				if !moved.Pending() {
+					panic(p)
+				}
+				err = say.Errorf("启动时崩溃：%v", p)
+			}
+			if err == nil || !moved.Pending() || ctx.Err() != nil { // 让它停下的不算没成
+				return
+			}
+			again, cause := moved.Rollback(err)
+			if err = cause; again && cause == nil {
+				err = say.New("已经换回旧数据库，再启动一次就好")
+				if canRestart {
+					err = &update.RestartRequest{Exe: exe}
+				}
+			}
+		}()
+		if moved.GaveUp() {
+			return say.New("用新数据库连续启动失败多次")
+		}
+	}
 
 	httpSrv := &http.Server{
 		ReadHeaderTimeout: 10 * time.Second,
@@ -316,6 +349,9 @@ func serve(args []string) (err error) {
 		return err
 	}
 	var setup *web.Setup
+	if need && moved.Pending() {
+		return say.New("新数据库里没有用户，不是搬过去的那一份")
+	}
 	if need {
 		if setup, err = web.NewSetup(cfg, log, web.SetupOptions{DBChoice: choice, Container: update.InContainer()}); err != nil {
 			return err
@@ -369,7 +405,20 @@ func serve(args []string) (err error) {
 		return err
 	}
 
+	if canRestart {
+		srv.SetRestart(func() {
+			select {
+			case restart <- exe:
+			default:
+			}
+		})
+	}
+
 	say.Follow(srv.Lang) // 在后台改了语言，日志跟着变
+	// 新数据库打得开、数据也在，算换好了。要在放人进来以前记下：从这以后新帖只在新数据库里，不能再自动换回去。
+	if err := srv.DBMoved(moved); err != nil {
+		return err
+	}
 	if setup != nil {
 		setup.Handoff(srv)
 	} else if starting != nil {
@@ -406,8 +455,8 @@ func serve(args []string) (err error) {
 		wait()
 		return err
 	case exe := <-restart:
-		// 新程序已经换好：停掉后台任务，等正在处理的请求结束，关闭数据库后由 run 原地重启。
-		log.Info("新版本已就绪，正在重启……")
+		// 换好了新程序，或者换好了数据库：停掉后台任务，等正在处理的请求结束，关闭数据库后由 run 原地重启。
+		log.Info("正在重启……")
 		stop()
 		wait := stopBackups(bak, log)
 		if err := shutdown(httpSrv, log); err != nil {

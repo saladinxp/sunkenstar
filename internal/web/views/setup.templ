@@ -154,22 +154,31 @@ templ setupSizes(d SetupData) {
 	</ol>
 }
 
-// setupPGFields 是 PostgreSQL 的连接信息和"测试连接"。data-near 是和论坛放一台时地址的初始值，换来换去时脚本用它。
+// setupPGFields 是 PostgreSQL 的连接信息和"测试连接"。
 templ setupPGFields(d SetupData) {
+	@pgFields(d.PG, d.nearHost(), d.Errors)
+	<div class="setup-test">
+		<button class="btn btn-sm" type="button" hx-post="/setup/db-test" hx-include="closest form" hx-target="#db-result" hx-disabled-elt="this">{ i18n.T(ctx, "setup.pg_test") }</button>
+		<div id="db-result" aria-live="polite"></div>
+	</div>
+}
+
+// pgFields 是 PostgreSQL 的连接信息，后台换数据库也用。near 是和论坛放一台时地址的初始值，安装向导里换来换去时脚本用它。
+templ pgFields(pg SetupPG, near string, errs map[string]string) {
 	<div class="field-row">
-		@field("pg_host", i18n.T(ctx, "setup.pg_host"), "", errText(ctx, d.Errors, "pg_host")) {
-			<input id="pg_host" name="pg_host" type="text" value={ d.PG.Host } data-near={ d.nearHost() } placeholder="10.0.0.2" autocomplete="off" spellcheck="false"/>
+		@field("pg_host", i18n.T(ctx, "setup.pg_host"), "", errText(ctx, errs, "pg_host")) {
+			<input id="pg_host" name="pg_host" type="text" value={ pg.Host } data-near={ near } placeholder="10.0.0.2" autocomplete="off" spellcheck="false"/>
 		}
-		@field("pg_port", i18n.T(ctx, "setup.pg_port"), "", errText(ctx, d.Errors, "pg_port")) {
-			<input id="pg_port" name="pg_port" type="text" inputmode="numeric" value={ d.PG.Port } autocomplete="off"/>
+		@field("pg_port", i18n.T(ctx, "setup.pg_port"), "", errText(ctx, errs, "pg_port")) {
+			<input id="pg_port" name="pg_port" type="text" inputmode="numeric" value={ pg.Port } autocomplete="off"/>
 		}
 	</div>
 	<div class="field-row">
-		@field("pg_name", i18n.T(ctx, "setup.pg_name"), "", errText(ctx, d.Errors, "pg_name")) {
-			<input id="pg_name" name="pg_name" type="text" value={ d.PG.Name } autocomplete="off" spellcheck="false"/>
+		@field("pg_name", i18n.T(ctx, "setup.pg_name"), "", errText(ctx, errs, "pg_name")) {
+			<input id="pg_name" name="pg_name" type="text" value={ pg.Name } autocomplete="off" spellcheck="false"/>
 		}
-		@field("pg_user", i18n.T(ctx, "setup.pg_user"), "", errText(ctx, d.Errors, "pg_user")) {
-			<input id="pg_user" name="pg_user" type="text" value={ d.PG.User } autocomplete="off" spellcheck="false"/>
+		@field("pg_user", i18n.T(ctx, "setup.pg_user"), "", errText(ctx, errs, "pg_user")) {
+			<input id="pg_user" name="pg_user" type="text" value={ pg.User } autocomplete="off" spellcheck="false"/>
 		}
 	</div>
 	<div class="field-row">
@@ -179,14 +188,10 @@ templ setupPGFields(d SetupData) {
 		@field("pg_sslmode", i18n.T(ctx, "setup.pg_ssl"), "", "") {
 			<select id="pg_sslmode" name="pg_sslmode">
 				for _, m := range []string{"disable", "require", "verify-full"} {
-					<option value={ m } selected?={ d.PG.SSLMode == m }>{ i18n.T(ctx, "setup.ssl_"+m) }</option>
+					<option value={ m } selected?={ pg.SSLMode == m }>{ i18n.T(ctx, "setup.ssl_"+m) }</option>
 				}
 			</select>
 		}
-	</div>
-	<div class="setup-test">
-		<button class="btn btn-sm" type="button" hx-post="/setup/db-test" hx-include="closest form" hx-target="#db-result" hx-disabled-elt="this">{ i18n.T(ctx, "setup.pg_test") }</button>
-		<div id="db-result" aria-live="polite"></div>
 	</div>
 }
 

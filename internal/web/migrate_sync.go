@@ -58,6 +58,7 @@ const (
 	moveNone   moveMode = iota
 	moveFrozen          // 正在切换：只读
 	moveMoved           // 已经搬走：只读，或者跳转到新地址
+	moveSwap            // 正在换数据库：只读（见 dbmove.go）
 )
 
 type syncServer struct {
@@ -334,8 +335,12 @@ type movingKey struct{}
 func (s *Server) migrateGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mode, to := s.sync.mode()
+		if mode == moveNone && s.mover.Frozen() {
+			mode = moveSwap
+		}
 		if mode == moveNone || strings.HasPrefix(r.URL.Path, "/migrate/") || r.URL.Path == "/healthz" ||
-			(mode == moveFrozen && r.URL.Path == "/admin/backup/move/stop") {
+			(mode == moveFrozen && r.URL.Path == "/admin/backup/move/stop") ||
+			(mode == moveSwap && r.URL.Path == "/admin/database/move/back") {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -359,21 +364,26 @@ func (s *Server) migrateGuard(next http.Handler) http.Handler {
 
 // movingPage 是冻结或者搬走以后写操作看到的 503 页面。
 func (s *Server) movingPage(w http.ResponseWriter, r *http.Request, mode moveMode) {
-	body := "move.frozen_body"
-	if mode == moveMoved {
+	title, body := "move.title", "move.frozen_body"
+	switch mode {
+	case moveMoved:
 		body = "move.moved_body"
+	case moveSwap:
+		title, body = "move.swap_title", "move.swap_body"
 	}
 	w.Header().Set("Retry-After", "30")
-	s.errorPageWith(w, r, http.StatusServiceUnavailable, "move.title", body)
+	s.errorPageWith(w, r, http.StatusServiceUnavailable, title, body)
 }
 
-// movingOf 返回页头下面要显示的搬家提示："frozen"、"moved" 或者空。
+// movingOf 返回页头下面要显示的搬家提示："frozen"、"moved"、"swap" 或者空。
 func movingOf(ctx context.Context) string {
 	switch ctx.Value(movingKey{}) {
 	case moveFrozen:
 		return "frozen"
 	case moveMoved:
 		return "moved"
+	case moveSwap:
+		return "swap"
 	}
 	return ""
 }
@@ -425,6 +435,10 @@ func (s *Server) syncBegin(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if mode, _ := s.sync.mode(); mode == moveMoved {
 		http.Error(w, "this site has already moved", http.StatusConflict)
+		return
+	}
+	if s.mover.Busy() {
+		http.Error(w, "this site is moving its database", http.StatusConflict)
 		return
 	}
 	// 先看令牌对不对再去读库；真正作废放在读完以后，读库出错时还能用同一个令牌重试。

@@ -85,7 +85,7 @@ func TestDatabaseWords(t *testing.T) {
 			t.Errorf("%d 层在 %q，应该在 %q", n, got, want)
 		}
 	}
-	for size, want := range map[int64]string{0: "几分钟就好", 1 << 30: "几分钟就好", 12 << 30 / 10: "大约停 3 分钟", 31 << 30: "大约停 62 分钟", 200 << 30: "大约停 7 个小时"} {
+	for size, want := range map[int64]string{0: "几分钟就好", 1 << 30: "几分钟就好", 16 << 30 / 10: "大约要 7 分钟", 20 << 30: "大约要 80 分钟", 31 << 30: "大约要 2 个小时"} {
 		if got := (DatabaseData{Size: size}).moveTime(ctx); !strings.HasPrefix(got, want) {
 			t.Errorf("%d 字节：%q，应该是 %q", size, got, want)
 		}

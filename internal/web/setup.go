@@ -449,14 +449,7 @@ func (s *Setup) readForm(r *http.Request) setupForm {
 		if v := r.PostFormValue("db"); v == "postgres" || v == "remote" {
 			f.DB = v
 		}
-		f.PG = views.SetupPG{
-			Host:    strings.TrimSpace(r.PostFormValue("pg_host")),
-			Port:    strings.TrimSpace(r.PostFormValue("pg_port")),
-			Name:    strings.TrimSpace(r.PostFormValue("pg_name")),
-			User:    strings.TrimSpace(r.PostFormValue("pg_user")),
-			SSLMode: r.PostFormValue("pg_sslmode"),
-		}
-		f.pgPassword = r.PostFormValue("pg_password")
+		f.PG, f.pgPassword = readPG(r)
 	}
 	// 锁定的项用配置里的值，提交上来的不算。
 	val := func(field, cur string) string {
@@ -480,6 +473,14 @@ func (s *Setup) readForm(r *http.Request) setupForm {
 	f.MoveURL = strings.TrimSpace(r.PostFormValue("move_url"))
 	f.moveToken = strings.TrimSpace(r.PostFormValue("move_token"))
 	return f
+}
+
+// readPG 是表单里填的 PostgreSQL 连接信息和密码，安装向导和后台换数据库都用。
+func readPG(r *http.Request) (pg views.SetupPG, password string) {
+	val := func(k string) string { return strings.TrimSpace(r.PostFormValue(k)) }
+	return views.SetupPG{
+		Host: val("pg_host"), Port: val("pg_port"), Name: val("pg_name"), User: val("pg_user"), SSLMode: val("pg_sslmode"),
+	}, r.PostFormValue("pg_password")
 }
 
 // validPG 检查 PostgreSQL 的连接信息，返回连接串。

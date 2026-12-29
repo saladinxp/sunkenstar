@@ -48,6 +48,9 @@ var deskIcons = map[string]string{
 	"tool":   "M14.500 6.500a4 4 0 0 1 5-1l-2.600 2.600 1 2 2 1 .1-.1a4 4 0 0 1-5.300 3.300L8 21l-3.500-3.500 6.700-6.700a4 4 0 0 1 3.300-4.300z",
 }
 
+// dbmArrow 是换数据库时两边对照中间的箭头。
+const dbmArrow = "M4 12h15M13 6l6 6-6 6"
+
 // checkIcons 是"要留意"里每一样的图标。
 var checkIcons = map[string]string{
 	"version": "up", "database": "db", "base": "link", "backup": "save", "images": "cloud", "mail": "mail",

@@ -7,6 +7,9 @@ import (
 	"syscall"
 )
 
+// CanExec 表示程序能不能原地重启。
+const CanExec = true
+
 // Exec 用 exe 替换当前进程，参数和环境变量不变，进程号也不变，
 // 所以 systemd、面板的进程守护都察觉不到，不需要它们帮忙重启。
 func Exec(exe string) error {

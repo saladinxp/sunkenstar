@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"database/sql"
 	"net"
 	"strings"
 	"time"
@@ -30,6 +31,15 @@ func Describe(ctx context.Context, c *ent.Client) (About, error) {
 	}
 	err := d.DB().QueryRowContext(ctx, `SELECT pg_database_size(current_database()), current_setting('server_version_num')::int / 10000`).Scan(&a.Size, &a.Version)
 	return a, err
+}
+
+// SizeOf 是一个数据库占多少硬盘，字节。
+func SizeOf(ctx context.Context, sdb *sql.DB, driver string) (n int64, err error) {
+	q := `SELECT page_count * page_size FROM pragma_page_count(), pragma_page_size()`
+	if driver == dialect.Postgres {
+		q = `SELECT pg_database_size(current_database())`
+	}
+	return n, sdb.QueryRowContext(ctx, q).Scan(&n)
 }
 
 // SameMachine 判断连接串里的 PostgreSQL 是不是和论坛在同一台机器上。container 是论坛跑在容器里：

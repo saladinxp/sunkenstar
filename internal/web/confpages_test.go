@@ -47,6 +47,7 @@ var confPosts = []string{
 	"/admin/signin/oauth/qq", "/admin/signin/oauth/qq/off", "/admin/signin/sms", "/admin/signin/sms/off",
 	"/admin/captcha/turnstile", "/admin/captcha/turnstile/off", "/admin/storage", "/admin/backup/settings",
 	"/admin/site/url", "/admin/site/locale", "/admin/update/mode",
+	"/admin/database/move", "/admin/database/move/switch",
 }
 
 // 只有管理员能改；要紧的几样过了 15 分钟要再输一遍密码。

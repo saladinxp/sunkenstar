@@ -470,6 +470,7 @@ type Reader struct {
 	Manifest *Manifest
 	zr       *zstd.Decoder
 	tr       *tar.Reader
+	step     func(table string, rows int64) // 见 RestoreOptions.Step
 }
 
 // NewReader 打开备份包并读出 manifest.json。用完要 Close。
@@ -614,6 +615,9 @@ func (br *Reader) load(ctx context.Context, tx *sql.Tx, dialect string, tables [
 		}
 		if err := cur.read(ctx, br.tr); err != nil {
 			return nil, nil, err
+		}
+		if br.step != nil {
+			br.step(name, cur.rows)
 		}
 	}
 	if err := finish(); err != nil {

@@ -23,14 +23,6 @@ type DatabaseData struct {
 	Recent   int    // 最近 30 天新发的
 	Age      time.Duration
 	Busy     int // 最近一天有几个小时忙不过来
-	Move     MoveWay
-}
-
-// MoveWay 是换数据库的命令和设置写在哪，按这个站怎么装的来。
-type MoveWay struct {
-	Cmds  []string // 停下论坛、搬数据；MoveTarget 的地方换成新数据库的地址
-	Start string   // 再启动论坛，不知道怎么启动的是空的
-	Conf  string   // 数据库的设置写在哪个文件，空的是环境变量或者启动参数里
 }
 
 // RunWay 是在这台服务器上停下论坛、跑一条 sunkenstar 命令、再启动，各怎么写，按这个站怎么装的来。
@@ -48,9 +40,6 @@ func (w RunWay) Lines(cmd, flags string) []string {
 	}
 	return []string{w.Stop, line}
 }
-
-// MoveTarget 在 MoveWay.Cmds 里占着新数据库地址的位置。
-const MoveTarget = "{db}"
 
 // 分界线：前两个照压测定的（见 docs/design.md 第 8 节）。SQLite 一千万层楼试过，看帖发帖照样快，慢的是搜索，
 // 一百万层以上开始觉得出来；PostgreSQL 和论坛放一台 4 核 16G 的机器，三千万层楼试过还很宽裕，按五千万算到头。
@@ -200,28 +189,16 @@ func floors(ctx context.Context, n int) string {
 	return i18n.T(ctx, "dbs.floors", n)
 }
 
-// moveTime 是搬一次大约停多久。实测每 GB 一分钟（1.2 GB 的库，两种搬法都是），多数服务器的硬盘没那么快，按两分钟算。
+// moveTime 是复制一份大约多久，连核对和建搜索用的索引。实测每 GB 不到三分钟，多数服务器的硬盘没那么快，按四分钟算。
 func (d DatabaseData) moveTime(ctx context.Context) string {
-	m := int(math.Ceil(float64(d.Size) / (1 << 30) * 2))
+	m := int(math.Ceil(float64(d.Size) / (1 << 30) * 4))
 	switch {
-	case m <= 2:
+	case m <= 5:
 		return i18n.T(ctx, "dbs.move_short")
 	case m < 90:
 		return i18n.T(ctx, "dbs.move_minutes", m)
 	}
 	return i18n.T(ctx, "dbs.move_hours", int(math.Round(float64(m)/60)))
-}
-
-// cmds 是搬数据的命令，一行一条。
-func (d DatabaseData) cmds(ctx context.Context) string {
-	return strings.ReplaceAll(strings.Join(d.Move.Cmds, "\n"), MoveTarget, i18n.T(ctx, "dbs.dsn"))
-}
-
-func (d DatabaseData) confText(ctx context.Context) string {
-	if d.Move.Conf == "" {
-		return i18n.T(ctx, "dbs.step_conf_env")
-	}
-	return i18n.T(ctx, "dbs.step_conf", d.Move.Conf)
 }
 
 // BigSiteDoc 是"站大了怎么办"那篇教程的地址。

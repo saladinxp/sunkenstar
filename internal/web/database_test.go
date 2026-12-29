@@ -18,7 +18,7 @@ func TestDatabasePage(t *testing.T) {
 
 	res, html := e.do(admin, "GET", "/admin/database", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "数据库页", html, "现在这样就够用", `href="/admin/database"`, "switch-db", "postgres://用户:密码@地址:5432/数据库", "看完整教程", "SQLite 就够", "想提前换成 PostgreSQL", "搬以前它会自己先备份一份")
+	contains(t, "数据库页", html, "现在这样就够用", `href="/admin/database"`, "SQLite 就够", "想提前换成 PostgreSQL", "还没有 PostgreSQL？看怎么装", "sudo apt install -y postgresql", `action="/admin/database/move"`, "开始复制", "复制几分钟就好")
 	_, html = e.do(admin, "GET", "/admin", nil, nil)
 	contains(t, "概况", html, `href="/admin/database"`)
 	if strings.Contains(html, "该换成 PostgreSQL 了") {
@@ -35,7 +35,7 @@ func TestDatabasePage(t *testing.T) {
 	}
 	e.web.ForgetCaches()
 	_, html = e.do(admin, "GET", "/admin/database", nil, nil)
-	contains(t, "大站的数据库页", html, "该换成 PostgreSQL 了", "现在 150 万条", "怎么换", "先准备一个 PostgreSQL")
+	contains(t, "大站的数据库页", html, "该换成 PostgreSQL 了", "现在 150 万条", "开着论坛换过去", "新数据库的连接信息")
 	if strings.Contains(html, "现在这样就够用") {
 		t.Error("该换了还说够用")
 	}

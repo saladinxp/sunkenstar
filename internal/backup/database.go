@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"entgo.io/ent/dialect/sql/schema"
@@ -169,6 +170,8 @@ type RestoreOptions struct {
 	Check func(*Manifest) error
 	// Progress 每导入完一张表调用一次。
 	Progress func(table string, rows int64)
+	// Step 每读完一小块（最多几兆）调用一次：这张表已经导入了几行。显示进度条用。
+	Step func(table string, rows int64)
 	// Verifying 开始逐表核对前调用。
 	Verifying func()
 	// Uploads 是写图片的目录。为空时不恢复备份包里的图片。
@@ -236,6 +239,7 @@ func restore(ctx context.Context, driver, dsn string, tables []*schema.Table, r 
 		}
 	}
 
+	br.step = opt.Step
 	sums, got, err := br.load(ctx, tx, driver, tables, opt.Progress, opt.Uploads)
 	if err != nil {
 		return nil, err
@@ -273,6 +277,47 @@ func restore(ctx context.Context, driver, dsn string, tables []*schema.Table, r 
 		return nil, err
 	}
 	return &m, nil
+}
+
+// Clear 清空一个数据库里论坛的表，表留着。换数据库换到一半不换了，用它把新数据库恢复成空的，下次还能用。
+func Clear(ctx context.Context, driver, dsn string) error {
+	sdb, err := db.OpenSQL(driver, dsn)
+	if err != nil {
+		return err
+	}
+	defer sdb.Close()
+	tx, err := sdb.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // 提交以后再回滚没有影响
+	var names []string
+	for _, t := range ordered(migrate.Tables) {
+		have, err := existingColumns(ctx, tx, driver, t.Name)
+		if err != nil {
+			return err
+		}
+		if len(have) > 0 {
+			names = append(names, quote(t.Name))
+		}
+	}
+	slices.Reverse(names) // 引用别人的先清
+	if driver == "postgres" {
+		if len(names) == 0 {
+			return nil
+		}
+		// 几千万行也是一下子的事，DELETE 要好久
+		if _, err := tx.ExecContext(ctx, "TRUNCATE "+strings.Join(names, ", ")); err != nil {
+			return err
+		}
+		return tx.Commit()
+	}
+	for _, n := range names {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM "+n); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // resetSequences 让 PostgreSQL 的自增 ID 从现有最大值之后接着发。

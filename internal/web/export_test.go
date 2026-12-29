@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"sunkenstar/internal/dbmove"
 	"sunkenstar/internal/linkcard"
 )
 
@@ -188,3 +189,6 @@ func (s *Server) PurgeStray(ctx context.Context) error { return s.svc.EachGone(c
 func (s *Server) StartPurge(ctx context.Context, now bool) <-chan struct{} {
 	return s.startPurge(ctx, now)
 }
+
+// Mover 是后台换数据库的那一套。
+func (s *Server) Mover() *dbmove.Mover { return s.mover }

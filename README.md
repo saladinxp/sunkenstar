@@ -472,7 +472,7 @@ docker build -t sunkenstar .
 
 ## 站大了怎么办
 
-**先看后台"系统 → 数据库"**：写着现在多大、撑得住多久，该换的时候会提醒（概况的"要留意"里也有），换的命令也按你的装法写好了。
+**先看后台"系统 → 数据库"**：写着现在多大、撑得住多久，该换的时候会提醒（概况的"要留意"里也有）。要换也在这一页点，论坛不用停。
 
 | 帖子数（主题和回帖加起来） | 数据库 |
 | --- | --- |
@@ -520,41 +520,20 @@ sudo systemctl restart postgresql
 
 服务商的防火墙（安全组）里，5432 端口只对 `10.0.0.1` 放行，不要对公网开。
 
-**第二步：搬过去。** 新数据库的连接串是下面这样。密码里有符号的话要换个写法：`@` 写成 `%40`，`/` 写成 `%2F`，`#` 写成 `%23`，`:` 写成 `%3A`，`?` 写成 `%3F`，`$` 写成 `%24`，`%` 写成 `%25`。
+**第二步：在后台搬过去，论坛不用停。** 打开后台"系统 → 数据库"，点开"想提前把数据库单独放一台？"（该换的时候表单直接在页面上），填上：
 
-```
-postgres://sunkenstar:密码@10.0.0.2:5432/sunkenstar?sslmode=require
-```
+| | |
+| --- | --- |
+| 地址 | `10.0.0.2` |
+| 端口、数据库名、用户名 | `5432`、`sunkenstar`、`sunkenstar` |
+| 密码 | 上面输的那个 |
+| 加密连接 | 加密 |
 
-搬的时候论坛要停着，每 GB 按两分钟算。它先试新数据库连不连得上，连不上就什么都不动；连得上再备份、写过去、逐表核对，旧数据库原样留着。
-
-用 Docker Compose 的，在放 `docker-compose.yml` 的目录里：
-
-```bash
-docker compose stop sunkenstar
-docker compose run --rm sunkenstar switch-db --to "新数据库的连接串"
-```
-
-看到"逐表核对一致"以后，把 `docker-compose.yml` 里 `SUNKENSTAR_DB_DSN:` 后面的整个换成新的连接串，再启动：
+点"开始复制"，后面怎么走见[换数据库](#换数据库)。用 Docker Compose 的站，数据库的设置写在 `docker-compose.yml` 里，论坛改不了：最后一步页面会告诉你改哪两行，照着改好，再运行：
 
 ```bash
 docker compose up -d
 ```
-
-用安装脚本装的（systemd）：
-
-```bash
-sudo systemctl stop sunkenstar
-sudo systemd-run --pipe --wait -p User=sunkenstar -p EnvironmentFile=/etc/sunkenstar/sunkenstar.env /opt/sunkenstar/sunkenstar switch-db --to "新数据库的连接串"
-```
-
-再把它最后打印的 `SUNKENSTAR_DB_DRIVER` 和 `SUNKENSTAR_DB_DSN` 两行写进设置文件：`/etc/sunkenstar/sunkenstar.env` 里这两项填过的改那里，没填过的改 `/var/lib/sunkenstar/config.env`。然后启动：
-
-```bash
-sudo systemctl start sunkenstar
-```
-
-别的装法，后台"系统 → 数据库"里有写好的命令，换掉连接串就行。
 
 **第三步：用几天，没问题再收拾旧的。** 这几天想退回去，把连接串改回原来的、重启就行，只是搬完以后新发的帖子不在旧数据库里。
 
@@ -571,7 +550,7 @@ sudo systemctl start sunkenstar
 2. 把论坛服务器的 IP 加进数据库的白名单（防火墙规则）。
 3. 安装向导里选"大站搬过来"，填云后台给的地址、端口、数据库名、账号、密码；"加密连接"选"加密（连云数据库）"，点"测试连接"。"加密并校验证书"要数据库的证书是公共机构发的才行，有的云（比如谷歌）用自己的证书，会连不上。
 
-已经在用的站照上面的[第二步](#把数据库单独放一台)搬，连接串填云数据库的，末尾写 `?sslmode=require`。
+已经在用的站在后台"系统 → 数据库"里[换过去](#换数据库)，填云数据库的地址，"加密连接"选"加密"。
 
 - **论坛和数据库要在同一个机房**，能走内网就用内网地址。打开一个帖子要和数据库来回问十次左右：同机房感觉不出来，隔着 40 毫秒的机房，每页要多等半秒。
 - 数据库重启、断线以后论坛自己会重新连上，不用重启；断的那一下正在打开的页面会报错，刷新就好。
@@ -1996,17 +1975,31 @@ sunkenstar restore 备份文件 --db-driver sqlite --db-dsn /tmp/restore-test.db
 
 ## 换数据库
 
-SQLite 和 PostgreSQL 可以互换。先停掉论坛，然后运行：
+小站用着 SQLite，帖子多了换成 PostgreSQL；PostgreSQL 和论坛挤在一台机器上，换到单独一台。都在后台"系统 → 数据库"里点，**论坛照常开着**：
+
+1. 准备一个空的 PostgreSQL 数据库，把地址、数据库名、用户名、密码填进去，点"开始复制"。它先试连得上、是不是空的，不对就不开始。
+2. 复制一份，再把复制时新发的帖子补过去，建好搜索用的索引，两边一条条核对。一百五十万条帖子试过，三分多钟；页面关掉也接着复制，重启也不要紧。不想换了随时能停，新数据库里那份会清掉。
+3. 页面上写着"可以换过去"以后，挑人少的时候点"现在换过去"：停下发帖，带上最后几条，再核对一遍，改好设置，自动重启。一百五十万条帖子试过，十来秒不能发帖，看帖不受影响。
+
+不急着换也行，放着的时候新帖一直跟过去。中间哪一步不对就自动停下，接着用原来的；换过去以后新数据库启动不了，也会自己换回来。大家不用重新登录，网址和图片都不变，原来的数据库一个字都不动，用几天没问题再删。
+
+**数据库是用环境变量设的**（Docker Compose、自己写的 systemd 环境文件、启动参数），论坛改不了设置：点了"现在换过去"以后，两边核对到一样，页面上会写出要改的两行，照着改好、重启就换过去了。改好以前不能发帖，所以先把那个文件打开再点；一小时没改，论坛自己接着用原来的。
+
+也可以用命令换，SQLite 和 PostgreSQL 互相都能换。这样要先停掉论坛：
 
 ```bash
 sunkenstar switch-db --to "postgres://sunkenstar:密码@127.0.0.1:5432/sunkenstar?sslmode=disable"
 ```
 
-换回 SQLite 时 `--to` 写数据库文件的路径，例如 `--to /var/lib/sunkenstar/sunkenstar.db`。
+- 换回 SQLite 时 `--to` 写数据库文件的路径，例如 `--to /var/lib/sunkenstar/sunkenstar.db`。
+- 密码里有符号的话要换个写法：`@` 写成 `%40`，`/` 写成 `%2F`，`#` 写成 `%23`，`:` 写成 `%3A`，`?` 写成 `%3F`，`$` 写成 `%24`，`%` 写成 `%25`。
+- 它先试新数据库，连不上、里面已经有数据的什么都不动，确定要覆盖再加 `--force`；没问题再在 `backups/` 里备份现在的，写过去，逐表核对。原来的数据库原样留着。
+- 完成后按提示把 `SUNKENSTAR_DB_DRIVER` 和 `SUNKENSTAR_DB_DSN` 改成新的，启动论坛就换过去了。
+- Docker Compose 先 `docker compose stop sunkenstar`，再用 `docker compose run --rm sunkenstar switch-db --to "…"`。用安装脚本装的（systemd）先 `sudo systemctl stop sunkenstar`，再运行：
 
-`switch-db` 先在 `backups/` 里备份现在的数据库，再写入新数据库并逐表核对，旧数据库原样保留。完成后按提示把 `SUNKENSTAR_DB_DRIVER` 和 `SUNKENSTAR_DB_DSN` 改成新数据库，重启论坛就换过去了。新数据库连不上、里面已经有数据的，备份以前就会说，什么都不动；确定要覆盖再加 `--force`。
-
-后台"系统 → 数据库"里有按你的装法写好的命令。要搬到另一台机器的，见[把数据库单独放一台](#把数据库单独放一台)。
+```bash
+sudo systemd-run --pipe --wait -p User=sunkenstar -p EnvironmentFile=/etc/sunkenstar/sunkenstar.env /opt/sunkenstar/sunkenstar switch-db --to "新数据库的连接串"
+```
 
 ## 换服务器
 

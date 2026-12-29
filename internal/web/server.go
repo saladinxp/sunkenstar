@@ -23,6 +23,7 @@ import (
 	"sunkenstar/internal/captcha"
 	"sunkenstar/internal/config"
 	"sunkenstar/internal/db"
+	"sunkenstar/internal/dbmove"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
@@ -103,7 +104,8 @@ type Server struct {
 	aiNow atomic.Pointer[aiConn] // 现在接着哪一家 AI，同 mailNow（见 aicheck.go）
 	aiq   aiQueue                // 后台一条一条去问
 
-	load loadWatch // 这台机器忙不忙（见 database.go）
+	load  loadWatch     // 这台机器忙不忙（见 database.go）
+	mover *dbmove.Mover // 开着论坛换数据库（见 dbmove.go）
 
 	// 对谁都一样的数据，大家共用一份（见 cache.go）
 	stats    *cache[struct{}, *forum.Stats]
@@ -255,6 +257,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 	}
 	s.extNow.Store(x)
 	s.sync = newSyncServer(cfg.DataDir, svc.Gate(), cfg.DBDriver, cfg.DBDSN, log)
+	s.mover = dbmove.New(dbmove.Options{Config: cfg, Gate: svc.Gate(), Log: log, Save: s.saveDB})
 	// 新回复、新通知在事务提交以后推给打开着的页面。
 	svc.Events = s.onEvent
 	site := cfg.Site()
@@ -331,6 +334,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 	s.aiq.mu.Unlock()
 	s.kickAI()
 	go s.backfillCovers(ctx)
+	go s.mover.Run(ctx)
 	s.startPics(ctx)
 	go s.saveVisitsLoop(ctx)
 	go s.sendNotesLoop(ctx)

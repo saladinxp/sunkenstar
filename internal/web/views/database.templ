@@ -6,122 +6,103 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// DatabasePage 是后台的"数据库"：现在这样够不够用、撑得住多久，该换的时候写着怎么换。
-templ DatabasePage(p Page, d DatabaseData) {
+// DatabasePage 是后台的"数据库"：现在这样够不够用、撑得住多久，该换的时候就在这里换。正在换的时候只显示换到哪了。
+templ DatabasePage(p Page, d DatabaseData, mv DBMove) {
 	@adminPage(p, "database", "DATABASE", i18n.T(ctx, "dbs.heading"), i18n.T(ctx, "dbs.intro")) {
-		<section class={ "card dbs-card", templ.KV("dbs-warn", d.Need() != "") }>
-			<div class="dbs-hero">
-				<div class="dbs-top">
-					<span class="dbs-ico" aria-hidden="true">
-						@dbIcon(d.Need() != "")
-					</span>
-					<div>
-						<h2>
-							if need := d.Need(); need != "" {
-								{ i18n.T(ctx, "dbs.need_" + need) }
-							} else {
-								{ i18n.T(ctx, "dbs.fine") }
-							}
-						</h2>
-						<p>{ d.says(ctx) }</p>
-					</div>
-				</div>
-				<div class={ "dbs-scale", d.spot() }>
-					<p class="dbs-now">{ i18n.T(ctx, "dbs.now", floors(ctx, d.Posts)) }</p>
-					<div class="dbs-bar" aria-hidden="true">
-						for _, z := range d.zones(ctx) {
-							<i class={ z.Class, templ.KV("on", z.Fill) }></i>
-						}
-						<span class="dbs-dot"></span>
-					</div>
-				</div>
-				<ul class="dbs-zones">
-					for _, z := range d.zones(ctx) {
-						<li class={ z.Class, templ.KV("on", z.Now) }>
-							<b>{ z.Name }</b>
-							<span>{ z.Text }</span>
-						</li>
-					}
-				</ul>
-			</div>
-			<dl class="dbs-nums">
-				<div>
-					<dt>{ i18n.T(ctx, "dbs.heading") }</dt>
-					<dd>
-						{ d.name() }
-						if d.Postgres {
-							<small>
-								if d.Same {
-									{ i18n.T(ctx, "dbs.same") }
-								} else {
-									{ i18n.T(ctx, "dbs.other") }
-								}
-							</small>
-						}
-					</dd>
-				</div>
-				<div>
-					<dt>{ i18n.T(ctx, "dbs.size") }</dt>
-					<dd>{ backup.Size(d.Size) }</dd>
-				</div>
-				<div>
-					<dt>{ i18n.T(ctx, "dbs.posts") }</dt>
-					<dd>{ fmtExact(d.Posts) }</dd>
-				</div>
-				<div>
-					<dt>{ i18n.T(ctx, "dbs.recent", forum.GrowthDays) }</dt>
-					<dd>
-						if d.Recent > 0 {
-							{ i18n.T(ctx, "dbs.more", floors(ctx, d.Recent)) }
-						} else {
-							{ i18n.T(ctx, "dbs.no_more") }
-						}
-					</dd>
-				</div>
-			</dl>
-		</section>
-		if need := d.Need(); need != "" {
-			<div class="section-title">
-				@label("dbs.how_"+need, "HOW TO MOVE")
-			</div>
-			<section class="card">
-				@dbSteps(d, need)
-			</section>
-		} else if next := d.next(); next != "" {
-			<details class="card dbs-early">
-				<summary>{ i18n.T(ctx, "dbs.early_" + next) }</summary>
-				@dbSteps(d, next)
-			</details>
+		if mv.Going() {
+			@DBMovePanel(mv)
+		} else {
+			@dbNow(d)
+			if need := d.Need(); need != "" {
+				<section class="card dk-card dbm-card">
+					<header>
+						<h2>{ i18n.T(ctx, "dbm.heading") }</h2>
+					</header>
+					@dbmStart(mv, need)
+				</section>
+			} else if next := d.next(); next != "" {
+				<details class="card dbs-early" open?={ mv.Fail != "" || mv.Err != "" || mv.Stuck || len(mv.Errors) > 0 }>
+					<summary>{ i18n.T(ctx, "dbs.early_"+next) }</summary>
+					@dbmStart(mv, next)
+				</details>
+			}
 		}
 	}
 }
 
-// dbSteps 是换数据库的三步，to 是换成什么。
-templ dbSteps(d DatabaseData, to string) {
-	<div class="dbs-do">
-		<ol>
-			<li>
-				<b>{ i18n.T(ctx, "dbs.step1_" + to) }</b>
-				<p>{ i18n.T(ctx, "dbs.step1_" + to + "_text") }</p>
-			</li>
-			<li>
-				<b>{ i18n.T(ctx, "dbs.step2") }</b>
-				<p>{ i18n.T(ctx, "dbs.step2_text", d.moveTime(ctx)) }</p>
-				<pre class="upd-cmd"><code>{ d.cmds(ctx) }</code></pre>
-			</li>
-			<li>
-				<b>{ i18n.T(ctx, "dbs.step3") }</b>
-				<p>{ d.confText(ctx) }</p>
-				if d.Move.Start != "" {
-					<pre class="upd-cmd"><code>{ d.Move.Start }</code></pre>
+// dbNow 是现在的数据库：够不够用、在刻度上的哪里、几个数字。
+templ dbNow(d DatabaseData) {
+	<section class={ "card dbs-card", templ.KV("dbs-warn", d.Need() != "") }>
+		<div class="dbs-hero">
+			<div class="dbs-top">
+				<span class="dbs-ico" aria-hidden="true">
+					@dbIcon(d.Need() != "")
+				</span>
+				<div>
+					<h2>
+						if need := d.Need(); need != "" {
+							{ i18n.T(ctx, "dbs.need_" + need) }
+						} else {
+							{ i18n.T(ctx, "dbs.fine") }
+						}
+					</h2>
+					<p>{ d.says(ctx) }</p>
+				</div>
+			</div>
+			<div class={ "dbs-scale", d.spot() }>
+				<p class="dbs-now">{ i18n.T(ctx, "dbs.now", floors(ctx, d.Posts)) }</p>
+				<div class="dbs-bar" aria-hidden="true">
+					for _, z := range d.zones(ctx) {
+						<i class={ z.Class, templ.KV("on", z.Fill) }></i>
+					}
+					<span class="dbs-dot"></span>
+				</div>
+			</div>
+			<ul class="dbs-zones">
+				for _, z := range d.zones(ctx) {
+					<li class={ z.Class, templ.KV("on", z.Now) }>
+						<b>{ z.Name }</b>
+						<span>{ z.Text }</span>
+					</li>
 				}
-			</li>
-		</ol>
-		<div class="dbs-foot">
-			<p class="hint">{ i18n.T(ctx, "dbs.safe") }</p>
-			<a class="btn btn-primary" href={ templ.SafeURL(BigSiteDoc(ctx)) } target="_blank" rel="noopener">{ i18n.T(ctx, "dbs.doc") }</a>
+			</ul>
 		</div>
-	</div>
+		<dl class="dbs-nums">
+			<div>
+				<dt>{ i18n.T(ctx, "dbs.heading") }</dt>
+				<dd>
+					{ d.name() }
+					if d.Postgres {
+						<small>
+							if d.Same {
+								{ i18n.T(ctx, "dbs.same") }
+							} else {
+								{ i18n.T(ctx, "dbs.other") }
+							}
+						</small>
+					}
+				</dd>
+			</div>
+			<div>
+				<dt>{ i18n.T(ctx, "dbs.size") }</dt>
+				<dd>{ backup.Size(d.Size) }</dd>
+			</div>
+			<div>
+				<dt>{ i18n.T(ctx, "dbs.posts") }</dt>
+				<dd>{ fmtExact(d.Posts) }</dd>
+			</div>
+			<div>
+				<dt>{ i18n.T(ctx, "dbs.recent", forum.GrowthDays) }</dt>
+				<dd>
+					if d.Recent > 0 {
+						{ i18n.T(ctx, "dbs.more", floors(ctx, d.Recent)) }
+					} else {
+						{ i18n.T(ctx, "dbs.no_more") }
+					}
+				</dd>
+			</div>
+		</dl>
+	</section>
 }
 
 templ dbIcon(warn bool) {

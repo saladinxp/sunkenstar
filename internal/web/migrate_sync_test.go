@@ -110,7 +110,7 @@ func TestSyncMove(t *testing.T) {
 		t.Fatalf("迁移令牌换成同步密钥以后应该作废：%v", err)
 	}
 	// 同步密钥拉快照不会作废，可以再拉。
-	rc, err := n.job.Client.Export(ctx)
+	rc, err := n.job.Client.(*backup.SyncClient).Export(ctx)
 	if err != nil {
 		t.Fatalf("同步密钥再拉一次快照：%v", err)
 	}

@@ -29,7 +29,18 @@ func (s *Server) databasePage(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, views.DatabasePage(s.page(r, i18n.T(r.Context(), "dbs.heading")), *d))
+	w.Header().Set("Cache-Control", "no-store")
+	mv := s.moveData(r, d)
+	if isHTMX(r) { // 换数据库时页面自己来问进度
+		w.Header().Set("Vary", "HX-Request")
+		if !mv.Going() {
+			w.Header().Set("HX-Refresh", "true") // 没换成、停下了：整页重开，表单又在了
+			return
+		}
+		s.render(w, r, http.StatusOK, views.DBMovePanel(mv))
+		return
+	}
+	s.render(w, r, http.StatusOK, views.DatabasePage(s.page(r, i18n.T(r.Context(), "dbs.heading")), *d, mv))
 }
 
 // databaseData 是"数据库"页的数据，概况的"运行状况"也用它。一分钟里只看一次。
@@ -56,7 +67,6 @@ func (s *Server) databaseData(ctx context.Context) (*views.DatabaseData, error) 
 		}
 		container := update.InContainer()
 		d.Same = d.Postgres && db.SameMachine(ctx, s.cfg.DBDSN, container)
-		d.Move = moveWay(s.cfg, thisExe(), container)
 		return d, nil
 	})
 }
@@ -90,23 +100,6 @@ func runWay(cfg *config.Config, exe string, container bool) views.RunWay {
 		}
 	}
 	return views.RunWay{Before: shellWord(exe), After: " --data-dir " + shellWord(absPath(cfg.DataDir))}
-}
-
-// moveWay 是这个站换数据库时用哪几条命令、设置写在哪。
-func moveWay(cfg *config.Config, exe string, container bool) views.MoveWay {
-	w := runWay(cfg, exe, container)
-	m := views.MoveWay{Cmds: w.Lines("switch-db", ` --to "`+views.MoveTarget+`"`), Start: w.Start, Conf: absPath(cfg.File)}
-	if cfg.Source(config.KeyDBDriver) == config.FromEnv || cfg.Source(config.KeyDBDSN) == config.FromEnv {
-		switch {
-		case container:
-			m.Conf = "docker-compose.yml"
-		case filepath.Dir(exe) == installDir:
-			m.Conf = "/etc/sunkenstar/sunkenstar.env"
-		default:
-			m.Conf = ""
-		}
-	}
-	return m
 }
 
 // shellWord 把路径写成命令行里的一个词，有空格这类字符时加上引号。

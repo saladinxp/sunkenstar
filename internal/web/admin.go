@@ -95,6 +95,12 @@ func (s *Server) adminChecks(r *http.Request) []views.AdminCheck {
 
 	if d, err := s.databaseData(ctx); err != nil {
 		s.log.Warn("看数据库多大失败", "err", err)
+	} else if text, warn := s.moveCheck(ctx); text != "" {
+		state := "ok"
+		if warn {
+			state = "warn"
+		}
+		add("database", t("dbs.heading"), "/admin/database", state, text)
 	} else if need := d.Need(); need != "" {
 		add("database", t("dbs.heading"), "/admin/database", "warn", d.Short(ctx)+" · "+t("dbs.need_"+need))
 	} else {

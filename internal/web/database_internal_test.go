@@ -2,7 +2,6 @@ package web
 
 import (
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -47,11 +46,11 @@ func TestLoadWatch(t *testing.T) {
 }
 
 // 三种装法的命令和设置写在哪。
-func TestMoveWay(t *testing.T) {
+func TestConfPlace(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "my data")
-	load := func(args ...string) *config.Config {
+	load := func() *config.Config {
 		t.Helper()
-		c, err := config.Load(append([]string{"--data-dir", dir}, args...))
+		c, err := config.Load([]string{"--data-dir", dir})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -60,32 +59,38 @@ func TestMoveWay(t *testing.T) {
 	file := filepath.Join(dir, config.FileName)
 	const bin = installDir + "/sunkenstar"
 	for _, c := range []struct {
-		what, exe string
-		container bool
-		env       bool // 数据库是用环境变量设的
-		cmd       string
-		n         int
-		start     string
-		conf      string
+		what, exe     string
+		container     bool
+		env           bool // 数据库是用环境变量设的
+		file, restart string
 	}{
-		{"Compose", "/usr/local/bin/sunkenstar", true, true, `docker compose run --rm sunkenstar switch-db --to "{db}"`, 2, "docker compose up -d", "docker-compose.yml"},
-		{"Docker 里用 SQLite", "/usr/local/bin/sunkenstar", true, false, `docker compose run --rm sunkenstar switch-db --to "{db}"`, 2, "docker compose up -d", file},
-		{"systemd", bin, false, true, "-p EnvironmentFile=/etc/sunkenstar/sunkenstar.env " + bin + ` switch-db --to "{db}"`, 2, "sudo systemctl start sunkenstar", "/etc/sunkenstar/sunkenstar.env"},
-		{"systemd，安装向导里填的", bin, false, false, bin + ` switch-db --to "{db}"`, 2, "sudo systemctl start sunkenstar", file},
-		{"自己放的", "/srv/ss", false, false, `/srv/ss switch-db --data-dir '` + dir + `' --to "{db}"`, 1, "", file},
-		{"自己放的，环境变量", "/srv/my forum/ss", false, true, `'/srv/my forum/ss' switch-db`, 1, "", ""},
+		{"Compose", "/usr/local/bin/sunkenstar", true, true, "docker-compose.yml", "docker compose up -d"},
+		{"Docker，配置文件写不进", "/usr/local/bin/sunkenstar", true, false, file, "docker compose restart"},
+		{"systemd", bin, false, true, "/etc/sunkenstar/sunkenstar.env", "sudo systemctl restart sunkenstar"},
+		{"systemd，配置文件写不进", bin, false, false, file, "sudo systemctl restart sunkenstar"},
+		{"自己放的", "/srv/ss", false, false, file, ""},
+		{"自己放的，环境变量", "/srv/my forum/ss", false, true, "", ""},
 	} {
 		if c.env {
 			t.Setenv("SUNKENSTAR_DB_DRIVER", "sqlite")
 		} else {
 			t.Setenv("SUNKENSTAR_DB_DRIVER", "")
 		}
-		m := moveWay(load(), c.exe, c.container)
-		if len(m.Cmds) != c.n || !strings.Contains(m.Cmds[len(m.Cmds)-1], c.cmd) {
-			t.Errorf("%s：命令是 %q，应该有 %q", c.what, m.Cmds, c.cmd)
+		if file, restart := confPlace(load(), c.exe, c.container); file != c.file || restart != c.restart {
+			t.Errorf("%s：改 %q、重启 %q，应该是 %q、%q", c.what, file, restart, c.file, c.restart)
 		}
-		if m.Start != c.start || m.Conf != c.conf {
-			t.Errorf("%s：启动 %q、设置在 %q，应该是 %q、%q", c.what, m.Start, m.Conf, c.start, c.conf)
+	}
+}
+
+func TestHidePassword(t *testing.T) {
+	ctx := t.Context()
+	for dsn, want := range map[string]string{
+		"postgres://u:p%40ss@db:5432/x?sslmode=disable": "postgres://u:密码@db:5432/x?sslmode=disable",
+		"postgres://u@db/x":                             "postgres://u:密码@db/x",
+		"host=db user=u password=secret":                "密码",
+	} {
+		if got := hidePassword(ctx, dsn); got != want {
+			t.Errorf("%s 写成 %s，应该是 %s", dsn, got, want)
 		}
 	}
 }

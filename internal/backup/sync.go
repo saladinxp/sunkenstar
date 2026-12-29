@@ -236,6 +236,19 @@ func (s *SyncSource) Latest(ctx context.Context) (int64, error) {
 	return n.Int64, err
 }
 
+// Counts 数每张表有几行，换数据库时算进度用。
+func (s *SyncSource) Counts(ctx context.Context) (map[string]int64, error) {
+	out := map[string]int64{}
+	for _, t := range s.tables {
+		var n int64
+		if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+quote(t.Name)).Scan(&n); err != nil {
+			return nil, err
+		}
+		out[t.Name] = n
+	}
+	return out, nil
+}
+
 func (s *SyncSource) table(name string) *schema.Table { return findTable(s.tables, name) }
 
 // placeholders 返回从第 from 个开始的 n 个参数占位符，逗号隔开。

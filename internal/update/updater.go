@@ -725,6 +725,15 @@ func executable() (string, error) {
 	return filepath.EvalSymlinks(p)
 }
 
+// Relaunch 是不换版本、只重启一次时该从哪个程序启动：就是现在这个；容器里是镜像里那份，由它挑最新的。
+func Relaunch(dataDir string) (string, error) {
+	exe, err := executable()
+	if err == nil && InContainer() {
+		exe = imageOf(dataDir, exe)
+	}
+	return exe, err
+}
+
 // InContainer 判断是否在 Docker / Podman 容器里，或者跑的是官方镜像（有的平台把镜像放进虚拟机里跑）。
 func InContainer() bool {
 	if os.Getenv(envInImage) != "" {
