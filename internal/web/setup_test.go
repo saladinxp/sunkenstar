@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -376,6 +377,34 @@ func TestSetupDBTest(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(e.dir, config.FileName)); !os.IsNotExist(err) {
 		t.Error("连不上数据库也写了配置文件")
+	}
+}
+
+// TestSetupSizes 看选数据库那一步：问打算做多大，每样写着用哪种数据库、要做什么；容器里不教人在容器外面敲命令，也不预填 127.0.0.1。
+func TestSetupSizes(t *testing.T) {
+	e := newSetupEnv(t, true)
+	c := e.client(false)
+	zh := map[string]string{"Accept-Language": "zh-CN"}
+	_, body := e.do(c, "GET", "/setup", nil, zh)
+	contains(t, "选数据库", body, "这个站打算做多大？", `value="sqlite" id="db-sqlite" checked`, `value="postgres" id="db-postgres"`, `value="remote" id="db-remote"`,
+		"sudo apt install -y postgresql", `value="127.0.0.1" data-near="127.0.0.1"`, "照着做的教程")
+
+	// "大站"也是 PostgreSQL；连不上时回到表单，选的还是它，填的都在。
+	res, body := e.do(c, "POST", "/setup", e.form("db", "remote", "pg_host", "127.0.0.1", "pg_port", "1", "pg_name", "x", "pg_user", "x", "pg_sslmode", "disable"), zh)
+	expect(t, res, http.StatusUnprocessableEntity)
+	contains(t, "大站连不上", body, "连不上数据库", `id="db-remote" checked`, `name="pg_port" type="text" inputmode="numeric" value="1"`)
+
+	s, err := web.NewSetup(e.cfg, slog.New(slog.NewTextHandler(io.Discard, nil)), web.SetupOptions{DBChoice: true, Container: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest("GET", "/setup", nil)
+	r.Header.Set("Accept-Language", "zh-CN")
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, r)
+	contains(t, "容器里", w.Body.String(), "论坛跑在 Docker 里", "地址别填 127.0.0.1", `name="pg_host" type="text" value="" data-near=""`)
+	if strings.Contains(w.Body.String(), "sudo apt") {
+		t.Error("容器里还在教人运行 apt")
 	}
 }
 

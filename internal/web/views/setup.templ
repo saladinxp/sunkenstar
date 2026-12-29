@@ -3,7 +3,7 @@ package views
 import "sunkenstar/internal/i18n"
 
 // SetupPage 是网页安装向导：论坛还没有任何用户时，所有页面都跳到这里。
-// 一页填完：安装码、数据库、站点、管理员账号。没开 JS 也能用；选 PostgreSQL 时才显示它的连接信息（CSS 的 :has）。
+// 一页填完：安装码、数据库、站点、管理员账号。没开 JS 也能用；数据库那一步先问打算做多大，见 setupSizes。
 // 顶上可以换成"从旧站搬过来"或"从备份恢复"：最后一步换成数据来源，不建管理员。换方式是链接，由服务器只渲染需要的那一步，
 // 这样藏起来的必填项不会挡住提交。
 templ SetupPage(p Page, d SetupData) {
@@ -35,57 +35,7 @@ templ SetupPage(p Page, d SetupData) {
 				<section class="setup-step setup-db">
 					@setupHead("01", "DATABASE", i18n.T(ctx, "setup.db_title"))
 					if d.DBChoice {
-						<div class="picks" role="radiogroup" aria-label={ i18n.T(ctx, "setup.db_title") }>
-							<label class="pick">
-								<input type="radio" name="db" value="sqlite" id="db-sqlite" checked?={ d.DB != "postgres" }/>
-								<span class="pick-body">
-									<b>SQLite <em>{ i18n.T(ctx, "setup.db_sqlite_tag") }</em></b>
-									<span>{ i18n.T(ctx, "setup.db_sqlite") }</span>
-								</span>
-							</label>
-							<label class="pick">
-								<input type="radio" name="db" value="postgres" id="db-postgres" checked?={ d.DB == "postgres" }/>
-								<span class="pick-body">
-									<b>PostgreSQL</b>
-									<span>{ i18n.T(ctx, "setup.db_pg") }</span>
-								</span>
-							</label>
-						</div>
-						<p class="hint setup-hint setup-sqlite-path">{ i18n.T(ctx, "setup.db_sqlite_path", d.SQLitePath) }</p>
-						<div class="setup-pg">
-							<div class="field-row">
-								@field("pg_host", i18n.T(ctx, "setup.pg_host"), "", errText(ctx, d.Errors, "pg_host")) {
-									<input id="pg_host" name="pg_host" type="text" value={ d.PG.Host } autocomplete="off" spellcheck="false"/>
-								}
-								@field("pg_port", i18n.T(ctx, "setup.pg_port"), "", errText(ctx, d.Errors, "pg_port")) {
-									<input id="pg_port" name="pg_port" type="text" inputmode="numeric" value={ d.PG.Port } autocomplete="off"/>
-								}
-							</div>
-							<div class="field-row">
-								@field("pg_name", i18n.T(ctx, "setup.pg_name"), "", errText(ctx, d.Errors, "pg_name")) {
-									<input id="pg_name" name="pg_name" type="text" value={ d.PG.Name } autocomplete="off" spellcheck="false"/>
-								}
-								@field("pg_user", i18n.T(ctx, "setup.pg_user"), "", errText(ctx, d.Errors, "pg_user")) {
-									<input id="pg_user" name="pg_user" type="text" value={ d.PG.User } autocomplete="off" spellcheck="false"/>
-								}
-							</div>
-							<div class="field-row">
-								@field("pg_password", i18n.T(ctx, "setup.pg_password"), i18n.T(ctx, "setup.pg_password_hint"), "") {
-									<input id="pg_password" name="pg_password" type="password" autocomplete="new-password"/>
-								}
-								@field("pg_sslmode", i18n.T(ctx, "setup.pg_ssl"), "", "") {
-									<select id="pg_sslmode" name="pg_sslmode">
-										for _, m := range []string{"disable", "require", "verify-full"} {
-											<option value={ m } selected?={ d.PG.SSLMode == m }>{ i18n.T(ctx, "setup.ssl_"+m) }</option>
-										}
-									</select>
-								}
-							</div>
-							<div class="setup-test">
-								<button class="btn btn-sm" type="button" hx-post="/setup/db-test" hx-include="closest form" hx-target="#db-result" hx-disabled-elt="this">{ i18n.T(ctx, "setup.pg_test") }</button>
-								<div id="db-result" aria-live="polite"></div>
-							</div>
-						</div>
+						@setupSizes(d)
 					} else {
 						<p class="setup-fixed">{ d.DBFixed }</p>
 					}
@@ -143,6 +93,101 @@ templ SetupPage(p Page, d SetupData) {
 			</form>
 		</div>
 	}
+}
+
+// setupSizes 是选数据库：不问用哪种，问打算做多大，选了哪样，下面就写那样要做什么。
+// 三样要做的事都在页面里，只显示选中的那样（CSS 的 :has），没开 JS 也能用；"公开的站"和"大站"用同一张连接表单。
+templ setupSizes(d SetupData) {
+	<p class="setup-q" id="setup-q">{ i18n.T(ctx, "setup.size_q") }</p>
+	<p class="setup-qn">{ i18n.T(ctx, "setup.size_hint") }</p>
+	<div class="setup-sizes" role="radiogroup" aria-labelledby="setup-q">
+		for _, z := range setupSizeList {
+			<label>
+				<input type="radio" name="db" value={ z.DB } id={ "db-" + z.DB } checked?={ d.DB == z.DB }/>
+				<span>
+					@deskTile(z.Icon, z.Tone)
+					<span>
+						<b>{ i18n.T(ctx, "setup.size_"+z.Key) }</b>
+						<small>{ i18n.T(ctx, "setup.size_"+z.Key+"_text") }</small>
+					</span>
+					<em>
+						{ z.Name }
+						<small>{ i18n.T(ctx, "setup.size_"+z.Key+"_where") }</small>
+					</em>
+				</span>
+			</label>
+		}
+	</div>
+	<div class="setup-then setup-lite">
+		<p class="setup-lite-h">
+			@lineIcon(deskIcons["ok"], 18)
+			{ i18n.T(ctx, "setup.lite_title") }
+		</p>
+		<p>{ i18n.T(ctx, "setup.db_sqlite_path", d.SQLitePath) }</p>
+		<p>{ i18n.T(ctx, "setup.lite_later") }</p>
+	</div>
+	<ol class="setup-then setup-pg">
+		<li class="setup-near">
+			<b>{ i18n.T(ctx, "setup.pg_step1") }</b>
+			if d.Container {
+				<p>{ i18n.T(ctx, "setup.pg_step1_box") }</p>
+			} else {
+				<p>{ i18n.T(ctx, "setup.pg_step1_text") }</p>
+				<pre class="upd-cmd"><code>{ setupPGCmds }</code></pre>
+			}
+		</li>
+		<li class="setup-far">
+			<b>{ i18n.T(ctx, "setup.pg_step1_far") }</b>
+			<p>
+				{ i18n.T(ctx, "setup.pg_step1_far_text") }
+				<a href={ templ.SafeURL(BigSiteDoc(ctx)) } target="_blank" rel="noopener">{ i18n.T(ctx, "setup.pg_step1_doc") }</a>
+			</p>
+		</li>
+		<li>
+			<b>{ i18n.T(ctx, "setup.pg_step2") }</b>
+			<p class="setup-far">{ i18n.T(ctx, "setup.pg_far_hint") }</p>
+			if d.Container {
+				<p class="setup-near">{ i18n.T(ctx, "setup.pg_box_hint") }</p>
+			}
+			@setupPGFields(d)
+		</li>
+	</ol>
+}
+
+// setupPGFields 是 PostgreSQL 的连接信息和"测试连接"。data-near 是和论坛放一台时地址的初始值，换来换去时脚本用它。
+templ setupPGFields(d SetupData) {
+	<div class="field-row">
+		@field("pg_host", i18n.T(ctx, "setup.pg_host"), "", errText(ctx, d.Errors, "pg_host")) {
+			<input id="pg_host" name="pg_host" type="text" value={ d.PG.Host } data-near={ d.nearHost() } placeholder="10.0.0.2" autocomplete="off" spellcheck="false"/>
+		}
+		@field("pg_port", i18n.T(ctx, "setup.pg_port"), "", errText(ctx, d.Errors, "pg_port")) {
+			<input id="pg_port" name="pg_port" type="text" inputmode="numeric" value={ d.PG.Port } autocomplete="off"/>
+		}
+	</div>
+	<div class="field-row">
+		@field("pg_name", i18n.T(ctx, "setup.pg_name"), "", errText(ctx, d.Errors, "pg_name")) {
+			<input id="pg_name" name="pg_name" type="text" value={ d.PG.Name } autocomplete="off" spellcheck="false"/>
+		}
+		@field("pg_user", i18n.T(ctx, "setup.pg_user"), "", errText(ctx, d.Errors, "pg_user")) {
+			<input id="pg_user" name="pg_user" type="text" value={ d.PG.User } autocomplete="off" spellcheck="false"/>
+		}
+	</div>
+	<div class="field-row">
+		@field("pg_password", i18n.T(ctx, "setup.pg_password"), i18n.T(ctx, "setup.pg_password_hint"), "") {
+			<input id="pg_password" name="pg_password" type="password" autocomplete="new-password"/>
+		}
+		@field("pg_sslmode", i18n.T(ctx, "setup.pg_ssl"), "", "") {
+			<select id="pg_sslmode" name="pg_sslmode">
+				for _, m := range []string{"disable", "require", "verify-full"} {
+					<option value={ m } selected?={ d.PG.SSLMode == m }>{ i18n.T(ctx, "setup.ssl_"+m) }</option>
+				}
+			</select>
+		}
+	</div>
+	<div class="setup-test">
+		<button class="btn btn-sm" type="button" hx-post="/setup/db-test" hx-include="closest form" hx-target="#db-result" hx-disabled-elt="this">{ i18n.T(ctx, "setup.pg_test") }</button>
+		<div id="db-result" aria-live="polite"></div>
+	</div>
 }
 
 // setupSource 是"从旧站搬过来"和"从备份恢复"的最后一步：旧站地址和迁移令牌，或者备份文件。

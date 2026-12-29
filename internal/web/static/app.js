@@ -97,6 +97,18 @@
     });
   }
 
+  // 安装向导：换成"大站"时，数据库在别的机器上，把没改过的 127.0.0.1 清掉、加密打开；换回来再填上。自己改过的不动。
+  document.addEventListener("change", function (e) {
+    if (e.target.name !== "db" || !e.target.closest(".setup-db")) return;
+    var host = document.getElementById("pg_host"), ssl = document.getElementById("pg_sslmode"), near = host.getAttribute("data-near"), far = e.target.value === "remote";
+    if (e.target.value === "sqlite") return;
+    if (host.value === (far ? near : "")) host.value = far ? "" : near;
+    if (ssl.value === (far ? "disable" : "require") && (far || ssl.hasAttribute("data-auto"))) {
+      ssl.value = far ? "require" : "disable";
+      ssl.toggleAttribute("data-auto", far);
+    }
+  });
+
   // 安装向导和后台"站点"：点了配色当场换上看看，还没保存，不记进 Cookie。
   document.addEventListener("change", function (e) {
     if (e.target.name !== "theme" || !e.target.closest("[data-theme-pick]")) return;

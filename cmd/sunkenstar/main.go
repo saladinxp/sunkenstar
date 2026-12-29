@@ -317,7 +317,7 @@ func serve(args []string) (err error) {
 	}
 	var setup *web.Setup
 	if need {
-		if setup, err = web.NewSetup(cfg, log, web.SetupOptions{DBChoice: choice}); err != nil {
+		if setup, err = web.NewSetup(cfg, log, web.SetupOptions{DBChoice: choice, Container: update.InContainer()}); err != nil {
 			return err
 		}
 		if err := listen(setup); err != nil {

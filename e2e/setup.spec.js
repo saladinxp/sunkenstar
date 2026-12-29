@@ -32,6 +32,23 @@ test('装一个新论坛', async ({ browser, fresh, problems }) => {
   problems.length = 0; // 填错时回的是 4xx
   await expect(page.locator('#site_name'), '填错了，别的不用重填').toHaveValue('星海茶馆');
 
+  // 选数据库：选了哪样只显示那样要做的；换成"大站"时地址清掉、加密打开，换回来再填上。
+  const size = id => page.check('#db-' + id, { force: true });
+  await expect(page.locator('.setup-lite')).toBeVisible();
+  await expect(page.locator('.setup-pg')).toBeHidden();
+  await size('postgres');
+  await expect(page.locator('.setup-lite')).toBeHidden();
+  await expect(page.locator('.setup-pg pre')).toBeVisible();
+  await expect(page.locator('#pg_host')).toHaveValue('127.0.0.1');
+  await size('remote');
+  await expect(page.locator('.setup-pg pre')).toBeHidden();
+  await expect(page.locator('#pg_host')).toHaveValue('');
+  await expect(page.locator('#pg_sslmode')).toHaveValue('require');
+  await size('postgres');
+  await expect(page.locator('#pg_host')).toHaveValue('127.0.0.1');
+  await expect(page.locator('#pg_sslmode')).toHaveValue('disable');
+  await size('sqlite');
+
   await page.check('input[name=skin][value=muse]', { force: true });
   await fill({ code, password, password2: password });
   await page.waitForURL(u => !u.pathname.startsWith('/setup'));

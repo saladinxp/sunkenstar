@@ -195,7 +195,9 @@ docker build -t sunkenstar .
 
 ### The setup wizard
 
-Until the forum has its first user, every page leads to the wizard. You enter the setup code, choose SQLite or PostgreSQL (with a button to test the connection), name the site, pick a language and look, and create the admin account. The site is ready as soon as you submit.
+Until the forum has its first user, every page leads to the wizard. You enter the setup code, say how big you plan to make the site, name it, pick a language and look, and create the admin account. The site is ready as soon as you submit.
+
+The size decides the database. A small site uses SQLite and needs nothing else. For a public site that should keep growing, use PostgreSQL on the same machine; for a very large one, give PostgreSQL its own machine or use a cloud database. The wizard shows what to install and has a button to test the connection. You can switch later.
 
 The tabs at the top let you move an existing SunkenStar site here or restore a backup instead.
 

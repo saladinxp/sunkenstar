@@ -50,6 +50,7 @@ type Setup struct {
 	code     string // 规范化以后的安装码（12 个字符，没有短横线）
 	codeFile string
 	dbChoice bool
+	inBox    bool // 在容器里跑
 	limit    *limiter
 	handler  http.Handler
 
@@ -71,6 +72,8 @@ type SetupOptions struct {
 	// DBChoice 表示能在网页上选数据库。数据库已经用命令行参数、环境变量或配置文件指定过时为 false，
 	// 这时只用指定的那个。
 	DBChoice bool
+	// Container 表示论坛跑在容器里：连 PostgreSQL 时不能填 127.0.0.1，安装的命令也不一样。
+	Container bool
 }
 
 // NewSetup 创建安装向导，并准备好安装码（沿用数据目录里上次生成的，没有就新生成一个）。
@@ -86,6 +89,7 @@ func NewSetup(cfg *config.Config, log *slog.Logger, opt SetupOptions) (*Setup, e
 		assets:   a,
 		codeFile: filepath.Join(cfg.DataDir, SetupCodeFile),
 		dbChoice: opt.DBChoice,
+		inBox:    opt.Container,
 		limit:    newLimiter(rate.Every(3*time.Second), 10),
 		done:     make(chan struct{}),
 		ready:    make(chan struct{}),
@@ -306,7 +310,8 @@ func (s *Setup) data(r *http.Request, full bool) views.SetupData {
 		DBChoice:   s.dbChoice,
 		DB:         "sqlite",
 		SQLitePath: filepath.Join(s.cfg.DataDir, "sunkenstar.db"),
-		PG:         views.SetupPG{Host: "127.0.0.1", Port: "5432", Name: "sunkenstar", User: "sunkenstar", SSLMode: "disable"},
+		Container:  s.inBox,
+		PG:         views.NewSetupPG(s.inBox),
 		Site: views.SetupSite{
 			Name: s.cfg.SiteName, Desc: s.cfg.SiteDesc, BaseURL: s.cfg.BaseURL,
 			Lang: s.cfg.Lang, Skin: s.cfg.Skin, Theme: s.cfg.Theme,
@@ -441,8 +446,8 @@ func (s *Setup) readForm(r *http.Request) setupForm {
 	f.Code = r.PostFormValue("code")
 	if s.dbChoice {
 		f.DB = "sqlite"
-		if r.PostFormValue("db") == "postgres" {
-			f.DB = "postgres"
+		if v := r.PostFormValue("db"); v == "postgres" || v == "remote" {
+			f.DB = v
 		}
 		f.PG = views.SetupPG{
 			Host:    strings.TrimSpace(r.PostFormValue("pg_host")),
@@ -516,7 +521,7 @@ func (s *Setup) validate(f *setupForm) (driver, dsn string) {
 	driver, dsn = s.cfg.DBDriver, s.cfg.DBDSN
 	if s.dbChoice {
 		driver, dsn = "sqlite", filepath.Join(s.cfg.DataDir, "sunkenstar.db")
-		if f.DB == "postgres" {
+		if f.UsesPG() {
 			driver = "postgres"
 			dsn = validPG(f.PG, f.pgPassword, errs)
 		}

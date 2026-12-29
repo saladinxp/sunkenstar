@@ -1586,7 +1586,8 @@ type SetupData struct {
 	Mode       string // new（全新安装）、move（从旧站搬过来）、file（上传备份文件恢复）
 	Code       string // 安装码（从链接里带过来的，或者上次填的）
 	DBChoice   bool   // 能在网页上选数据库（没有用环境变量、命令行参数或配置文件指定过）
-	DB         string // sqlite 或 postgres
+	DB         string // sqlite、postgres（和论坛放一台）或 remote（PostgreSQL 单独一台、云数据库）
+	Container  bool   // 论坛跑在容器里：装 PostgreSQL 的办法和地址怎么填不一样
 	DBFixed    string // 不能选时，显示用的数据库说明
 	SQLitePath string // 选 SQLite 时数据库文件的位置
 	PG         SetupPG
@@ -1599,6 +1600,36 @@ type SetupData struct {
 	ConfigFile string // 设置会写到哪个文件
 	Problem    string // 其他出错的原话（比如写配置文件失败）
 	Errors     map[string]string
+}
+
+// setupSize 是"这个站打算做多大"里的一样：DB 是交上来的值，Name 是数据库的名字，文字是 setup.size_<Key>。
+type setupSize struct{ DB, Key, Icon, Tone, Name string }
+
+var setupSizeList = []setupSize{
+	{"sqlite", "small", "people", "ok", "SQLite"},
+	{"postgres", "open", "chart", "blue", "PostgreSQL"},
+	{"remote", "big", "server", "plum", "PostgreSQL"},
+}
+
+// setupPGCmds 是自己的服务器上装 PostgreSQL、建空数据库的命令，和 README 里的一样。
+const setupPGCmds = `sudo apt install -y postgresql
+sudo -u postgres createuser --pwprompt sunkenstar
+sudo -u postgres createdb --owner sunkenstar sunkenstar`
+
+// nearHost 是 PostgreSQL 和论坛放一台时地址填什么。容器里的 127.0.0.1 是容器自己，要站长自己填。
+func (d SetupData) nearHost() string {
+	if d.Container {
+		return ""
+	}
+	return "127.0.0.1"
+}
+
+// UsesPG 报告选的是不是 PostgreSQL（放哪台都算）。
+func (d SetupData) UsesPG() bool { return d.DB == "postgres" || d.DB == "remote" }
+
+// NewSetupPG 是连接信息的初始值。
+func NewSetupPG(container bool) SetupPG {
+	return SetupPG{Host: SetupData{Container: container}.nearHost(), Port: "5432", Name: "sunkenstar", User: "sunkenstar", SSLMode: "disable"}
 }
 
 // SetupModes 是安装向导的三种方式。

@@ -3504,20 +3504,36 @@ label.dk-num { margin: 0; cursor: pointer; }
 .field-label { margin: 0 0 6px; color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
 .field input:disabled, .field select:disabled { opacity: .7; cursor: not-allowed; }
 
-.picks { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-bottom: 12px; }
-.pick { position: relative; display: block; cursor: pointer; }
-.pick input { position: absolute; top: 15px; left: 14px; margin: 0; accent-color: var(--accent); }
-.pick-body { display: grid; align-content: start; gap: 5px; height: 100%; padding: 12px 14px 13px 38px; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--ink-2); font-size: 13px; line-height: 1.65; }
-.pick-body b { color: var(--ink); font-size: 14.5px; }
-.pick-body em { margin-left: 6px; color: var(--accent); font: 600 10.5px var(--mono); font-style: normal; letter-spacing: .08em; }
-.pick:hover .pick-body { border-color: var(--accent-line); }
-.pick input:checked + .pick-body { border-color: var(--accent); background: var(--accent-soft); }
-.pick input:focus-visible + .pick-body { outline: 2px solid var(--accent); outline-offset: 1px; }
-
-/* 选了 PostgreSQL 才显示连接信息；浏览器不支持 :has 时两样都显示 */
-.setup-pg { margin: 4px 0 14px; padding: 16px 16px 2px; border: 1px dashed var(--line-2); border-radius: var(--r-sm); background: var(--soft); }
-.setup-db:has(#db-sqlite:checked) .setup-pg { display: none; }
-.setup-db:has(#db-postgres:checked) .setup-sqlite-path { display: none; }
+/* 选数据库：问打算做多大，三样挑一样，下面写选中的那样要做什么 */
+.setup-q { margin: 0 0 3px; font-size: 15px; font-weight: 600; }
+.setup-qn { margin: 0 0 12px; color: var(--ink-3); font-size: 13px; line-height: 1.6; }
+.setup-sizes { display: grid; gap: 9px; margin-bottom: 12px; }
+.setup-sizes label { position: relative; cursor: pointer; }
+.setup-sizes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.setup-sizes label > span { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 12px 16px; border: 1px solid var(--line-2); border-radius: var(--r-sm); }
+.setup-sizes label:hover > span { border-color: var(--accent); }
+.setup-sizes input:checked + span { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.setup-sizes input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.setup-sizes .dk-tile { width: 40px; height: 40px; }
+.setup-sizes b { display: block; font-size: 14.5px; font-weight: 600; line-height: 1.5; }
+.setup-sizes small { display: block; color: var(--ink-2); font-size: 13px; font-weight: 400; line-height: 1.6; }
+.setup-sizes em { font-size: 13px; font-style: normal; font-weight: 600; text-align: right; }
+.setup-sizes em small { color: var(--ink-3); font-size: 12px; }
+.setup-then { margin: 0 0 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); }
+.setup-then p { margin: 0; color: var(--ink-2); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.setup-then .setup-lite-h { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; color: var(--ink); font-size: 14.5px; font-weight: 600; }
+.setup-lite-h svg { flex: none; color: var(--p-green); stroke-width: 2.4; }
+.setup-pg { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; list-style: none; counter-reset: setup; }
+.setup-pg li { position: relative; padding-left: 34px; counter-increment: setup; }
+.setup-pg li::before { content: counter(setup); position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 23px; height: 23px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 12.5px; font-weight: 700; }
+.setup-pg li > b { display: block; margin-bottom: 3px; font-size: 14px; font-weight: 600; line-height: 23px; }
+.setup-pg pre { margin: 7px 0 0; background: var(--card); line-height: 1.8; }
+.setup-pg :is(b, p) + .field-row { margin-top: 8px; }
+.setup-then a { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.setup-then a:hover { text-decoration: underline; }
+.setup-pg .setup-test { margin-bottom: 0; }
+/* 只留选中的那样；浏览器不支持 :has 时都显示 */
+.setup-db:has(#db-sqlite:checked) .setup-pg, .setup-db:has(#db-postgres:checked) :is(.setup-lite, .setup-far), .setup-db:has(#db-remote:checked) :is(.setup-lite, .setup-near) { display: none; }
 .setup-test { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 14px; margin: 2px 0 14px; }
 .setup-test button.htmx-request, .setup-test button[disabled] { opacity: .6; cursor: progress; }
 #db-result { flex: 1 1 260px; min-width: 0; }
@@ -4232,9 +4248,15 @@ label.dk-num { margin: 0; cursor: pointer; }
   .replies { margin-top: 20px; }
 
   .form-page { padding: 24px 18px 22px; }
-  .picks, .field-row { grid-template-columns: minmax(0, 1fr); }
+  .field-row { grid-template-columns: minmax(0, 1fr); }
   .setup-skins { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .setup-pg { padding: 14px 12px 2px; }
+  .setup-sizes label > span { grid-template-columns: 36px minmax(0, 1fr); padding: 12px; }
+  .setup-sizes .dk-tile { align-self: start; width: 36px; height: 36px; }
+  .setup-sizes em { grid-column: 2; text-align: left; }
+  .setup-sizes em small { display: inline; margin-left: 7px; }
+  .setup-then { padding: 13px 12px; }
+  .setup-pg li { padding-left: 0; }
+  .setup-pg li > b { padding-left: 32px; }
   .compose-tips { display: none; }
   .form-grid { grid-template-columns: minmax(0, 1fr); padding: 18px; }
   .form-actions .hint, .reply-bar .hint { display: none; }
