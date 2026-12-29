@@ -270,7 +270,7 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 	}
 
 	// 主题
-	ths, err := db.Thread.Query().Where(thread.AuthorID(u.ID)).WithBoard().Order(ent.Asc(thread.FieldID)).All(ctx)
+	ths, err := db.Thread.Query().Where(thread.AuthorID(u.ID), thread.PurgedAtIsNil()).WithBoard().Order(ent.Asc(thread.FieldID)).All(ctx)
 	if err != nil {
 		return err
 	}
@@ -287,7 +287,7 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 	}
 
 	// 楼层（1 楼就是主题的正文）
-	ps, err := db.Post.Query().Where(post.AuthorID(u.ID), post.MovedToIsNil()).WithThread(func(q *ent.ThreadQuery) { q.Select(thread.FieldTitle) }).
+	ps, err := db.Post.Query().Where(post.AuthorID(u.ID), post.MovedToIsNil(), post.PurgedAtIsNil()).WithThread(func(q *ent.ThreadQuery) { q.Select(thread.FieldTitle) }).
 		Order(ent.Asc(post.FieldID)).All(ctx)
 	if err != nil {
 		return err
@@ -305,7 +305,7 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 	}
 
 	// 楼中楼
-	cs, err := db.Comment.Query().Where(comment.AuthorID(u.ID)).WithPost(func(q *ent.PostQuery) { q.Select(post.FieldThreadID) }).
+	cs, err := db.Comment.Query().Where(comment.AuthorID(u.ID), comment.HasPostWith(post.PurgedAtIsNil())).WithPost(func(q *ent.PostQuery) { q.Select(post.FieldThreadID) }).
 		Order(ent.Asc(comment.FieldID)).All(ctx)
 	if err != nil {
 		return err

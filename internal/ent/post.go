@@ -41,6 +41,8 @@ type Post struct {
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// DeletedBy holds the value of the "deleted_by" field.
 	DeletedBy *int `json:"deleted_by,omitempty"`
+	// PurgedAt holds the value of the "purged_at" field.
+	PurgedAt *time.Time `json:"purged_at,omitempty"`
 	// MovedTo holds the value of the "moved_to" field.
 	MovedTo *int `json:"moved_to,omitempty"`
 	// MovedFrom holds the value of the "moved_from" field.
@@ -220,7 +222,7 @@ func (*Post) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullInt64)
 		case post.FieldBody, post.FieldBodyHTML:
 			values[i] = new(sql.NullString)
-		case post.FieldCreatedAt, post.FieldUpdatedAt, post.FieldEditedAt, post.FieldDeletedAt:
+		case post.FieldCreatedAt, post.FieldUpdatedAt, post.FieldEditedAt, post.FieldDeletedAt, post.FieldPurgedAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -312,6 +314,13 @@ func (_m *Post) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.DeletedBy = new(int)
 				*_m.DeletedBy = int(value.Int64)
+			}
+		case post.FieldPurgedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field purged_at", values[i])
+			} else if value.Valid {
+				_m.PurgedAt = new(time.Time)
+				*_m.PurgedAt = value.Time
 			}
 		case post.FieldMovedTo:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -485,6 +494,11 @@ func (_m *Post) String() string {
 	if v := _m.DeletedBy; v != nil {
 		builder.WriteString("deleted_by=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.PurgedAt; v != nil {
+		builder.WriteString("purged_at=")
+		builder.WriteString(v.Format(time.ANSIC))
 	}
 	builder.WriteString(", ")
 	if v := _m.MovedTo; v != nil {

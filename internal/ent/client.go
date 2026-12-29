@@ -57,6 +57,7 @@ import (
 	"sunkenstar/internal/ent/pollvote"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/postrevision"
+	"sunkenstar/internal/ent/purgedfile"
 	"sunkenstar/internal/ent/pushsub"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
@@ -192,6 +193,8 @@ type Client struct {
 	Post *PostClient
 	// PostRevision is the client for interacting with the PostRevision builders.
 	PostRevision *PostRevisionClient
+	// PurgedFile is the client for interacting with the PurgedFile builders.
+	PurgedFile *PurgedFileClient
 	// PushSub is the client for interacting with the PushSub builders.
 	PushSub *PushSubClient
 	// Reaction is the client for interacting with the Reaction builders.
@@ -307,6 +310,7 @@ func (c *Client) init() {
 	c.PollVote = NewPollVoteClient(c.config)
 	c.Post = NewPostClient(c.config)
 	c.PostRevision = NewPostRevisionClient(c.config)
+	c.PurgedFile = NewPurgedFileClient(c.config)
 	c.PushSub = NewPushSubClient(c.config)
 	c.Reaction = NewReactionClient(c.config)
 	c.Report = NewReportClient(c.config)
@@ -474,6 +478,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		PollVote:     NewPollVoteClient(cfg),
 		Post:         NewPostClient(cfg),
 		PostRevision: NewPostRevisionClient(cfg),
+		PurgedFile:   NewPurgedFileClient(cfg),
 		PushSub:      NewPushSubClient(cfg),
 		Reaction:     NewReactionClient(cfg),
 		Report:       NewReportClient(cfg),
@@ -568,6 +573,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		PollVote:     NewPollVoteClient(cfg),
 		Post:         NewPostClient(cfg),
 		PostRevision: NewPostRevisionClient(cfg),
+		PurgedFile:   NewPurgedFileClient(cfg),
 		PushSub:      NewPushSubClient(cfg),
 		Reaction:     NewReactionClient(cfg),
 		Report:       NewReportClient(cfg),
@@ -632,12 +638,12 @@ func (c *Client) Use(hooks ...Hook) {
 		c.DiceRoll, c.Digest, c.Draft, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack,
 		c.ExpLog, c.Follow, c.HeldPost, c.HookJob, c.Identity, c.Invite, c.LinkCard,
 		c.MailNote, c.Message, c.ModLog, c.Notification, c.OldName, c.Passkey, c.Pic,
-		c.Poll, c.PollOption, c.PollVote, c.Post, c.PostRevision, c.PushSub,
-		c.Reaction, c.Report, c.Salvage, c.Section, c.Session, c.Setting, c.ShopCode,
-		c.ShopItem, c.ShopOrder, c.SiteBadge, c.SiteNote, c.SiteNoteTo, c.Thread,
-		c.ThreadRead, c.ThreadView, c.ThreadWatch, c.Tip, c.TopupBatch, c.TopupCode,
-		c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager,
-		c.WagerBet, c.WagerOption,
+		c.Poll, c.PollOption, c.PollVote, c.Post, c.PostRevision, c.PurgedFile,
+		c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section, c.Session, c.Setting,
+		c.ShopCode, c.ShopItem, c.ShopOrder, c.SiteBadge, c.SiteNote, c.SiteNoteTo,
+		c.Thread, c.ThreadRead, c.ThreadView, c.ThreadWatch, c.Tip, c.TopupBatch,
+		c.TopupCode, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame,
+		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
 	} {
 		n.Use(hooks...)
 	}
@@ -653,12 +659,12 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.DiceRoll, c.Digest, c.Draft, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack,
 		c.ExpLog, c.Follow, c.HeldPost, c.HookJob, c.Identity, c.Invite, c.LinkCard,
 		c.MailNote, c.Message, c.ModLog, c.Notification, c.OldName, c.Passkey, c.Pic,
-		c.Poll, c.PollOption, c.PollVote, c.Post, c.PostRevision, c.PushSub,
-		c.Reaction, c.Report, c.Salvage, c.Section, c.Session, c.Setting, c.ShopCode,
-		c.ShopItem, c.ShopOrder, c.SiteBadge, c.SiteNote, c.SiteNoteTo, c.Thread,
-		c.ThreadRead, c.ThreadView, c.ThreadWatch, c.Tip, c.TopupBatch, c.TopupCode,
-		c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager,
-		c.WagerBet, c.WagerOption,
+		c.Poll, c.PollOption, c.PollVote, c.Post, c.PostRevision, c.PurgedFile,
+		c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section, c.Session, c.Setting,
+		c.ShopCode, c.ShopItem, c.ShopOrder, c.SiteBadge, c.SiteNote, c.SiteNoteTo,
+		c.Thread, c.ThreadRead, c.ThreadView, c.ThreadWatch, c.Tip, c.TopupBatch,
+		c.TopupCode, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame,
+		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -759,6 +765,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Post.mutate(ctx, m)
 	case *PostRevisionMutation:
 		return c.PostRevision.mutate(ctx, m)
+	case *PurgedFileMutation:
+		return c.PurgedFile.mutate(ctx, m)
 	case *PushSubMutation:
 		return c.PushSub.mutate(ctx, m)
 	case *ReactionMutation:
@@ -8428,6 +8436,139 @@ func (c *PostRevisionClient) mutate(ctx context.Context, m *PostRevisionMutation
 	}
 }
 
+// PurgedFileClient is a client for the PurgedFile schema.
+type PurgedFileClient struct {
+	config
+}
+
+// NewPurgedFileClient returns a client for the PurgedFile from the given config.
+func NewPurgedFileClient(c config) *PurgedFileClient {
+	return &PurgedFileClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `purgedfile.Hooks(f(g(h())))`.
+func (c *PurgedFileClient) Use(hooks ...Hook) {
+	c.hooks.PurgedFile = append(c.hooks.PurgedFile, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `purgedfile.Intercept(f(g(h())))`.
+func (c *PurgedFileClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PurgedFile = append(c.inters.PurgedFile, interceptors...)
+}
+
+// Create returns a builder for creating a PurgedFile entity.
+func (c *PurgedFileClient) Create() *PurgedFileCreate {
+	mutation := newPurgedFileMutation(c.config, OpCreate)
+	return &PurgedFileCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PurgedFile entities.
+func (c *PurgedFileClient) CreateBulk(builders ...*PurgedFileCreate) *PurgedFileCreateBulk {
+	return &PurgedFileCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PurgedFileClient) MapCreateBulk(slice any, setFunc func(*PurgedFileCreate, int)) *PurgedFileCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PurgedFileCreateBulk{err: fmt.Errorf("calling to PurgedFileClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PurgedFileCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PurgedFileCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PurgedFile.
+func (c *PurgedFileClient) Update() *PurgedFileUpdate {
+	mutation := newPurgedFileMutation(c.config, OpUpdate)
+	return &PurgedFileUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PurgedFileClient) UpdateOne(_m *PurgedFile) *PurgedFileUpdateOne {
+	mutation := newPurgedFileMutation(c.config, OpUpdateOne, withPurgedFile(_m))
+	return &PurgedFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PurgedFileClient) UpdateOneID(id int) *PurgedFileUpdateOne {
+	mutation := newPurgedFileMutation(c.config, OpUpdateOne, withPurgedFileID(id))
+	return &PurgedFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PurgedFile.
+func (c *PurgedFileClient) Delete() *PurgedFileDelete {
+	mutation := newPurgedFileMutation(c.config, OpDelete)
+	return &PurgedFileDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PurgedFileClient) DeleteOne(_m *PurgedFile) *PurgedFileDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PurgedFileClient) DeleteOneID(id int) *PurgedFileDeleteOne {
+	builder := c.Delete().Where(purgedfile.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PurgedFileDeleteOne{builder}
+}
+
+// Query returns a query builder for PurgedFile.
+func (c *PurgedFileClient) Query() *PurgedFileQuery {
+	return &PurgedFileQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePurgedFile},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PurgedFile entity by its id.
+func (c *PurgedFileClient) Get(ctx context.Context, id int) (*PurgedFile, error) {
+	return c.Query().Where(purgedfile.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PurgedFileClient) GetX(ctx context.Context, id int) *PurgedFile {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *PurgedFileClient) Hooks() []Hook {
+	return c.hooks.PurgedFile
+}
+
+// Interceptors returns the client interceptors.
+func (c *PurgedFileClient) Interceptors() []Interceptor {
+	return c.inters.PurgedFile
+}
+
+func (c *PurgedFileClient) mutate(ctx context.Context, m *PurgedFileMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PurgedFileCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PurgedFileUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PurgedFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PurgedFileDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PurgedFile mutation op: %q", m.Op())
+	}
+}
+
 // PushSubClient is a client for the PushSub schema.
 type PushSubClient struct {
 	config
@@ -14101,11 +14242,11 @@ type (
 		Comment, Conversation, DayStat, DiceRoll, Digest, Draft, Draw, DrawWinner,
 		Emoji, EmojiPack, ExpLog, Follow, HeldPost, HookJob, Identity, Invite,
 		LinkCard, MailNote, Message, ModLog, Notification, OldName, Passkey, Pic, Poll,
-		PollOption, PollVote, Post, PostRevision, PushSub, Reaction, Report, Salvage,
-		Section, Session, Setting, ShopCode, ShopItem, ShopOrder, SiteBadge, SiteNote,
-		SiteNoteTo, Thread, ThreadRead, ThreadView, ThreadWatch, Tip, TopupBatch,
-		TopupCode, TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager,
-		WagerBet, WagerOption []ent.Hook
+		PollOption, PollVote, Post, PostRevision, PurgedFile, PushSub, Reaction,
+		Report, Salvage, Section, Session, Setting, ShopCode, ShopItem, ShopOrder,
+		SiteBadge, SiteNote, SiteNoteTo, Thread, ThreadRead, ThreadView, ThreadWatch,
+		Tip, TopupBatch, TopupCode, TwoFactor, Upload, User, UserBadge, UserFrame,
+		UserToken, Wager, WagerBet, WagerOption []ent.Hook
 	}
 	inters struct {
 		AICheck, APIToken, AnonAlias, App, AppCard, AppCoin, AppGrant, AppHide, AppNote,
@@ -14113,11 +14254,11 @@ type (
 		Comment, Conversation, DayStat, DiceRoll, Digest, Draft, Draw, DrawWinner,
 		Emoji, EmojiPack, ExpLog, Follow, HeldPost, HookJob, Identity, Invite,
 		LinkCard, MailNote, Message, ModLog, Notification, OldName, Passkey, Pic, Poll,
-		PollOption, PollVote, Post, PostRevision, PushSub, Reaction, Report, Salvage,
-		Section, Session, Setting, ShopCode, ShopItem, ShopOrder, SiteBadge, SiteNote,
-		SiteNoteTo, Thread, ThreadRead, ThreadView, ThreadWatch, Tip, TopupBatch,
-		TopupCode, TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager,
-		WagerBet, WagerOption []ent.Interceptor
+		PollOption, PollVote, Post, PostRevision, PurgedFile, PushSub, Reaction,
+		Report, Salvage, Section, Session, Setting, ShopCode, ShopItem, ShopOrder,
+		SiteBadge, SiteNote, SiteNoteTo, Thread, ThreadRead, ThreadView, ThreadWatch,
+		Tip, TopupBatch, TopupCode, TwoFactor, Upload, User, UserBadge, UserFrame,
+		UserToken, Wager, WagerBet, WagerOption []ent.Interceptor
 	}
 )
 

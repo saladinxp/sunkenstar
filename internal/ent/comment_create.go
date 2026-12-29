@@ -370,6 +370,30 @@ type (
 	}
 )
 
+// SetBody sets the "body" field.
+func (u *CommentUpsert) SetBody(v string) *CommentUpsert {
+	u.Set(comment.FieldBody, v)
+	return u
+}
+
+// UpdateBody sets the "body" field to the value that was provided on create.
+func (u *CommentUpsert) UpdateBody() *CommentUpsert {
+	u.SetExcluded(comment.FieldBody)
+	return u
+}
+
+// SetBodyHTML sets the "body_html" field.
+func (u *CommentUpsert) SetBodyHTML(v string) *CommentUpsert {
+	u.Set(comment.FieldBodyHTML, v)
+	return u
+}
+
+// UpdateBodyHTML sets the "body_html" field to the value that was provided on create.
+func (u *CommentUpsert) UpdateBodyHTML() *CommentUpsert {
+	u.SetExcluded(comment.FieldBodyHTML)
+	return u
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (u *CommentUpsert) SetDeletedAt(v time.Time) *CommentUpsert {
 	u.Set(comment.FieldDeletedAt, v)
@@ -432,12 +456,6 @@ func (u *CommentUpsertOne) UpdateNewValues() *CommentUpsertOne {
 		if _, exists := u.create.mutation.ReplyToUserID(); exists {
 			s.SetIgnore(comment.FieldReplyToUserID)
 		}
-		if _, exists := u.create.mutation.Body(); exists {
-			s.SetIgnore(comment.FieldBody)
-		}
-		if _, exists := u.create.mutation.BodyHTML(); exists {
-			s.SetIgnore(comment.FieldBodyHTML)
-		}
 		if _, exists := u.create.mutation.CreatedAt(); exists {
 			s.SetIgnore(comment.FieldCreatedAt)
 		}
@@ -470,6 +488,34 @@ func (u *CommentUpsertOne) Update(set func(*CommentUpsert)) *CommentUpsertOne {
 		set(&CommentUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetBody sets the "body" field.
+func (u *CommentUpsertOne) SetBody(v string) *CommentUpsertOne {
+	return u.Update(func(s *CommentUpsert) {
+		s.SetBody(v)
+	})
+}
+
+// UpdateBody sets the "body" field to the value that was provided on create.
+func (u *CommentUpsertOne) UpdateBody() *CommentUpsertOne {
+	return u.Update(func(s *CommentUpsert) {
+		s.UpdateBody()
+	})
+}
+
+// SetBodyHTML sets the "body_html" field.
+func (u *CommentUpsertOne) SetBodyHTML(v string) *CommentUpsertOne {
+	return u.Update(func(s *CommentUpsert) {
+		s.SetBodyHTML(v)
+	})
+}
+
+// UpdateBodyHTML sets the "body_html" field to the value that was provided on create.
+func (u *CommentUpsertOne) UpdateBodyHTML() *CommentUpsertOne {
+	return u.Update(func(s *CommentUpsert) {
+		s.UpdateBodyHTML()
+	})
 }
 
 // SetDeletedAt sets the "deleted_at" field.
@@ -706,12 +752,6 @@ func (u *CommentUpsertBulk) UpdateNewValues() *CommentUpsertBulk {
 			if _, exists := b.mutation.ReplyToUserID(); exists {
 				s.SetIgnore(comment.FieldReplyToUserID)
 			}
-			if _, exists := b.mutation.Body(); exists {
-				s.SetIgnore(comment.FieldBody)
-			}
-			if _, exists := b.mutation.BodyHTML(); exists {
-				s.SetIgnore(comment.FieldBodyHTML)
-			}
 			if _, exists := b.mutation.CreatedAt(); exists {
 				s.SetIgnore(comment.FieldCreatedAt)
 			}
@@ -745,6 +785,34 @@ func (u *CommentUpsertBulk) Update(set func(*CommentUpsert)) *CommentUpsertBulk 
 		set(&CommentUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetBody sets the "body" field.
+func (u *CommentUpsertBulk) SetBody(v string) *CommentUpsertBulk {
+	return u.Update(func(s *CommentUpsert) {
+		s.SetBody(v)
+	})
+}
+
+// UpdateBody sets the "body" field to the value that was provided on create.
+func (u *CommentUpsertBulk) UpdateBody() *CommentUpsertBulk {
+	return u.Update(func(s *CommentUpsert) {
+		s.UpdateBody()
+	})
+}
+
+// SetBodyHTML sets the "body_html" field.
+func (u *CommentUpsertBulk) SetBodyHTML(v string) *CommentUpsertBulk {
+	return u.Update(func(s *CommentUpsert) {
+		s.SetBodyHTML(v)
+	})
+}
+
+// UpdateBodyHTML sets the "body_html" field to the value that was provided on create.
+func (u *CommentUpsertBulk) UpdateBodyHTML() *CommentUpsertBulk {
+	return u.Update(func(s *CommentUpsert) {
+		s.UpdateBodyHTML()
+	})
 }
 
 // SetDeletedAt sets the "deleted_at" field.

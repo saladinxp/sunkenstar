@@ -351,6 +351,18 @@ type (
 	}
 )
 
+// SetNote sets the "note" field.
+func (u *ReportUpsert) SetNote(v string) *ReportUpsert {
+	u.Set(report.FieldNote, v)
+	return u
+}
+
+// UpdateNote sets the "note" field to the value that was provided on create.
+func (u *ReportUpsert) UpdateNote() *ReportUpsert {
+	u.SetExcluded(report.FieldNote)
+	return u
+}
+
 // SetStatus sets the "status" field.
 func (u *ReportUpsert) SetStatus(v report.Status) *ReportUpsert {
 	u.Set(report.FieldStatus, v)
@@ -425,9 +437,6 @@ func (u *ReportUpsertOne) UpdateNewValues() *ReportUpsertOne {
 		if _, exists := u.create.mutation.Reason(); exists {
 			s.SetIgnore(report.FieldReason)
 		}
-		if _, exists := u.create.mutation.Note(); exists {
-			s.SetIgnore(report.FieldNote)
-		}
 		if _, exists := u.create.mutation.CreatedAt(); exists {
 			s.SetIgnore(report.FieldCreatedAt)
 		}
@@ -460,6 +469,20 @@ func (u *ReportUpsertOne) Update(set func(*ReportUpsert)) *ReportUpsertOne {
 		set(&ReportUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetNote sets the "note" field.
+func (u *ReportUpsertOne) SetNote(v string) *ReportUpsertOne {
+	return u.Update(func(s *ReportUpsert) {
+		s.SetNote(v)
+	})
+}
+
+// UpdateNote sets the "note" field to the value that was provided on create.
+func (u *ReportUpsertOne) UpdateNote() *ReportUpsertOne {
+	return u.Update(func(s *ReportUpsert) {
+		s.UpdateNote()
+	})
 }
 
 // SetStatus sets the "status" field.
@@ -710,9 +733,6 @@ func (u *ReportUpsertBulk) UpdateNewValues() *ReportUpsertBulk {
 			if _, exists := b.mutation.Reason(); exists {
 				s.SetIgnore(report.FieldReason)
 			}
-			if _, exists := b.mutation.Note(); exists {
-				s.SetIgnore(report.FieldNote)
-			}
 			if _, exists := b.mutation.CreatedAt(); exists {
 				s.SetIgnore(report.FieldCreatedAt)
 			}
@@ -746,6 +766,20 @@ func (u *ReportUpsertBulk) Update(set func(*ReportUpsert)) *ReportUpsertBulk {
 		set(&ReportUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetNote sets the "note" field.
+func (u *ReportUpsertBulk) SetNote(v string) *ReportUpsertBulk {
+	return u.Update(func(s *ReportUpsert) {
+		s.SetNote(v)
+	})
+}
+
+// UpdateNote sets the "note" field to the value that was provided on create.
+func (u *ReportUpsertBulk) UpdateNote() *ReportUpsertBulk {
+	return u.Update(func(s *ReportUpsert) {
+		s.UpdateNote()
+	})
 }
 
 // SetStatus sets the "status" field.

@@ -241,6 +241,23 @@ func (s *Server) renderPostsAdmin(w http.ResponseWriter, r *http.Request, status
 		s.serverError(w, r, err)
 		return
 	}
+	if d.Filter.Deleted {
+		d.CanPurge = forum.CanPurge(me)
+		var ids []int
+		for _, t := range d.Threads {
+			ids = append(ids, t.ID)
+		}
+		for _, p := range d.Posts {
+			ids = append(ids, p.ID)
+		}
+		if d.Pics, err = s.svc.PicCounts(ctx, d.Filter.Replies, ids); err == nil {
+			d.Left, err = s.svc.PurgeLeft(ctx)
+		}
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+	}
 	if d.Boards, err = s.svc.BoardsFor(ctx, me); err != nil {
 		s.serverError(w, r, err)
 		return
@@ -333,5 +350,5 @@ func toPage(w http.ResponseWriter, r *http.Request, page int) {
 }
 
 func managedOf(q url.Values) views.Managed {
-	return views.Managed{Did: q.Has("done"), Removed: q.Has("removed"), Done: max(atoi(q.Get("done"), 0), 0), Skipped: max(atoi(q.Get("skipped"), 0), 0)}
+	return views.Managed{Did: q.Has("done"), Removed: q.Has("removed"), Purged: q.Has("purged"), Done: max(atoi(q.Get("done"), 0), 0), Skipped: max(atoi(q.Get("skipped"), 0), 0)}
 }

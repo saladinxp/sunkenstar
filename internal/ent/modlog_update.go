@@ -28,6 +28,34 @@ func (_u *ModLogUpdate) Where(ps ...predicate.ModLog) *ModLogUpdate {
 	return _u
 }
 
+// SetSubject sets the "subject" field.
+func (_u *ModLogUpdate) SetSubject(v string) *ModLogUpdate {
+	_u.mutation.SetSubject(v)
+	return _u
+}
+
+// SetNillableSubject sets the "subject" field if the given value is not nil.
+func (_u *ModLogUpdate) SetNillableSubject(v *string) *ModLogUpdate {
+	if v != nil {
+		_u.SetSubject(*v)
+	}
+	return _u
+}
+
+// SetDetail sets the "detail" field.
+func (_u *ModLogUpdate) SetDetail(v string) *ModLogUpdate {
+	_u.mutation.SetDetail(v)
+	return _u
+}
+
+// SetNillableDetail sets the "detail" field if the given value is not nil.
+func (_u *ModLogUpdate) SetNillableDetail(v *string) *ModLogUpdate {
+	if v != nil {
+		_u.SetDetail(*v)
+	}
+	return _u
+}
+
 // Mutation returns the ModLogMutation object of the builder.
 func (_u *ModLogUpdate) Mutation() *ModLogMutation {
 	return _u.mutation
@@ -62,6 +90,16 @@ func (_u *ModLogUpdate) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *ModLogUpdate) check() error {
+	if v, ok := _u.mutation.Subject(); ok {
+		if err := modlog.SubjectValidator(v); err != nil {
+			return &ValidationError{Name: "subject", err: fmt.Errorf(`ent: validator failed for field "ModLog.subject": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Detail(); ok {
+		if err := modlog.DetailValidator(v); err != nil {
+			return &ValidationError{Name: "detail", err: fmt.Errorf(`ent: validator failed for field "ModLog.detail": %w`, err)}
+		}
+	}
 	if _u.mutation.ActorCleared() && len(_u.mutation.ActorIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "ModLog.actor"`)
 	}
@@ -95,6 +133,12 @@ func (_u *ModLogUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.TargetUserIDCleared() {
 		_spec.ClearField(modlog.FieldTargetUserID, field.TypeInt)
 	}
+	if value, ok := _u.mutation.Subject(); ok {
+		_spec.SetField(modlog.FieldSubject, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Detail(); ok {
+		_spec.SetField(modlog.FieldDetail, field.TypeString, value)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -115,6 +159,34 @@ type ModLogUpdateOne struct {
 	hooks     []Hook
 	mutation  *ModLogMutation
 	modifiers []func(*sql.UpdateBuilder)
+}
+
+// SetSubject sets the "subject" field.
+func (_u *ModLogUpdateOne) SetSubject(v string) *ModLogUpdateOne {
+	_u.mutation.SetSubject(v)
+	return _u
+}
+
+// SetNillableSubject sets the "subject" field if the given value is not nil.
+func (_u *ModLogUpdateOne) SetNillableSubject(v *string) *ModLogUpdateOne {
+	if v != nil {
+		_u.SetSubject(*v)
+	}
+	return _u
+}
+
+// SetDetail sets the "detail" field.
+func (_u *ModLogUpdateOne) SetDetail(v string) *ModLogUpdateOne {
+	_u.mutation.SetDetail(v)
+	return _u
+}
+
+// SetNillableDetail sets the "detail" field if the given value is not nil.
+func (_u *ModLogUpdateOne) SetNillableDetail(v *string) *ModLogUpdateOne {
+	if v != nil {
+		_u.SetDetail(*v)
+	}
+	return _u
 }
 
 // Mutation returns the ModLogMutation object of the builder.
@@ -164,6 +236,16 @@ func (_u *ModLogUpdateOne) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *ModLogUpdateOne) check() error {
+	if v, ok := _u.mutation.Subject(); ok {
+		if err := modlog.SubjectValidator(v); err != nil {
+			return &ValidationError{Name: "subject", err: fmt.Errorf(`ent: validator failed for field "ModLog.subject": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Detail(); ok {
+		if err := modlog.DetailValidator(v); err != nil {
+			return &ValidationError{Name: "detail", err: fmt.Errorf(`ent: validator failed for field "ModLog.detail": %w`, err)}
+		}
+	}
 	if _u.mutation.ActorCleared() && len(_u.mutation.ActorIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "ModLog.actor"`)
 	}
@@ -213,6 +295,12 @@ func (_u *ModLogUpdateOne) sqlSave(ctx context.Context) (_node *ModLog, err erro
 	}
 	if _u.mutation.TargetUserIDCleared() {
 		_spec.ClearField(modlog.FieldTargetUserID, field.TypeInt)
+	}
+	if value, ok := _u.mutation.Subject(); ok {
+		_spec.SetField(modlog.FieldSubject, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Detail(); ok {
+		_spec.SetField(modlog.FieldDetail, field.TypeString, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &ModLog{config: _u.config}

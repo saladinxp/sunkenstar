@@ -23,6 +23,7 @@ import (
 	"sunkenstar/internal/ent/migrate"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/postrevision"
+	"sunkenstar/internal/ent/purgedfile"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
 )
@@ -33,7 +34,8 @@ import (
 // 然后放一边（uploads.aside_at），图还在原来的地方、照样打得开；再过 PicAside 还是没人用才真的删。中间又用上了就放回去。
 //
 // 找的时候不看是哪张表、哪一列：凡是放得下一个图片地址的文字列都看，以后加了新的地方不用改这里，宁可多留，不能误删。
-// 只有三张表不算：帖子的旧版本（改掉的图就是为了清）、管理日志（记着换下来的首页大图）、上传记录自己。
+// 只有几张表不算：帖子的旧版本（改掉的图就是为了清）、管理日志（记着换下来的首页大图）、上传记录自己、
+// 彻底删除时要删的那些（见 purgefiles.go）。
 // 删掉的帖子还能恢复，那一行还在，里面的图就都算用着。
 
 const (
@@ -139,6 +141,13 @@ func (p picSet) scan(text []byte) {
 	}
 }
 
+func (p picSet) add(hash string) {
+	var h [16]byte
+	if n, err := hex.Decode(h[:], []byte(hash)); err == nil && n == len(h) {
+		p[h] = struct{}{}
+	}
+}
+
 func (p picSet) has(hash string) bool {
 	var h [16]byte
 	if len(hash) != 32 {
@@ -159,7 +168,7 @@ type picText struct {
 
 // picTexts 列出所有要看的表。
 var picTexts = sync.OnceValue(func() (out []picText) {
-	skip := []string{upload.Table, postrevision.Table, modlog.Table, changelog.Table}
+	skip := []string{upload.Table, postrevision.Table, modlog.Table, changelog.Table, purgedfile.Table}
 	for _, t := range migrate.Tables {
 		if slices.Contains(skip, t.Name) || len(t.PrimaryKey) != 1 || t.PrimaryKey[0].Name != "id" {
 			continue
@@ -185,7 +194,7 @@ func picCols(t *schema.Table) (cols []string) {
 	return cols
 }
 
-// query 是查这张表里写着图片的那几行，where 是要看哪些行。
+// query 是查这张表里写着图片的那几行，where 是要看哪些行。第一列是编号。
 func (t picText) query(where string) string {
 	var has []string
 	for _, c := range t.cols {
@@ -193,26 +202,37 @@ func (t picText) query(where string) string {
 			has = append(has, c+" LIKE '%."+ext+"%'")
 		}
 	}
-	return fmt.Sprintf(`SELECT %s FROM "%s" WHERE %s AND (%s)`, strings.Join(t.cols, ", "), t.table, where, strings.Join(has, " OR "))
+	return fmt.Sprintf(`SELECT id, %s FROM "%s" WHERE %s AND (%s)`, strings.Join(t.cols, ", "), t.table, where, strings.Join(has, " OR "))
 }
 
 func (s *Service) scanPicText(ctx context.Context, used picSet, t picText, where string) error {
-	rows, err := s.db.QueryContext(ctx, t.query(where))
+	return walkText(ctx, s.db, t.query(where), len(t.cols), func(_ int, _ int, v []byte) { used.scan(v) })
+}
+
+// rawQuerier 是能直接写 SQL 的：数据库，或者一个事务。
+type rawQuerier interface {
+	QueryContext(ctx context.Context, q string, args ...any) (*stdsql.Rows, error)
+}
+
+// walkText 一格一格地看 q 查出来的文字。q 的第一列是编号，后面有 n 列文字；fn 拿到的 v 用完就没了。
+func walkText(ctx context.Context, db rawQuerier, q string, n int, fn func(id, col int, v []byte)) error {
+	rows, err := db.QueryContext(ctx, q)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
-	vals := make([]stdsql.RawBytes, len(t.cols))
-	ptrs := make([]any, len(vals))
+	var id int
+	vals := make([]stdsql.RawBytes, n)
+	ptrs := []any{&id}
 	for i := range vals {
-		ptrs[i] = &vals[i]
+		ptrs = append(ptrs, &vals[i])
 	}
 	for rows.Next() {
 		if err := rows.Scan(ptrs...); err != nil {
 			return err
 		}
-		for _, v := range vals {
-			used.scan(v)
+		for i, v := range vals {
+			fn(id, i, v)
 		}
 	}
 	return rows.Err()
@@ -228,24 +248,29 @@ const (
 // usedPics 把整个数据库里写着的图片都找出来。一小段一小段地看，中间歇一下，不挡着别人。
 func (s *Service) usedPics(ctx context.Context) (picSet, error) {
 	used := picSet{}
+	return used, s.eachPicText(ctx, func(t picText, where string) error { return s.scanPicText(ctx, used, t, where) })
+}
+
+// eachPicText 把每张表一段一段地交给 fn，where 是这一段。
+func (s *Service) eachPicText(ctx context.Context, fn func(t picText, where string) error) error {
 	for _, t := range picTexts() {
 		var lo, hi stdsql.NullInt64
 		if err := s.scanRow(ctx, fmt.Sprintf(`SELECT MIN(id), MAX(id) FROM "%s"`, t.table), &lo, &hi); err != nil {
-			return nil, err
+			return err
 		}
 		if !hi.Valid {
 			continue
 		}
 		for from := lo.Int64 - 1; from < hi.Int64; from += picScanStep {
-			if err := s.scanPicText(ctx, used, t, fmt.Sprintf("id > %d AND id <= %d", from, from+picScanStep)); err != nil {
-				return nil, err
+			if err := fn(t, fmt.Sprintf("id > %d AND id <= %d", from, from+picScanStep)); err != nil {
+				return err
 			}
 			if err := breathe(ctx, 5*time.Millisecond); err != nil {
-				return nil, err
+				return err
 			}
 		}
 	}
-	return used, nil
+	return nil
 }
 
 func (s *Service) scanRow(ctx context.Context, q string, dest ...any) error {

@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// minuteLoop 每到整分钟做定好时间的事：帖子锁上、解开，收藏的提醒发出去，夜里清没用上的图。刚启动时先做一遍，停机时到点的补上。
+// minuteLoop 每到整分钟做定好时间的事：帖子锁上、解开，收藏的提醒发出去，夜里清没用上的图，彻底删除的图没删完的接着删。刚启动时先做一遍，停机时到点的补上。
 func (s *Server) minuteLoop(ctx context.Context) {
 	for {
 		if !s.svc.Gate().Frozen() { // 正在切换服务器：先不动，等冻结解除（或者交给新站）
@@ -23,7 +23,8 @@ func (s *Server) minuteLoop(ctx context.Context) {
 			if _, err := s.svc.DeliverSiteNotes(ctx, 0); err != nil && ctx.Err() == nil {
 				s.log.Error("站长的通知没发完", "err", err)
 			}
-			s.startPicClean(ctx) // 每天夜里一次，在另外一边跑
+			s.startPicClean(ctx)     // 每天夜里一次，在另外一边跑
+			s.startPurge(ctx, false) // 彻底删除的图，上次没删掉的接着删
 		}
 		now := time.Now()
 		select {

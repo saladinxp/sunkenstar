@@ -28,7 +28,7 @@ func (CoinLog) Fields() []ent.Field {
 		// 打赏的另一方，管理员调整时是哪个管理员。不建外键：注销的人留着流水。
 		field.Int("other_id").Optional().Nillable().Immutable(),
 		// 补充说明：升到几级、买的哪个头像框、管理员写的原因、押的哪个选项。
-		field.String("note").MaxLen(600).Default("").Immutable(),
+		field.String("note").MaxLen(600).Default(""), // 写了就不改，彻底删除竞猜帖时清空押的是哪个选项
 		field.String("day").MaxLen(10).NotEmpty().Immutable(),
 		field.Time("created_at").Default(now).Immutable(),
 	}

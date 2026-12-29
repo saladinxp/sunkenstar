@@ -498,6 +498,7 @@ type postJSON struct {
 	CreatedAt time.Time  `json:"created_at"`
 	EditedAt  *time.Time `json:"edited_at,omitempty"`
 	Deleted   bool       `json:"deleted,omitempty"`
+	Purged    bool       `json:"purged,omitempty"`        // 彻底删除了，内容没了，恢复不了
 	MovedTo   int        `json:"moved_to_post,omitempty"` // 这里是空位：楼层移到别的主题去了，这是它现在的编号
 	Body      string     `json:"body"`
 
@@ -666,6 +667,9 @@ func (s *Server) postOf(c *apiCall, t *ent.Thread, p *ent.Post) postJSON {
 	out.Author, out.AuthorID = authorOf(c, t, p.Edges.Author)
 	if p.Floor == 1 {
 		out.Title = t.Title
+	}
+	if p.PurgedAt != nil {
+		out.Body, out.Purged = "", true
 	}
 	if p.ReplyToFloor != nil {
 		out.ReplyTo = *p.ReplyToFloor

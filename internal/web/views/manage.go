@@ -1,12 +1,14 @@
 package views
 
 import (
+	"context"
 	"net/url"
 	"strconv"
 	"time"
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
 )
 
 // Managed 是批量处理以后的结果：做成了几个，跳过了几个；Err 是没做成的原因（文案键）。
@@ -14,6 +16,7 @@ type Managed struct {
 	Did           bool
 	Done, Skipped int
 	Removed       bool // 做的是删账号
+	Purged        bool // 做的是彻底删除
 	Err           string
 }
 
@@ -28,6 +31,11 @@ type PostsAdminData struct {
 	From, To string // 日期框里的值
 	More     bool
 	Result   Managed
+
+	// 回收站里才有：每个主题、每层楼有几张图，能不能彻底删除，还有几个文件没删掉
+	Pics     map[int]int
+	CanPurge bool
+	Left     int
 }
 
 // PostsTab 是筛选对应的标签。
@@ -79,12 +87,9 @@ func (d PostsAdminData) empty() bool { return len(d.Threads)+len(d.Posts) == 0 }
 
 func (d PostsAdminData) groups() []boardGroup { return boardGroups(d.Boards, d.Sections) }
 
-// actions 是这个标签里能做的事。
+// actions 是这个标签里能做的事，回收站里的另外写。
 func (d PostsAdminData) actions() []string {
-	switch {
-	case d.Filter.Deleted:
-		return []string{"restore"}
-	case d.Filter.Replies:
+	if d.Filter.Replies {
 		return []string{"delete"}
 	}
 	return []string{"delete", "move", "lock", "unlock"}
@@ -99,14 +104,32 @@ type gone struct {
 }
 
 func (d PostsAdminData) gone(at *time.Time, by *int, author int) *gone {
+	return goneOf(d.By, at, by, author)
+}
+
+func goneOf(users map[int]*ent.User, at *time.Time, by *int, author int) *gone {
 	if at == nil {
 		return nil
 	}
 	g := &gone{At: *at, Hidden: by == nil}
 	if by != nil {
-		g.Self, g.By = *by == author, d.By[*by]
+		g.Self, g.By = *by == author, users[*by]
 	}
 	return g
+}
+
+// text 是"阿猫 3 天前删掉的"。
+func (g *gone) text(ctx context.Context) string {
+	when := i18n.RelTime(ctx, g.At)
+	switch {
+	case g.Hidden:
+		return i18n.T(ctx, "posts.gone_ai", when)
+	case g.Self:
+		return i18n.T(ctx, "posts.gone_self", when)
+	case g.By != nil:
+		return i18n.T(ctx, "posts.gone_by", g.By.Username, when)
+	}
+	return i18n.T(ctx, "posts.gone", when)
 }
 
 func put(q url.Values, key, value string) {

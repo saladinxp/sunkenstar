@@ -53,6 +53,7 @@ import (
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/postrevision"
 	"sunkenstar/internal/ent/predicate"
+	"sunkenstar/internal/ent/purgedfile"
 	"sunkenstar/internal/ent/pushsub"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
@@ -144,6 +145,7 @@ const (
 	TypePollVote     = "PollVote"
 	TypePost         = "Post"
 	TypePostRevision = "PostRevision"
+	TypePurgedFile   = "PurgedFile"
 	TypePushSub      = "PushSub"
 	TypeReaction     = "Reaction"
 	TypeReport       = "Report"
@@ -38551,6 +38553,7 @@ type PostMutation struct {
 	deleted_at           *time.Time
 	deleted_by           *int
 	adddeleted_by        *int
+	purged_at            *time.Time
 	moved_to             *int
 	addmoved_to          *int
 	moved_from           *int
@@ -39210,6 +39213,55 @@ func (m *PostMutation) ResetDeletedBy() {
 	m.deleted_by = nil
 	m.adddeleted_by = nil
 	delete(m.clearedFields, post.FieldDeletedBy)
+}
+
+// SetPurgedAt sets the "purged_at" field.
+func (m *PostMutation) SetPurgedAt(t time.Time) {
+	m.purged_at = &t
+}
+
+// PurgedAt returns the value of the "purged_at" field in the mutation.
+func (m *PostMutation) PurgedAt() (r time.Time, exists bool) {
+	v := m.purged_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPurgedAt returns the old "purged_at" field's value of the Post entity.
+// If the Post object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PostMutation) OldPurgedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPurgedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPurgedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPurgedAt: %w", err)
+	}
+	return oldValue.PurgedAt, nil
+}
+
+// ClearPurgedAt clears the value of the "purged_at" field.
+func (m *PostMutation) ClearPurgedAt() {
+	m.purged_at = nil
+	m.clearedFields[post.FieldPurgedAt] = struct{}{}
+}
+
+// PurgedAtCleared returns if the "purged_at" field was cleared in this mutation.
+func (m *PostMutation) PurgedAtCleared() bool {
+	_, ok := m.clearedFields[post.FieldPurgedAt]
+	return ok
+}
+
+// ResetPurgedAt resets all changes to the "purged_at" field.
+func (m *PostMutation) ResetPurgedAt() {
+	m.purged_at = nil
+	delete(m.clearedFields, post.FieldPurgedAt)
 }
 
 // SetMovedTo sets the "moved_to" field.
@@ -40202,7 +40254,7 @@ func (m *PostMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *PostMutation) Fields() []string {
-	fields := make([]string, 0, 16)
+	fields := make([]string, 0, 17)
 	if m.created_at != nil {
 		fields = append(fields, post.FieldCreatedAt)
 	}
@@ -40235,6 +40287,9 @@ func (m *PostMutation) Fields() []string {
 	}
 	if m.deleted_by != nil {
 		fields = append(fields, post.FieldDeletedBy)
+	}
+	if m.purged_at != nil {
+		fields = append(fields, post.FieldPurgedAt)
 	}
 	if m.moved_to != nil {
 		fields = append(fields, post.FieldMovedTo)
@@ -40281,6 +40336,8 @@ func (m *PostMutation) Field(name string) (ent.Value, bool) {
 		return m.DeletedAt()
 	case post.FieldDeletedBy:
 		return m.DeletedBy()
+	case post.FieldPurgedAt:
+		return m.PurgedAt()
 	case post.FieldMovedTo:
 		return m.MovedTo()
 	case post.FieldMovedFrom:
@@ -40322,6 +40379,8 @@ func (m *PostMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldDeletedAt(ctx)
 	case post.FieldDeletedBy:
 		return m.OldDeletedBy(ctx)
+	case post.FieldPurgedAt:
+		return m.OldPurgedAt(ctx)
 	case post.FieldMovedTo:
 		return m.OldMovedTo(ctx)
 	case post.FieldMovedFrom:
@@ -40417,6 +40476,13 @@ func (m *PostMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetDeletedBy(v)
+		return nil
+	case post.FieldPurgedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPurgedAt(v)
 		return nil
 	case post.FieldMovedTo:
 		v, ok := value.(int)
@@ -40594,6 +40660,9 @@ func (m *PostMutation) ClearedFields() []string {
 	if m.FieldCleared(post.FieldDeletedBy) {
 		fields = append(fields, post.FieldDeletedBy)
 	}
+	if m.FieldCleared(post.FieldPurgedAt) {
+		fields = append(fields, post.FieldPurgedAt)
+	}
 	if m.FieldCleared(post.FieldMovedTo) {
 		fields = append(fields, post.FieldMovedTo)
 	}
@@ -40625,6 +40694,9 @@ func (m *PostMutation) ClearField(name string) error {
 		return nil
 	case post.FieldDeletedBy:
 		m.ClearDeletedBy()
+		return nil
+	case post.FieldPurgedAt:
+		m.ClearPurgedAt()
 		return nil
 	case post.FieldMovedTo:
 		m.ClearMovedTo()
@@ -40672,6 +40744,9 @@ func (m *PostMutation) ResetField(name string) error {
 		return nil
 	case post.FieldDeletedBy:
 		m.ResetDeletedBy()
+		return nil
+	case post.FieldPurgedAt:
+		m.ResetPurgedAt()
 		return nil
 	case post.FieldMovedTo:
 		m.ResetMovedTo()
@@ -41702,6 +41777,725 @@ func (m *PostRevisionMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown PostRevision edge %s", name)
+}
+
+// PurgedFileMutation represents an operation that mutates the PurgedFile nodes in the graph.
+type PurgedFileMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	hash          *string
+	keys          *string
+	force         *bool
+	state         *int
+	addstate      *int
+	tries         *int
+	addtries      *int
+	next_at       *time.Time
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*PurgedFile, error)
+	predicates    []predicate.PurgedFile
+}
+
+var _ ent.Mutation = (*PurgedFileMutation)(nil)
+
+// purgedfileOption allows management of the mutation configuration using functional options.
+type purgedfileOption func(*PurgedFileMutation)
+
+// newPurgedFileMutation creates new mutation for the PurgedFile entity.
+func newPurgedFileMutation(c config, op Op, opts ...purgedfileOption) *PurgedFileMutation {
+	m := &PurgedFileMutation{
+		config:        c,
+		op:            op,
+		typ:           TypePurgedFile,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withPurgedFileID sets the ID field of the mutation.
+func withPurgedFileID(id int) purgedfileOption {
+	return func(m *PurgedFileMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *PurgedFile
+		)
+		m.oldValue = func(ctx context.Context) (*PurgedFile, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().PurgedFile.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withPurgedFile sets the old PurgedFile of the mutation.
+func withPurgedFile(node *PurgedFile) purgedfileOption {
+	return func(m *PurgedFileMutation) {
+		m.oldValue = func(context.Context) (*PurgedFile, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m PurgedFileMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m PurgedFileMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *PurgedFileMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *PurgedFileMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().PurgedFile.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetHash sets the "hash" field.
+func (m *PurgedFileMutation) SetHash(s string) {
+	m.hash = &s
+}
+
+// Hash returns the value of the "hash" field in the mutation.
+func (m *PurgedFileMutation) Hash() (r string, exists bool) {
+	v := m.hash
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHash returns the old "hash" field's value of the PurgedFile entity.
+// If the PurgedFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PurgedFileMutation) OldHash(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHash is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHash requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHash: %w", err)
+	}
+	return oldValue.Hash, nil
+}
+
+// ResetHash resets all changes to the "hash" field.
+func (m *PurgedFileMutation) ResetHash() {
+	m.hash = nil
+}
+
+// SetKeys sets the "keys" field.
+func (m *PurgedFileMutation) SetKeys(s string) {
+	m.keys = &s
+}
+
+// Keys returns the value of the "keys" field in the mutation.
+func (m *PurgedFileMutation) Keys() (r string, exists bool) {
+	v := m.keys
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKeys returns the old "keys" field's value of the PurgedFile entity.
+// If the PurgedFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PurgedFileMutation) OldKeys(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKeys is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKeys requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKeys: %w", err)
+	}
+	return oldValue.Keys, nil
+}
+
+// ResetKeys resets all changes to the "keys" field.
+func (m *PurgedFileMutation) ResetKeys() {
+	m.keys = nil
+}
+
+// SetForce sets the "force" field.
+func (m *PurgedFileMutation) SetForce(b bool) {
+	m.force = &b
+}
+
+// Force returns the value of the "force" field in the mutation.
+func (m *PurgedFileMutation) Force() (r bool, exists bool) {
+	v := m.force
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldForce returns the old "force" field's value of the PurgedFile entity.
+// If the PurgedFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PurgedFileMutation) OldForce(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldForce is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldForce requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldForce: %w", err)
+	}
+	return oldValue.Force, nil
+}
+
+// ResetForce resets all changes to the "force" field.
+func (m *PurgedFileMutation) ResetForce() {
+	m.force = nil
+}
+
+// SetState sets the "state" field.
+func (m *PurgedFileMutation) SetState(i int) {
+	m.state = &i
+	m.addstate = nil
+}
+
+// State returns the value of the "state" field in the mutation.
+func (m *PurgedFileMutation) State() (r int, exists bool) {
+	v := m.state
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldState returns the old "state" field's value of the PurgedFile entity.
+// If the PurgedFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PurgedFileMutation) OldState(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldState is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldState requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldState: %w", err)
+	}
+	return oldValue.State, nil
+}
+
+// AddState adds i to the "state" field.
+func (m *PurgedFileMutation) AddState(i int) {
+	if m.addstate != nil {
+		*m.addstate += i
+	} else {
+		m.addstate = &i
+	}
+}
+
+// AddedState returns the value that was added to the "state" field in this mutation.
+func (m *PurgedFileMutation) AddedState() (r int, exists bool) {
+	v := m.addstate
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetState resets all changes to the "state" field.
+func (m *PurgedFileMutation) ResetState() {
+	m.state = nil
+	m.addstate = nil
+}
+
+// SetTries sets the "tries" field.
+func (m *PurgedFileMutation) SetTries(i int) {
+	m.tries = &i
+	m.addtries = nil
+}
+
+// Tries returns the value of the "tries" field in the mutation.
+func (m *PurgedFileMutation) Tries() (r int, exists bool) {
+	v := m.tries
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTries returns the old "tries" field's value of the PurgedFile entity.
+// If the PurgedFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PurgedFileMutation) OldTries(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTries is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTries requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTries: %w", err)
+	}
+	return oldValue.Tries, nil
+}
+
+// AddTries adds i to the "tries" field.
+func (m *PurgedFileMutation) AddTries(i int) {
+	if m.addtries != nil {
+		*m.addtries += i
+	} else {
+		m.addtries = &i
+	}
+}
+
+// AddedTries returns the value that was added to the "tries" field in this mutation.
+func (m *PurgedFileMutation) AddedTries() (r int, exists bool) {
+	v := m.addtries
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTries resets all changes to the "tries" field.
+func (m *PurgedFileMutation) ResetTries() {
+	m.tries = nil
+	m.addtries = nil
+}
+
+// SetNextAt sets the "next_at" field.
+func (m *PurgedFileMutation) SetNextAt(t time.Time) {
+	m.next_at = &t
+}
+
+// NextAt returns the value of the "next_at" field in the mutation.
+func (m *PurgedFileMutation) NextAt() (r time.Time, exists bool) {
+	v := m.next_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNextAt returns the old "next_at" field's value of the PurgedFile entity.
+// If the PurgedFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PurgedFileMutation) OldNextAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNextAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNextAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNextAt: %w", err)
+	}
+	return oldValue.NextAt, nil
+}
+
+// ResetNextAt resets all changes to the "next_at" field.
+func (m *PurgedFileMutation) ResetNextAt() {
+	m.next_at = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *PurgedFileMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *PurgedFileMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the PurgedFile entity.
+// If the PurgedFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PurgedFileMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *PurgedFileMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// Where appends a list predicates to the PurgedFileMutation builder.
+func (m *PurgedFileMutation) Where(ps ...predicate.PurgedFile) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the PurgedFileMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *PurgedFileMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.PurgedFile, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *PurgedFileMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *PurgedFileMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (PurgedFile).
+func (m *PurgedFileMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *PurgedFileMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.hash != nil {
+		fields = append(fields, purgedfile.FieldHash)
+	}
+	if m.keys != nil {
+		fields = append(fields, purgedfile.FieldKeys)
+	}
+	if m.force != nil {
+		fields = append(fields, purgedfile.FieldForce)
+	}
+	if m.state != nil {
+		fields = append(fields, purgedfile.FieldState)
+	}
+	if m.tries != nil {
+		fields = append(fields, purgedfile.FieldTries)
+	}
+	if m.next_at != nil {
+		fields = append(fields, purgedfile.FieldNextAt)
+	}
+	if m.created_at != nil {
+		fields = append(fields, purgedfile.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *PurgedFileMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case purgedfile.FieldHash:
+		return m.Hash()
+	case purgedfile.FieldKeys:
+		return m.Keys()
+	case purgedfile.FieldForce:
+		return m.Force()
+	case purgedfile.FieldState:
+		return m.State()
+	case purgedfile.FieldTries:
+		return m.Tries()
+	case purgedfile.FieldNextAt:
+		return m.NextAt()
+	case purgedfile.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *PurgedFileMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case purgedfile.FieldHash:
+		return m.OldHash(ctx)
+	case purgedfile.FieldKeys:
+		return m.OldKeys(ctx)
+	case purgedfile.FieldForce:
+		return m.OldForce(ctx)
+	case purgedfile.FieldState:
+		return m.OldState(ctx)
+	case purgedfile.FieldTries:
+		return m.OldTries(ctx)
+	case purgedfile.FieldNextAt:
+		return m.OldNextAt(ctx)
+	case purgedfile.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown PurgedFile field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PurgedFileMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case purgedfile.FieldHash:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHash(v)
+		return nil
+	case purgedfile.FieldKeys:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKeys(v)
+		return nil
+	case purgedfile.FieldForce:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetForce(v)
+		return nil
+	case purgedfile.FieldState:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetState(v)
+		return nil
+	case purgedfile.FieldTries:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTries(v)
+		return nil
+	case purgedfile.FieldNextAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNextAt(v)
+		return nil
+	case purgedfile.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown PurgedFile field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *PurgedFileMutation) AddedFields() []string {
+	var fields []string
+	if m.addstate != nil {
+		fields = append(fields, purgedfile.FieldState)
+	}
+	if m.addtries != nil {
+		fields = append(fields, purgedfile.FieldTries)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *PurgedFileMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case purgedfile.FieldState:
+		return m.AddedState()
+	case purgedfile.FieldTries:
+		return m.AddedTries()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PurgedFileMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case purgedfile.FieldState:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddState(v)
+		return nil
+	case purgedfile.FieldTries:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTries(v)
+		return nil
+	}
+	return fmt.Errorf("unknown PurgedFile numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *PurgedFileMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *PurgedFileMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *PurgedFileMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown PurgedFile nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *PurgedFileMutation) ResetField(name string) error {
+	switch name {
+	case purgedfile.FieldHash:
+		m.ResetHash()
+		return nil
+	case purgedfile.FieldKeys:
+		m.ResetKeys()
+		return nil
+	case purgedfile.FieldForce:
+		m.ResetForce()
+		return nil
+	case purgedfile.FieldState:
+		m.ResetState()
+		return nil
+	case purgedfile.FieldTries:
+		m.ResetTries()
+		return nil
+	case purgedfile.FieldNextAt:
+		m.ResetNextAt()
+		return nil
+	case purgedfile.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown PurgedFile field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *PurgedFileMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *PurgedFileMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *PurgedFileMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *PurgedFileMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *PurgedFileMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *PurgedFileMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *PurgedFileMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown PurgedFile unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *PurgedFileMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown PurgedFile edge %s", name)
 }
 
 // PushSubMutation represents an operation that mutates the PushSub nodes in the graph.
@@ -52358,6 +53152,7 @@ type ThreadMutation struct {
 	deleted_at          *time.Time
 	deleted_by          *int
 	adddeleted_by       *int
+	purged_at           *time.Time
 	moved_to            *int
 	addmoved_to         *int
 	clearedFields       map[string]struct{}
@@ -54883,6 +55678,55 @@ func (m *ThreadMutation) ResetDeletedBy() {
 	delete(m.clearedFields, thread.FieldDeletedBy)
 }
 
+// SetPurgedAt sets the "purged_at" field.
+func (m *ThreadMutation) SetPurgedAt(t time.Time) {
+	m.purged_at = &t
+}
+
+// PurgedAt returns the value of the "purged_at" field in the mutation.
+func (m *ThreadMutation) PurgedAt() (r time.Time, exists bool) {
+	v := m.purged_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPurgedAt returns the old "purged_at" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldPurgedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPurgedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPurgedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPurgedAt: %w", err)
+	}
+	return oldValue.PurgedAt, nil
+}
+
+// ClearPurgedAt clears the value of the "purged_at" field.
+func (m *ThreadMutation) ClearPurgedAt() {
+	m.purged_at = nil
+	m.clearedFields[thread.FieldPurgedAt] = struct{}{}
+}
+
+// PurgedAtCleared returns if the "purged_at" field was cleared in this mutation.
+func (m *ThreadMutation) PurgedAtCleared() bool {
+	_, ok := m.clearedFields[thread.FieldPurgedAt]
+	return ok
+}
+
+// ResetPurgedAt resets all changes to the "purged_at" field.
+func (m *ThreadMutation) ResetPurgedAt() {
+	m.purged_at = nil
+	delete(m.clearedFields, thread.FieldPurgedAt)
+}
+
 // SetMovedTo sets the "moved_to" field.
 func (m *ThreadMutation) SetMovedTo(i int) {
 	m.moved_to = &i
@@ -55671,7 +56515,7 @@ func (m *ThreadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ThreadMutation) Fields() []string {
-	fields := make([]string, 0, 51)
+	fields := make([]string, 0, 52)
 	if m.created_at != nil {
 		fields = append(fields, thread.FieldCreatedAt)
 	}
@@ -55822,6 +56666,9 @@ func (m *ThreadMutation) Fields() []string {
 	if m.deleted_by != nil {
 		fields = append(fields, thread.FieldDeletedBy)
 	}
+	if m.purged_at != nil {
+		fields = append(fields, thread.FieldPurgedAt)
+	}
 	if m.moved_to != nil {
 		fields = append(fields, thread.FieldMovedTo)
 	}
@@ -55933,6 +56780,8 @@ func (m *ThreadMutation) Field(name string) (ent.Value, bool) {
 		return m.DeletedAt()
 	case thread.FieldDeletedBy:
 		return m.DeletedBy()
+	case thread.FieldPurgedAt:
+		return m.PurgedAt()
 	case thread.FieldMovedTo:
 		return m.MovedTo()
 	}
@@ -56044,6 +56893,8 @@ func (m *ThreadMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldDeletedAt(ctx)
 	case thread.FieldDeletedBy:
 		return m.OldDeletedBy(ctx)
+	case thread.FieldPurgedAt:
+		return m.OldPurgedAt(ctx)
 	case thread.FieldMovedTo:
 		return m.OldMovedTo(ctx)
 	}
@@ -56405,6 +57256,13 @@ func (m *ThreadMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetDeletedBy(v)
 		return nil
+	case thread.FieldPurgedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPurgedAt(v)
+		return nil
 	case thread.FieldMovedTo:
 		v, ok := value.(int)
 		if !ok {
@@ -56730,6 +57588,9 @@ func (m *ThreadMutation) ClearedFields() []string {
 	if m.FieldCleared(thread.FieldDeletedBy) {
 		fields = append(fields, thread.FieldDeletedBy)
 	}
+	if m.FieldCleared(thread.FieldPurgedAt) {
+		fields = append(fields, thread.FieldPurgedAt)
+	}
 	if m.FieldCleared(thread.FieldMovedTo) {
 		fields = append(fields, thread.FieldMovedTo)
 	}
@@ -56791,6 +57652,9 @@ func (m *ThreadMutation) ClearField(name string) error {
 		return nil
 	case thread.FieldDeletedBy:
 		m.ClearDeletedBy()
+		return nil
+	case thread.FieldPurgedAt:
+		m.ClearPurgedAt()
 		return nil
 	case thread.FieldMovedTo:
 		m.ClearMovedTo()
@@ -56952,6 +57816,9 @@ func (m *ThreadMutation) ResetField(name string) error {
 		return nil
 	case thread.FieldDeletedBy:
 		m.ResetDeletedBy()
+		return nil
+	case thread.FieldPurgedAt:
+		m.ResetPurgedAt()
 		return nil
 	case thread.FieldMovedTo:
 		m.ResetMovedTo()

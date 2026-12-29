@@ -292,6 +292,11 @@ func (s *Server) sendPic(w http.ResponseWriter, r *http.Request, src string) {
 		return
 	}
 	data, err := s.readImage(r.Context(), key)
+	if errors.Is(err, errPurged) {
+		h.Del("ETag")
+		s.picGone(w, r)
+		return
+	}
 	if err != nil && r.Context().Err() == nil {
 		// 以前存在对象存储、现在不用它了：只剩公开地址，从那里取。
 		if from := s.ext().storedURL(key); from != "" {

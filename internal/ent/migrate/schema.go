@@ -1425,7 +1425,7 @@ var (
 	// ModLogsColumns holds the columns for the "mod_logs" table.
 	ModLogsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins", "user_2fa_off", "wager_close", "wager_settle", "wager_void", "board_mod_add", "board_mod_remove", "thread_feature", "thread_unfeature", "review_approve", "review_reject", "help_open", "help_accept", "help_close", "help_drop", "thread_tag", "user_avatar", "user_avatar_off", "user_add", "user_email", "badge_give", "badge_take", "post_move", "thread_merge", "thread_slow", "thread_slow_off", "thread_timer", "thread_timer_off", "thread_auto_lock", "thread_auto_unlock", "pics_off", "pics_on", "vip_give", "vip_take", "thread_tint_off", "user_delete", "setting", "board_add", "board_edit", "board_delete", "section_add", "section_edit", "section_delete", "user_name", "notice_send", "notice_recall"}},
+		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins", "user_2fa_off", "wager_close", "wager_settle", "wager_void", "board_mod_add", "board_mod_remove", "thread_feature", "thread_unfeature", "review_approve", "review_reject", "help_open", "help_accept", "help_close", "help_drop", "thread_tag", "user_avatar", "user_avatar_off", "user_add", "user_email", "badge_give", "badge_take", "post_move", "thread_merge", "thread_slow", "thread_slow_off", "thread_timer", "thread_timer_off", "thread_auto_lock", "thread_auto_unlock", "pics_off", "pics_on", "vip_give", "vip_take", "thread_tint_off", "user_delete", "setting", "board_add", "board_edit", "board_delete", "section_add", "section_edit", "section_delete", "user_name", "notice_send", "notice_recall", "thread_purge", "post_purge"}},
 		{Name: "thread_id", Type: field.TypeInt, Nullable: true},
 		{Name: "floor", Type: field.TypeInt, Nullable: true},
 		{Name: "target_user_id", Type: field.TypeInt, Nullable: true},
@@ -1786,6 +1786,7 @@ var (
 		{Name: "edited_at", Type: field.TypeTime, Nullable: true},
 		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 		{Name: "deleted_by", Type: field.TypeInt, Nullable: true},
+		{Name: "purged_at", Type: field.TypeTime, Nullable: true},
 		{Name: "moved_to", Type: field.TypeInt, Nullable: true},
 		{Name: "moved_from", Type: field.TypeInt, Nullable: true},
 		{Name: "tip_total", Type: field.TypeInt, Default: 0},
@@ -1802,13 +1803,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "posts_threads_posts",
-				Columns:    []*schema.Column{PostsColumns[15]},
+				Columns:    []*schema.Column{PostsColumns[16]},
 				RefColumns: []*schema.Column{ThreadsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "posts_users_posts",
-				Columns:    []*schema.Column{PostsColumns[16]},
+				Columns:    []*schema.Column{PostsColumns[17]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -1817,12 +1818,12 @@ var (
 			{
 				Name:    "post_thread_id_floor",
 				Unique:  true,
-				Columns: []*schema.Column{PostsColumns[15], PostsColumns[3]},
+				Columns: []*schema.Column{PostsColumns[16], PostsColumns[3]},
 			},
 			{
 				Name:    "post_author_id",
 				Unique:  false,
-				Columns: []*schema.Column{PostsColumns[16]},
+				Columns: []*schema.Column{PostsColumns[17]},
 			},
 			{
 				Name:    "post_created_at",
@@ -1840,7 +1841,7 @@ var (
 			{
 				Name:    "post_moved_to",
 				Unique:  false,
-				Columns: []*schema.Column{PostsColumns[10]},
+				Columns: []*schema.Column{PostsColumns[11]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "moved_to IS NOT NULL",
 				},
@@ -1874,6 +1875,30 @@ var (
 				Name:    "postrevision_post_id_created_at",
 				Unique:  false,
 				Columns: []*schema.Column{PostRevisionsColumns[5], PostRevisionsColumns[4]},
+			},
+		},
+	}
+	// PurgedFilesColumns holds the columns for the "purged_files" table.
+	PurgedFilesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "hash", Type: field.TypeString, Unique: true, Size: 32},
+		{Name: "keys", Type: field.TypeString, Size: 2147483647},
+		{Name: "force", Type: field.TypeBool, Default: false},
+		{Name: "state", Type: field.TypeInt, Default: 0},
+		{Name: "tries", Type: field.TypeInt, Default: 0},
+		{Name: "next_at", Type: field.TypeTime},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// PurgedFilesTable holds the schema information for the "purged_files" table.
+	PurgedFilesTable = &schema.Table{
+		Name:       "purged_files",
+		Columns:    PurgedFilesColumns,
+		PrimaryKey: []*schema.Column{PurgedFilesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "purgedfile_state_next_at",
+				Unique:  false,
+				Columns: []*schema.Column{PurgedFilesColumns[4], PurgedFilesColumns[6]},
 			},
 		},
 	}
@@ -2354,6 +2379,7 @@ var (
 		{Name: "topic", Type: field.TypeString, Size: 240, Default: ""},
 		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 		{Name: "deleted_by", Type: field.TypeInt, Nullable: true},
+		{Name: "purged_at", Type: field.TypeTime, Nullable: true},
 		{Name: "moved_to", Type: field.TypeInt, Nullable: true},
 		{Name: "board_id", Type: field.TypeInt},
 		{Name: "author_id", Type: field.TypeInt},
@@ -2367,19 +2393,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "threads_boards_threads",
-				Columns:    []*schema.Column{ThreadsColumns[49]},
+				Columns:    []*schema.Column{ThreadsColumns[50]},
 				RefColumns: []*schema.Column{BoardsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "threads_users_threads",
-				Columns:    []*schema.Column{ThreadsColumns[50]},
+				Columns:    []*schema.Column{ThreadsColumns[51]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "threads_users_last_posted_threads",
-				Columns:    []*schema.Column{ThreadsColumns[51]},
+				Columns:    []*schema.Column{ThreadsColumns[52]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -2388,7 +2414,7 @@ var (
 			{
 				Name:    "thread_board_id_last_post_at",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[49], ThreadsColumns[16]},
+				Columns: []*schema.Column{ThreadsColumns[50], ThreadsColumns[16]},
 			},
 			{
 				Name:    "thread_hot_score",
@@ -2408,7 +2434,7 @@ var (
 			{
 				Name:    "thread_author_id",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[50]},
+				Columns: []*schema.Column{ThreadsColumns[51]},
 			},
 			{
 				Name:    "thread_topic_day",
@@ -2418,7 +2444,7 @@ var (
 			{
 				Name:    "thread_board_id_featured_at",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[49], ThreadsColumns[14]},
+				Columns: []*schema.Column{ThreadsColumns[50], ThreadsColumns[14]},
 			},
 			{
 				Name:    "thread_featured_at",
@@ -2443,7 +2469,7 @@ var (
 			{
 				Name:    "thread_board_hot",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[49], ThreadsColumns[8], ThreadsColumns[7], ThreadsColumns[0]},
+				Columns: []*schema.Column{ThreadsColumns[50], ThreadsColumns[8], ThreadsColumns[7], ThreadsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "deleted_at IS NULL",
 				},
@@ -2451,7 +2477,7 @@ var (
 			{
 				Name:    "thread_board_active",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[49], ThreadsColumns[8], ThreadsColumns[16], ThreadsColumns[0]},
+				Columns: []*schema.Column{ThreadsColumns[50], ThreadsColumns[8], ThreadsColumns[16], ThreadsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "deleted_at IS NULL",
 				},
@@ -2459,7 +2485,7 @@ var (
 			{
 				Name:    "thread_board_new",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[49], ThreadsColumns[8], ThreadsColumns[1], ThreadsColumns[0]},
+				Columns: []*schema.Column{ThreadsColumns[50], ThreadsColumns[8], ThreadsColumns[1], ThreadsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "deleted_at IS NULL",
 				},
@@ -2475,7 +2501,7 @@ var (
 			{
 				Name:    "thread_solved_board",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[49], ThreadsColumns[46], ThreadsColumns[40], ThreadsColumns[0]},
+				Columns: []*schema.Column{ThreadsColumns[50], ThreadsColumns[46], ThreadsColumns[40], ThreadsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "help = 2",
 				},
@@ -2499,7 +2525,7 @@ var (
 			{
 				Name:    "thread_tag_hot",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[49], ThreadsColumns[41], ThreadsColumns[46], ThreadsColumns[8], ThreadsColumns[7], ThreadsColumns[0]},
+				Columns: []*schema.Column{ThreadsColumns[50], ThreadsColumns[41], ThreadsColumns[46], ThreadsColumns[8], ThreadsColumns[7], ThreadsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "tag > 0",
 				},
@@ -2507,7 +2533,7 @@ var (
 			{
 				Name:    "thread_tag_active",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[49], ThreadsColumns[41], ThreadsColumns[46], ThreadsColumns[8], ThreadsColumns[16], ThreadsColumns[0]},
+				Columns: []*schema.Column{ThreadsColumns[50], ThreadsColumns[41], ThreadsColumns[46], ThreadsColumns[8], ThreadsColumns[16], ThreadsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "tag > 0",
 				},
@@ -2515,7 +2541,7 @@ var (
 			{
 				Name:    "thread_tag_new",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[49], ThreadsColumns[41], ThreadsColumns[46], ThreadsColumns[8], ThreadsColumns[1], ThreadsColumns[0]},
+				Columns: []*schema.Column{ThreadsColumns[50], ThreadsColumns[41], ThreadsColumns[46], ThreadsColumns[8], ThreadsColumns[1], ThreadsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "tag > 0",
 				},
@@ -3127,6 +3153,7 @@ var (
 		PollVotesTable,
 		PostsTable,
 		PostRevisionsTable,
+		PurgedFilesTable,
 		PushSubsTable,
 		ReactionsTable,
 		ReportsTable,

@@ -231,6 +231,9 @@ func (r logRow) changes(ctx context.Context) []logChange {
 		}
 		return out
 	case modlog.ActionThreadEdit:
+		if l.Detail == "" && l.Subject == "" { // 主题彻底删除了
+			return nil
+		}
 		return []logChange{{Name: i18n.T(ctx, "log.f_title2"), Old: []string{l.Detail}, New: []string{l.Subject}, Arrow: true}}
 	}
 	key := logArrow[l.Action]
@@ -405,7 +408,7 @@ func logLook(a modlog.Action) (color, icon string) {
 		return "red", "mute"
 	case modlog.ActionUserBan:
 		return "red", "ban"
-	case modlog.ActionUserPurge, modlog.ActionUserDelete:
+	case modlog.ActionUserPurge, modlog.ActionUserDelete, modlog.ActionThreadPurge, modlog.ActionPostPurge:
 		return "red", "bin"
 	case modlog.ActionUserUnban, modlog.ActionUserVerify, modlog.ActionReviewApprove, modlog.ActionHelpAccept:
 		icon = "check"
@@ -562,6 +565,8 @@ func logDetail(ctx context.Context, l *ent.ModLog) string {
 // logTarget 是一条日志指向的东西：主题（和楼层）或用户。gone 是账号已经没了的人，见 forum.LogsGone。
 func logTarget(l *ent.ModLog, gone map[int]bool) (text, href string) {
 	switch {
+	case l.ThreadID != nil && l.Subject == "": // 彻底删除了，不留标题
+		return "#" + strconv.Itoa(*l.ThreadID), ""
 	case l.ThreadID != nil:
 		floor := 1
 		if l.Floor != nil {

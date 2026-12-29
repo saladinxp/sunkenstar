@@ -2956,6 +2956,7 @@
     var all = form.querySelector("[data-pick-all]");
     var go = form.querySelector(".mg-act button, [data-pick-go]"), num = form.querySelector("[data-pick-n]");
     if (!all || !go) return;
+    var gos = form.querySelectorAll(".mg-act button"); // 回收站里有两个：恢复、彻底删除
     var word = go.textContent;
     var boxes = Array.prototype.slice.call(form.querySelectorAll("input[name=id]:not(:disabled)"));
     var box = $("input", all);
@@ -2964,6 +2965,7 @@
       box.checked = n > 0 && n === boxes.length;
       box.indeterminate = n > 0 && n < boxes.length;
       go.disabled = n === 0;
+      gos.forEach(function (b) { b.disabled = n === 0; });
       if (num) { num.textContent = n; num.hidden = n === 0; } else go.textContent = n ? word + " (" + n + ")" : word;
     };
     all.hidden = boxes.length === 0;

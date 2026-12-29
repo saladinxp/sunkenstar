@@ -712,6 +712,20 @@ func (_c *ThreadCreate) SetNillableDeletedBy(v *int) *ThreadCreate {
 	return _c
 }
 
+// SetPurgedAt sets the "purged_at" field.
+func (_c *ThreadCreate) SetPurgedAt(v time.Time) *ThreadCreate {
+	_c.mutation.SetPurgedAt(v)
+	return _c
+}
+
+// SetNillablePurgedAt sets the "purged_at" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillablePurgedAt(v *time.Time) *ThreadCreate {
+	if v != nil {
+		_c.SetPurgedAt(*v)
+	}
+	return _c
+}
+
 // SetMovedTo sets the "moved_to" field.
 func (_c *ThreadCreate) SetMovedTo(v int) *ThreadCreate {
 	_c.mutation.SetMovedTo(v)
@@ -1530,6 +1544,10 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.DeletedBy(); ok {
 		_spec.SetField(thread.FieldDeletedBy, field.TypeInt, value)
 		_node.DeletedBy = &value
+	}
+	if value, ok := _c.mutation.PurgedAt(); ok {
+		_spec.SetField(thread.FieldPurgedAt, field.TypeTime, value)
+		_node.PurgedAt = &value
 	}
 	if value, ok := _c.mutation.MovedTo(); ok {
 		_spec.SetField(thread.FieldMovedTo, field.TypeInt, value)
@@ -2610,6 +2628,24 @@ func (u *ThreadUpsert) ClearDeletedBy() *ThreadUpsert {
 	return u
 }
 
+// SetPurgedAt sets the "purged_at" field.
+func (u *ThreadUpsert) SetPurgedAt(v time.Time) *ThreadUpsert {
+	u.Set(thread.FieldPurgedAt, v)
+	return u
+}
+
+// UpdatePurgedAt sets the "purged_at" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdatePurgedAt() *ThreadUpsert {
+	u.SetExcluded(thread.FieldPurgedAt)
+	return u
+}
+
+// ClearPurgedAt clears the value of the "purged_at" field.
+func (u *ThreadUpsert) ClearPurgedAt() *ThreadUpsert {
+	u.SetNull(thread.FieldPurgedAt)
+	return u
+}
+
 // SetMovedTo sets the "moved_to" field.
 func (u *ThreadUpsert) SetMovedTo(v int) *ThreadUpsert {
 	u.Set(thread.FieldMovedTo, v)
@@ -3589,6 +3625,27 @@ func (u *ThreadUpsertOne) UpdateDeletedBy() *ThreadUpsertOne {
 func (u *ThreadUpsertOne) ClearDeletedBy() *ThreadUpsertOne {
 	return u.Update(func(s *ThreadUpsert) {
 		s.ClearDeletedBy()
+	})
+}
+
+// SetPurgedAt sets the "purged_at" field.
+func (u *ThreadUpsertOne) SetPurgedAt(v time.Time) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetPurgedAt(v)
+	})
+}
+
+// UpdatePurgedAt sets the "purged_at" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdatePurgedAt() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdatePurgedAt()
+	})
+}
+
+// ClearPurgedAt clears the value of the "purged_at" field.
+func (u *ThreadUpsertOne) ClearPurgedAt() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearPurgedAt()
 	})
 }
 
@@ -4741,6 +4798,27 @@ func (u *ThreadUpsertBulk) UpdateDeletedBy() *ThreadUpsertBulk {
 func (u *ThreadUpsertBulk) ClearDeletedBy() *ThreadUpsertBulk {
 	return u.Update(func(s *ThreadUpsert) {
 		s.ClearDeletedBy()
+	})
+}
+
+// SetPurgedAt sets the "purged_at" field.
+func (u *ThreadUpsertBulk) SetPurgedAt(v time.Time) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetPurgedAt(v)
+	})
+}
+
+// UpdatePurgedAt sets the "purged_at" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdatePurgedAt() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdatePurgedAt()
+	})
+}
+
+// ClearPurgedAt clears the value of the "purged_at" field.
+func (u *ThreadUpsertBulk) ClearPurgedAt() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearPurgedAt()
 	})
 }
 

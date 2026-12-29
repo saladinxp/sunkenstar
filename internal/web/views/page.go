@@ -942,8 +942,11 @@ func (v Viewer) name(ctx context.Context, id *int) string {
 	return "#" + strconv.Itoa(*id)
 }
 
-// deletedKey 是已删除楼层的提示：作者自己删的，管理员删的，还是先藏起来、等版主看的。
+// deletedKey 是已删除楼层的提示：作者自己删的，管理员删的，还是先藏起来、等版主看的，还是彻底删除了的。
 func deletedKey(p *ent.Post) string {
+	if p.PurgedAt != nil {
+		return "purge.post_gone"
+	}
 	if p.DeletedBy == nil {
 		return "aihide.post"
 	}

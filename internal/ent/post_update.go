@@ -219,6 +219,26 @@ func (_u *PostUpdate) ClearDeletedBy() *PostUpdate {
 	return _u
 }
 
+// SetPurgedAt sets the "purged_at" field.
+func (_u *PostUpdate) SetPurgedAt(v time.Time) *PostUpdate {
+	_u.mutation.SetPurgedAt(v)
+	return _u
+}
+
+// SetNillablePurgedAt sets the "purged_at" field if the given value is not nil.
+func (_u *PostUpdate) SetNillablePurgedAt(v *time.Time) *PostUpdate {
+	if v != nil {
+		_u.SetPurgedAt(*v)
+	}
+	return _u
+}
+
+// ClearPurgedAt clears the value of the "purged_at" field.
+func (_u *PostUpdate) ClearPurgedAt() *PostUpdate {
+	_u.mutation.ClearPurgedAt()
+	return _u
+}
+
 // SetMovedTo sets the "moved_to" field.
 func (_u *PostUpdate) SetMovedTo(v int) *PostUpdate {
 	_u.mutation.ResetMovedTo()
@@ -878,6 +898,12 @@ func (_u *PostUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.DeletedByCleared() {
 		_spec.ClearField(post.FieldDeletedBy, field.TypeInt)
+	}
+	if value, ok := _u.mutation.PurgedAt(); ok {
+		_spec.SetField(post.FieldPurgedAt, field.TypeTime, value)
+	}
+	if _u.mutation.PurgedAtCleared() {
+		_spec.ClearField(post.FieldPurgedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.MovedTo(); ok {
 		_spec.SetField(post.FieldMovedTo, field.TypeInt, value)
@@ -1667,6 +1693,26 @@ func (_u *PostUpdateOne) ClearDeletedBy() *PostUpdateOne {
 	return _u
 }
 
+// SetPurgedAt sets the "purged_at" field.
+func (_u *PostUpdateOne) SetPurgedAt(v time.Time) *PostUpdateOne {
+	_u.mutation.SetPurgedAt(v)
+	return _u
+}
+
+// SetNillablePurgedAt sets the "purged_at" field if the given value is not nil.
+func (_u *PostUpdateOne) SetNillablePurgedAt(v *time.Time) *PostUpdateOne {
+	if v != nil {
+		_u.SetPurgedAt(*v)
+	}
+	return _u
+}
+
+// ClearPurgedAt clears the value of the "purged_at" field.
+func (_u *PostUpdateOne) ClearPurgedAt() *PostUpdateOne {
+	_u.mutation.ClearPurgedAt()
+	return _u
+}
+
 // SetMovedTo sets the "moved_to" field.
 func (_u *PostUpdateOne) SetMovedTo(v int) *PostUpdateOne {
 	_u.mutation.ResetMovedTo()
@@ -2356,6 +2402,12 @@ func (_u *PostUpdateOne) sqlSave(ctx context.Context) (_node *Post, err error) {
 	}
 	if _u.mutation.DeletedByCleared() {
 		_spec.ClearField(post.FieldDeletedBy, field.TypeInt)
+	}
+	if value, ok := _u.mutation.PurgedAt(); ok {
+		_spec.SetField(post.FieldPurgedAt, field.TypeTime, value)
+	}
+	if _u.mutation.PurgedAtCleared() {
+		_spec.ClearField(post.FieldPurgedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.MovedTo(); ok {
 		_spec.SetField(post.FieldMovedTo, field.TypeInt, value)

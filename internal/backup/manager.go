@@ -117,7 +117,8 @@ type Manager struct {
 	remoteLoading bool
 	remoteChecked time.Time
 	lastSync      *SyncResult
-	images        *ImageSync // 正在传图片时的进度
+	images        *ImageSync      // 正在传图片时的进度
+	sending       map[string]bool // 这会儿正在传的几张
 }
 
 // NewManager 创建 Manager。

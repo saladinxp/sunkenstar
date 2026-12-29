@@ -29,6 +29,20 @@ func (_u *ReportUpdate) Where(ps ...predicate.Report) *ReportUpdate {
 	return _u
 }
 
+// SetNote sets the "note" field.
+func (_u *ReportUpdate) SetNote(v string) *ReportUpdate {
+	_u.mutation.SetNote(v)
+	return _u
+}
+
+// SetNillableNote sets the "note" field if the given value is not nil.
+func (_u *ReportUpdate) SetNillableNote(v *string) *ReportUpdate {
+	if v != nil {
+		_u.SetNote(*v)
+	}
+	return _u
+}
+
 // SetStatus sets the "status" field.
 func (_u *ReportUpdate) SetStatus(v report.Status) *ReportUpdate {
 	_u.mutation.SetStatus(v)
@@ -124,6 +138,11 @@ func (_u *ReportUpdate) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *ReportUpdate) check() error {
+	if v, ok := _u.mutation.Note(); ok {
+		if err := report.NoteValidator(v); err != nil {
+			return &ValidationError{Name: "note", err: fmt.Errorf(`ent: validator failed for field "Report.note": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Status(); ok {
 		if err := report.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Report.status": %w`, err)}
@@ -152,6 +171,9 @@ func (_u *ReportUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.Note(); ok {
+		_spec.SetField(report.FieldNote, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(report.FieldStatus, field.TypeEnum, value)
@@ -191,6 +213,20 @@ type ReportUpdateOne struct {
 	hooks     []Hook
 	mutation  *ReportMutation
 	modifiers []func(*sql.UpdateBuilder)
+}
+
+// SetNote sets the "note" field.
+func (_u *ReportUpdateOne) SetNote(v string) *ReportUpdateOne {
+	_u.mutation.SetNote(v)
+	return _u
+}
+
+// SetNillableNote sets the "note" field if the given value is not nil.
+func (_u *ReportUpdateOne) SetNillableNote(v *string) *ReportUpdateOne {
+	if v != nil {
+		_u.SetNote(*v)
+	}
+	return _u
 }
 
 // SetStatus sets the "status" field.
@@ -301,6 +337,11 @@ func (_u *ReportUpdateOne) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *ReportUpdateOne) check() error {
+	if v, ok := _u.mutation.Note(); ok {
+		if err := report.NoteValidator(v); err != nil {
+			return &ValidationError{Name: "note", err: fmt.Errorf(`ent: validator failed for field "Report.note": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Status(); ok {
 		if err := report.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Report.status": %w`, err)}
@@ -346,6 +387,9 @@ func (_u *ReportUpdateOne) sqlSave(ctx context.Context) (_node *Report, err erro
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.Note(); ok {
+		_spec.SetField(report.FieldNote, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(report.FieldStatus, field.TypeEnum, value)

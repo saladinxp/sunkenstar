@@ -27,6 +27,8 @@ func (Post) Fields() []ent.Field {
 		// deleted_by 是删除的人（作者自己或版主），不建外键，用户本来就不会被删除。
 		field.Time("deleted_at").Optional().Nillable(),
 		field.Int("deleted_by").Optional().Nillable(),
+		// 彻底删除的时间（见 forum/purge.go）：内容清空了，不能恢复，这一行留着是为了楼层号连得上。deleted_by 换成彻底删除的人。
+		field.Time("purged_at").Optional().Nillable(),
 		// 挪楼层（见 forum/moveposts.go）。moved_to 不为空的一行是挪走以后留在原处的空位：它自己没有内容，算删掉的，
 		// 记着挪走的是哪层楼（楼层 ID，以后再挪也找得到）。moved_from 是从哪个主题挪过来的。都不建外键。
 		field.Int("moved_to").Optional().Nillable(),

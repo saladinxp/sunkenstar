@@ -1,0 +1,176 @@
+package views
+
+import (
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// PurgePage 是彻底删除之前的确认页：删哪些，里面的图删不删，哪些会留着，哪些论坛管不到。
+templ PurgePage(p Page, d PurgeData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "posts")
+			<div class="admin-main">
+				@pageHead(d.title(ctx), d.intro(ctx), nil)
+				<form method="post" action="/admin/posts/purge" class="card pg" aria-labelledby="pg-h">
+					<input type="hidden" name="tab" value={ d.tab() }/>
+					<input type="hidden" name="back" value={ d.Back }/>
+					if len(d.Plan.Items) > 0 {
+						<section>
+							<h2>{ i18n.T(ctx, "purge.list") } <small>{ d.n(ctx, "purge.n") }</small></h2>
+							<ul class="pg-list">
+								for _, it := range d.Plan.Items {
+									@purgeItem(d, it)
+								}
+							</ul>
+						</section>
+						if len(d.Plan.Pics) > 0 {
+							<section>
+								<input type="checkbox" id="pg-see" class="sr-only" autocomplete="off"/>
+								<h2>
+									{ i18n.T(ctx, "purge.pics_in") }
+									<small>{ d.picSum(ctx) }</small>
+									<label for="pg-see"><span>{ i18n.T(ctx, "purge.see") }</span><span>{ i18n.T(ctx, "purge.dim") }</span></label>
+								</h2>
+								<ul class="pg-pics">
+									for _, x := range d.Plan.Pics {
+										@purgePic(x)
+									}
+								</ul>
+							</section>
+						}
+						<section class="pg-what">
+							<div>
+								<h3>{ i18n.T(ctx, "purge.clean_h") }</h3>
+								<p>
+									if d.Replies {
+										{ i18n.T(ctx, "purge.clean_re") }
+									} else {
+										{ i18n.T(ctx, "purge.clean") }
+									}
+									if d.Plan.Files > 0 {
+										{ i18n.T(ctx, "purge.files", d.Plan.Files) }
+									}
+								</p>
+							</div>
+							<div>
+								<h3>{ i18n.T(ctx, "purge.keep_h") }</h3>
+								<p>
+									if d.Replies {
+										{ i18n.T(ctx, "purge.keep_re") }
+									} else {
+										{ i18n.T(ctx, "purge.keep") }
+									}
+								</p>
+							</div>
+							<div>
+								<h3>{ i18n.T(ctx, "purge.beyond_h") }</h3>
+								<p>{ d.beyond(ctx) }</p>
+								if len(d.Plan.Out) > 0 {
+									<p class="pg-out">
+										for i, u := range d.Plan.Out {
+											<a href={ templ.URL(u) } target="_blank" rel="noopener noreferrer nofollow">{ i18n.T(ctx, "purge.host_pic", i+1) }</a>
+										}
+									</p>
+								}
+							</div>
+						</section>
+					}
+					<div class="pg-end">
+						if len(d.Plan.Items) > 0 {
+							<p class="hint">{ i18n.T(ctx, "purge.sure") }</p>
+							<a class="btn btn-ghost" href={ templ.SafeURL(d.Back) }>{ i18n.T(ctx, "purge.cancel") }</a>
+							<button class="btn btn-danger" type="submit">{ d.n(ctx, "purge.go") }</button>
+						} else {
+							<a class="btn btn-ghost" href={ templ.SafeURL(d.Back) }>{ i18n.T(ctx, "remove.back") }</a>
+						}
+					</div>
+				</form>
+			</div>
+		</div>
+	}
+}
+
+// purgeItem 是要删的一个主题或者一层楼。
+templ purgeItem(d PurgeData, it forum.PurgeItem) {
+	{{
+		t, author, id, by := it.Thread, it.Thread.Edges.Author, it.Thread.ID, it.Thread.DeletedBy
+		if it.Post != nil {
+			author, id, by = it.Post.Edges.Author, it.Post.ID, it.Post.DeletedBy
+		}
+		w := who(ctx, t, author)
+	}}
+	<li>
+		<input type="hidden" name="id" value={ itoa(id) }/>
+		<span class={ w.avClass("") } aria-hidden="true">
+			@w.face()
+		</span>
+		<div>
+			<p>
+				if it.Post != nil {
+					<a href={ templ.SafeURL(floorURL(t.ID, it.Post.Floor)) }><b>{ replyExcerpt(ctx, it.Post) }</b></a>
+				} else {
+					<a href={ templ.SafeURL(threadURL(t.ID)) }><b>{ t.Title }</b></a>
+				}
+			</p>
+			<small>
+				{ w.Name }
+				if it.Post != nil {
+					· { i18n.T(ctx, "purge.use_floor", t.Title, it.Post.Floor) }
+				} else if b := t.Edges.Board; b != nil {
+					· { b.Name }
+				}
+				if it.Post != nil {
+					· { goneOf(d.By, it.Post.DeletedAt, by, it.Post.AuthorID).text(ctx) }
+				} else {
+					· { goneOf(d.By, t.DeletedAt, by, t.AuthorID).text(ctx) }
+				}
+			</small>
+		</div>
+		<em>
+			if it.Post == nil {
+				{ i18n.T(ctx, "posts.replies", t.ReplyCount) }
+				if it.Pics > 0 {
+					·
+				}
+			}
+			if it.Pics > 0 {
+				{ i18n.T(ctx, "purge.pics", it.Pics) }
+			}
+		</em>
+	</li>
+}
+
+// purgePic 是里面的一张图：只有这里用的跟着删；别处还在用的留着，勾上才删。
+templ purgePic(x forum.PurgePic) {
+	<li class={ "pg-pic", templ.KV("gone", len(x.Uses) == 0), templ.KV("keep", len(x.Uses) > 0) }>
+		<figure><img src={ x.URL } alt="" loading="lazy" decoding="async"/></figure>
+		if len(x.Uses) == 0 {
+			<p><b>{ i18n.T(ctx, "purge.pic_go") }</b> · { i18n.T(ctx, "purge.pic_only") }</p>
+		} else {
+			<p><b>{ i18n.T(ctx, "purge.pic_keep") }</b> · { i18n.T(ctx, "purge.pic_used", len(x.Uses)+x.More) }</p>
+			<ul>
+				for _, u := range x.Uses {
+					<li>
+						if u.Thread != nil {
+							<a href={ templ.SafeURL(floorURL(u.Thread.ID, u.Floor)) }>{ useText(ctx, u) }</a>
+						} else {
+							{ useText(ctx, u) }
+						}
+					</li>
+				}
+				if x.More > 0 {
+					<li>{ i18n.T(ctx, "purge.use_more", x.More) }</li>
+				}
+			</ul>
+			if x.Fixed() {
+				<p>{ i18n.T(ctx, "purge.pic_fixed") }</p>
+			} else {
+				<label>
+					<input type="checkbox" name="also" value={ x.Hash }/>
+					<span>{ i18n.T(ctx, "purge.also") }</span>
+				</label>
+			}
+		}
+	</li>
+}

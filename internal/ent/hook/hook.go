@@ -560,6 +560,18 @@ func (f PostRevisionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PostRevisionMutation", m)
 }
 
+// The PurgedFileFunc type is an adapter to allow the use of ordinary
+// function as PurgedFile mutator.
+type PurgedFileFunc func(context.Context, *ent.PurgedFileMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PurgedFileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PurgedFileMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PurgedFileMutation", m)
+}
+
 // The PushSubFunc type is an adapter to allow the use of ordinary
 // function as PushSub mutator.
 type PushSubFunc func(context.Context, *ent.PushSubMutation) (ent.Value, error)

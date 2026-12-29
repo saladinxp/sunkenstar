@@ -332,6 +332,30 @@ type (
 	}
 )
 
+// SetSubject sets the "subject" field.
+func (u *ModLogUpsert) SetSubject(v string) *ModLogUpsert {
+	u.Set(modlog.FieldSubject, v)
+	return u
+}
+
+// UpdateSubject sets the "subject" field to the value that was provided on create.
+func (u *ModLogUpsert) UpdateSubject() *ModLogUpsert {
+	u.SetExcluded(modlog.FieldSubject)
+	return u
+}
+
+// SetDetail sets the "detail" field.
+func (u *ModLogUpsert) SetDetail(v string) *ModLogUpsert {
+	u.Set(modlog.FieldDetail, v)
+	return u
+}
+
+// UpdateDetail sets the "detail" field to the value that was provided on create.
+func (u *ModLogUpsert) UpdateDetail() *ModLogUpsert {
+	u.SetExcluded(modlog.FieldDetail)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create.
 // Using this option is equivalent to using:
 //
@@ -357,12 +381,6 @@ func (u *ModLogUpsertOne) UpdateNewValues() *ModLogUpsertOne {
 		}
 		if _, exists := u.create.mutation.TargetUserID(); exists {
 			s.SetIgnore(modlog.FieldTargetUserID)
-		}
-		if _, exists := u.create.mutation.Subject(); exists {
-			s.SetIgnore(modlog.FieldSubject)
-		}
-		if _, exists := u.create.mutation.Detail(); exists {
-			s.SetIgnore(modlog.FieldDetail)
 		}
 		if _, exists := u.create.mutation.CreatedAt(); exists {
 			s.SetIgnore(modlog.FieldCreatedAt)
@@ -396,6 +414,34 @@ func (u *ModLogUpsertOne) Update(set func(*ModLogUpsert)) *ModLogUpsertOne {
 		set(&ModLogUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetSubject sets the "subject" field.
+func (u *ModLogUpsertOne) SetSubject(v string) *ModLogUpsertOne {
+	return u.Update(func(s *ModLogUpsert) {
+		s.SetSubject(v)
+	})
+}
+
+// UpdateSubject sets the "subject" field to the value that was provided on create.
+func (u *ModLogUpsertOne) UpdateSubject() *ModLogUpsertOne {
+	return u.Update(func(s *ModLogUpsert) {
+		s.UpdateSubject()
+	})
+}
+
+// SetDetail sets the "detail" field.
+func (u *ModLogUpsertOne) SetDetail(v string) *ModLogUpsertOne {
+	return u.Update(func(s *ModLogUpsert) {
+		s.SetDetail(v)
+	})
+}
+
+// UpdateDetail sets the "detail" field to the value that was provided on create.
+func (u *ModLogUpsertOne) UpdateDetail() *ModLogUpsertOne {
+	return u.Update(func(s *ModLogUpsert) {
+		s.UpdateDetail()
+	})
 }
 
 // Exec executes the query.
@@ -589,12 +635,6 @@ func (u *ModLogUpsertBulk) UpdateNewValues() *ModLogUpsertBulk {
 			if _, exists := b.mutation.TargetUserID(); exists {
 				s.SetIgnore(modlog.FieldTargetUserID)
 			}
-			if _, exists := b.mutation.Subject(); exists {
-				s.SetIgnore(modlog.FieldSubject)
-			}
-			if _, exists := b.mutation.Detail(); exists {
-				s.SetIgnore(modlog.FieldDetail)
-			}
 			if _, exists := b.mutation.CreatedAt(); exists {
 				s.SetIgnore(modlog.FieldCreatedAt)
 			}
@@ -628,6 +668,34 @@ func (u *ModLogUpsertBulk) Update(set func(*ModLogUpsert)) *ModLogUpsertBulk {
 		set(&ModLogUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetSubject sets the "subject" field.
+func (u *ModLogUpsertBulk) SetSubject(v string) *ModLogUpsertBulk {
+	return u.Update(func(s *ModLogUpsert) {
+		s.SetSubject(v)
+	})
+}
+
+// UpdateSubject sets the "subject" field to the value that was provided on create.
+func (u *ModLogUpsertBulk) UpdateSubject() *ModLogUpsertBulk {
+	return u.Update(func(s *ModLogUpsert) {
+		s.UpdateSubject()
+	})
+}
+
+// SetDetail sets the "detail" field.
+func (u *ModLogUpsertBulk) SetDetail(v string) *ModLogUpsertBulk {
+	return u.Update(func(s *ModLogUpsert) {
+		s.SetDetail(v)
+	})
+}
+
+// UpdateDetail sets the "detail" field to the value that was provided on create.
+func (u *ModLogUpsertBulk) UpdateDetail() *ModLogUpsertBulk {
+	return u.Update(func(s *ModLogUpsert) {
+		s.UpdateDetail()
+	})
 }
 
 // Exec executes the query.

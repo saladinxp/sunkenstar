@@ -149,6 +149,20 @@ func (_c *PostCreate) SetNillableDeletedBy(v *int) *PostCreate {
 	return _c
 }
 
+// SetPurgedAt sets the "purged_at" field.
+func (_c *PostCreate) SetPurgedAt(v time.Time) *PostCreate {
+	_c.mutation.SetPurgedAt(v)
+	return _c
+}
+
+// SetNillablePurgedAt sets the "purged_at" field if the given value is not nil.
+func (_c *PostCreate) SetNillablePurgedAt(v *time.Time) *PostCreate {
+	if v != nil {
+		_c.SetPurgedAt(*v)
+	}
+	return _c
+}
+
 // SetMovedTo sets the "moved_to" field.
 func (_c *PostCreate) SetMovedTo(v int) *PostCreate {
 	_c.mutation.SetMovedTo(v)
@@ -561,6 +575,10 @@ func (_c *PostCreate) createSpec() (*Post, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.DeletedBy(); ok {
 		_spec.SetField(post.FieldDeletedBy, field.TypeInt, value)
 		_node.DeletedBy = &value
+	}
+	if value, ok := _c.mutation.PurgedAt(); ok {
+		_spec.SetField(post.FieldPurgedAt, field.TypeTime, value)
+		_node.PurgedAt = &value
 	}
 	if value, ok := _c.mutation.MovedTo(); ok {
 		_spec.SetField(post.FieldMovedTo, field.TypeInt, value)
@@ -1006,6 +1024,24 @@ func (u *PostUpsert) ClearDeletedBy() *PostUpsert {
 	return u
 }
 
+// SetPurgedAt sets the "purged_at" field.
+func (u *PostUpsert) SetPurgedAt(v time.Time) *PostUpsert {
+	u.Set(post.FieldPurgedAt, v)
+	return u
+}
+
+// UpdatePurgedAt sets the "purged_at" field to the value that was provided on create.
+func (u *PostUpsert) UpdatePurgedAt() *PostUpsert {
+	u.SetExcluded(post.FieldPurgedAt)
+	return u
+}
+
+// ClearPurgedAt clears the value of the "purged_at" field.
+func (u *PostUpsert) ClearPurgedAt() *PostUpsert {
+	u.SetNull(post.FieldPurgedAt)
+	return u
+}
+
 // SetMovedTo sets the "moved_to" field.
 func (u *PostUpsert) SetMovedTo(v int) *PostUpsert {
 	u.Set(post.FieldMovedTo, v)
@@ -1339,6 +1375,27 @@ func (u *PostUpsertOne) UpdateDeletedBy() *PostUpsertOne {
 func (u *PostUpsertOne) ClearDeletedBy() *PostUpsertOne {
 	return u.Update(func(s *PostUpsert) {
 		s.ClearDeletedBy()
+	})
+}
+
+// SetPurgedAt sets the "purged_at" field.
+func (u *PostUpsertOne) SetPurgedAt(v time.Time) *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.SetPurgedAt(v)
+	})
+}
+
+// UpdatePurgedAt sets the "purged_at" field to the value that was provided on create.
+func (u *PostUpsertOne) UpdatePurgedAt() *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.UpdatePurgedAt()
+	})
+}
+
+// ClearPurgedAt clears the value of the "purged_at" field.
+func (u *PostUpsertOne) ClearPurgedAt() *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.ClearPurgedAt()
 	})
 }
 
@@ -1858,6 +1915,27 @@ func (u *PostUpsertBulk) UpdateDeletedBy() *PostUpsertBulk {
 func (u *PostUpsertBulk) ClearDeletedBy() *PostUpsertBulk {
 	return u.Update(func(s *PostUpsert) {
 		s.ClearDeletedBy()
+	})
+}
+
+// SetPurgedAt sets the "purged_at" field.
+func (u *PostUpsertBulk) SetPurgedAt(v time.Time) *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.SetPurgedAt(v)
+	})
+}
+
+// UpdatePurgedAt sets the "purged_at" field to the value that was provided on create.
+func (u *PostUpsertBulk) UpdatePurgedAt() *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.UpdatePurgedAt()
+	})
+}
+
+// ClearPurgedAt clears the value of the "purged_at" field.
+func (u *PostUpsertBulk) ClearPurgedAt() *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.ClearPurgedAt()
 	})
 }
 

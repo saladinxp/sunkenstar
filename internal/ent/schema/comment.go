@@ -18,9 +18,9 @@ func (Comment) Fields() []ent.Field {
 		field.Int("post_id").Immutable(),
 		field.Int("author_id").Immutable(),
 		field.Int("reply_to_user_id").Optional().Nillable().Immutable(),
-		field.Text("body").NotEmpty().Immutable(),
+		field.Text("body").NotEmpty(), // 发出去以后不能改，只有彻底删除时清空（见 forum/purge.go）
 		// body_html 在写入时渲染好（只有行内格式、链接和 @），读取时直接输出。
-		field.Text("body_html").Immutable(),
+		field.Text("body_html"),
 		field.Time("created_at").Default(now).Immutable(),
 		field.Time("deleted_at").Optional().Nillable(),
 		field.Int("deleted_by").Optional().Nillable(),

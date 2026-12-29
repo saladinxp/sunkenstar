@@ -340,7 +340,7 @@ func (s *Server) makeThumb(ctx context.Context, src string) (string, error) {
 		return "", err
 	}
 	x := s.ext()
-	link, err := x.store.Put(ctx, im.Key(s.svc.Now()), im.Data)
+	link, err := s.putPic(ctx, x.store, im.Key(s.svc.Now()), im.Data)
 	if err != nil {
 		if ctx.Err() == nil {
 			s.log.Error("保存图片缩略图失败", "storage", x.cfg.UploadStorage, "err", err)
@@ -355,6 +355,9 @@ func (s *Server) makeThumb(ctx context.Context, src string) (string, error) {
 func (s *Server) readImage(ctx context.Context, key string) ([]byte, error) {
 	if !upload.IsImage(key) {
 		return nil, say.New("地址不对")
+	}
+	if s.picPurged(ctx, key) {
+		return nil, errPurged
 	}
 	if f, err := upload.Open(s.cfg.UploadDir(), key); err == nil {
 		defer f.Close()
@@ -442,7 +445,7 @@ func (s *Server) coverThread(ctx context.Context, f *video.Fetcher, t *ent.Threa
 	x := s.ext()
 	var urls [2]string
 	for i, im := range []*upload.Image{big, small} {
-		if urls[i], err = x.store.Put(ctx, im.Key(now), im.Data); err != nil {
+		if urls[i], err = s.putPic(ctx, x.store, im.Key(now), im.Data); err != nil {
 			if ctx.Err() == nil {
 				log.Error("保存视频封面失败", "storage", x.cfg.UploadStorage, "err", err)
 			}

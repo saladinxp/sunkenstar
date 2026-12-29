@@ -407,3 +407,39 @@ func TestImageErrors(t *testing.T) {
 		}
 	}
 }
+
+// 彻底删除的图：远端的也删；没设远端时什么也不做；正在往上传的那张等一等。
+func TestRemoveImage(t *testing.T) {
+	ctx := context.Background()
+	srv := s3test.New()
+	defer srv.Close()
+	m := imageManager(t, srv, 0)
+	key := imageAt(t, m.opt.Uploads, "2026/12", "image")
+	r := m.remote()
+	if _, err := r.putImage(ctx, m.opt.Uploads, key); err != nil {
+		t.Fatal(err)
+	}
+	m.sending = map[string]bool{key: true}
+	if err := m.RemoveImage(ctx, key); !errors.Is(err, ErrSending) {
+		t.Fatal("正在传的不该删：", err)
+	}
+	m.sending = nil
+	for range 2 { // 本来就没有也算删了
+		if err := m.RemoveImage(ctx, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, ok := srv.Object("backups/uploads/" + key); ok {
+		t.Fatal("远端还有")
+	}
+	if err := m.RemoveImage(ctx, "../x"); err == nil {
+		t.Fatal("路径不对也删")
+	}
+	if _, err := m.sendImage(ctx, r, key); err != nil || len(m.sending) != 0 {
+		t.Fatal(err, m.sending)
+	}
+	m.opt.Remote = nil
+	if err := m.RemoveImage(ctx, key); err != nil {
+		t.Fatal(err)
+	}
+}

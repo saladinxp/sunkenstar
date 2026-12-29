@@ -144,6 +144,9 @@ type Post func(*sql.Selector)
 // PostRevision is the predicate function for postrevision builders.
 type PostRevision func(*sql.Selector)
 
+// PurgedFile is the predicate function for purgedfile builders.
+type PurgedFile func(*sql.Selector)
+
 // PushSub is the predicate function for pushsub builders.
 type PushSub func(*sql.Selector)
 

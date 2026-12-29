@@ -18,6 +18,15 @@ templ managed(m Managed) {
 				{ i18n.T(ctx, "remove.skipped", m.Skipped) }
 			}
 		</p>
+	} else if m.Did && m.Purged {
+		<p class={ "callout", templ.KV("callout-ok", m.Done > 0), templ.KV("callout-warn", m.Done == 0) } role="status">
+			if m.Done > 0 {
+				{ i18n.T(ctx, "purge.done", m.Done) }
+			}
+			if m.Skipped > 0 {
+				{ i18n.T(ctx, "purge.skipped", m.Skipped) }
+			}
+		</p>
 	} else if m.Did {
 		<p class="callout callout-ok" role="status">
 			{ i18n.T(ctx, "manage.done", m.Done) }
@@ -41,6 +50,9 @@ templ PostsAdminPage(p Page, d PostsAdminData) {
 	@modFrame(p, TabPosts) {
 		{{ tab := PostsTab(d.Filter) }}
 		@managed(d.Result)
+		if d.Left > 0 {
+			<p class="callout callout-warn" role="status">{ i18n.T(ctx, "purge.left", d.Left) }</p>
+		}
 		<nav class="seg mg-tabs" aria-label={ i18n.T(ctx, "mod.tab.posts") }>
 			for _, t := range PostsTabs {
 				<a href={ templ.SafeURL(d.url(t, 1)) } class={ templ.KV("on", t == tab) }>{ i18n.T(ctx, "posts.tab_"+t) }</a>
@@ -97,6 +109,7 @@ templ PostsAdminPage(p Page, d PostsAdminData) {
 							<p class="mg-when">
 								<span title={ fullTime(t.CreatedAt) }>{ i18n.RelTime(ctx, t.CreatedAt) }</span>
 								<span>{ i18n.T(ctx, "posts.replies", t.ReplyCount) }</span>
+								@binPics(d.Pics[t.ID])
 							</p>
 						</li>
 					}
@@ -111,29 +124,47 @@ templ PostsAdminPage(p Page, d PostsAdminData) {
 							<p class="mg-when">
 								<span title={ fullTime(x.CreatedAt) }>{ i18n.RelTime(ctx, x.CreatedAt) }</span>
 								<span>{ floorLabel(ctx, x.Floor) }</span>
+								@binPics(d.Pics[x.ID])
 							</p>
 						</li>
 					}
 				</ul>
-				<div class="mg-act">
-					<select name="action" aria-label={ i18n.T(ctx, "manage.action") }>
-						for _, a := range d.actions() {
-							<option value={ a }>{ i18n.T(ctx, "posts.act_"+a) }</option>
+				if d.Filter.Deleted {
+					<div class="mg-act mg-bin">
+						<button class="btn btn-primary" type="submit" name="action" value="restore">{ i18n.T(ctx, "posts.act_restore") }</button>
+						if d.CanPurge {
+							<input type="hidden" name="tab" value={ tab }/>
+							<input type="hidden" name="back" value={ d.url(tab, d.Filter.Page) }/>
+							<button class="btn btn-danger-ghost" type="submit" formmethod="get" formaction="/admin/posts/purge">{ i18n.T(ctx, "purge.ask") }</button>
+							<p class="hint">{ i18n.T(ctx, "purge.who") }</p>
 						}
-					</select>
-					if tab == "threads" {
-						<select class="mg-to" name="to" aria-label={ i18n.T(ctx, "posts.move_to") }>
-							@boardSelectGroups(d.groups(), boardOptionOf(0))
+					</div>
+				} else {
+					<div class="mg-act">
+						<select name="action" aria-label={ i18n.T(ctx, "manage.action") }>
+							for _, a := range d.actions() {
+								<option value={ a }>{ i18n.T(ctx, "posts.act_"+a) }</option>
+							}
 						</select>
-					}
-					if !d.Filter.Deleted {
+						if tab == "threads" {
+							<select class="mg-to" name="to" aria-label={ i18n.T(ctx, "posts.move_to") }>
+								@boardSelectGroups(d.groups(), boardOptionOf(0))
+							</select>
+						}
 						<input class="mg-why" name="reason" type="text" maxlength="200" placeholder={ i18n.T(ctx, "manage.reason") } aria-label={ i18n.T(ctx, "manage.reason") } autocomplete="off"/>
-					}
-					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "manage.go") }</button>
-				</div>
+						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "manage.go") }</button>
+					</div>
+				}
 			</form>
 			@Pager(d.prevURL(), d.nextURL(), "")
 		}
+	}
+}
+
+// binPics 是回收站里的一条有几张图。
+templ binPics(n int) {
+	if n > 0 {
+		<span>{ i18n.T(ctx, "purge.pics", n) }</span>
 	}
 }
 
@@ -163,17 +194,6 @@ templ postSub(t *ent.Thread, author *ent.User, title string) {
 
 templ goneNote(g *gone) {
 	if g != nil {
-		<p class="mg-gone" title={ fullTime(g.At) }>
-			switch  {
-				case g.Hidden:
-					{ i18n.T(ctx, "posts.gone_ai", i18n.RelTime(ctx, g.At)) }
-				case g.Self:
-					{ i18n.T(ctx, "posts.gone_self", i18n.RelTime(ctx, g.At)) }
-				case g.By != nil:
-					{ i18n.T(ctx, "posts.gone_by", g.By.Username, i18n.RelTime(ctx, g.At)) }
-				default:
-					{ i18n.T(ctx, "posts.gone", i18n.RelTime(ctx, g.At)) }
-			}
-		</p>
+		<p class="mg-gone" title={ fullTime(g.At) }>{ g.text(ctx) }</p>
 	}
 }

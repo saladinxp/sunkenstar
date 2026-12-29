@@ -392,6 +392,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/users/delete", s.requireAdmin(s.confirm("confirm.remove_user", s.usersRemove)))
 	mux.HandleFunc("GET /admin/posts", s.requireMod(s.postsAdmin))
 	mux.HandleFunc("POST /admin/posts", s.requireMod(s.postsManage))
+	mux.HandleFunc("GET /admin/posts/purge", s.requireAdmin(s.purgeAsk))
+	mux.HandleFunc("POST /admin/posts/purge", s.requireAdmin(s.confirm("confirm.purge", s.purgePosts)))
 	mux.HandleFunc("GET /admin/welcome", s.requireAdmin(s.welcomePage))
 	mux.HandleFunc("POST /admin/welcome", s.requireAdmin(s.welcomeSave))
 	mux.HandleFunc("POST /admin/welcome/preview", s.requireAdmin(s.welcomePreview))

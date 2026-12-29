@@ -930,6 +930,26 @@ func (_u *ThreadUpdate) ClearDeletedBy() *ThreadUpdate {
 	return _u
 }
 
+// SetPurgedAt sets the "purged_at" field.
+func (_u *ThreadUpdate) SetPurgedAt(v time.Time) *ThreadUpdate {
+	_u.mutation.SetPurgedAt(v)
+	return _u
+}
+
+// SetNillablePurgedAt sets the "purged_at" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillablePurgedAt(v *time.Time) *ThreadUpdate {
+	if v != nil {
+		_u.SetPurgedAt(*v)
+	}
+	return _u
+}
+
+// ClearPurgedAt clears the value of the "purged_at" field.
+func (_u *ThreadUpdate) ClearPurgedAt() *ThreadUpdate {
+	_u.mutation.ClearPurgedAt()
+	return _u
+}
+
 // SetMovedTo sets the "moved_to" field.
 func (_u *ThreadUpdate) SetMovedTo(v int) *ThreadUpdate {
 	_u.mutation.ResetMovedTo()
@@ -1797,6 +1817,12 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.DeletedByCleared() {
 		_spec.ClearField(thread.FieldDeletedBy, field.TypeInt)
+	}
+	if value, ok := _u.mutation.PurgedAt(); ok {
+		_spec.SetField(thread.FieldPurgedAt, field.TypeTime, value)
+	}
+	if _u.mutation.PurgedAtCleared() {
+		_spec.ClearField(thread.FieldPurgedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.MovedTo(); ok {
 		_spec.SetField(thread.FieldMovedTo, field.TypeInt, value)
@@ -3295,6 +3321,26 @@ func (_u *ThreadUpdateOne) ClearDeletedBy() *ThreadUpdateOne {
 	return _u
 }
 
+// SetPurgedAt sets the "purged_at" field.
+func (_u *ThreadUpdateOne) SetPurgedAt(v time.Time) *ThreadUpdateOne {
+	_u.mutation.SetPurgedAt(v)
+	return _u
+}
+
+// SetNillablePurgedAt sets the "purged_at" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillablePurgedAt(v *time.Time) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetPurgedAt(*v)
+	}
+	return _u
+}
+
+// ClearPurgedAt clears the value of the "purged_at" field.
+func (_u *ThreadUpdateOne) ClearPurgedAt() *ThreadUpdateOne {
+	_u.mutation.ClearPurgedAt()
+	return _u
+}
+
 // SetMovedTo sets the "moved_to" field.
 func (_u *ThreadUpdateOne) SetMovedTo(v int) *ThreadUpdateOne {
 	_u.mutation.ResetMovedTo()
@@ -4192,6 +4238,12 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 	}
 	if _u.mutation.DeletedByCleared() {
 		_spec.ClearField(thread.FieldDeletedBy, field.TypeInt)
+	}
+	if value, ok := _u.mutation.PurgedAt(); ok {
+		_spec.SetField(thread.FieldPurgedAt, field.TypeTime, value)
+	}
+	if _u.mutation.PurgedAtCleared() {
+		_spec.ClearField(thread.FieldPurgedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.MovedTo(); ok {
 		_spec.SetField(thread.FieldMovedTo, field.TypeInt, value)

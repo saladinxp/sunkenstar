@@ -48,6 +48,7 @@ import (
 	"sunkenstar/internal/ent/pollvote"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/postrevision"
+	"sunkenstar/internal/ent/purgedfile"
 	"sunkenstar/internal/ent/pushsub"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
@@ -1621,15 +1622,15 @@ func init() {
 	// post.BodyValidator is a validator for the "body" field. It is called by the builders before save.
 	post.BodyValidator = postDescBody.Validators[0].(func(string) error)
 	// postDescTipTotal is the schema descriptor for tip_total field.
-	postDescTipTotal := postFields[11].Descriptor()
+	postDescTipTotal := postFields[12].Descriptor()
 	// post.DefaultTipTotal holds the default value on creation for the tip_total field.
 	post.DefaultTipTotal = postDescTipTotal.Default.(int)
 	// postDescTipCount is the schema descriptor for tip_count field.
-	postDescTipCount := postFields[12].Descriptor()
+	postDescTipCount := postFields[13].Descriptor()
 	// post.DefaultTipCount holds the default value on creation for the tip_count field.
 	post.DefaultTipCount = postDescTipCount.Default.(int)
 	// postDescPicsOff is the schema descriptor for pics_off field.
-	postDescPicsOff := postFields[13].Descriptor()
+	postDescPicsOff := postFields[14].Descriptor()
 	// post.DefaultPicsOff holds the default value on creation for the pics_off field.
 	post.DefaultPicsOff = postDescPicsOff.Default.(int)
 	postrevisionFields := schema.PostRevision{}.Fields()
@@ -1644,6 +1645,46 @@ func init() {
 	postrevisionDescCreatedAt := postrevisionFields[4].Descriptor()
 	// postrevision.DefaultCreatedAt holds the default value on creation for the created_at field.
 	postrevision.DefaultCreatedAt = postrevisionDescCreatedAt.Default.(func() time.Time)
+	purgedfileFields := schema.PurgedFile{}.Fields()
+	_ = purgedfileFields
+	// purgedfileDescHash is the schema descriptor for hash field.
+	purgedfileDescHash := purgedfileFields[0].Descriptor()
+	// purgedfile.HashValidator is a validator for the "hash" field. It is called by the builders before save.
+	purgedfile.HashValidator = func() func(string) error {
+		validators := purgedfileDescHash.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(hash string) error {
+			for _, fn := range fns {
+				if err := fn(hash); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// purgedfileDescForce is the schema descriptor for force field.
+	purgedfileDescForce := purgedfileFields[2].Descriptor()
+	// purgedfile.DefaultForce holds the default value on creation for the force field.
+	purgedfile.DefaultForce = purgedfileDescForce.Default.(bool)
+	// purgedfileDescState is the schema descriptor for state field.
+	purgedfileDescState := purgedfileFields[3].Descriptor()
+	// purgedfile.DefaultState holds the default value on creation for the state field.
+	purgedfile.DefaultState = purgedfileDescState.Default.(int)
+	// purgedfileDescTries is the schema descriptor for tries field.
+	purgedfileDescTries := purgedfileFields[4].Descriptor()
+	// purgedfile.DefaultTries holds the default value on creation for the tries field.
+	purgedfile.DefaultTries = purgedfileDescTries.Default.(int)
+	// purgedfileDescNextAt is the schema descriptor for next_at field.
+	purgedfileDescNextAt := purgedfileFields[5].Descriptor()
+	// purgedfile.DefaultNextAt holds the default value on creation for the next_at field.
+	purgedfile.DefaultNextAt = purgedfileDescNextAt.Default.(func() time.Time)
+	// purgedfileDescCreatedAt is the schema descriptor for created_at field.
+	purgedfileDescCreatedAt := purgedfileFields[6].Descriptor()
+	// purgedfile.DefaultCreatedAt holds the default value on creation for the created_at field.
+	purgedfile.DefaultCreatedAt = purgedfileDescCreatedAt.Default.(func() time.Time)
 	pushsubFields := schema.PushSub{}.Fields()
 	_ = pushsubFields
 	// pushsubDescEndpoint is the schema descriptor for endpoint field.

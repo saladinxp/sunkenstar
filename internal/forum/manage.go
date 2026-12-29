@@ -394,7 +394,7 @@ func (s *Service) FindThreads(ctx context.Context, actor *ent.User, f PostFilter
 	}
 	order := []thread.OrderOption{thread.ByCreatedAt(sql.OrderDesc()), thread.ByID(sql.OrderDesc())}
 	if f.Deleted {
-		where = append(where, thread.DeletedAtNotNil(), thread.MovedToIsNil()) // 放回去了的、并走了的不能恢复
+		where = append(where, thread.DeletedAtNotNil(), thread.PurgedAtIsNil(), thread.MovedToIsNil()) // 彻底删了的、放回去了的、并走了的不能恢复
 		order = []thread.OrderOption{thread.ByDeletedAt(sql.OrderDesc()), thread.ByID(sql.OrderDesc())}
 	} else {
 		where = append(where, thread.DeletedAtIsNil())
@@ -440,7 +440,7 @@ func (s *Service) FindReplies(ctx context.Context, actor *ent.User, f PostFilter
 	}
 	order := []post.OrderOption{post.ByCreatedAt(sql.OrderDesc()), post.ByID(sql.OrderDesc())}
 	if f.Deleted {
-		where = append(where, post.DeletedAtNotNil(), post.MovedToIsNil()) // 挪走以后留下的空位不算
+		where = append(where, post.DeletedAtNotNil(), post.PurgedAtIsNil(), post.MovedToIsNil()) // 挪走以后留下的空位不算
 		order = []post.OrderOption{post.ByDeletedAt(sql.OrderDesc()), post.ByID(sql.OrderDesc())}
 	} else {
 		where = append(where, post.DeletedAtIsNil())

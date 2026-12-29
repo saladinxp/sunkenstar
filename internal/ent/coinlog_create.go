@@ -328,6 +328,18 @@ type (
 	}
 )
 
+// SetNote sets the "note" field.
+func (u *CoinLogUpsert) SetNote(v string) *CoinLogUpsert {
+	u.Set(coinlog.FieldNote, v)
+	return u
+}
+
+// UpdateNote sets the "note" field to the value that was provided on create.
+func (u *CoinLogUpsert) UpdateNote() *CoinLogUpsert {
+	u.SetExcluded(coinlog.FieldNote)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create.
 // Using this option is equivalent to using:
 //
@@ -356,9 +368,6 @@ func (u *CoinLogUpsertOne) UpdateNewValues() *CoinLogUpsertOne {
 		}
 		if _, exists := u.create.mutation.OtherID(); exists {
 			s.SetIgnore(coinlog.FieldOtherID)
-		}
-		if _, exists := u.create.mutation.Note(); exists {
-			s.SetIgnore(coinlog.FieldNote)
 		}
 		if _, exists := u.create.mutation.Day(); exists {
 			s.SetIgnore(coinlog.FieldDay)
@@ -395,6 +404,20 @@ func (u *CoinLogUpsertOne) Update(set func(*CoinLogUpsert)) *CoinLogUpsertOne {
 		set(&CoinLogUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetNote sets the "note" field.
+func (u *CoinLogUpsertOne) SetNote(v string) *CoinLogUpsertOne {
+	return u.Update(func(s *CoinLogUpsert) {
+		s.SetNote(v)
+	})
+}
+
+// UpdateNote sets the "note" field to the value that was provided on create.
+func (u *CoinLogUpsertOne) UpdateNote() *CoinLogUpsertOne {
+	return u.Update(func(s *CoinLogUpsert) {
+		s.UpdateNote()
+	})
 }
 
 // Exec executes the query.
@@ -591,9 +614,6 @@ func (u *CoinLogUpsertBulk) UpdateNewValues() *CoinLogUpsertBulk {
 			if _, exists := b.mutation.OtherID(); exists {
 				s.SetIgnore(coinlog.FieldOtherID)
 			}
-			if _, exists := b.mutation.Note(); exists {
-				s.SetIgnore(coinlog.FieldNote)
-			}
 			if _, exists := b.mutation.Day(); exists {
 				s.SetIgnore(coinlog.FieldDay)
 			}
@@ -630,6 +650,20 @@ func (u *CoinLogUpsertBulk) Update(set func(*CoinLogUpsert)) *CoinLogUpsertBulk 
 		set(&CoinLogUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetNote sets the "note" field.
+func (u *CoinLogUpsertBulk) SetNote(v string) *CoinLogUpsertBulk {
+	return u.Update(func(s *CoinLogUpsert) {
+		s.SetNote(v)
+	})
+}
+
+// UpdateNote sets the "note" field to the value that was provided on create.
+func (u *CoinLogUpsertBulk) UpdateNote() *CoinLogUpsertBulk {
+	return u.Update(func(s *CoinLogUpsert) {
+		s.UpdateNote()
+	})
 }
 
 // Exec executes the query.

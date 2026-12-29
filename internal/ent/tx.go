@@ -106,6 +106,8 @@ type Tx struct {
 	Post *PostClient
 	// PostRevision is the client for interacting with the PostRevision builders.
 	PostRevision *PostRevisionClient
+	// PurgedFile is the client for interacting with the PurgedFile builders.
+	PurgedFile *PurgedFileClient
 	// PushSub is the client for interacting with the PushSub builders.
 	PushSub *PushSubClient
 	// Reaction is the client for interacting with the Reaction builders.
@@ -341,6 +343,7 @@ func (tx *Tx) init() {
 	tx.PollVote = NewPollVoteClient(tx.config)
 	tx.Post = NewPostClient(tx.config)
 	tx.PostRevision = NewPostRevisionClient(tx.config)
+	tx.PurgedFile = NewPurgedFileClient(tx.config)
 	tx.PushSub = NewPushSubClient(tx.config)
 	tx.Reaction = NewReactionClient(tx.config)
 	tx.Report = NewReportClient(tx.config)

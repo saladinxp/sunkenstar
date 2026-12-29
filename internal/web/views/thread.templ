@@ -48,6 +48,9 @@ templ ThreadPage(p Page, d ThreadData) {
 						<input type="hidden" name="action" value="restore"/>
 						<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "mod.restore_thread") }</button>
 					</form>
+					if forum.CanPurge(d.Viewer.User) {
+						<a class="btn btn-sm btn-danger-ghost" href={ templ.SafeURL(purgeURL(false, d.Thread.ID, threadURL(d.Thread.ID))) }>{ i18n.T(ctx, "purge.ask") }</a>
+					}
 				</div>
 			}
 			<div class="topic-layout">
@@ -665,7 +668,11 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 			<a class={ floorClass(post.Floor) } href={ v.floorHref(t, post.Floor) }>{ floorLabel(ctx, post.Floor) }</a>
 			if post.DeletedAt != nil {
 				<p class="post-gone">{ i18n.T(ctx, deletedKey(post)) }</p>
-				if v.modIn(t) {
+				if v.modIn(t) && post.PurgedAt != nil {
+					<footer class="post-foot">
+						<span class="post-gone-by">{ i18n.T(ctx, "purge.by", v.name(ctx, post.DeletedBy)) } · { i18n.RelTime(ctx, *post.PurgedAt) }</span>
+					</footer>
+				} else if v.modIn(t) {
 					<details class="post-gone-src">
 						<summary>{ i18n.T(ctx, "post.deleted_show") }</summary>
 						@postBody(t, post, v)
@@ -693,6 +700,9 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 								<form method="post" action={ restoreURL(post.ID) } class="inline act-keep">
 									<button class="act" type="submit">{ i18n.T(ctx, "post.restore") }</button>
 								</form>
+								if forum.CanPurge(v.User) && post.Floor > 1 {
+									<a class="act act-keep act-purge" href={ templ.SafeURL(purgeURL(true, post.ID, floorURL(t.ID, post.Floor))) }>{ i18n.T(ctx, "purge.ask") }</a>
+								}
 							</span>
 						}
 					</footer>

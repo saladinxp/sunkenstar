@@ -62,7 +62,7 @@ There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light
 **Running it**
 
 - A one-page setup wizard in the browser, and an admin panel with a search box for settings.
-- Moderators for the whole site or for single boards, a report queue, splitting threads, slow mode and timed locks for heated threads, optional auto-hiding of posts several people have reported, pre-moderation, word filters, posting hours, IP bans, and a recycle bin to restore deleted posts.
+- Moderators for the whole site or for single boards, a report queue, splitting threads, slow mode and timed locks for heated threads, optional auto-hiding of posts several people have reported, pre-moderation, word filters, posting hours, IP bans, a recycle bin to restore deleted posts, and permanent deletion for the ones that must not be kept.
 - A searchable log of what moderators did and which settings were changed, from what to what. Passwords and keys are only marked as replaced, and only admins see the settings part.
 - Send a notification to everyone, premium members, moderators, recent visitors or certain people. See how many have read it, and recall it from those who haven't.
 - An optional welcome message, off by default: newcomers get a private message from you when they sign up or verify their email, and replies land in your inbox.

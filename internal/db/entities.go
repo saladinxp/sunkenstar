@@ -48,6 +48,7 @@ import (
 	"sunkenstar/internal/ent/pollvote"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/postrevision"
+	"sunkenstar/internal/ent/purgedfile"
 	"sunkenstar/internal/ent/pushsub"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
@@ -127,6 +128,7 @@ var EntityTables = map[string]string{
 	ent.TypePoll:         poll.Table,
 	ent.TypePollOption:   polloption.Table,
 	ent.TypePollVote:     pollvote.Table,
+	ent.TypePurgedFile:   purgedfile.Table,
 	ent.TypePost:         post.Table,
 	ent.TypePostRevision: postrevision.Table,
 	ent.TypePushSub:      pushsub.Table,

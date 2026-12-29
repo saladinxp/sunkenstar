@@ -239,7 +239,7 @@ func (s *Server) makeTile(ctx context.Context, src string) (*forum.PicTile, erro
 
 func (s *Server) putTile(ctx context.Context, im *upload.Image) (string, error) {
 	x := s.ext()
-	link, err := x.store.Put(ctx, im.Key(s.svc.Now()), im.Data)
+	link, err := s.putPic(ctx, x.store, im.Key(s.svc.Now()), im.Data)
 	if err != nil {
 		if ctx.Err() == nil {
 			s.log.Error("保存星图的小图失败", "storage", x.cfg.UploadStorage, "err", err)

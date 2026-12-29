@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"strings"
@@ -139,6 +140,11 @@ func (s *Server) saveImage(ctx context.Context, u *ent.User, file io.Reader) (*s
 // 不放在内存里：好多人同时慢慢传大图时，内存会被占满。
 func (s *Server) spool(r io.Reader, max int64) (*os.File, error) {
 	f, err := os.CreateTemp(s.cfg.DataDir, ".image-*")
+	if errors.Is(err, fs.ErrNotExist) { // 数据库用 PostgreSQL 的，数据目录可能还没人建过
+		if err = os.MkdirAll(s.cfg.DataDir, 0o750); err == nil {
+			f, err = os.CreateTemp(s.cfg.DataDir, ".image-*")
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -209,7 +215,7 @@ func (s *Server) saveImageBy(ctx context.Context, u *ent.User, token int, file i
 		}
 	}
 	if link == "" {
-		if link, err = x.store.Put(ctx, key, im.Data); err != nil {
+		if link, err = s.putPic(ctx, x.store, key, im.Data); err != nil {
 			if ctx.Err() != nil {
 				return nil, &uploadErr{}
 			}
@@ -264,6 +270,10 @@ func (s *Server) uploadFile(w http.ResponseWriter, r *http.Request) {
 		h.Set("Cache-Control", upload.CacheControl)
 		h.Set("ETag", `"`+upload.HashOf(key)+`"`)
 		http.ServeContent(w, r, "", st.ModTime(), f)
+		return
+	}
+	if s.picPurged(r.Context(), key) {
+		s.picGone(w, r)
 		return
 	}
 	if to := s.ext().storedURL(key); to != "" {

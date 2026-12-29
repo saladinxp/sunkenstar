@@ -28,6 +28,20 @@ func (_u *CoinLogUpdate) Where(ps ...predicate.CoinLog) *CoinLogUpdate {
 	return _u
 }
 
+// SetNote sets the "note" field.
+func (_u *CoinLogUpdate) SetNote(v string) *CoinLogUpdate {
+	_u.mutation.SetNote(v)
+	return _u
+}
+
+// SetNillableNote sets the "note" field if the given value is not nil.
+func (_u *CoinLogUpdate) SetNillableNote(v *string) *CoinLogUpdate {
+	if v != nil {
+		_u.SetNote(*v)
+	}
+	return _u
+}
+
 // Mutation returns the CoinLogMutation object of the builder.
 func (_u *CoinLogUpdate) Mutation() *CoinLogMutation {
 	return _u.mutation
@@ -62,6 +76,11 @@ func (_u *CoinLogUpdate) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *CoinLogUpdate) check() error {
+	if v, ok := _u.mutation.Note(); ok {
+		if err := coinlog.NoteValidator(v); err != nil {
+			return &ValidationError{Name: "note", err: fmt.Errorf(`ent: validator failed for field "CoinLog.note": %w`, err)}
+		}
+	}
 	if _u.mutation.UserCleared() && len(_u.mutation.UserIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "CoinLog.user"`)
 	}
@@ -92,6 +111,9 @@ func (_u *CoinLogUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.OtherIDCleared() {
 		_spec.ClearField(coinlog.FieldOtherID, field.TypeInt)
 	}
+	if value, ok := _u.mutation.Note(); ok {
+		_spec.SetField(coinlog.FieldNote, field.TypeString, value)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -112,6 +134,20 @@ type CoinLogUpdateOne struct {
 	hooks     []Hook
 	mutation  *CoinLogMutation
 	modifiers []func(*sql.UpdateBuilder)
+}
+
+// SetNote sets the "note" field.
+func (_u *CoinLogUpdateOne) SetNote(v string) *CoinLogUpdateOne {
+	_u.mutation.SetNote(v)
+	return _u
+}
+
+// SetNillableNote sets the "note" field if the given value is not nil.
+func (_u *CoinLogUpdateOne) SetNillableNote(v *string) *CoinLogUpdateOne {
+	if v != nil {
+		_u.SetNote(*v)
+	}
+	return _u
 }
 
 // Mutation returns the CoinLogMutation object of the builder.
@@ -161,6 +197,11 @@ func (_u *CoinLogUpdateOne) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *CoinLogUpdateOne) check() error {
+	if v, ok := _u.mutation.Note(); ok {
+		if err := coinlog.NoteValidator(v); err != nil {
+			return &ValidationError{Name: "note", err: fmt.Errorf(`ent: validator failed for field "CoinLog.note": %w`, err)}
+		}
+	}
 	if _u.mutation.UserCleared() && len(_u.mutation.UserIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "CoinLog.user"`)
 	}
@@ -207,6 +248,9 @@ func (_u *CoinLogUpdateOne) sqlSave(ctx context.Context) (_node *CoinLog, err er
 	}
 	if _u.mutation.OtherIDCleared() {
 		_spec.ClearField(coinlog.FieldOtherID, field.TypeInt)
+	}
+	if value, ok := _u.mutation.Note(); ok {
+		_spec.SetField(coinlog.FieldNote, field.TypeString, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &CoinLog{config: _u.config}

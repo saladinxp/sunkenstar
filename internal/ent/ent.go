@@ -53,6 +53,7 @@ import (
 	"sunkenstar/internal/ent/pollvote"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/postrevision"
+	"sunkenstar/internal/ent/purgedfile"
 	"sunkenstar/internal/ent/pushsub"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
@@ -193,6 +194,7 @@ func checkColumn(t, c string) error {
 			pollvote.Table:     pollvote.ValidColumn,
 			post.Table:         post.ValidColumn,
 			postrevision.Table: postrevision.ValidColumn,
+			purgedfile.Table:   purgedfile.ValidColumn,
 			pushsub.Table:      pushsub.ValidColumn,
 			reaction.Table:     reaction.ValidColumn,
 			report.Table:       report.ValidColumn,

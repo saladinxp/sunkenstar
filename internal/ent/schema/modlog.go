@@ -43,14 +43,16 @@ func (ModLog) Fields() []ent.Field {
 			"board_add", "board_edit", "board_delete", "section_add", "section_edit", "section_delete",
 			"user_name",
 			"notice_send", "notice_recall",
+			"thread_purge", "post_purge",
 		).Immutable(),
 		field.Int("thread_id").Optional().Nillable().Immutable(),
 		field.Int("floor").Optional().Nillable().Immutable(),
 		field.Int("target_user_id").Optional().Nillable().Immutable(),
 		// subject 是当时的主题标题、用户名或版块名，detail 是原因、改动前后的值或被改掉的原文（截断）。
 		// 改设置（setting）的 subject 是后台的哪一页，detail 是改了哪几项（JSON，见 forum/setlog.go）；改版块也是这样记的。
-		field.String("subject").MaxLen(480).Default("").Immutable(),
-		field.String("detail").MaxLen(4000).Default("").Immutable(),
+		// 写了就不改，只有彻底删除一个帖子时，把记着它的标题和原文的清空（见 forum/purge.go）。
+		field.String("subject").MaxLen(480).Default(""),
+		field.String("detail").MaxLen(4000).Default(""),
 		field.Time("created_at").Default(now).Immutable(),
 	}
 }

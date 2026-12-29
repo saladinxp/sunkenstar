@@ -46,13 +46,14 @@ func CanEdit(u *ent.User, t *ent.Thread, p *ent.Post) bool {
 }
 
 // ThreadFor 按 ID 取主题给 viewer（游客是 nil）看。看不到这个版块的当作不存在，登录就能看的返回 ErrLogin（见 access.go）；
-// 已删除的主题只有管得了这个版块的版主和管理员能看到，其他人也当作不存在。放回原来的主题、并到别的主题去了的谁都看不到，去处见 MergedInto。
+// 已删除的主题只有管得了这个版块的版主和管理员能看到，其他人也当作不存在。彻底删除了的（见 purge.go）谁都看不到；
+// 放回原来的主题、并到别的主题去了的也是，去处见 MergedInto。
 func (s *Service) ThreadFor(ctx context.Context, id int, viewer *ent.User) (*ent.Thread, error) {
 	t, err := s.Thread(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	if Merged(t) || t.DeletedAt != nil && !CanModerateThread(viewer, t) {
+	if Merged(t) || t.PurgedAt != nil || t.DeletedAt != nil && !CanModerateThread(viewer, t) {
 		return nil, ErrNotFound
 	}
 	if err := s.threadErr(viewer, t); err != nil {
@@ -73,10 +74,10 @@ func (s *Service) PostFor(ctx context.Context, id int, viewer *ent.User) (*ent.P
 	return p, t, nil
 }
 
-// PostWithThread 按 ID 取楼层和它所在的主题，不管谁看得到（要给人看的用 PostFor）。
+// PostWithThread 按 ID 取楼层和它所在的主题，不管谁看得到（要给人看的用 PostFor）。挪走的空位、彻底删除了的当作没有。
 func (s *Service) PostWithThread(ctx context.Context, id int) (*ent.Post, *ent.Thread, error) {
 	p, err := s.db.Post.Get(ctx, id)
-	if ent.IsNotFound(err) || Vacant(p) {
+	if ent.IsNotFound(err) || Vacant(p) || err == nil && p.PurgedAt != nil {
 		return nil, nil, ErrNotFound
 	}
 	if err != nil {
@@ -124,6 +125,7 @@ type modLog struct {
 	subject    string
 	detail     string
 	whole      bool // detail 是程序写的 JSON，不能截短（见 setlog.go）
+	bare       bool // 不写主题的标题（彻底删除，见 purge.go）
 }
 
 func (s *Service) writeLog(ctx context.Context, tx *ent.Tx, actor *ent.User, l modLog) error {
@@ -138,7 +140,7 @@ func (s *Service) writeLog(ctx context.Context, tx *ent.Tx, actor *ent.User, l m
 	subject := l.subject
 	if l.thread != nil {
 		c.SetThreadID(l.thread.ID)
-		if subject == "" {
+		if subject == "" && !l.bare {
 			subject = l.thread.Title
 		}
 	}

@@ -177,3 +177,11 @@ func (s *Server) BackfillPics(ctx context.Context) { s.backfillPics(ctx) }
 
 // CleanPics 马上清一遍没用上的图（平时每天夜里一次）。
 func (s *Server) CleanPics(ctx context.Context) bool { return s.cleanPics(ctx) }
+
+// PurgeStray 把彻底删除过、又冒出来的文件再删一次（平时启动以后和每小时一次）。
+func (s *Server) PurgeStray(ctx context.Context) error { return s.svc.EachGone(ctx, s.removeStray) }
+
+// StartPurge 接着删彻底删除了的图。
+func (s *Server) StartPurge(ctx context.Context, now bool) <-chan struct{} {
+	return s.startPurge(ctx, now)
+}

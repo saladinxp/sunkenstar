@@ -18,7 +18,7 @@ import (
 
 // 图片的异地备份：每次备份完，把远端没有的图片一张张传到 <Prefix>uploads/ 下面，路径和本地的一样。
 // 图片只增不改，文件名里就是内容的哈希，所以对一遍文件名和大小就知道缺哪些，断了下次接着传，也不用另外记账。
-// 远端的图片从不删除：旧的备份包里可能还引用着。
+// 本地删掉的图，远端的不跟着删：旧的备份包里可能还引用着。只有管理员彻底删除的才去远端删（RemoveImage）。
 
 const (
 	imageWorkers = 4                // 几张一起传
@@ -98,7 +98,7 @@ func (m *Manager) syncImages(ctx context.Context, r *Remote) *ImageSync {
 	file := ""
 	if err == nil {
 		file, err = eachImage(ctx, todo, func(ctx context.Context, im image) error {
-			n, err := r.putImage(ctx, m.opt.Uploads, im.key)
+			n, err := m.sendImage(ctx, r, im.key)
 			switch {
 			case errors.Is(err, errBadImage):
 				update(func() { st.Bad, st.BadFile = st.Bad+1, im.key })
@@ -122,6 +122,42 @@ func (m *Manager) syncImages(ctx context.Context, r *Remote) *ImageSync {
 		}
 	}
 	return st
+}
+
+// sendImage 传一张，传的时候记着是哪张：这会儿正好要彻底删除它的，得等传完再删。
+func (m *Manager) sendImage(ctx context.Context, r *Remote, key string) (int64, error) {
+	m.mu.Lock()
+	if m.sending == nil {
+		m.sending = map[string]bool{}
+	}
+	m.sending[key] = true
+	m.mu.Unlock()
+	defer func() {
+		m.mu.Lock()
+		delete(m.sending, key)
+		m.mu.Unlock()
+	}()
+	return r.putImage(ctx, m.opt.Uploads, key)
+}
+
+// ErrSending 表示这张图正在往远端传，过一会儿再删。
+var ErrSending = say.New("这张图正在传到异地备份")
+
+// RemoveImage 把一张图（或者附件）从异地备份里删掉，没设异地备份时什么也不做。要先删掉本地的，不然下次备份又传上去了。
+func (m *Manager) RemoveImage(ctx context.Context, key string) error {
+	if !upload.KeyRe.MatchString(key) {
+		return say.Errorf("图片路径不对：%q", key)
+	}
+	m.mu.Lock()
+	r, busy := m.opt.Remote, m.sending[key]
+	m.mu.Unlock()
+	switch {
+	case r == nil:
+		return nil
+	case busy:
+		return ErrSending
+	}
+	return r.Client.Delete(ctx, r.imagePrefix()+key)
 }
 
 // planImages 按月份对一遍本地和远端的图片，返回远端没有（或者大小对不上）的，以及本地一共几张。

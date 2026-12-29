@@ -18,7 +18,7 @@ func (Report) Fields() []ent.Field {
 		field.Int("post_id").Immutable(),
 		field.Int("reporter_id").Optional().Nillable().Immutable(),
 		field.Enum("reason").Values("spam", "abuse", "illegal", "other", "words", "ai").Immutable(),
-		field.String("note").MaxLen(600).Default("").Immutable(),
+		field.String("note").MaxLen(600).Default(""), // 写了就不改，彻底删除那层楼时清空
 		field.Enum("status").Values("open", "resolved", "dismissed").Default("open"),
 		// handled_by 是处理的人（版主，或者自己删帖的作者），不建外键。
 		field.Int("handled_by").Optional().Nillable(),
