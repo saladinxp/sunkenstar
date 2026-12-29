@@ -269,6 +269,55 @@ Some pages are slower the first time after a restart: about 1 to 4 seconds for t
 
 We ran SQLite with 10 million posts; reading and posting stayed fast, but searches for rare words can time out. For a search-heavy site, use PostgreSQL earlier.
 
+### PostgreSQL on its own machine
+
+Keep both machines in the same data center and use their private addresses. Below, the forum is on `10.0.0.1` and the database on `10.0.0.2`. With a cloud database, create an empty database and a user that owns it, then skip to step 2.
+
+**1. Set up PostgreSQL on the new machine.** On Ubuntu 24.04 (PostgreSQL 16; newer versions work too):
+
+```bash
+sudo apt update && sudo apt install -y postgresql
+```
+
+Create the user. It asks for a password twice; letters and digits are easiest, for example from `openssl rand -hex 16`:
+
+```bash
+sudo -u postgres createuser --pwprompt sunkenstar
+```
+
+Create an empty database, and let only the forum's machine connect:
+
+```bash
+sudo -u postgres createdb --owner sunkenstar sunkenstar
+sudo -u postgres psql -c "ALTER SYSTEM SET listen_addresses = '*'"
+echo "host sunkenstar sunkenstar 10.0.0.1/32 scram-sha-256" | sudo tee -a /etc/postgresql/16/main/pg_hba.conf
+sudo systemctl restart postgresql
+```
+
+In your provider's firewall, open port 5432 to `10.0.0.1` only, never to the internet.
+
+**2. Move.** The new address is `postgres://sunkenstar:PASSWORD@10.0.0.2:5432/sunkenstar?sslmode=require`. Symbols in the password must be percent-encoded (`@` is `%40`, `/` is `%2F`, `#` is `%23`, `$` is `%24`). The forum is offline while it copies; allow two minutes per GB. If the new database can't be reached, nothing is changed.
+
+With Docker Compose, in the directory of `docker-compose.yml`:
+
+```bash
+docker compose stop sunkenstar
+docker compose run --rm sunkenstar switch-db --to "NEW_ADDRESS"
+```
+
+When it reports that every table matches, replace the value of `SUNKENSTAR_DB_DSN` in `docker-compose.yml` with the new address and run `docker compose up -d`.
+
+With the install script (systemd):
+
+```bash
+sudo systemctl stop sunkenstar
+sudo systemd-run --pipe --wait -p User=sunkenstar -p EnvironmentFile=/etc/sunkenstar/sunkenstar.env /opt/sunkenstar/sunkenstar switch-db --to "NEW_ADDRESS"
+```
+
+Put the two lines it prints at the end into `/etc/sunkenstar/sunkenstar.env` if those settings are filled in there, otherwise into `/var/lib/sunkenstar/config.env`. Then run `sudo systemctl start sunkenstar`.
+
+**3. Clean up after a few days.** Until then you can go back by restoring the old address and restarting, but posts made after the move aren't in the old database. With Docker Compose, remove `depends_on`, the `db` service and `pgdata:` from `docker-compose.yml` and run `docker compose up -d --remove-orphans`. The old data stays in the volume whose name ends in `_pgdata` until you delete it.
+
 ## Upgrades
 
 | How you run it | How to upgrade |
@@ -319,7 +368,7 @@ sunkenstar restore FILE.tar.zst --db-driver sqlite --db-dsn /tmp/restore-test.db
 
 ## Moving to another database or server
 
-**Another database.** Stop the forum and run `switch-db`. It checks that the new database works and is empty, backs up, copies everything, compares every table and leaves the old database as it was. Then set `SUNKENSTAR_DB_DRIVER` and `SUNKENSTAR_DB_DSN` to the new database and start the forum.
+**Another database.** Stop the forum and run `switch-db`. It checks that the new database works and is empty, backs up, copies everything, compares every table and leaves the old database as it was. To put the database on another machine, follow [these steps](#postgresql-on-its-own-machine). Then set `SUNKENSTAR_DB_DRIVER` and `SUNKENSTAR_DB_DSN` to the new database and start the forum.
 
 ```bash
 sunkenstar switch-db --to "postgres://sunkenstar:PASSWORD@127.0.0.1:5432/sunkenstar?sslmode=disable"

@@ -480,11 +480,83 @@ docker build -t sunkenstar .
 在一台 4 核 16G 的机器上，用 100 万用户、100 万主题、1000 万层楼的数据试过：打开首页 1 毫秒左右（没登录）、普通帖子 3 毫秒、搜索多数在 0.1 秒左右。200 个人同时不停地发帖，每秒能收 640 条，没有一条失败。数字和测法见 [`docs/design.md`](docs/design.md) 第 8 节。
 
 - 一百万层楼以内用 SQLite 就够了。再多也能用，一千万层楼试过，看帖、发帖照样快，200 个人同时不停地发，每秒收约 300 条；慢的是搜索，很少见的词会搜不完。常用搜索的站换成 PostgreSQL（[怎么换](#换数据库)）。
-- PostgreSQL 可以装在另一台机器上，也可以用云数据库，见下面。
+- PostgreSQL 可以[单独放一台机器](#把数据库单独放一台)，也可以[用云数据库](#用云数据库)。
 - 每天的自动备份是整个数据库导出一份，做的时候网站照常用、照常发帖，不用显示维护：备份的是开始那一刻的样子，之后发的帖子进下一份。一百万层楼的站试过：12 秒，备份包约 120 MB；帖子多十倍，时间和大小也大约多十倍。硬盘紧的话把 `SUNKENSTAR_BACKUP_KEEP` 调小，留长一点的放[异地备份](#异地备份)。上亿层楼、不想每天整个导出的，关掉自动备份，改用 PostgreSQL 自己的增量备份（pgBackRest、WAL-G）或者云数据库自带的备份。
 - 没登录的人看到的首页和版块页最多晚 10 秒更新，登录的人看到的都是最新的；版主删帖、置顶以后马上更新。
 - 同时在线的人很多时，可以把 `SUNKENSTAR_LIVE_MAX` 调大。每个打开的页面占一条连接，约 50 KB 内存，五千条约 270 MB；还要把系统和反向代理允许的连接数也调大。超过上限的人照常看帖，只是新回复要刷新才看得到。
 - 搜索的词太短（只有一个字）又很少见时要从头找，最多找 8 秒，到时间会提示换个长一点的词。
+
+### 把数据库单独放一台
+
+多用一台机器专门跑 PostgreSQL；论坛、图片和反向代理留在原来那台。**两台要在同一个机房、走内网**，隔得远的话每打开一页都要多等。不想自己管数据库就买[云数据库](#用云数据库)，跳过第一步。
+
+下面假设论坛那台的内网地址是 `10.0.0.1`，数据库那台是 `10.0.0.2`，换成你自己的。
+
+**第一步：在新机器上装好 PostgreSQL。** 以 Ubuntu 24.04 为例（装的是 16，用更新的也行）：
+
+```bash
+sudo apt update && sudo apt install -y postgresql
+```
+
+建论坛用的账号，会让你输两遍密码。密码最好只用字母和数字，`openssl rand -hex 16` 能生成一个：
+
+```bash
+sudo -u postgres createuser --pwprompt sunkenstar
+```
+
+建一个空数据库，再让论坛那台、也只让那一台连进来：
+
+```bash
+sudo -u postgres createdb --owner sunkenstar sunkenstar
+sudo -u postgres psql -c "ALTER SYSTEM SET listen_addresses = '*'"
+echo "host sunkenstar sunkenstar 10.0.0.1/32 scram-sha-256" | sudo tee -a /etc/postgresql/16/main/pg_hba.conf
+sudo systemctl restart postgresql
+```
+
+服务商的防火墙（安全组）里，5432 端口只对 `10.0.0.1` 放行，不要对公网开。
+
+**第二步：搬过去。** 新数据库的连接串是下面这样。密码里有符号的话要换个写法：`@` 写成 `%40`，`/` 写成 `%2F`，`#` 写成 `%23`，`:` 写成 `%3A`，`?` 写成 `%3F`，`$` 写成 `%24`，`%` 写成 `%25`。
+
+```
+postgres://sunkenstar:密码@10.0.0.2:5432/sunkenstar?sslmode=require
+```
+
+搬的时候论坛要停着，每 GB 按两分钟算。它先试新数据库连不连得上，连不上就什么都不动；连得上再备份、写过去、逐表核对，旧数据库原样留着。
+
+用 Docker Compose 的，在放 `docker-compose.yml` 的目录里：
+
+```bash
+docker compose stop sunkenstar
+docker compose run --rm sunkenstar switch-db --to "新数据库的连接串"
+```
+
+看到"逐表核对一致"以后，把 `docker-compose.yml` 里 `SUNKENSTAR_DB_DSN:` 后面的整个换成新的连接串，再启动：
+
+```bash
+docker compose up -d
+```
+
+用安装脚本装的（systemd）：
+
+```bash
+sudo systemctl stop sunkenstar
+sudo systemd-run --pipe --wait -p User=sunkenstar -p EnvironmentFile=/etc/sunkenstar/sunkenstar.env /opt/sunkenstar/sunkenstar switch-db --to "新数据库的连接串"
+```
+
+再把它最后打印的 `SUNKENSTAR_DB_DRIVER` 和 `SUNKENSTAR_DB_DSN` 两行写进设置文件：`/etc/sunkenstar/sunkenstar.env` 里这两项填过的改那里，没填过的改 `/var/lib/sunkenstar/config.env`。然后启动：
+
+```bash
+sudo systemctl start sunkenstar
+```
+
+别的装法，后台"系统 → 数据库"里有写好的命令，换掉连接串就行。
+
+**第三步：用几天，没问题再收拾旧的。** 这几天想退回去，把连接串改回原来的、重启就行，只是搬完以后新发的帖子不在旧数据库里。
+
+- Docker Compose：从 `docker-compose.yml` 里删掉 `depends_on` 那三行、整个 `db` 服务，还有最下面的 `pgdata:`，再运行 `docker compose up -d --remove-orphans`。旧数据还在名字以 `_pgdata` 结尾的数据卷里（`docker volume ls` 看），确定不要了再 `docker volume rm`。
+- 原来是 SQLite 的：删掉数据目录里的 `sunkenstar.db`。
+
+每天的自动备份、在线升级都照旧，不用另外设。
 
 ### 用云数据库
 
@@ -494,7 +566,7 @@ docker build -t sunkenstar .
 2. 把论坛服务器的 IP 加进数据库的白名单（防火墙规则）。
 3. 安装向导里数据库选 PostgreSQL，填云后台给的地址、端口、数据库名、账号、密码；"加密连接"选"加密（连云数据库）"，点"测试连接"。"加密并校验证书"要数据库的证书是公共机构发的才行，有的云（比如谷歌）用自己的证书，会连不上。
 
-已经在用的站先[换数据库](#换数据库)，目标填云数据库的连接串，末尾写 `?sslmode=require`。
+已经在用的站照上面的[第二步](#把数据库单独放一台)搬，连接串填云数据库的，末尾写 `?sslmode=require`。
 
 - **论坛和数据库要在同一个机房**，能走内网就用内网地址。打开一个帖子要和数据库来回问十次左右：同机房感觉不出来，隔着 40 毫秒的机房，每页要多等半秒。
 - 数据库重启、断线以后论坛自己会重新连上，不用重启；断的那一下正在打开的页面会报错，刷新就好。
@@ -1929,7 +2001,7 @@ sunkenstar switch-db --to "postgres://sunkenstar:密码@127.0.0.1:5432/sunkensta
 
 `switch-db` 先在 `backups/` 里备份现在的数据库，再写入新数据库并逐表核对，旧数据库原样保留。完成后按提示把 `SUNKENSTAR_DB_DRIVER` 和 `SUNKENSTAR_DB_DSN` 改成新数据库，重启论坛就换过去了。新数据库连不上、里面已经有数据的，备份以前就会说，什么都不动；确定要覆盖再加 `--force`。
 
-后台"系统 → 数据库"里有按你的装法写好的命令。
+后台"系统 → 数据库"里有按你的装法写好的命令。要搬到另一台机器的，见[把数据库单独放一台](#把数据库单独放一台)。
 
 ## 换服务器
 
