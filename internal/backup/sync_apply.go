@@ -60,9 +60,14 @@ func (a *Applier) Sums(ctx context.Context, names []string, size int64) ([]Table
 	if err != nil {
 		return nil, err
 	}
+	tx, err := readTx(ctx, a.DB, a.Dialect)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback() //nolint:errcheck // 只读事务
 	out := make([]TableSums, 0, len(tables))
 	for _, t := range tables {
-		b, err := tableSums(ctx, a.DB, t, a.cols[t.Name], size)
+		b, err := tableSums(ctx, tx, t, a.cols[t.Name], size)
 		if err != nil {
 			return nil, err
 		}

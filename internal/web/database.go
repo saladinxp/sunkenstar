@@ -45,30 +45,32 @@ func (s *Server) databasePage(w http.ResponseWriter, r *http.Request) {
 
 // databaseData 是"数据库"页的数据，概况的"运行状况"也用它。一分钟里只看一次。
 func (s *Server) databaseData(ctx context.Context) (*views.DatabaseData, error) {
-	return s.dbNow.get(ctx, struct{}{}, func(ctx context.Context) (*views.DatabaseData, error) {
-		a, err := db.Describe(ctx, s.svc.DB())
-		if err != nil {
-			return nil, err
-		}
-		st, err := s.cachedStats(ctx)
-		if err != nil {
-			return nil, err
-		}
-		d := &views.DatabaseData{
-			Postgres: s.svc.Dialect() == "postgres", Version: a.Version, Size: a.Size, Posts: st.Posts,
-			Busy: s.load.busyHours(time.Now()),
-		}
-		var since time.Time
-		if d.Recent, since, err = s.svc.Growth(ctx); err != nil {
-			return nil, err
-		}
-		if !since.IsZero() {
-			d.Age = time.Since(since)
-		}
-		container := update.InContainer()
-		d.Same = d.Postgres && db.SameMachine(ctx, s.cfg.DBDSN, container)
-		return d, nil
-	})
+	return s.dbNow.get(ctx, struct{}{}, s.readDatabase)
+}
+
+func (s *Server) readDatabase(ctx context.Context) (*views.DatabaseData, error) {
+	a, err := db.Describe(ctx, s.svc.DB())
+	if err != nil {
+		return nil, err
+	}
+	st, err := s.cachedStats(ctx)
+	if err != nil {
+		return nil, err
+	}
+	d := &views.DatabaseData{
+		Postgres: s.svc.Dialect() == "postgres", Version: a.Version, Size: a.Size, Posts: st.Posts,
+		Busy: s.load.busyHours(time.Now()),
+	}
+	var since time.Time
+	if d.Recent, since, err = s.svc.Growth(ctx); err != nil {
+		return nil, err
+	}
+	if !since.IsZero() {
+		d.Age = time.Since(since)
+	}
+	container := update.InContainer()
+	d.Same = d.Postgres && db.SameMachine(ctx, s.cfg.DBDSN, container)
+	return d, nil
 }
 
 // thisExe 是正在跑的程序在哪。

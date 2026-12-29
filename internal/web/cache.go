@@ -109,6 +109,17 @@ func (c *cache[K, V]) get(ctx context.Context, key K, fn func(context.Context) (
 	}
 }
 
+// soon 和 get 一样，只是最多等 wait：还没算好时 ok 是 false，后台接着算，下次来就有了。
+func (c *cache[K, V]) soon(ctx context.Context, key K, wait time.Duration, fn func(context.Context) (V, error)) (val V, ok bool, err error) {
+	short, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	val, err = c.get(short, key, fn)
+	if err != nil && short.Err() != nil && ctx.Err() == nil {
+		return val, false, nil
+	}
+	return val, err == nil, err
+}
+
 // start 开始算一份，调用时要拿着锁。
 func (c *cache[K, V]) start(ctx context.Context, key K, e *cached[V], fn func(context.Context) (V, error)) {
 	b := &call[V]{done: make(chan struct{}), gen: c.gen}

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
@@ -34,9 +35,11 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	if d.Days, err = s.statistics(ctx, forum.Span30Days); err != nil {
+	days, ok, err := s.figures.soon(ctx, forum.Span30Days, overviewWait, s.count(forum.Span30Days))
+	if err != nil {
 		s.log.Warn("数后台概况的走势失败", "err", err) // 数字那一排不显示，别的照常
 	}
+	d.Days, d.Counting = days, !ok && err == nil
 	if d.Orders, err = s.svc.ShopWaiting(ctx); err != nil {
 		s.serverError(w, r, err)
 		return
@@ -51,6 +54,9 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 	}
 	s.render(w, r, http.StatusOK, views.AdminPage(s.page(r, i18n.T(ctx, "admin.heading")), d))
 }
+
+// overviewWait 是打开概况时最多等数字多久。一亿条帖子的站重启后第一次要数二十秒，先让人看到别的。
+const overviewWait = time.Second
 
 // overviewRows 是概况上"最新帖子"、"新来的人"各列几个。
 const overviewRows = 6
@@ -93,8 +99,10 @@ func (s *Server) adminChecks(r *http.Request) []views.AdminCheck {
 		add("version", t("admin.version"), "/admin/update", "ok", u.Current+" · "+t("upd.latest"))
 	}
 
-	if d, err := s.databaseData(ctx); err != nil {
+	if d, ok, err := s.dbNow.soon(ctx, struct{}{}, overviewWait, s.readDatabase); err != nil {
 		s.log.Warn("看数据库多大失败", "err", err)
+	} else if !ok {
+		add("database", t("dbs.heading"), "/admin/database", "off", t("admin.check_counting"))
 	} else if text, warn := s.moveCheck(ctx); text != "" {
 		state := "ok"
 		if warn {

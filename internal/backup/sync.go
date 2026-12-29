@@ -217,7 +217,25 @@ func readTx(ctx context.Context, sdb *sql.DB, dialect string) (*sql.Tx, error) {
 	if dialect == "postgres" {
 		opt.Isolation = sql.LevelRepeatableRead
 	}
-	return sdb.BeginTx(ctx, opt)
+	tx, err := sdb.BeginTx(ctx, opt)
+	if err != nil {
+		return nil, err
+	}
+	if err := inOrder(ctx, tx, dialect); err != nil {
+		tx.Rollback() //nolint:errcheck // 还什么都没做
+		return nil, err
+	}
+	return tx, nil
+}
+
+// inOrder 让这个事务里按主键读整张表时顺着索引读。不说的话，表大了、行的先后又乱了时，PostgreSQL 会挑
+// "先把整张表排一遍"：一亿条帖子要写 18 GB 临时文件，硬盘不够就失败，够也要等排完才读得到第一行。
+func inOrder(ctx context.Context, tx *sql.Tx, dialect string) error {
+	if dialect != "postgres" {
+		return nil
+	}
+	_, err := tx.ExecContext(ctx, `SET LOCAL enable_sort = off`)
+	return err
 }
 
 // Schema 返回旧站每张表的列。

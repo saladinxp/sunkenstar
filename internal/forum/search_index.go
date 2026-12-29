@@ -226,6 +226,11 @@ func ensureIndex(ctx context.Context, conn *sql.Conn, name, create string, build
 // recentPosts 是搜索时先看的最近多少层楼（只搜标题时是多少个主题）。常见的词在这里面就够一页了，不用把几十万个命中都找出来再排序。
 var recentPosts = 10000 // 测试里会改小
 
+// 搜几个词时，标题里有其中一个的主题估计多过 manyTitles 个，就只看最近 recentTitles 个主题（见 searchIDs）。
+var manyTitles = 5000 // 测试里会改小
+
+const recentTitles = 100000
+
 // searchIDs 用索引找匹配的楼层：最新的在前，最多 n 个 ID。
 // 用不上索引时 indexed 是 false，由调用的人从头扫：没建好索引，或者关键词都只有一个字、最近的楼层里又不够。
 func (s *Service) searchIDs(ctx context.Context, terms []string, o SearchOptions, hidden []int, n int) (ids []int, indexed bool, err error) {
@@ -252,13 +257,13 @@ func (s *Service) searchIDs(ctx context.Context, terms []string, o SearchOptions
 			}
 		}
 	}
-	all, ok := q.indexed(n)
+	all, ok := q.indexed(n, 0)
 	if !ok {
 		return nil, false, nil
 	}
 	// 全站有很多、最近却没人提的词（去年的世界杯）：要是命中的多到都读一遍比往前看十倍还费事，就先往前看十倍。
 	if wide := 10 * recentPosts; looked < float64(wide) {
-		hits, err := s.guessHits(ctx, q)
+		hits, err := s.guessHits(ctx, q, " AND ")
 		if err != nil {
 			return nil, true, err
 		}
@@ -268,18 +273,31 @@ func (s *Service) searchIDs(ctx context.Context, terms []string, o SearchOptions
 			}
 		}
 	}
+	// 几个词都很常见时，光是标题里有其中一个的主题就有几十万，个个都要去看一楼里有没有另外几个：
+	// 一亿条帖子的站上要五六秒，刚重启时超时。这时一个在标题、一个在一楼的只看最近的主题；都在标题里、都在内容里的照样找全。
+	if !o.TitleOnly && q.long() > 1 {
+		t := q
+		t.o.TitleOnly = true
+		hits, err := s.guessHits(ctx, t, " OR ")
+		if err != nil {
+			return nil, true, err
+		}
+		if hits > float64(manyTitles) {
+			all, _ = q.indexed(n, recentTitles)
+		}
+	}
 	ids, err = s.queryRoomy(ctx, all)
 	return ids, true, err
 }
 
-// guessHits 是数据库估计用索引会找出多少个，不用真的找。
-func (s *Service) guessHits(ctx context.Context, sq searchSQL) (float64, error) {
+// guessHits 是数据库估计用索引会找出多少个，不用真的找。sep 是几个关键词都要有（AND）还是有一个就行（OR）。
+func (s *Service) guessHits(ctx context.Context, sq searchSQL, sep string) (float64, error) {
 	var q sqlArgs
 	col := "body"
 	if sq.o.TitleOnly {
 		col = "title"
 	}
-	q.text.WriteString("EXPLAIN (FORMAT JSON) SELECT 1 FROM " + sq.table() + " WHERE " + sq.hasGrams(&q)(col, " AND "))
+	q.text.WriteString("EXPLAIN (FORMAT JSON) SELECT 1 FROM " + sq.table() + " WHERE " + sq.hasGrams(&q)(col, sep))
 	var out []struct {
 		Plan struct {
 			Rows float64 `json:"Plan Rows"`
@@ -465,6 +483,16 @@ func (s searchSQL) recent(look, n int) sqlArgs {
 	return q
 }
 
+// long 是几个关键词用得上索引。
+func (s searchSQL) long() (n int) {
+	for _, t := range s.terms {
+		if utf8.RuneCountInString(t) >= 2 {
+			n++
+		}
+	}
+	return n
+}
+
 // hasGrams 返回拼"这一列里有这些关键词"的函数，用得上索引的那种写法；几个关键词之间用 sep 接。
 // 只看两个字以上的，一个都没有时返回 nil。
 func (s searchSQL) hasGrams(q *sqlArgs) func(col, sep string) string {
@@ -490,7 +518,8 @@ func (s searchSQL) hasGrams(q *sqlArgs) func(col, sep string) string {
 //
 // 符合条件的楼层只有两种：两个字以上的关键词都在内容里，或者至少有一个在标题里（那它就是 1 楼）。
 // 两种分开找，各用各的索引；合在一起写成"内容里有或者标题里有"，数据库就用不上索引了。
-func (s searchSQL) indexed(n int) (sqlArgs, bool) {
+// look 大于 0 时，只有一部分关键词在标题里的只在最近 look 个主题里找。
+func (s searchSQL) indexed(n, look int) (sqlArgs, bool) {
 	var q sqlArgs
 	has := s.hasGrams(&q)
 	if has == nil {
@@ -506,8 +535,18 @@ func (s searchSQL) indexed(n int) (sqlArgs, bool) {
 	}
 	q.text.WriteString("SELECT id FROM (SELECT p.id, p.created_at FROM posts p JOIN threads t ON t.id = p.thread_id WHERE " + has("p.body", " AND ") + " AND ")
 	s.match(&q, likes)
-	q.text.WriteString(" UNION SELECT p.id, p.created_at FROM threads t JOIN posts p ON p.thread_id = t.id AND p.floor = 1 WHERE " + has("t.title", " OR ") + " AND ")
+	const first = " UNION SELECT p.id, p.created_at FROM "
+	sep := " OR "
+	if look > 0 {
+		sep = " AND "
+	}
+	q.text.WriteString(first + "threads t JOIN posts p ON p.thread_id = t.id AND p.floor = 1 WHERE " + has("t.title", sep) + " AND ")
 	s.match(&q, likes)
+	if look > 0 {
+		q.text.WriteString(first + "(SELECT id, title, board_id, deleted_at FROM threads" + s.during(&q, " WHERE ", "created_at") + " ORDER BY created_at DESC, id DESC LIMIT " +
+			strconv.Itoa(look) + ") t JOIN posts p ON p.thread_id = t.id AND p.floor = 1 WHERE (t.title ILIKE " + strings.Join(likes, " OR t.title ILIKE ") + ") AND ")
+		s.match(&q, likes)
+	}
 	q.text.WriteString(") hit ORDER BY created_at DESC, id DESC LIMIT " + strconv.Itoa(n))
 	return q, true
 }

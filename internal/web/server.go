@@ -348,6 +348,8 @@ func (s *Server) StartBackground(ctx context.Context) {
 		// 大站数一遍全站要几秒，先数好，不让重启后第一个来的人等。出错不要紧，有人来时会再数。
 		_, _ = s.cachedStats(ctx)
 		_, _ = s.cachedToday(ctx)
+		_, _ = s.databaseData(ctx)
+		_, _ = s.statistics(ctx, forum.Span30Days)
 	}()
 	go func() {
 		hot := time.NewTicker(10 * time.Minute)

@@ -259,6 +259,8 @@ There is nothing to tune first. We tested with 3 million users, 3 million thread
 | 200 people posting without pause | 264 replies per second, median wait 0.6 s |
 | Forum memory with 1,000 guests reloading the home page without pause | 150–170 MB |
 
+We also loaded 100 million posts in 6.65 million threads (41 GB) on the same kind of machine: pages still opened in under 10 ms, 3,000 people browsing kept it about half busy, and a full backup took 9 minutes with the site open.
+
 Some pages are slower the first time after a restart: about 1 to 4 seconds for the home page and up to 6 seconds for the monthly leaderboard. The full numbers and method are in [`docs/design.md`](docs/design.md), section 8 (Chinese).
 
 **Which database.** "System → Database" in the admin panel shows how big yours is and how long it will do, and reminds you when it's time. You can switch right there while the forum stays open.

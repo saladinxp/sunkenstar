@@ -71,7 +71,7 @@ func dump(ctx context.Context, src Source, tables []*schema.Table, w io.Writer) 
 			return nil, err
 		}
 		defer sdb.Close()
-		tx, err := sdb.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+		tx, err := readTx(ctx, sdb, "postgres")
 		if err != nil {
 			return nil, err
 		}
@@ -253,6 +253,9 @@ func restore(ctx context.Context, driver, dsn string, tables []*schema.Table, r 
 	// 从数据库读回来，按同样的写法再算一遍。对不上说明换数据库时有值变了样。
 	if opt.Verifying != nil {
 		opt.Verifying()
+	}
+	if err := inOrder(ctx, tx, driver); err != nil {
+		return nil, err
 	}
 	m := *br.Manifest
 	m.Tables = slices.Clone(m.Tables)

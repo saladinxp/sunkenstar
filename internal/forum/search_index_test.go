@@ -111,8 +111,13 @@ func TestSearchIndexSame(t *testing.T) {
 			s.SetSearchIndexed(true)
 			// 三条路都要走到：最近的楼层里就够、按密度往前多看一些、用索引。
 			reset := forum.SetRecentPosts([]int{0, 1, 10, 40, 10000}[i%5])
+			many := func() {}
+			if i%2 == 0 { // 标题里有的很多时换一种写法，主题没超过那么多个时找到的一样
+				many = forum.SetManyTitles(-1)
+			}
 			got := find(o)
 			reset()
+			many()
 			if got != want {
 				t.Fatalf("%+v：\n有索引 %s\n没索引 %s", o, got, want)
 			}

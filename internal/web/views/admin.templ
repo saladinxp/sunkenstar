@@ -56,6 +56,10 @@ templ AdminPage(p Page, d AdminData) {
 				}
 				if d.Days != nil {
 					@ovDays(d.metrics(ctx))
+				} else if d.Counting {
+					<section class="card dk-card">
+						<p class="dk-none">{ i18n.T(ctx, "ov.counting") }</p>
+					</section>
 				}
 				<div class="ov-cols">
 					<div class="dk-gap">

@@ -63,8 +63,14 @@ func (s *Service) Growth(ctx context.Context) (posts int, since time.Time, err e
 	if err != nil {
 		return 0, since, err
 	}
-	posts, err = s.db.Post.Query().Where(post.CreatedAtGTE(s.Now().AddDate(0, 0, -GrowthDays).UTC()), post.DeletedAtIsNil()).Count(ctx)
-	return posts, first.CreatedAt, err
+	// 都数出来再减去删掉的：只按时间数，光看索引就够；要是连"没删"一起查，几百万层楼都得翻出来看，一亿条帖子的站要十几秒。
+	// 用 COUNT(*)，数编号的话也要去翻表。
+	from := post.CreatedAtGTE(s.Now().AddDate(0, 0, -GrowthDays).UTC())
+	if posts, err = s.db.Post.Query().Where(from).Aggregate(ent.Count()).Int(ctx); err != nil {
+		return 0, since, err
+	}
+	gone, err := s.db.Post.Query().Where(from, post.DeletedAtNotNil()).Count(ctx)
+	return posts - gone, first.CreatedAt, err
 }
 
 // GrowthDays 是 Growth 数最近几天的。

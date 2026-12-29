@@ -103,5 +103,9 @@ func (s *Server) statsPage(w http.ResponseWriter, r *http.Request) {
 
 // statistics 是一段时间的统计，几个人一起看也只数一遍。
 func (s *Server) statistics(ctx context.Context, span string) (*forum.Statistics, error) {
-	return s.figures.get(ctx, span, func(ctx context.Context) (*forum.Statistics, error) { return s.svc.Statistics(ctx, span) })
+	return s.figures.get(ctx, span, s.count(span))
+}
+
+func (s *Server) count(span string) func(context.Context) (*forum.Statistics, error) {
+	return func(ctx context.Context) (*forum.Statistics, error) { return s.svc.Statistics(ctx, span) }
 }

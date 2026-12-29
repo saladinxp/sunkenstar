@@ -7,6 +7,13 @@ func SetRecentPosts(n int) func() {
 	return func() { recentPosts = old }
 }
 
+// SetManyTitles 改标题里有几个算很多，返回改回去的函数。
+func SetManyTitles(n int) func() {
+	old := manyTitles
+	manyTitles = n
+	return func() { manyTitles = old }
+}
+
 // SetSearchIndexed 假装有没有搜索索引，用来比较两种搜法的结果。
 func (s *Service) SetSearchIndexed(v bool) { s.searchIndexed.Store(v) }
 

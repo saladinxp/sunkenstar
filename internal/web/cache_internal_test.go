@@ -224,3 +224,26 @@ func TestCacheEdit(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 }
+
+// 等不及的先走，后台接着算，下次来就有了；算的时候出的错照样说。
+func TestCacheSoon(t *testing.T) {
+	c := newCache[string, int](time.Minute, 10, 5)
+	open := make(chan struct{})
+	slow := func(context.Context) (int, error) { <-open; return 7, nil }
+	for range 2 {
+		if v, ok, err := c.soon(t.Context(), "a", 5*time.Millisecond, slow); v != 0 || ok || err != nil {
+			t.Fatalf("还没算好：%d %v %v", v, ok, err)
+		}
+	}
+	close(open)
+	if v, err := c.get(t.Context(), "a", nil); v != 7 || err != nil { // 用的是刚才那一次算的
+		t.Fatal(v, err)
+	}
+	if v, ok, err := c.soon(t.Context(), "a", time.Minute, nil); v != 7 || !ok || err != nil {
+		t.Fatal(v, ok, err)
+	}
+	bad := errors.New("坏了")
+	if _, ok, err := c.soon(t.Context(), "b", time.Minute, func(context.Context) (int, error) { return 0, bad }); ok || !errors.Is(err, bad) {
+		t.Fatal(ok, err)
+	}
+}
