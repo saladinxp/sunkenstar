@@ -52,6 +52,8 @@ const (
 	KeyTimezone      = "SUNKENSTAR_TIMEZONE"
 	KeyUpdate        = "SUNKENSTAR_UPDATE"
 	KeyUpdateBackup  = "SUNKENSTAR_UPDATE_BACKUP"
+	KeyDBDriver      = "SUNKENSTAR_DB_DRIVER"
+	KeyDBDSN         = "SUNKENSTAR_DB_DSN"
 )
 
 // OAuthKeys 是一个第三方登录的两项：应用的 ID 和密钥。

@@ -81,7 +81,10 @@ func (s *Server) SolveCaptcha(token string) string { return s.pics.Solve(token) 
 func (s *Server) ForgetProofs() { s.proofs.cleanup(time.Now().Add(24 * time.Hour)) }
 
 // ForgetCaches 清掉大家共用的那几份缓存（测试里直接改了数据库以后用）。
-func (s *Server) ForgetCaches() { s.forgetShared() }
+func (s *Server) ForgetCaches() {
+	s.forgetShared()
+	s.dbNow.forget()
+}
 
 // SlowCaches 假装存着的榜单都算了很久，像在很大的站上：过期了也先给旧的，后台重算。返回一共几份。
 func (s *Server) SlowCaches() int {

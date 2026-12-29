@@ -8,6 +8,7 @@ import (
 // minuteLoop 每到整分钟做定好时间的事：帖子锁上、解开，收藏的提醒发出去，夜里清没用上的图，彻底删除的图没删完的接着删。刚启动时先做一遍，停机时到点的补上。
 func (s *Server) minuteLoop(ctx context.Context) {
 	for {
+		s.load.sample(time.Now())
 		if !s.svc.Gate().Frozen() { // 正在切换服务器：先不动，等冻结解除（或者交给新站）
 			if n, err := s.svc.TurnLocks(ctx); err != nil && ctx.Err() == nil {
 				s.log.Error("定时锁定失败", "err", err)

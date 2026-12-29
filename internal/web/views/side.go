@@ -91,6 +91,7 @@ func adminGroups(ctx context.Context, p Page) []sideGroup {
 		}},
 		{Key: "system", Title: t("admin.group.system"), Gap: true, Mark: updateDot(p), Items: []sideItem{
 			{Key: "update", URL: "/admin/update", Label: t("admin.update_page"), Mark: updateDot(p)},
+			{Key: "database", URL: "/admin/database", Label: t("dbs.heading")},
 			{Key: "backup", URL: "/admin/backup", Label: t("admin.backup_page")},
 			{Key: "mail", URL: "/admin/mail", Label: t("admin.mail")},
 			{Key: "storage", URL: "/admin/storage", Label: t("store.heading")},

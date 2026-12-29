@@ -76,7 +76,7 @@ func (l *Launcher) ready() bool {
 		l.Log = slog.New(slog.DiscardHandler)
 	}
 	if l.Container == nil {
-		l.Container = inContainer
+		l.Container = InContainer
 	}
 	if l.Exe == "" {
 		l.Exe, _ = executable()

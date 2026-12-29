@@ -103,12 +103,15 @@ type Server struct {
 	aiNow atomic.Pointer[aiConn] // 现在接着哪一家 AI，同 mailNow（见 aicheck.go）
 	aiq   aiQueue                // 后台一条一条去问
 
+	load loadWatch // 这台机器忙不忙（见 database.go）
+
 	// 对谁都一样的数据，大家共用一份（见 cache.go）
 	stats    *cache[struct{}, *forum.Stats]
-	figures  *cache[string, *forum.Statistics]   // 后台的数据统计，按时间范围
-	hot      *cache[struct{}, []*ent.Thread]     // 潮汐风格侧栏的本周热议
-	more     *cache[int, []*ent.Thread]          // 帖子底下"接着看"的候选，键是版块 ID，0 是所有版块
-	titles   *cache[struct{}, *forum.TitleIndex] // 最近的标题，发帖时找相似的用
+	figures  *cache[string, *forum.Statistics]     // 后台的数据统计，按时间范围
+	dbNow    *cache[struct{}, *views.DatabaseData] // 后台的"数据库"，概况也用
+	hot      *cache[struct{}, []*ent.Thread]       // 潮汐风格侧栏的本周热议
+	more     *cache[int, []*ent.Thread]            // 帖子底下"接着看"的候选，键是版块 ID，0 是所有版块
+	titles   *cache[struct{}, *forum.TitleIndex]   // 最近的标题，发帖时找相似的用
 	ranks    *cache[rankKey, *forum.Rankings]
 	today    *cache[int64, *views.TodayData]   // 首页的"今日看点"，键是今天从哪一刻开始
 	best     *cache[struct{}, *forum.BestPost] // "今日看点"里的最佳楼层，算起来最慢，单独存
@@ -230,6 +233,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		live:         newLiveHub(cfg.LiveMax),
 		stats:        newCache[struct{}, *forum.Stats](sharedTTL, 10, 1),
 		figures:      newCache[string, *forum.Statistics](sharedTTL, 10, len(forum.Spans)),
+		dbNow:        newCache[struct{}, *views.DatabaseData](sharedTTL, 10, 1),
 		hot:          newCache[struct{}, []*ent.Thread](sharedTTL, 10, 1),
 		more:         newCache[int, []*ent.Thread](sharedTTL, 10, 200),
 		titles:       newCache[struct{}, *forum.TitleIndex](sharedTTL, 10, 1),

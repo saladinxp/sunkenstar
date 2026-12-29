@@ -3,6 +3,7 @@ package forum
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/board"
@@ -52,6 +53,22 @@ func (s *Service) Stats(ctx context.Context) (Stats, error) {
 	}
 	return st, nil
 }
+
+// Growth 是最近 30 天新发了多少层楼（主题的 1 楼也算，删掉的不算），和论坛的第一层楼是什么时候发的（一层都没有时是零值）。
+func (s *Service) Growth(ctx context.Context) (posts int, since time.Time, err error) {
+	first, err := s.db.Post.Query().Order(ent.Asc(post.FieldCreatedAt)).Select(post.FieldCreatedAt).First(ctx)
+	if ent.IsNotFound(err) {
+		return 0, since, nil
+	}
+	if err != nil {
+		return 0, since, err
+	}
+	posts, err = s.db.Post.Query().Where(post.CreatedAtGTE(s.Now().AddDate(0, 0, -GrowthDays).UTC()), post.DeletedAtIsNil()).Count(ctx)
+	return posts, first.CreatedAt, err
+}
+
+// GrowthDays 是 Growth 数最近几天的。
+const GrowthDays = 30
 
 // Ping 检查数据库是否可用（健康检查用）。
 func (s *Service) Ping(ctx context.Context) error {

@@ -93,6 +93,14 @@ func (s *Server) adminChecks(r *http.Request) []views.AdminCheck {
 		add(t("admin.version"), "/admin/update", "ok", u.Current+" · "+t("upd.latest"))
 	}
 
+	if d, err := s.databaseData(ctx); err != nil {
+		s.log.Warn("看数据库多大失败", "err", err)
+	} else if need := d.Need(); need != "" {
+		add(t("dbs.heading"), "/admin/database", "warn", d.Short(ctx)+" · "+t("dbs.need_"+need))
+	} else {
+		add(t("dbs.heading"), "/admin/database", "ok", d.Short(ctx))
+	}
+
 	if text, bad := s.baseCheck(r); bad {
 		add(t("base.heading"), "/admin/site#base", "warn", text)
 	}

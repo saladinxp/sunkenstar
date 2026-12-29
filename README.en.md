@@ -259,7 +259,15 @@ There is nothing to tune first. We tested with 3 million users, 3 million thread
 
 Some pages are slower the first time after a restart: about 1 to 4 seconds for the home page and up to 6 seconds for the monthly leaderboard. The full numbers and method are in [`docs/design.md`](docs/design.md), section 8 (Chinese).
 
-SQLite is a good choice up to a few hundred thousand posts. We ran it with 10 million; reading and posting stayed fast, but searches for rare words can time out. For a busy or search-heavy site, use PostgreSQL.
+**Which database.** "System → Database" in the admin panel shows how big yours is, how long it will do, and the exact commands to move it. It reminds you when it's time.
+
+| Posts | Database |
+|---|---|
+| Up to a million | SQLite is enough |
+| Up to 50 million | PostgreSQL on the same machine |
+| Beyond that, or when that machine can't keep up day after day | PostgreSQL on its own machine, or a cloud database |
+
+We ran SQLite with 10 million posts; reading and posting stayed fast, but searches for rare words can time out. For a search-heavy site, use PostgreSQL earlier.
 
 ## Upgrades
 
@@ -311,7 +319,7 @@ sunkenstar restore FILE.tar.zst --db-driver sqlite --db-dsn /tmp/restore-test.db
 
 ## Moving to another database or server
 
-**Another database.** Stop the forum and run `switch-db`. It backs up first, copies everything, compares every table and leaves the old database as it was. Then set `SUNKENSTAR_DB_DRIVER` and `SUNKENSTAR_DB_DSN` to the new database and start the forum.
+**Another database.** Stop the forum and run `switch-db`. It checks that the new database works and is empty, backs up, copies everything, compares every table and leaves the old database as it was. Then set `SUNKENSTAR_DB_DRIVER` and `SUNKENSTAR_DB_DSN` to the new database and start the forum.
 
 ```bash
 sunkenstar switch-db --to "postgres://sunkenstar:PASSWORD@127.0.0.1:5432/sunkenstar?sslmode=disable"

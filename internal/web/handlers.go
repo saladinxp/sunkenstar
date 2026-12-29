@@ -404,6 +404,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/notify/{id}/recall", s.requireAdmin(s.notifyRecall))
 	mux.HandleFunc("GET /admin/bans", s.requireMod(s.bans))
 	mux.HandleFunc("GET /admin/log", s.requireMod(s.modLog))
+	mux.HandleFunc("GET /admin/database", s.requireAdmin(s.databasePage))
 	mux.HandleFunc("GET /admin/update", s.requireAdmin(s.updatePanel))
 	mux.HandleFunc("POST /admin/update/check", s.requireAdmin(s.updateCheck))
 	mux.HandleFunc("POST /admin/update/apply", s.requireAdmin(s.updateApply))

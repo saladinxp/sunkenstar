@@ -183,7 +183,7 @@ func New(opt Options) *Updater {
 		opt.Client = &http.Client{CheckRedirect: checkRedirect}
 	}
 	if opt.Container == nil {
-		opt.Container = inContainer
+		opt.Container = InContainer
 	}
 	if opt.SelfTest == nil {
 		opt.SelfTest = runVersion
@@ -725,8 +725,8 @@ func executable() (string, error) {
 	return filepath.EvalSymlinks(p)
 }
 
-// inContainer 判断是否在 Docker / Podman 容器里，或者跑的是官方镜像（有的平台把镜像放进虚拟机里跑）。
-func inContainer() bool {
+// InContainer 判断是否在 Docker / Podman 容器里，或者跑的是官方镜像（有的平台把镜像放进虚拟机里跑）。
+func InContainer() bool {
 	if os.Getenv(envInImage) != "" {
 		return true
 	}

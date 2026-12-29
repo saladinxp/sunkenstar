@@ -961,6 +961,17 @@ func switchDBCmd(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// 先看新数据库连不连得上、是不是空的：大站备份要一阵，这时论坛停着，别备完了才说地址写错了。
+	try, cancel := context.WithTimeout(ctx, 15*time.Second)
+	_, used, err := db.LastVersion(try, toDriver, toDSN)
+	cancel()
+	if err != nil {
+		return say.Errorf("新数据库用不了，什么都没动：%w", err)
+	}
+	if used && !force {
+		return errTargetUsed
+	}
+
 	// 图片不动：换数据库还是同一个数据目录，不用带图片。
 	say.Printf("1/2 正在备份现在的数据库（%s）……\n", dbLabel(cfg.DBDriver, cfg.DBDSN))
 	res, err := newBackups(cfg, nil, false, nil).Backup(ctx, false)
@@ -989,6 +1000,9 @@ func switchDBCmd(args []string) error {
 	say.Println("这次复制以后旧数据库里新增的内容不会出现在新数据库里，所以最好先停掉论坛再换。")
 	return nil
 }
+
+// errTargetUsed 表示要写进去的数据库里已经有人在用了，没加 --force。
+var errTargetUsed = say.New("目标数据库里已经有用户和帖子了，没有动它。确定要用备份覆盖的话，加上 --force")
 
 // errCancelled 表示用户在确认时选了"否"。
 var errCancelled = say.New("已取消，数据库没有改动")
@@ -1033,7 +1047,7 @@ func restoreInto(ctx context.Context, driver, dsn string, r io.Reader, force, ye
 		Verifying: func() { say.Println("正在逐表核对……") },
 	})
 	if errors.Is(err, backup.ErrNotEmpty) {
-		return nil, say.New("目标数据库里已经有用户和帖子了，没有动它。确定要用备份覆盖的话，加上 --force")
+		return nil, errTargetUsed
 	}
 	if errors.Is(err, errCancelled) {
 		return nil, err
