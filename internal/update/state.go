@@ -36,6 +36,10 @@ type Record struct {
 	Error    string    `json:"error,omitempty"`
 	Started  time.Time `json:"started"`
 	Finished time.Time `json:"finished,omitzero"`
+
+	App      bool `json:"app,omitempty"`      // 容器里的：新版本在数据目录里，没有动镜像里的程序（image.go）
+	Launches int  `json:"launches,omitempty"` // 镜像里那份把它启动过几次
+	Manual   bool `json:"manual,omitempty"`   // 是人在命令行里换回来的，不是启动失败
 }
 
 func statePath(dataDir string) string { return filepath.Join(dataDir, "upgrade", "state.json") }
@@ -140,6 +144,9 @@ func (b *Boot) Rollback(cause error) error {
 	rec := b.rec
 	rec.Error = cause.Error()
 	rec.Finished = time.Now().UTC()
+	if rec.App {
+		return b.rollbackApp(cause)
+	}
 	if err := os.Rename(rec.Old, rec.Exe); err != nil {
 		rec.Status = StatusFailed
 		_ = saveRecord(b.dataDir, rec)
@@ -151,6 +158,23 @@ func (b *Boot) Rollback(cause error) error {
 		return say.Errorf("%w（已换回旧版本 %s，但记录写不进去：%v）", cause, rec.From, err)
 	}
 	return &RestartRequest{Exe: rec.Exe, Rollback: true, Cause: cause}
+}
+
+// rollbackApp 是容器里的换回来：去掉数据目录里的新版本，再从镜像里那份程序重新启动，它会挑剩下的里面最新的。
+func (b *Boot) rollbackApp(cause error) error {
+	rec := b.rec
+	if err := dropApp(b.dataDir, rec.To); err != nil {
+		rec.Status = StatusFailed
+		_ = saveRecord(b.dataDir, rec)
+		return say.Errorf("%w（新版本 %s 启动失败，也没能去掉：%v。请手动删掉 %s）",
+			cause, rec.To, err, filepath.Join(appDir(b.dataDir), rec.To))
+	}
+	rec.Status = StatusRolledBack
+	if err := saveRecord(b.dataDir, rec); err != nil {
+		return say.Errorf("%w（已换回旧版本 %s，但记录写不进去：%v）", cause, rec.From, err)
+	}
+	exe, _ := executable()
+	return &RestartRequest{Exe: imageOf(b.dataDir, exe), Rollback: true, Cause: cause}
 }
 
 // RestartRequest 表示要用 Exe 原地重启：换上了新版本，或者换回了旧版本。

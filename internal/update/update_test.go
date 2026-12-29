@@ -517,7 +517,12 @@ func TestBlockReasons(t *testing.T) {
 	}
 	check("update.block.minver", nil)
 	check("update.block.notify", func(o *Options) { o.Current = "0.2.5"; o.Mode = ModeNotify })
-	check("update.block.container", func(o *Options) { o.Current = "0.2.5"; o.Container = func() bool { return true } })
+	inBox := func(o *Options) { o.Current = "0.2.5"; o.Container = func() bool { return true } }
+	check("update.block.data", inBox) // 数据目录还没有，写不进去
+	if err := os.MkdirAll(f.dataDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	check("update.block.container", inBox) // 清单里没有程序文件的校验值，是 v0.10.0 以前发的
 	check("update.block.readonly", func(o *Options) {
 		o.Current = "0.2.5"
 		o.Exe = filepath.Join(t.TempDir(), "missing", "sunkenstar")

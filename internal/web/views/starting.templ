@@ -1,0 +1,16 @@
+package views
+
+import "sunkenstar/internal/i18n"
+
+// StartingPage 是换了新版本、正在备份和迁移数据库时大家看到的，隔几秒自己刷新。
+templ StartingPage(p Page) {
+	@Layout(p) {
+		<div class="error-page starting">
+			<p class="chip-mono">UPGRADING / { p.Version }</p>
+			<span class="starting-spin" aria-hidden="true"></span>
+			<h1>{ i18n.T(ctx, "starting.title") }</h1>
+			<p class="muted">{ i18n.T(ctx, "starting.body") }</p>
+			<p><a class="btn btn-ghost" href={ templ.URL(p.Path) }>{ i18n.T(ctx, "starting.reload") }</a></p>
+		</div>
+	}
+}

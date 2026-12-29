@@ -76,22 +76,20 @@ func (w progressWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// extractBinary 从 tar.gz 里取出程序文件，写到 dir 里的一个临时文件，返回它的路径。
-// 写在程序所在的目录，换文件时才能用改名一步完成。
-func extractBinary(r io.Reader, dir string) (string, error) {
+// openBinary 在安装包（tar.gz）里找到程序文件，返回从那里开始读的内容。
+func openBinary(r io.Reader) (io.Reader, error) {
 	gz, err := gzip.NewReader(r)
 	if err != nil {
-		return "", say.Errorf("安装包不是 tar.gz：%w", err)
+		return nil, say.Errorf("安装包不是 tar.gz：%w", err)
 	}
-	defer gz.Close()
 	tr := tar.NewReader(gz)
 	for {
 		hdr, err := tr.Next()
 		if errors.Is(err, io.EOF) {
-			return "", say.New("安装包里没有 sunkenstar 程序文件")
+			return nil, say.New("安装包里没有 sunkenstar 程序文件")
 		}
 		if err != nil {
-			return "", say.Errorf("读取安装包失败：%w", err)
+			return nil, say.Errorf("读取安装包失败：%w", err)
 		}
 		// 程序文件在包的最外层，或者包在一层目录里（GoReleaser 的 wrap_in_directory）。
 		parts := strings.Split(strings.TrimPrefix(path.Clean(hdr.Name), "./"), "/")
@@ -99,28 +97,51 @@ func extractBinary(r io.Reader, dir string) (string, error) {
 			continue
 		}
 		if hdr.Size > maxBinary {
-			return "", say.Errorf("安装包里的程序文件太大（%d 字节）", hdr.Size)
+			return nil, say.Errorf("安装包里的程序文件太大（%d 字节）", hdr.Size)
 		}
-		f, err := os.CreateTemp(dir, ".sunkenstar-new-*")
-		if err != nil {
-			return "", say.Errorf("没法在 %s 里写文件：%w", dir, err)
-		}
-		_, err = io.Copy(f, io.LimitReader(tr, maxBinary))
-		if err == nil {
-			err = f.Sync()
-		}
-		if err == nil {
-			err = f.Chmod(0o755)
-		}
-		if cerr := f.Close(); err == nil {
-			err = cerr
-		}
-		if err != nil {
-			os.Remove(f.Name())
-			return "", say.Errorf("解压程序文件失败：%w", err)
-		}
-		return f.Name(), nil
+		return io.LimitReader(tr, maxBinary), nil
 	}
+}
+
+// BinarySHA256 算安装包里程序文件的校验值，发版时写进清单。
+func BinarySHA256(pkg io.Reader) (string, error) {
+	bin, err := openBinary(pkg)
+	if err != nil {
+		return "", err
+	}
+	h := sha256.New()
+	if _, err := io.Copy(h, bin); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// extractBinary 从 tar.gz 里取出程序文件，写到 dir 里的一个临时文件，返回它的路径。
+// 写在程序所在的目录，换文件时才能用改名一步完成。
+func extractBinary(r io.Reader, dir string) (string, error) {
+	bin, err := openBinary(r)
+	if err != nil {
+		return "", err
+	}
+	f, err := os.CreateTemp(dir, ".sunkenstar-new-*")
+	if err != nil {
+		return "", say.Errorf("没法在 %s 里写文件：%w", dir, err)
+	}
+	_, err = io.Copy(f, bin)
+	if err == nil {
+		err = f.Sync()
+	}
+	if err == nil {
+		err = f.Chmod(0o755)
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(f.Name())
+		return "", say.Errorf("解压程序文件失败：%w", err)
+	}
+	return f.Name(), nil
 }
 
 // runVersion 运行新程序的 version 命令，确认它能在这台机器上运行，而且版本号和清单一致。

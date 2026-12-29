@@ -593,6 +593,22 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 // PeekLang 在 Load 之前先看一眼要说哪种语言：参数说明、配置出错的提示也得用它。
 // 顺序和 Load 一样：命令行参数、环境变量、配置文件；哪里都没写时返回空字符串。写得不对的不管，留给 Load 去说。
 func PeekLang(args []string) string {
+	pick := peek(args)
+	if v := pick("lang", ""); v != "" {
+		return v
+	}
+	vals, err := readFile(pick("config", filepath.Join(PeekDataDir(args), FileName)))
+	if err != nil {
+		return ""
+	}
+	return vals["SUNKENSTAR_LANG"]
+}
+
+// PeekDataDir 在 Load 之前先看一眼数据目录在哪：容器里先要去那里找有没有升级上来的新版本。
+func PeekDataDir(args []string) string { return peek(args)("data-dir", "./data") }
+
+// peek 只认命令行参数和环境变量，取名字是 name 的那一项，没写就是 def。
+func peek(args []string) func(name, def string) string {
 	flags := map[string]string{}
 	for i, a := range args {
 		name, val, ok := strings.Cut(strings.TrimLeft(a, "-"), "=")
@@ -604,20 +620,12 @@ func PeekLang(args []string) string {
 		}
 		flags[name] = val
 	}
-	pick := func(name, def string) string {
+	return func(name, def string) string {
 		if v := flags[name]; v != "" {
 			return v
 		}
 		return env(envKey(name), def)
 	}
-	if v := pick("lang", ""); v != "" {
-		return v
-	}
-	vals, err := readFile(pick("config", filepath.Join(pick("data-dir", "./data"), FileName)))
-	if err != nil {
-		return ""
-	}
-	return vals["SUNKENSTAR_LANG"]
 }
 
 // applyFile 读配置文件，把命令行和环境变量都没设置的项填进去，并记下每一项的来源。

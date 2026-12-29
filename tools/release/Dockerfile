@@ -10,10 +10,10 @@ LABEL org.opencontainers.image.title="SunkenStar" \
 COPY LICENSE THIRD_PARTY_NOTICES.txt /licenses/
 COPY ${TARGETARCH}/sunkenstar /usr/local/bin/sunkenstar
 COPY --chown=nonroot:nonroot data /data
-# 容器里的程序跟着镜像走，后台只提示新版本，升级时拉新镜像
+# 镜像里的程序是 root 的，换不掉。在后台升级时，新版本放在数据卷里，启动时由镜像里这份验过签名再换过去，见 docs/design.md 5.4
 ENV SUNKENSTAR_ADDR=:8080 \
     SUNKENSTAR_DATA_DIR=/data \
-    SUNKENSTAR_UPDATE=notify
+    SUNKENSTAR_IN_IMAGE=1
 EXPOSE 8080
 VOLUME ["/data"]
 USER nonroot

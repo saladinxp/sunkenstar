@@ -52,6 +52,9 @@ type Asset struct {
 	URL    string `json:"url"` // 可以是相对地址，相对于清单的地址
 	SHA256 string `json:"sha256"`
 	Size   int64  `json:"size"`
+	// BinSHA256 是里面那个程序文件的校验值。容器里每次启动都要验放在数据目录里的程序，不能每次都解一遍安装包（见 image.go）。
+	// v0.10.0 起才有，没有的不能在容器里在线安装。
+	BinSHA256 string `json:"bin_sha256,omitempty"`
 }
 
 // Platform 是当前系统对应的安装包键，例如 linux_amd64。
@@ -75,8 +78,8 @@ func ParseManifest(data []byte) (*Manifest, error) {
 		return nil, say.Errorf("更新清单里的最低版本 %q 不对", m.MinVersion)
 	}
 	for k, a := range m.Assets {
-		a.SHA256 = strings.ToLower(a.SHA256)
-		if a.URL == "" || !hexSHA256.MatchString(a.SHA256) || a.Size <= 0 {
+		a.SHA256, a.BinSHA256 = strings.ToLower(a.SHA256), strings.ToLower(a.BinSHA256)
+		if a.URL == "" || !hexSHA256.MatchString(a.SHA256) || a.Size <= 0 || a.BinSHA256 != "" && !hexSHA256.MatchString(a.BinSHA256) {
 			return nil, say.Errorf("更新清单里 %s 的安装包信息不完整", k)
 		}
 		m.Assets[k] = a

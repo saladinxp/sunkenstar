@@ -19,6 +19,8 @@ services:
     # 自己从源码构建的话：docker build -t sunkenstar . ，再在 .env 里写 SUNKENSTAR_IMAGE=sunkenstar
     # To build from source: docker build -t sunkenstar . and put SUNKENSTAR_IMAGE=sunkenstar in .env
     image: ${SUNKENSTAR_IMAGE:-ghcr.io/saladinxp/sunkenstar:latest}
+    # 在后台升级的新版本万一起不来，要靠它把容器重新拉起来才能换回旧版本，别去掉
+    # Keep this: if an upgrade from the admin panel can't start, the restart is what brings the old version back
     restart: unless-stopped
     env_file:
       - path: .env

@@ -450,8 +450,16 @@ func link(target, name string) error {
 
 func waitHealthy(addr string, limit time.Duration) error {
 	end := time.Now().Add(limit)
+	said := false
 	for {
 		err := checkHealth(addr)
+		if errors.Is(err, errStarting) { // 在备份、迁移数据库，论坛大的话要几分钟，等它
+			if !said {
+				said = true
+				say.Println("正在备份和升级数据库，论坛大的话要几分钟……")
+			}
+			end = time.Now().Add(limit)
+		}
 		if err == nil || time.Now().After(end) {
 			return err
 		}

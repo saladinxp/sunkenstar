@@ -2018,7 +2018,17 @@ func (d UpdateData) justUpgraded() bool {
 }
 
 // rolledBack：上次升级的新版本没能启动，已经换回了当前版本。
-func (d UpdateData) rolledBack() bool { return d.lastIs(update.StatusRolledBack, true) }
+func (d UpdateData) rolledBack() bool {
+	return d.lastIs(update.StatusRolledBack, true) && !d.Last.Manual
+}
+
+// wentBack：有人用命令行换回了当前版本（容器里的 upgrade --back）。
+func (d UpdateData) wentBack() bool {
+	return d.lastIs(update.StatusRolledBack, true) && d.Last.Manual
+}
+
+// inContainer：在容器里跑，新版本放在数据目录里。
+func (d UpdateData) inContainer() bool { return d.Image != "" }
 
 // waitingRestart：命令行装好了新版本，还没重启。
 func (d UpdateData) waitingRestart() bool {

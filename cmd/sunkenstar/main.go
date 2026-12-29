@@ -3,7 +3,7 @@
 //	sunkenstar serve        启动论坛（默认命令）
 //	sunkenstar install      装成 systemd 服务（VPS 上用）；装过的再运行一次是手动升级
 //	sunkenstar migrate      只执行数据库迁移
-//	sunkenstar upgrade      检查并安装新版本（--check 只检查）
+//	sunkenstar upgrade      检查并安装新版本（--check 只检查；容器里 --back 换回上一版）
 //	sunkenstar backup       导出备份包（默认放到数据目录的 backups/，设置了对象存储就再传一份上去）
 //	sunkenstar restore      从备份包、对象存储或旧站恢复数据（换服务器、换数据库都用它）
 //	sunkenstar switch-db    把数据复制到另一个数据库（SQLite 和 PostgreSQL 互换）
@@ -51,6 +51,7 @@ import (
 
 func main() {
 	say.Use(config.PeekLang(os.Args[1:]))
+	launch(os.Args[1:])
 	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "sunkenstar:", err)
 		os.Exit(1)
@@ -58,10 +59,7 @@ func main() {
 }
 
 func run(args []string) error {
-	cmd := "serve"
-	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		cmd, args = args[0], args[1:]
-	}
+	cmd, args := command(args)
 	switch cmd {
 	case "serve":
 		err := serve(args)
@@ -119,8 +117,21 @@ func newLogger() *slog.Logger {
 	return slog.New(say.NewHandler(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: level})))
 }
 
-// open 连接数据库并执行迁移。
+// open 连接数据库并执行迁移，各条命令用。换了新程序以后第一次打开的话，先备份。
 func open(ctx context.Context, cfg *config.Config) (*forum.Service, func(), error) {
+	log := newLogger()
+	from, older, err := olderData(ctx, cfg, log)
+	if err != nil {
+		return nil, nil, err
+	}
+	if older {
+		backupOlder(ctx, cfg, log, from)
+	}
+	return openNow(ctx, cfg)
+}
+
+// openNow 是 open，不管备份：serve 自己先备份好了，备份时网站上要有东西看。
+func openNow(ctx context.Context, cfg *config.Config) (*forum.Service, func(), error) {
 	client, err := db.Open(cfg.DBDriver, cfg.DBDSN)
 	if err != nil {
 		return nil, nil, err
@@ -134,6 +145,12 @@ func open(ctx context.Context, cfg *config.Config) (*forum.Service, func(), erro
 	}
 	svc := forum.New(client, cfg.DBDriver)
 	svc.Loc = cfg.Location
+	if v := update.Canon(version.Version); v != "" {
+		if err := svc.NoteVersion(ctx, v); err != nil {
+			client.Close()
+			return nil, nil, say.Errorf("记下程序版本失败：%w", err)
+		}
+	}
 	// 升级到有经验值的版本后第一次打开：按以前发的帖补上经验（只做一次）。
 	if _, err := svc.BackfillExp(ctx); err != nil {
 		client.Close()
@@ -270,6 +287,29 @@ func serve(args []string) (err error) {
 		return nil
 	}
 
+	// 换了更新的程序，又不是在线升级换上来的（拉了新镜像，或者手动换的）：迁移以前先备份。
+	// 论坛大的话要几分钟，端口先开着，来的人看到"正在升级"。
+	var starting *web.Starting
+	if !boot.Pending() {
+		from, older, err := olderData(ctx, cfg, log)
+		if err != nil {
+			return err
+		}
+		if older {
+			if starting, err = web.NewStarting(cfg, log); err != nil {
+				return err
+			}
+			if err := listen(starting); err != nil {
+				return err
+			}
+			backupOlder(ctx, cfg, log, from)
+			if ctx.Err() != nil {
+				log.Info("正在关闭……")
+				return shutdown(httpSrv, log)
+			}
+		}
+	}
+
 	// 还没有任何用户：先开网页安装向导。装好以后按它写的配置文件启动论坛，端口一直不断。
 	need, choice, err := needSetup(ctx, cfg)
 	if err != nil {
@@ -307,7 +347,7 @@ func serve(args []string) (err error) {
 		say.Use(cfg.Lang) // 向导里刚选好的
 	}
 
-	svc, closeDB, err := open(ctx, cfg)
+	svc, closeDB, err := openNow(ctx, cfg)
 	if err != nil {
 		return err
 	}
@@ -332,6 +372,8 @@ func serve(args []string) (err error) {
 	say.Follow(srv.Lang) // 在后台改了语言，日志跟着变
 	if setup != nil {
 		setup.Handoff(srv)
+	} else if starting != nil {
+		starting.Handoff(srv)
 	} else if err := listen(srv); err != nil {
 		return err
 	}
@@ -342,6 +384,7 @@ func serve(args []string) (err error) {
 		}
 		log.Info("在线升级完成", "from", boot.From(), "to", boot.To())
 	}
+	update.CleanApps(cfg.DataDir, version.Version)
 
 	srv.StartBackground(ctx)
 	go upd.Run(ctx)
@@ -386,7 +429,7 @@ func needSetup(ctx context.Context, cfg *config.Config) (need, choice bool, err 
 			return true, true, nil
 		}
 	}
-	svc, closeDB, err := open(ctx, cfg)
+	svc, closeDB, err := openNow(ctx, cfg)
 	if err != nil {
 		return false, false, err
 	}
@@ -455,10 +498,14 @@ func shutdown(s *http.Server, log *slog.Logger) error {
 
 // upgradeCmd 在命令行里检查并安装新版本，给习惯 SSH 的人用。装好以后要自己重启服务。
 func upgradeCmd(args []string) error {
+	if hasFlag(args, "back") {
+		return upgradeBack(args)
+	}
 	var checkOnly, yes bool
 	cfg, err := config.Load(args, func(fs *flag.FlagSet) {
 		fs.BoolVar(&checkOnly, "check", false, say.T("只检查有没有新版本，不安装"))
 		fs.BoolVar(&yes, "yes", false, say.T("不用确认，直接安装"))
+		fs.Bool("back", false, backUsage())
 	})
 	if err != nil {
 		return err
@@ -505,6 +552,10 @@ func upgradeCmd(args []string) error {
 	}
 	if rec, _ := update.LoadRecord(cfg.DataDir); rec != nil && rec.Backup != "" {
 		say.Printf("数据库已备份到 %s\n", rec.Backup)
+	}
+	if st.Image != "" {
+		say.Printf("已安装 %s，重启容器后生效：docker compose restart\n", m.Version)
+		return nil
 	}
 	say.Printf("已安装 %s，重启论坛后生效（比如 systemctl restart sunkenstar，或者在面板里重启）。\n", m.Version)
 	return nil
@@ -625,7 +676,10 @@ func healthcheck() error {
 	if addr == "" {
 		addr = ":8080"
 	}
-	return checkHealth(addr)
+	if err := checkHealth(addr); !errors.Is(err, errStarting) {
+		return err
+	}
+	return nil // 在备份、迁移数据库，别当成坏了重启
 }
 
 // checkHealth 看监听在 addr 上的论坛是不是正常。
@@ -646,8 +700,14 @@ func checkHealth(addr string) error {
 	if resp.StatusCode != http.StatusOK {
 		return say.Errorf("健康检查失败：HTTP %d", resp.StatusCode)
 	}
+	if b, _ := io.ReadAll(io.LimitReader(resp.Body, 64)); string(b) == web.StartingBody {
+		return errStarting
+	}
 	return nil
 }
+
+// errStarting 表示程序在跑，不过还在备份和迁移数据库，论坛没开。
+var errStarting = say.New("论坛正在升级数据库，还没好")
 
 // backupCmd 导出备份包。默认放到数据目录的 backups/，和自动备份一起按 SUNKENSTAR_BACKUP_KEEP 清理。
 // 默认带上本地存的图片，--no-uploads 只备份数据库。

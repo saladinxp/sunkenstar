@@ -10,7 +10,7 @@ COPY . .
 ARG VERSION=dev
 ARG COMMIT=none
 ARG DATE=unknown
-# 在线升级的公钥和更新源。容器里不会原地替换程序，但后台会提示有新版本
+# 在线升级的公钥和更新源。没有公钥的话后台不检查更新，也不能一键升级
 ARG SUNKENSTAR_UPDATE_PUBKEY=
 ARG SUNKENSTAR_UPDATE_FEED=
 # GOGC 和 -p 2 让编译少占内存：默认要 2 GB 多，小 VPS 上会被系统杀掉（signal: killed）；这样 2 GB 能编译完，只是慢一点
@@ -25,10 +25,10 @@ LABEL org.opencontainers.image.title="SunkenStar" \
 COPY LICENSE THIRD_PARTY_NOTICES.txt /licenses/
 COPY --from=build /out/sunkenstar /usr/local/bin/sunkenstar
 COPY --from=build --chown=nonroot:nonroot /out/data /data
-# 容器里的程序跟着镜像走，后台只提示新版本，升级时拉新镜像
+# 镜像里的程序是 root 的，换不掉。在后台升级时，新版本放在数据卷里，启动时由镜像里这份验过签名再换过去，见 docs/design.md 5.4
 ENV SUNKENSTAR_ADDR=:8080 \
     SUNKENSTAR_DATA_DIR=/data \
-    SUNKENSTAR_UPDATE=notify
+    SUNKENSTAR_IN_IMAGE=1
 EXPOSE 8080
 VOLUME ["/data"]
 USER nonroot

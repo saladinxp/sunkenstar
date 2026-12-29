@@ -112,7 +112,7 @@
 有 Docker 的话，一条命令就能跑起来（SQLite，数据在 `sunkenstar-data` 卷里）：
 
 ```bash
-docker run -d --name sunkenstar -p 127.0.0.1:8080:8080 -v sunkenstar-data:/data ghcr.io/saladinxp/sunkenstar
+docker run -d --name sunkenstar --restart unless-stopped -p 127.0.0.1:8080:8080 -v sunkenstar-data:/data ghcr.io/saladinxp/sunkenstar
 ```
 
 打开 http://127.0.0.1:8080 ，按[安装向导](#安装向导)填完就能用。安装码在启动日志里：
@@ -159,7 +159,7 @@ docker compose logs sunkenstar
 
 1. "容器 → 编排 → 创建编排"，粘贴 [`docker-compose.yml`](docker-compose.yml) 的内容，环境变量不用填。
 2. "网站 → 创建网站 → 反向代理"，代理地址填 `http://127.0.0.1:8080`，再申请证书。
-3. 打开网站进入安装向导。安装码在 sunkenstar 容器的日志里。
+3. 打开网站进入安装向导。安装码在 sunkenstar 容器的日志里。以后在论坛后台就能升级。
 
 镜像是 `ghcr.io/saladinxp/sunkenstar`（x86_64 和 arm64 都有）。服务器拉不动 ghcr.io 的话，把环境变量 `SUNKENSTAR_IMAGE` 设成你信得过的镜像加速地址，或者[自己从源码构建](#从源码构建镜像)。
 
@@ -193,7 +193,7 @@ curl -fsSL https://github.com/saladinxp/sunkenstar/releases/latest/download/inst
 
 ### Coolify / Dokploy / Easypanel
 
-镜像地址填 `ghcr.io/saladinxp/sunkenstar`，或者用这个仓库的 Dockerfile 部署；数据卷挂到 `/data`，数据库用面板一键装的 PostgreSQL（在向导里填连接信息，或者用环境变量 `SUNKENSTAR_DB_DRIVER=postgres` 和 `SUNKENSTAR_DB_DSN` 指定）。
+镜像地址填 `ghcr.io/saladinxp/sunkenstar`，或者用这个仓库的 Dockerfile 部署；数据卷挂到 `/data`，以后在论坛后台就能升级。数据库用面板一键装的 PostgreSQL（在向导里填连接信息，或者用环境变量 `SUNKENSTAR_DB_DRIVER=postgres` 和 `SUNKENSTAR_DB_DSN` 指定）。
 
 ### 从源码构建镜像
 
@@ -329,7 +329,7 @@ docker build -t sunkenstar .
 | `SUNKENSTAR_LIVE_MAX` | `5000` | 最多同时给多少个打开的页面实时推送，`0` 表示不用实时推送 |
 | `SUNKENSTAR_DB_MAX_CONNS` | `20` | 最多开几条 PostgreSQL 连接 |
 | `SUNKENSTAR_LOG_LEVEL` | | 填 `debug` 输出更多日志 |
-| `SUNKENSTAR_UPDATE` | `manual` | 在线升级：`manual`、`auto`、`notify`、`off`（Docker 镜像里默认 `notify`） |
+| `SUNKENSTAR_UPDATE` | `manual` | 在线升级：`manual`、`auto`、`notify`、`off` |
 | `SUNKENSTAR_UPDATE_URL` | 发版时写入 | 更新源（`latest.json` 的地址），一般不用改 |
 | `SUNKENSTAR_UPDATE_TOKEN` | | 更新源在私有仓库里时的访问令牌 |
 | `SUNKENSTAR_BACKUP_KEEP` | `7` | 自动备份保留几份，`0` 表示不自动备份 |
@@ -1727,14 +1727,24 @@ AI 会看错，两边都会：有的广告它认不出来，有的正常帖子�
 1. 下载对应架构的安装包，核对签名和校验值。更新清单用 ed25519 签名，公钥编译在程序里。
 2. 先运行一次新程序，确认它能在这台机器上跑。
 3. 备份数据库到数据目录的 `backups/`，保留最近 3 份：SQLite 直接复制一份 `.db`，PostgreSQL 导出一份备份包（`.tar.zst`）。
-4. 替换程序文件，原地重启。进程号不变，systemd 和面板都察觉不到，网站中断一两秒。
+4. 换上新的程序文件，原地重启。进程号不变，systemd 和面板都察觉不到，网站中断一两秒。
 5. 新版本启动时自动迁移数据库。如果启动失败（迁移出错、崩溃），会自动换回旧版本，后台会显示原因。
 
 | 部署方式 | 在线升级 |
 |---|---|
 | 纯 VPS（`sunkenstar install`） | 支持 |
 | 宝塔"Go 项目"等直接运行程序文件的方式 | 支持，只要程序所在的目录对运行用户可写 |
-| Docker、1Panel、Coolify 等容器 | 只提示新版本。升级时拉取新镜像：`docker compose pull && docker compose up -d`，或者在面板里更新镜像 |
+| Docker、1Panel、Coolify 等容器 | 支持，从 v0.10.0 的镜像开始，见下面 |
+
+### Docker 里的在线升级
+
+容器里也是在后台点一下，不用碰 `docker.sock`，也不用另外装东西：
+
+- 新版本放在数据卷里（`/data/upgrade/app/`），镜像不动。容器启动时，镜像里的程序先看数据卷里有没有比自己新的，核对过签名和校验值再换成它，所以重建容器以后还是新版本。只留现在用的和上一版。
+- 新版本起不来，自动换回升级前的那一版。它一启动就退出的，要靠 Docker 把容器重新拉起来才换得回来，所以启动容器时要带 `--restart unless-stopped`（`docker-compose.yml` 里已经写了）。
+- 照旧拉新镜像也行：`docker compose pull && docker compose up -d`，或者在面板里更新镜像。镜像和数据卷里的哪个新就用哪个。隔很久拉一次也好，镜像里别的东西（证书、时区数据）也会跟着新。
+- v0.10.0 以前的镜像还没有这个，要先这样拉一次新镜像，以后就能在后台点了。以前自己设过 `SUNKENSTAR_UPDATE=notify` 的，把它去掉。
+- 数据卷不许运行程序（挂载时带了 `noexec`）、或者写不进去的，后台会写明原因，只能拉新镜像。
 
 更新源是 GitHub 上这个仓库的 Releases。服务器连不上或者很慢的话，可以把 `SUNKENSTAR_UPDATE_URL` 换成一个转发 GitHub 的地址，目录结构要一样（`…/releases/latest/download/latest.json` 和 `…/releases/download/<版本>/`）。清单和安装包都要对得上签名，转发的人改不了内容。
 
@@ -1756,15 +1766,27 @@ sudo systemctl restart sunkenstar
 
 ### 手动升级
 
-- **Docker**：拉取或构建新镜像后重新创建容器。
+- **Docker**：拉取或构建新镜像后重新创建容器：`docker compose pull && docker compose up -d`。
 - **systemd**：再运行一次[安装的那条命令](#纯-vpssystemd)，或者用新的程序文件运行 `sudo ./sunkenstar install`。
 - **宝塔 Go 项目**：替换程序文件后重启。
 
-新版本启动时同样会自动迁移数据库。
+新版本启动时同样会先备份数据库（`backups/pre-upgrade-…`），再自动迁移。论坛大的话要几分钟，这时打开网站看到的是“正在升级，马上就好”，好了会自己打开。这样换上去的新版本起不来，论坛没法自己换回旧的，要照下面手动回滚。
 
 ### 手动回滚
 
-旧程序留在程序文件旁边（`sunkenstar.old`），升级前的数据库备份在 `backups/`：
+**Docker**：在后台升级上去的，在 `docker-compose.yml` 所在的目录运行下面两条，换回升级前的那一版：
+
+```bash
+docker compose run --rm sunkenstar upgrade --back
+```
+
+```bash
+docker compose restart sunkenstar
+```
+
+自己拉的新镜像，在 `.env` 里写上旧版本的镜像，比如 `SUNKENSTAR_IMAGE=ghcr.io/saladinxp/sunkenstar:0.10.0`，再运行 `docker compose up -d`。
+
+**systemd**：旧程序留在程序文件旁边（`sunkenstar.old`），升级前的数据库备份在 `backups/`：
 
 ```bash
 sudo systemctl stop sunkenstar

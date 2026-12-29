@@ -37,11 +37,11 @@ func newFeed(t *testing.T) (feed, pub string) {
 	_ = tw.Close()
 	_ = gz.Close()
 	pkg := buf.Bytes()
-	sum := sha256.Sum256(pkg)
+	sum, bin := sha256.Sum256(pkg), sha256.Sum256(body)
 	m, _ := json.Marshal(update.Manifest{
 		Product: update.Product, Version: "v0.2.0", Date: time.Now().UTC(), Notes: "- 加了**在线升级**",
 		URL:    "https://example.com/releases/v0.2.0",
-		Assets: map[string]update.Asset{update.Platform(): {URL: "pkg.tar.gz", SHA256: hex.EncodeToString(sum[:]), Size: int64(len(pkg))}},
+		Assets: map[string]update.Asset{update.Platform(): {URL: "pkg.tar.gz", SHA256: hex.EncodeToString(sum[:]), Size: int64(len(pkg)), BinSHA256: hex.EncodeToString(bin[:])}},
 	})
 	sig, err := update.Sign(priv, m)
 	if err != nil {
@@ -166,5 +166,61 @@ func TestAdminUpdateDisabled(t *testing.T) {
 	_, html := e.do(c, "GET", "/admin/update", nil, nil)
 	if !strings.Contains(html, "在线升级已关闭") || strings.Contains(html, "检查更新</button>") {
 		t.Fatalf("关闭时应该只显示原因：%.300s", html)
+	}
+}
+
+// 容器里也能点一下就升：新版本放进数据目录，镜像里的程序不动，从镜像里那份重新启动。
+func TestAdminUpdateContainer(t *testing.T) {
+	feed, pub := newFeed(t)
+	exe := filepath.Join(t.TempDir(), "sunkenstar")
+	if err := os.WriteFile(exe, []byte("old-binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	restarted := make(chan string, 1)
+	mode := update.ModeManual
+	var dir string
+	start := func() (*env, *http.Client) {
+		e := newEnvWith(t, func(cfg *config.Config) *update.Updater {
+			dir = cfg.DataDir
+			return update.New(update.Options{
+				Feed: feed, PublicKey: pub, Current: "0.1.0", DataDir: dir, Exe: exe, Mode: mode,
+				Container: func() bool { return true },
+				SelfTest:  func(context.Context, string, string) error { return nil },
+				OnRestart: func(exe string) { restarted <- exe },
+			})
+		})
+		admin := e.client(true)
+		e.do(admin, "POST", "/register", url.Values{"username": {"站长"}, "email": {"a@example.com"}, "password": {"password-1"}}, nil)
+		return e, admin
+	}
+	hx := map[string]string{"HX-Request": "true"}
+	e, admin := start()
+	_, frag := e.do(admin, "POST", "/admin/update/check", url.Values{}, hx)
+	if !strings.Contains(frag, "升级到 v0.2.0") || !strings.Contains(frag, "新版本放在数据目录里") || strings.Contains(frag, "docker compose pull") {
+		t.Fatalf("应该能直接升：%.1500s", frag)
+	}
+	res, _ := e.do(admin, "POST", "/admin/update/apply", url.Values{}, hx)
+	expect(t, res, 200)
+	select {
+	case got := <-restarted:
+		if got != exe {
+			t.Fatalf("应该从镜像里那份重新启动，得到 %s", got)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("没有请求重启")
+	}
+	if b, _ := os.ReadFile(exe); string(b) != "old-binary" {
+		t.Error("镜像里的程序不能动")
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "upgrade", "app", "v0.2.0", "sunkenstar")); string(b) != "new-binary" {
+		t.Error("数据目录里没有新版本")
+	}
+
+	// 设成只提示的，写明怎么拉新镜像。
+	mode = update.ModeNotify
+	e, admin = start()
+	_, frag = e.do(admin, "POST", "/admin/update/check", url.Values{}, hx)
+	if strings.Contains(frag, `action="/admin/update/apply"`) || !strings.Contains(frag, "docker compose pull") {
+		t.Fatalf("不能直接升的要说怎么拉新镜像：%.1500s", frag)
 	}
 }

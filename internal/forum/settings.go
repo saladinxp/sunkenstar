@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"sunkenstar/internal/db"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/user"
@@ -241,4 +242,9 @@ func oneOf(v string, list []string) bool {
 		}
 	}
 	return false
+}
+
+// NoteVersion 记下现在用这个数据库的是哪一版程序，迁移完就记。以后换了新程序，靠它知道要先备份（见 db.LastVersion）。
+func (s *Service) NoteVersion(ctx context.Context, v string) error {
+	return s.tx(ctx, func(tx *ent.Tx) error { return s.putSetting(ctx, tx, db.VersionKey, v) })
 }

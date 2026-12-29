@@ -229,9 +229,16 @@ func asset(path, baseURL string) (update.Asset, error) {
 	if err != nil {
 		return update.Asset{}, err
 	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return update.Asset{}, err
+	}
+	bin, err := update.BinarySHA256(f)
+	if err != nil {
+		return update.Asset{}, fmt.Errorf("%s：%w", filepath.Base(path), err)
+	}
 	u := filepath.Base(path)
 	if baseURL != "" {
 		u = strings.TrimRight(baseURL, "/") + "/" + u
 	}
-	return update.Asset{URL: u, SHA256: hex.EncodeToString(h.Sum(nil)), Size: n}, nil
+	return update.Asset{URL: u, SHA256: hex.EncodeToString(h.Sum(nil)), Size: n, BinSHA256: bin}, nil
 }

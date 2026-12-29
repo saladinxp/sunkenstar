@@ -1,7 +1,12 @@
 package main
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"io"
 	"net/url"
 	"os"
@@ -12,6 +17,24 @@ import (
 	"sunkenstar/internal/update"
 )
 
+// pkg 是一个安装包，里面的程序文件内容是“程序 <name>”。
+func pkg(t *testing.T, name string) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	gz := gzip.NewWriter(&b)
+	tw := tar.NewWriter(gz)
+	for _, f := range [][2]string{{"README.md", "说明"}, {"sunkenstar", "程序 " + name}} {
+		if err := tw.WriteHeader(&tar.Header{Name: f[0], Mode: 0o755, Size: int64(len(f[1])), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		_, _ = tw.Write([]byte(f[1]))
+	}
+	if err := errors.Join(tw.Close(), gz.Close()); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
 func TestManifest(t *testing.T) {
 	pub, priv, err := update.GenerateKey()
 	if err != nil {
@@ -21,7 +44,7 @@ func TestManifest(t *testing.T) {
 	t.Setenv("SUNKENSTAR_UPDATE_PUBKEY", pub)
 	dist := t.TempDir()
 	for _, n := range []string{"sunkenstar_0.2.0_linux_amd64.tar.gz", "sunkenstar_0.2.0_linux_arm64.tar.gz", "sunkenstar_0.1.0_linux_amd64.tar.gz", "checksums.txt"} {
-		if err := os.WriteFile(filepath.Join(dist, n), []byte(n), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dist, n), pkg(t, n), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -44,8 +67,12 @@ func TestManifest(t *testing.T) {
 	if m.Version != "v0.2.0" || m.Notes != "- 新功能" || len(m.Assets) != 2 {
 		t.Fatalf("清单不对：%+v", m)
 	}
-	if a := m.Assets["linux_arm64"]; a.URL != "https://example.com/pkg/v0.2.0/sunkenstar_0.2.0_linux_arm64.tar.gz" || a.Size != int64(len("sunkenstar_0.2.0_linux_arm64.tar.gz")) {
+	if a := m.Assets["linux_arm64"]; a.URL != "https://example.com/pkg/v0.2.0/sunkenstar_0.2.0_linux_arm64.tar.gz" || a.Size != int64(len(pkg(t, "sunkenstar_0.2.0_linux_arm64.tar.gz"))) {
 		t.Fatalf("安装包信息不对：%+v", a)
+	}
+	// 程序文件自己的校验值：容器里每次启动都拿它来验。
+	if want := sha256.Sum256([]byte("程序 sunkenstar_0.2.0_linux_arm64.tar.gz")); m.Assets["linux_arm64"].BinSHA256 != hex.EncodeToString(want[:]) {
+		t.Fatalf("程序文件的校验值不对：%+v", m.Assets["linux_arm64"])
 	}
 
 	// 放在 GitHub 的 Release 上时：清单的地址是 releases/latest/download/latest.json，安装包在这个版本自己的目录里。

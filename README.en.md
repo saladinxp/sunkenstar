@@ -96,7 +96,7 @@ There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light
 With Docker, using SQLite and a volume named `sunkenstar-data`:
 
 ```bash
-docker run -d --name sunkenstar -e SUNKENSTAR_LANG=en -p 127.0.0.1:8080:8080 -v sunkenstar-data:/data ghcr.io/saladinxp/sunkenstar
+docker run -d --name sunkenstar --restart unless-stopped -e SUNKENSTAR_LANG=en -p 127.0.0.1:8080:8080 -v sunkenstar-data:/data ghcr.io/saladinxp/sunkenstar
 ```
 
 Open http://127.0.0.1:8080 and fill in the setup wizard. It asks for a setup code, which is in the log:
@@ -223,7 +223,7 @@ The settings below can also come from environment variables, or from `config.env
 | `SUNKENSTAR_UPLOAD_MAX_MB` | `10` | Largest image in MB; `0` turns uploads off |
 | `SUNKENSTAR_FILE_MAX_MB` | `0` | Largest attachment in MB; `0` turns attachments off |
 | `SUNKENSTAR_BACKUP_KEEP` | `7` | How many daily backups to keep; `0` turns them off |
-| `SUNKENSTAR_UPDATE` | `manual` | Upgrades: `manual`, `auto`, `notify` or `off` (the Docker image uses `notify`) |
+| `SUNKENSTAR_UPDATE` | `manual` | Upgrades: `manual`, `auto`, `notify` or `off` |
 
 [`.env.example`](.env.example) lists the rest, and `sunkenstar serve -h` shows the flags. Secrets can't be passed as flags, because flags are visible in the process list.
 
@@ -266,9 +266,17 @@ SQLite is a good choice up to a few hundred thousand posts. We ran it with 10 mi
 |---|---|
 | systemd | Use the "Upgrade" page in the admin panel, or run the install command again |
 | The binary on its own | Use the "Upgrade" page in the admin panel. The forum's user needs write access to the program's directory |
-| Docker, Compose or a panel | `docker compose pull && docker compose up -d`, or update the image in your panel. The admin panel tells you when there is a new version |
+| Docker, Compose or a panel | Use the "Upgrade" page in the admin panel, or pull a new image: `docker compose pull && docker compose up -d` |
 
 An upgrade from the admin panel checks the release's ed25519 signature, backs up the database, and restarts in place within a second or two. If the new version fails to start, the old one comes back by itself. Database changes are applied when the new version starts.
+
+**With Docker**, images from v0.10.0 on can be upgraded from the admin panel too. For an older image, pull a new one once first.
+
+- The new version is stored in the data volume, and the image isn't touched. Recreating the container keeps the new version. If you pull a newer image later, the newer of the two is used.
+- Start the container with a restart policy such as `--restart unless-stopped` (`docker-compose.yml` has it). Without one, a new version that exits right away can't be replaced by the old one.
+- To go back to the version before the upgrade, run `docker compose run --rm sunkenstar upgrade --back`, then `docker compose restart sunkenstar`.
+
+If you pull a new image or replace the program yourself, the forum backs up the database before changing it. On a large forum that takes a few minutes, and visitors see a page saying that the forum is upgrading. The old version can't come back by itself in this case: set `SUNKENSTAR_IMAGE` in `.env` to the previous version's image and run `docker compose up -d`.
 
 ## Backups
 

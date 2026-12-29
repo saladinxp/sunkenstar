@@ -24,7 +24,7 @@ import (
 const (
 	ModeManual = "manual" // 默认：定时检查，管理员在后台点"升级"
 	ModeAuto   = "auto"   // 再加上：服务器时间凌晨 4 点到 6 点自动安装同一主版本内的新版本
-	ModeNotify = "notify" // 只提示有新版本，不在线安装（Docker 镜像默认用这个）
+	ModeNotify = "notify" // 只提示有新版本，不在线安装
 	ModeOff    = "off"    // 不检查
 )
 
@@ -120,6 +120,7 @@ type Status struct {
 	Mode    string
 	Current string
 	Exe     string
+	Image   string // 在容器里时，镜像里那份程序是哪一版；和 Current 不一样就是在后台升级过
 
 	Enabled  bool   // 会检查更新
 	Disabled string // 不检查的原因（文案键）
@@ -144,8 +145,13 @@ type Updater struct {
 	exeErr error
 	busy   atomic.Bool
 
+	container bool   // 在容器里：新版本放在数据目录里，见 image.go
+	restart   string // 换好以后从哪个程序重新启动，容器里是镜像里那份
+	image     string // 镜像里是哪一版
+
 	mu        sync.Mutex
 	latest    *Manifest
+	signed    [2][]byte // latest 的原文和签名
 	checkedAt time.Time
 	checkErr  string
 	prog      Progress
@@ -178,6 +184,16 @@ func New(opt Options) *Updater {
 	u := &Updater{opt: opt, exe: opt.Exe}
 	if u.exe == "" {
 		u.exe, u.exeErr = executable()
+	}
+	u.restart, u.container = u.exe, opt.Container()
+	if u.container {
+		u.image = Canon(opt.Current)
+		if inApp(opt.DataDir, u.exe) {
+			u.restart = imageOf(opt.DataDir, u.exe)
+			if v := Canon(os.Getenv(envImageVer)); v != "" {
+				u.image = v
+			}
+		}
 	}
 	return u
 }
@@ -212,6 +228,7 @@ func (u *Updater) Status() Status {
 		Mode:      u.opt.Mode,
 		Current:   u.opt.Current,
 		Exe:       u.exe,
+		Image:     u.image,
 		Latest:    u.latest,
 		CheckedAt: u.checkedAt,
 		CheckErr:  u.checkErr,
@@ -251,18 +268,27 @@ func (u *Updater) disabledReason() string {
 
 func (u *Updater) blockReason(m *Manifest) (key, arg string) {
 	switch {
-	case u.opt.Container():
-		return "update.block.container", ""
 	case u.mode() == ModeNotify:
 		return "update.block.notify", ""
+	case u.container:
+		if !dirWritable(u.opt.DataDir) {
+			return "update.block.data", u.opt.DataDir
+		}
+		if noExec(u.opt.DataDir) {
+			return "update.block.noexec", u.opt.DataDir
+		}
 	case u.exeErr != nil:
 		return "update.block.exe", u.exeErr.Error()
 	case !dirWritable(filepath.Dir(u.exe)):
 		return "update.block.readonly", filepath.Dir(u.exe)
 	}
 	if m != nil {
-		if _, ok := m.Assets[Platform()]; !ok {
+		a, ok := m.Assets[Platform()]
+		if !ok {
 			return "update.block.platform", Platform()
+		}
+		if u.container && a.BinSHA256 == "" {
+			return "update.block.container", ""
 		}
 		if m.MinVersion != "" && Newer(m.MinVersion, u.opt.Current) {
 			return "update.block.minver", Canon(m.MinVersion)
@@ -276,13 +302,13 @@ func (u *Updater) Check(ctx context.Context) error {
 	if u.disabledReason() != "" {
 		return ErrDisabled
 	}
-	m, err := u.fetch(ctx)
+	m, signed, err := u.fetch(ctx)
 	u.mu.Lock()
 	u.checkedAt = u.opt.Now()
 	if err != nil {
 		u.checkErr = err.Error()
 	} else {
-		u.latest, u.checkErr = m, ""
+		u.latest, u.signed, u.checkErr = m, signed, ""
 	}
 	u.mu.Unlock()
 	if err == nil && Newer(m.Version, u.opt.Current) {
@@ -291,13 +317,13 @@ func (u *Updater) Check(ctx context.Context) error {
 	return err
 }
 
-func (u *Updater) fetch(ctx context.Context) (*Manifest, error) {
+func (u *Updater) fetch(ctx context.Context) (m *Manifest, signed [2][]byte, err error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	feed := u.feedURL()
 	data, err := u.getBytes(ctx, feed, maxManifest)
 	if err != nil {
-		return nil, err
+		return nil, signed, err
 	}
 	// 签名和清单放在一起，只在路径后面加 .sig，? 后面的参数照旧带着：有的私有源把令牌写在参数里。
 	// （只签了清单这一个地址的预签名链接用不了，那种链接去掉参数也一样拿不到签名。）
@@ -306,12 +332,13 @@ func (u *Updater) fetch(ctx context.Context) (*Manifest, error) {
 	sigURL.RawPath = ""
 	sig, err := u.getBytes(ctx, &sigURL, maxSignature)
 	if err != nil {
-		return nil, err
+		return nil, signed, err
 	}
 	if err := Verify(u.opt.PublicKey, data, string(sig)); err != nil {
-		return nil, err
+		return nil, signed, err
 	}
-	return ParseManifest(data)
+	m, err = ParseManifest(data)
+	return m, [2][]byte{data, sig}, err
 }
 
 func (u *Updater) feedURL() *url.URL {
@@ -364,42 +391,46 @@ func (u *Updater) get(ctx context.Context, target *url.URL) (*http.Response, err
 
 // Start 在后台开始升级到最近一次检查到的新版本。进度用 Status 查看。
 func (u *Updater) Start() error {
-	m, err := u.claim()
+	m, signed, err := u.claim()
 	if err != nil {
 		return err
 	}
-	go func() { _ = u.install(context.Background(), m) }()
+	go func() { _ = u.install(context.Background(), m, signed) }()
 	return nil
 }
 
 // Install 在当前协程里升级（命令行用）。
 func (u *Updater) Install(ctx context.Context) error {
-	m, err := u.claim()
+	m, signed, err := u.claim()
 	if err != nil {
 		return err
 	}
-	return u.install(ctx, m)
+	return u.install(ctx, m, signed)
 }
 
-// claim 检查能不能升级，能的话占住"正在升级"的标记。
-func (u *Updater) claim() (*Manifest, error) {
+// claim 检查能不能升级，能的话占住"正在升级"的标记。signed 是清单的原文和签名。
+func (u *Updater) claim() (m *Manifest, signed [2][]byte, err error) {
 	st := u.Status()
 	switch {
 	case !st.Enabled:
-		return nil, ErrDisabled
+		return nil, signed, ErrDisabled
 	case !st.Available:
-		return nil, ErrNoUpdate
+		return nil, signed, ErrNoUpdate
 	case !st.CanApply:
-		return nil, ErrBlocked
+		return nil, signed, ErrBlocked
 	}
 	if !u.busy.CompareAndSwap(false, true) {
-		return nil, ErrBusy
+		return nil, signed, ErrBusy
 	}
 	// 在返回之前就把进度设好：后台页面拿到的第一份状态必须已经是"正在升级"，它才会开始轮询。
 	u.mu.Lock()
+	if u.latest != st.Latest { // 刚好又检查了一次，拿的要是同一份
+		st.Latest = u.latest
+	}
+	signed = u.signed
 	u.prog = Progress{Phase: PhaseDownloading, Target: st.Latest.Version, Total: st.Latest.Assets[Platform()].Size, Started: u.opt.Now()}
 	u.mu.Unlock()
-	return st.Latest, nil
+	return st.Latest, signed, nil
 }
 
 func (u *Updater) setPhase(p Phase) {
@@ -409,7 +440,7 @@ func (u *Updater) setPhase(p Phase) {
 }
 
 // install 下载、校验、自检、备份、替换程序文件，最后请求重启。
-func (u *Updater) install(ctx context.Context, m *Manifest) (err error) {
+func (u *Updater) install(ctx context.Context, m *Manifest, signed [2][]byte) (err error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Minute)
 	defer cancel()
 	asset := m.Assets[Platform()]
@@ -436,7 +467,23 @@ func (u *Updater) install(ctx context.Context, m *Manifest) (err error) {
 		return err
 	}
 	u.setPhase(PhaseVerifying)
-	bin, err := extractBinary(pkg, filepath.Dir(u.exe))
+	dir, owner := filepath.Dir(u.exe), u.exe
+	if u.container { // 先放进数据目录里的一个临时目录，都验过了再改成正式的名字
+		owner = u.opt.DataDir
+		if err = os.MkdirAll(appDir(u.opt.DataDir), 0o750); err == nil {
+			matchOwner(appDir(u.opt.DataDir), owner)
+			dir, err = os.MkdirTemp(appDir(u.opt.DataDir), ".new-*")
+		}
+		defer func() {
+			if err != nil {
+				os.RemoveAll(dir)
+			}
+		}()
+	}
+	var bin string
+	if err == nil {
+		bin, err = extractBinary(pkg, dir)
+	}
 	// 安装包用完马上删：请求重启以后进程随时会被替换，等不到 defer。
 	pkg.Close()
 	os.Remove(pkg.Name())
@@ -448,7 +495,13 @@ func (u *Updater) install(ctx context.Context, m *Manifest) (err error) {
 			os.Remove(bin)
 		}
 	}()
-	matchOwner(bin, u.exe)
+	matchOwner(bin, owner)
+	if u.container {
+		matchOwner(dir, owner)
+		if err := checkBinary(bin, asset); err != nil {
+			return err
+		}
+	}
 	if err := u.opt.SelfTest(ctx, bin, m.Version); err != nil {
 		return err
 	}
@@ -460,17 +513,31 @@ func (u *Updater) install(ctx context.Context, m *Manifest) (err error) {
 	}
 
 	u.setPhase(PhaseInstalling)
-	old := u.exe + ".old"
-	if err := replaceExe(u.exe, bin, old); err != nil {
-		return err
-	}
 	rec := &Record{
 		Status: StatusPending, From: Canon(u.opt.Current), To: Canon(m.Version),
-		Exe: u.exe, Old: old, Backup: backup, Started: u.opt.Now().UTC(),
+		Exe: u.exe, Backup: backup, Started: u.opt.Now().UTC(),
+	}
+	if u.container {
+		rec.App, rec.Exe = true, appExe(u.opt.DataDir, rec.To)
+		if err := os.Rename(bin, filepath.Join(dir, binaryName)); err != nil {
+			return err
+		}
+		if err := putApp(u.opt.DataDir, dir, rec.To, signed[0], signed[1]); err != nil {
+			return say.Errorf("把新版本放进数据目录失败：%w", err)
+		}
+	} else {
+		rec.Old = u.exe + ".old"
+		if err := replaceExe(u.exe, bin, rec.Old); err != nil {
+			return err
+		}
 	}
 	if err := saveRecord(u.opt.DataDir, rec); err != nil {
 		// 没有记录，新版本启动失败时就没法自动换回来，所以放弃这次升级。
-		_ = os.Rename(old, u.exe)
+		if u.container {
+			_ = dropApp(u.opt.DataDir, rec.To)
+		} else {
+			_ = os.Rename(rec.Old, u.exe)
+		}
 		return say.Errorf("写升级记录失败：%w", err)
 	}
 	u.opt.Log.Info("新版本已换好", "to", m.Version, "backup", backup)
@@ -482,12 +549,18 @@ func (u *Updater) install(ctx context.Context, m *Manifest) (err error) {
 	}
 	// 保持"正在升级"的标记，进程马上就会被新程序替换。
 	u.setPhase(PhaseRestarting)
-	u.opt.OnRestart(u.exe)
+	u.opt.OnRestart(u.restart)
 	return nil
 }
 
 // backup 在升级前备份数据库，返回备份文件路径；不需要备份时返回空串。
 func (u *Updater) backup(ctx context.Context) (string, error) {
+	return u.BackupFrom(ctx, Canon(u.opt.Current))
+}
+
+// BackupFrom 备份数据库，文件名里写着是 from 这一版留下的。
+// 不是在线升级、自己换了程序或者镜像的，迁移数据库以前也用它。
+func (u *Updater) BackupFrom(ctx context.Context, from string) (string, error) {
 	if u.opt.Backup == nil {
 		return "", nil
 	}
@@ -496,7 +569,6 @@ func (u *Updater) backup(ctx context.Context) (string, error) {
 		return "", err
 	}
 	matchOwner(dir, u.opt.DataDir)
-	from := Canon(u.opt.Current)
 	ext := u.opt.BackupExt
 	if ext == "" {
 		ext = ".db"
@@ -574,8 +646,11 @@ func executable() (string, error) {
 	return filepath.EvalSymlinks(p)
 }
 
-// inContainer 判断是否在 Docker / Podman 容器里。容器里的程序文件会随镜像更新，不在原地替换。
+// inContainer 判断是否在 Docker / Podman 容器里，或者跑的是官方镜像（有的平台把镜像放进虚拟机里跑）。
 func inContainer() bool {
+	if os.Getenv(envInImage) != "" {
+		return true
+	}
 	for _, p := range []string{"/.dockerenv", "/run/.containerenv"} {
 		if _, err := os.Stat(p); err == nil {
 			return true

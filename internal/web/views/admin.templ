@@ -409,6 +409,9 @@ templ updateInner(d UpdateData) {
 			<div>
 				<dt>{ i18n.T(ctx, "admin.version") }</dt>
 				<dd class="mono">{ d.Current }</dd>
+				if d.inContainer() && d.Image != d.Current {
+					<dd class="muted small">{ i18n.T(ctx, "upd.image", d.Image) }</dd>
+				}
 			</div>
 			<div>
 				<dt>{ i18n.T(ctx, "upd.build") }</dt>
@@ -472,6 +475,11 @@ templ updateMessages(d UpdateData) {
 			<span>{ d.Last.Error }</span>
 		</div>
 	}
+	if d.wentBack() {
+		<div class="upd-msg" role="status">
+			<b>{ i18n.T(ctx, "upd.went_back", d.Last.To, d.Last.From) }</b>
+		</div>
+	}
 	if d.lastIs(update.StatusFailed, true) {
 		<div class="upd-msg upd-bad" role="alert">
 			<b>{ i18n.T(ctx, "upd.failed_hard", d.Last.To) }</b>
@@ -525,12 +533,16 @@ templ updateCheck(d UpdateData) {
 			}
 			if d.CanApply {
 				<p class="hint">{ i18n.T(ctx, "upd.apply_hint") }</p>
+				if d.inContainer() {
+					<p class="hint">{ i18n.T(ctx, "upd.image_hint") }</p>
+				}
 				<form method="post" action="/admin/update/apply" hx-post="/admin/update/apply" hx-target="#update" hx-swap="outerHTML" hx-confirm={ i18n.T(ctx, "upd.confirm", d.Latest.Version) } hx-disabled-elt="find button">
 					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "upd.apply", d.Latest.Version) }</button>
 				</form>
 			} else {
 				<p class="upd-block">{ updBlock(ctx, d) }</p>
-				if d.Block == "update.block.container" {
+				if d.inContainer() {
+					<p class="hint">{ i18n.T(ctx, "upd.pull") }</p>
 					<pre class="upd-cmd"><code>docker compose pull { "&&" } docker compose up -d</code></pre>
 				}
 			}
