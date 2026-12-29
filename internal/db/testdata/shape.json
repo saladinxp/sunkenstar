@@ -1,0 +1,1701 @@
+{
+ "ai_checks": {
+  "Columns": {
+   "author_id": "int",
+   "checked_at": "time.Time null",
+   "created_at": "time.Time",
+   "due_at": "time.Time",
+   "handled_at": "time.Time null",
+   "handled_by": "int null",
+   "hidden_by": "string default",
+   "id": "int",
+   "in_tokens": "int default",
+   "out_tokens": "int default",
+   "post_id": "int",
+   "queued_at": "time.Time",
+   "reason": "string default",
+   "rev": "int default",
+   "seen_at": "time.Time null",
+   "status": "string default",
+   "tries": "int default"
+  },
+  "Unique": {
+   "aicheck_post_id": "post_id"
+  },
+  "Indexes": {
+   "aicheck_author_id_status": "author_id, status",
+   "aicheck_queued_at": "queued_at",
+   "aicheck_status_due_at": "status, due_at"
+  },
+  "Foreign": {
+   "post_id": "posts"
+  }
+ },
+ "anon_alias": {
+  "Columns": {
+   "created_at": "time.Time",
+   "id": "int",
+   "number": "int",
+   "thread_id": "int",
+   "user_id": "int"
+  },
+  "Unique": {
+   "anonalias_thread_id_number": "thread_id, number",
+   "anonalias_thread_id_user_id": "thread_id, user_id"
+  },
+  "Indexes": {
+   "anonalias_user_id": "user_id"
+  },
+  "Foreign": {
+   "thread_id": "threads",
+   "user_id": "users"
+  }
+ },
+ "api_tokens": {
+  "Columns": {
+   "created_at": "time.Time",
+   "expires_at": "time.Time null",
+   "id": "int",
+   "last_ip": "string default",
+   "last_used_at": "time.Time null",
+   "name": "string",
+   "poster_id": "int null",
+   "scopes": "string default",
+   "tail": "string default",
+   "token_hash": "string",
+   "user_id": "int"
+  },
+  "Unique": {
+   "token_hash": "token_hash"
+  },
+  "Indexes": {},
+  "Foreign": {
+   "poster_id": "users",
+   "user_id": "users"
+  }
+ },
+ "app_cards": {
+  "Columns": {
+   "app_id": "int",
+   "body": "string default",
+   "created_at": "time.Time",
+   "hidden": "bool default",
+   "id": "int",
+   "slot": "string",
+   "thread_id": "int null",
+   "until": "time.Time null",
+   "updated_at": "time.Time",
+   "user_id": "int null",
+   "viewer_id": "int null"
+  },
+  "Unique": {
+   "appcard_app_id_slot": "app_id, slot"
+  },
+  "Indexes": {
+   "appcard_thread_id": "thread_id",
+   "appcard_user_id": "user_id",
+   "appcard_viewer_id_until": "viewer_id, until"
+  },
+  "Foreign": {
+   "app_id": "apps",
+   "thread_id": "threads",
+   "user_id": "users"
+  }
+ },
+ "app_coins": {
+  "Columns": {
+   "amount": "int",
+   "app_id": "int",
+   "balance": "int",
+   "created_at": "time.Time",
+   "day": "string",
+   "id": "int",
+   "key": "string",
+   "user_id": "int"
+  },
+  "Unique": {
+   "appcoin_app_id_key": "app_id, key"
+  },
+  "Indexes": {
+   "appcoin_app_id_day": "app_id, day",
+   "appcoin_user_id": "user_id"
+  },
+  "Foreign": {
+   "app_id": "apps",
+   "user_id": "users"
+  }
+ },
+ "app_grants": {
+  "Columns": {
+   "app_id": "int",
+   "created_at": "time.Time",
+   "id": "int",
+   "scopes": "string default",
+   "used_at": "time.Time",
+   "user_id": "int"
+  },
+  "Unique": {
+   "appgrant_user_id_app_id": "user_id, app_id"
+  },
+  "Indexes": {
+   "appgrant_app_id": "app_id"
+  },
+  "Foreign": {
+   "app_id": "apps",
+   "user_id": "users"
+  }
+ },
+ "app_hides": {
+  "Columns": {
+   "app_id": "int",
+   "created_at": "time.Time",
+   "id": "int",
+   "user_id": "int"
+  },
+  "Unique": {
+   "apphide_user_id_app_id": "user_id, app_id"
+  },
+  "Indexes": {
+   "apphide_app_id": "app_id"
+  },
+  "Foreign": {
+   "app_id": "apps",
+   "user_id": "users"
+  }
+ },
+ "app_notes": {
+  "Columns": {
+   "app_id": "int",
+   "created_at": "time.Time",
+   "day": "string",
+   "id": "int",
+   "key": "string null",
+   "link": "string default",
+   "read_at": "time.Time null",
+   "text": "string",
+   "user_id": "int"
+  },
+  "Unique": {
+   "appnote_app_id_key": "app_id, key"
+  },
+  "Indexes": {
+   "appnote_user_id_created_at": "user_id, created_at",
+   "appnote_user_id_read_at": "user_id, read_at"
+  },
+  "Foreign": {
+   "app_id": "apps",
+   "user_id": "users"
+  }
+ },
+ "app_vips": {
+  "Columns": {
+   "app_id": "int",
+   "created_at": "time.Time",
+   "day": "string",
+   "days": "int",
+   "ends_at": "time.Time null",
+   "id": "int",
+   "key": "string",
+   "starts_at": "time.Time null",
+   "until": "time.Time",
+   "user_id": "int"
+  },
+  "Unique": {
+   "appvip_app_id_key": "app_id, key"
+  },
+  "Indexes": {
+   "appvip_app_id_day": "app_id, day",
+   "appvip_user_id": "user_id"
+  },
+  "Foreign": {
+   "app_id": "apps",
+   "user_id": "users"
+  }
+ },
+ "apps": {
+  "Columns": {
+   "about": "string default",
+   "audience": "string default",
+   "away": "bool default",
+   "badges": "string default",
+   "callbacks": "string default",
+   "card_url": "string default",
+   "client_id": "string",
+   "coin_cap": "int default",
+   "created_at": "time.Time",
+   "disabled": "bool default",
+   "home_pos": "int default",
+   "home_url": "string",
+   "id": "int",
+   "key_hash": "string",
+   "last_ip": "string default",
+   "last_used_at": "time.Time null",
+   "name": "string",
+   "places": "string default",
+   "poster_id": "int null",
+   "scopes": "string default",
+   "tail": "string default",
+   "user_id": "int",
+   "vip_cap": "int default"
+  },
+  "Unique": {
+   "client_id": "client_id",
+   "key_hash": "key_hash"
+  },
+  "Indexes": {},
+  "Foreign": {
+   "poster_id": "users",
+   "user_id": "users"
+  }
+ },
+ "attachments": {
+  "Columns": {
+   "code": "string",
+   "created_at": "time.Time",
+   "id": "int",
+   "key": "string",
+   "loose_at": "time.Time null",
+   "name": "string",
+   "post_id": "int null",
+   "size": "int",
+   "user_id": "int"
+  },
+  "Unique": {
+   "code": "code"
+  },
+  "Indexes": {
+   "attachment_post_id": "post_id",
+   "attachment_user_id_created_at": "user_id, created_at"
+  },
+  "Foreign": {
+   "post_id": "posts",
+   "user_id": "users"
+  }
+ },
+ "blocks": {
+  "Columns": {
+   "blocked_id": "int",
+   "created_at": "time.Time",
+   "id": "int",
+   "user_id": "int"
+  },
+  "Unique": {
+   "block_user_id_blocked_id": "user_id, blocked_id"
+  },
+  "Indexes": {
+   "block_blocked_id": "blocked_id"
+  },
+  "Foreign": {
+   "blocked_id": "users",
+   "user_id": "users"
+  }
+ },
+ "boards": {
+  "Columns": {
+   "anonymous": "bool default",
+   "color": "string default",
+   "created_at": "time.Time",
+   "description": "string default",
+   "help": "bool default",
+   "hours": "string default",
+   "icon": "string default",
+   "id": "int",
+   "min_days": "int default",
+   "min_level": "int default",
+   "name": "string",
+   "position": "int default",
+   "reply_access": "string default",
+   "reply_to_view": "bool default",
+   "section_id": "int default",
+   "slug": "string",
+   "tags": "string default",
+   "thread_access": "string default",
+   "thread_count": "int default",
+   "updated_at": "time.Time",
+   "view_access": "string default"
+  },
+  "Unique": {
+   "slug": "slug"
+  },
+  "Indexes": {},
+  "Foreign": {}
+ },
+ "bookmarks": {
+  "Columns": {
+   "created_at": "time.Time",
+   "id": "int",
+   "remind_at": "time.Time null",
+   "remind_note": "string default",
+   "thread_id": "int",
+   "user_id": "int"
+  },
+  "Unique": {
+   "bookmark_user_id_thread_id": "user_id, thread_id"
+  },
+  "Indexes": {
+   "bookmark_remind_at": "remind_at where remind_at IS NOT NULL",
+   "bookmark_thread_id": "thread_id",
+   "bookmark_user_id_created_at": "user_id, created_at"
+  },
+  "Foreign": {
+   "thread_id": "threads",
+   "user_id": "users"
+  }
+ },
+ "change_logs": {
+  "Columns": {
+   "created_at": "time.Time",
+   "entity": "string",
+   "id": "int",
+   "op": "string",
+   "row_id": "int"
+  },
+  "Unique": {},
+  "Indexes": {
+   "changelog_created_at": "created_at"
+  },
+  "Foreign": {}
+ },
+ "checkins": {
+  "Columns": {
+   "created_at": "time.Time",
+   "day": "string",
+   "exp": "int",
+   "id": "int",
+   "streak": "int",
+   "user_id": "int"
+  },
+  "Unique": {
+   "checkin_user_id_day": "user_id, day"
+  },
+  "Indexes": {},
+  "Foreign": {
+   "user_id": "users"
+  }
+ },
+ "coin_logs": {
+  "Columns": {
+   "amount": "int",
+   "balance": "int",
+   "created_at": "time.Time",
+   "day": "string",
+   "id": "int",
+   "note": "string default",
+   "other_id": "int null",
+   "post_id": "int null",
+   "reason": "string",
+   "user_id": "int"
+  },
+  "Unique": {},
+  "Indexes": {
+   "coinlog_user_id_created_at": "user_id, created_at"
+  },
+  "Foreign": {
+   "user_id": "users"
+  }
+ },
+ "comments": {
+  "Columns": {
+   "author_id": "int",
+   "body": "string",
+   "body_html": "string",
+   "created_at": "time.Time",
+   "deleted_at": "time.Time null",
+   "deleted_by": "int null",
+   "id": "int",
+   "post_id": "int",
+   "reply_to_user_id": "int null"
+  },
+  "Unique": {},
+  "Indexes": {
+   "comment_author_id_created_at": "author_id, created_at",
+   "comment_created_at": "created_at",
+   "comment_post_id_created_at": "post_id, created_at"
+  },
+  "Foreign": {
+   "author_id": "users",
+   "post_id": "posts",
+   "reply_to_user_id": "users"
+  }
+ },
+ "conversations": {
+  "Columns": {
+   "a_cleared": "int default",
+   "a_read": "int default",
+   "b_cleared": "int default",
+   "b_read": "int default",
+   "created_at": "time.Time",
+   "id": "int",
+   "last_message_at": "time.Time",
+   "last_message_id": "int default",
+   "message_count": "int default",
+   "starter_id": "int",
+   "updated_at": "time.Time",
+   "user_a": "int",
+   "user_b": "int",
+   "welcome_by": "int null"
+  },
+  "Unique": {
+   "conversation_user_a_user_b": "user_a, user_b"
+  },
+  "Indexes": {
+   "conversation_starter_id_created_at": "starter_id, created_at",
+   "conversation_user_a_last_message_at": "user_a, last_message_at",
+   "conversation_user_b_last_message_at": "user_b, last_message_at",
+   "conversation_welcome": "welcome_by where welcome_by IS NOT NULL"
+  },
+  "Foreign": {
+   "user_a": "users",
+   "user_b": "users"
+  }
+ },
+ "day_stats": {
+  "Columns": {
+   "day": "string",
+   "id": "int",
+   "members": "int default",
+   "state": "[]byte null",
+   "views": "int default",
+   "visitors": "int default"
+  },
+  "Unique": {
+   "day": "day"
+  },
+  "Indexes": {},
+  "Foreign": {}
+ },
+ "dice_rolls": {
+  "Columns": {
+   "created_at": "time.Time",
+   "expr": "string",
+   "faces": "string",
+   "id": "int",
+   "post_id": "int",
+   "seq": "int"
+  },
+  "Unique": {
+   "diceroll_post_id_seq": "post_id, seq"
+  },
+  "Indexes": {},
+  "Foreign": {
+   "post_id": "posts"
+  }
+ },
+ "digests": {
+  "Columns": {
+   "id": "int",
+   "seen_at": "time.Time",
+   "skipped": "bool default",
+   "times": "int default",
+   "tried_at": "time.Time null",
+   "user_id": "int"
+  },
+  "Unique": {
+   "user_id": "user_id"
+  },
+  "Indexes": {
+   "digest_seen_at": "seen_at"
+  },
+  "Foreign": {
+   "user_id": "users"
+  }
+ },
+ "drafts": {
+  "Columns": {
+   "content": "string",
+   "id": "int",
+   "key": "string",
+   "rev": "string",
+   "updated_at": "time.Time",
+   "user_id": "int"
+  },
+  "Unique": {
+   "draft_key_user_id": "key, user_id"
+  },
+  "Indexes": {
+   "draft_updated_at": "updated_at",
+   "draft_user_id_updated_at": "user_id, updated_at"
+  },
+  "Foreign": {
+   "user_id": "users"
+  }
+ },
+ "draw_winners": {
+  "Columns": {
+   "draw_id": "int",
+   "floor": "int",
+   "id": "int",
+   "position": "int",
+   "post_id": "int",
+   "user_id": "int"
+  },
+  "Unique": {
+   "drawwinner_draw_id_post_id": "draw_id, post_id"
+  },
+  "Indexes": {
+   "drawwinner_post_id": "post_id"
+  },
+  "Foreign": {
+   "draw_id": "draws",
+   "post_id": "posts",
+   "user_id": "users"
+  }
+ },
+ "draws": {
+  "Columns": {
+   "candidates": "int",
+   "count": "int",
+   "created_at": "time.Time",
+   "id": "int",
+   "max_floor": "int",
+   "one_per_user": "bool default",
+   "skip_author": "bool default",
+   "thread_id": "int",
+   "user_id": "int"
+  },
+  "Unique": {},
+  "Indexes": {
+   "draw_thread_id": "thread_id"
+  },
+  "Foreign": {
+   "thread_id": "threads",
+   "user_id": "users"
+  }
+ },
+ "emoji_packs": {
+  "Columns": {
+   "builtin": "string default",
+   "created_at": "time.Time",
+   "enabled": "bool default",
+   "id": "int",
+   "kind": "string default",
+   "name": "string",
+   "position": "int default"
+  },
+  "Unique": {},
+  "Indexes": {},
+  "Foreign": {}
+ },
+ "emojis": {
+  "Columns": {
+   "code": "string",
+   "created_at": "time.Time",
+   "height": "int default",
+   "id": "int",
+   "image": "string",
+   "pack_id": "int",
+   "position": "int default",
+   "width": "int default"
+  },
+  "Unique": {
+   "code": "code"
+  },
+  "Indexes": {
+   "emoji_pack_id_position": "pack_id, position"
+  },
+  "Foreign": {
+   "pack_id": "emoji_packs"
+  }
+ },
+ "exp_logs": {
+  "Columns": {
+   "amount": "int",
+   "comment_id": "int null",
+   "created_at": "time.Time",
+   "day": "string",
+   "id": "int",
+   "post_id": "int null",
+   "reason": "string",
+   "user_id": "int"
+  },
+  "Unique": {},
+  "Indexes": {
+   "explog_comment_id": "comment_id",
+   "explog_day": "day",
+   "explog_post_id": "post_id",
+   "explog_user_id_day": "user_id, day"
+  },
+  "Foreign": {
+   "user_id": "users"
+  }
+ },
+ "follows": {
+  "Columns": {
+   "created_at": "time.Time",
+   "followee_id": "int",
+   "follower_id": "int",
+   "id": "int"
+  },
+  "Unique": {
+   "follow_follower_id_followee_id": "follower_id, followee_id"
+  },
+  "Indexes": {
+   "follow_followee_id_created_at": "followee_id, created_at",
+   "follow_follower_id_created_at": "follower_id, created_at"
+  },
+  "Foreign": {
+   "followee_id": "users",
+   "follower_id": "users"
+  }
+ },
+ "held_posts": {
+  "Columns": {
+   "author_id": "int",
+   "board_id": "int",
+   "body": "string",
+   "created_at": "time.Time",
+   "extra": "string default",
+   "flagged": "string default",
+   "handled_at": "time.Time null",
+   "handled_by": "int null",
+   "id": "int",
+   "kind": "string",
+   "reason": "string default",
+   "seen_at": "time.Time null",
+   "status": "string default",
+   "thread_id": "int null",
+   "title": "string default"
+  },
+  "Unique": {},
+  "Indexes": {
+   "heldpost_author_id_status": "author_id, status",
+   "heldpost_status_created_at": "status, created_at",
+   "heldpost_thread_id_status": "thread_id, status"
+  },
+  "Foreign": {
+   "author_id": "users",
+   "thread_id": "threads"
+  }
+ },
+ "hook_jobs": {
+  "Columns": {
+   "created_at": "time.Time",
+   "delivery": "string",
+   "event": "string",
+   "hook_id": "string",
+   "id": "int",
+   "message": "string",
+   "payload": "string"
+  },
+  "Unique": {},
+  "Indexes": {
+   "hookjob_hook_id": "hook_id"
+  },
+  "Foreign": {}
+ },
+ "identities": {
+  "Columns": {
+   "created_at": "time.Time",
+   "id": "int",
+   "last_used_at": "time.Time null",
+   "login": "string default",
+   "provider": "string",
+   "subject": "string",
+   "user_id": "int"
+  },
+  "Unique": {
+   "identity_provider_subject": "provider, subject",
+   "identity_user_id_provider": "user_id, provider"
+  },
+  "Indexes": {},
+  "Foreign": {
+   "user_id": "users"
+  }
+ },
+ "invites": {
+  "Columns": {
+   "code": "string",
+   "created_at": "time.Time",
+   "created_by": "int",
+   "expires_at": "time.Time null",
+   "id": "int",
+   "max_uses": "int default",
+   "note": "string default",
+   "revoked_at": "time.Time null",
+   "uses": "int default"
+  },
+  "Unique": {
+   "code": "code"
+  },
+  "Indexes": {
+   "invite_created_at": "created_at"
+  },
+  "Foreign": {
+   "created_by": "users"
+  }
+ },
+ "link_cards": {
+  "Columns": {
+   "about": "string default",
+   "created_at": "time.Time",
+   "hash": "string",
+   "id": "int",
+   "image": "string default",
+   "next_at": "time.Time null",
+   "title": "string default",
+   "tries": "int default",
+   "updated_at": "time.Time",
+   "url": "string"
+  },
+  "Unique": {
+   "hash": "hash"
+  },
+  "Indexes": {},
+  "Foreign": {}
+ },
+ "mail_notes": {
+  "Columns": {
+   "failed": "bool default",
+   "id": "int",
+   "sent_at": "time.Time",
+   "told_until": "time.Time null",
+   "user_id": "int"
+  },
+  "Unique": {
+   "user_id": "user_id"
+  },
+  "Indexes": {},
+  "Foreign": {
+   "user_id": "users"
+  }
+ },
+ "messages": {
+  "Columns": {
+   "body": "string",
+   "body_html": "string",
+   "conversation_id": "int",
+   "created_at": "time.Time",
+   "id": "int",
+   "sender_id": "int"
+  },
+  "Unique": {},
+  "Indexes": {
+   "message_conversation_id_id": "conversation_id, id",
+   "message_sender_id_created_at": "sender_id, created_at"
+  },
+  "Foreign": {
+   "conversation_id": "conversations",
+   "sender_id": "users"
+  }
+ },
+ "mod_logs": {
+  "Columns": {
+   "action": "string",
+   "actor_id": "int",
+   "created_at": "time.Time",
+   "detail": "string default",
+   "floor": "int null",
+   "id": "int",
+   "subject": "string default",
+   "target_user_id": "int null",
+   "thread_id": "int null"
+  },
+  "Unique": {},
+  "Indexes": {
+   "modlog_action": "action",
+   "modlog_actor_id": "actor_id",
+   "modlog_created_at": "created_at",
+   "modlog_thread_id": "thread_id"
+  },
+  "Foreign": {
+   "actor_id": "users"
+  }
+ },
+ "notifications": {
+  "Columns": {
+   "actor_id": "int",
+   "bounty_got": "int default",
+   "bounty_want": "int default",
+   "comment_id": "int null",
+   "created_at": "time.Time",
+   "id": "int",
+   "kind": "string",
+   "note": "string default",
+   "post_id": "int",
+   "read_at": "time.Time null",
+   "user_id": "int"
+  },
+  "Unique": {
+   "notification_user_id_post_id": "user_id, post_id"
+  },
+  "Indexes": {
+   "notification_created_at": "created_at",
+   "notification_user_id_created_at": "user_id, created_at",
+   "notification_user_id_read_at": "user_id, read_at"
+  },
+  "Foreign": {
+   "actor_id": "users",
+   "comment_id": "comments",
+   "post_id": "posts",
+   "user_id": "users"
+  }
+ },
+ "old_names": {
+  "Columns": {
+   "created_at": "time.Time",
+   "id": "int",
+   "name": "string",
+   "name_key": "string",
+   "user_id": "int"
+  },
+  "Unique": {
+   "name_key": "name_key"
+  },
+  "Indexes": {
+   "oldname_user_id_created_at": "user_id, created_at"
+  },
+  "Foreign": {
+   "user_id": "users"
+  }
+ },
+ "passkeys": {
+  "Columns": {
+   "created_at": "time.Time",
+   "credential_id": "string",
+   "data": "string",
+   "id": "int",
+   "last_used_at": "time.Time null",
+   "name": "string",
+   "user_id": "int"
+  },
+  "Unique": {
+   "credential_id": "credential_id"
+  },
+  "Indexes": {},
+  "Foreign": {
+   "user_id": "users"
+  }
+ },
+ "pics": {
+  "Columns": {
+   "author_id": "int default",
+   "big": "string default",
+   "board_id": "int default",
+   "created_at": "time.Time",
+   "hash": "string default",
+   "height": "int default",
+   "id": "int",
+   "moving": "bool default",
+   "n": "int",
+   "post_id": "int",
+   "shuffle": "int",
+   "src": "string",
+   "state": "int default",
+   "thread_id": "int default",
+   "thumb": "string default",
+   "tone": "string default",
+   "total": "int default",
+   "width": "int default"
+  },
+  "Unique": {
+   "pic_post_id_n": "post_id, n"
+  },
+  "Indexes": {
+   "pic_author_id_state_post_id": "author_id, state, post_id",
+   "pic_board_id_state_post_id": "board_id, state, post_id",
+   "pic_board_id_state_shuffle": "board_id, state, shuffle",
+   "pic_hash": "hash",
+   "pic_state_post_id": "state, post_id",
+   "pic_state_shuffle": "state, shuffle",
+   "pic_thread_id_state_post_id": "thread_id, state, post_id"
+  },
+  "Foreign": {
+   "post_id": "posts"
+  }
+ },
+ "poll_options": {
+  "Columns": {
+   "id": "int",
+   "poll_id": "int",
+   "position": "int",
+   "text": "string",
+   "votes": "int default"
+  },
+  "Unique": {
+   "polloption_poll_id_position": "poll_id, position"
+  },
+  "Indexes": {},
+  "Foreign": {
+   "poll_id": "polls"
+  }
+ },
+ "poll_votes": {
+  "Columns": {
+   "created_at": "time.Time",
+   "id": "int",
+   "option_id": "int",
+   "poll_id": "int",
+   "user_id": "int"
+  },
+  "Unique": {
+   "pollvote_option_id_user_id": "option_id, user_id"
+  },
+  "Indexes": {
+   "pollvote_poll_id_user_id": "poll_id, user_id",
+   "pollvote_user_id": "user_id"
+  },
+  "Foreign": {
+   "option_id": "poll_options",
+   "poll_id": "polls",
+   "user_id": "users"
+  }
+ },
+ "polls": {
+  "Columns": {
+   "closed_at": "time.Time null",
+   "closes_at": "time.Time null",
+   "created_at": "time.Time",
+   "hide_results": "bool default",
+   "id": "int",
+   "max_choices": "int default",
+   "question": "string default",
+   "thread_id": "int",
+   "voters": "int default"
+  },
+  "Unique": {
+   "thread_id": "thread_id"
+  },
+  "Indexes": {},
+  "Foreign": {
+   "thread_id": "threads"
+  }
+ },
+ "post_revisions": {
+  "Columns": {
+   "body": "string",
+   "created_at": "time.Time",
+   "editor_id": "int",
+   "id": "int",
+   "post_id": "int",
+   "title": "string default"
+  },
+  "Unique": {},
+  "Indexes": {
+   "postrevision_post_id_created_at": "post_id, created_at"
+  },
+  "Foreign": {
+   "post_id": "posts"
+  }
+ },
+ "posts": {
+  "Columns": {
+   "author_id": "int",
+   "body": "string",
+   "body_html": "string",
+   "created_at": "time.Time",
+   "deleted_at": "time.Time null",
+   "deleted_by": "int null",
+   "edited_at": "time.Time null",
+   "floor": "int",
+   "id": "int",
+   "moved_from": "int null",
+   "moved_to": "int null",
+   "pics_off": "int default",
+   "purged_at": "time.Time null",
+   "reply_to_floor": "int null",
+   "thread_id": "int",
+   "tip_count": "int default",
+   "tip_total": "int default",
+   "updated_at": "time.Time"
+  },
+  "Unique": {
+   "post_thread_id_floor": "thread_id, floor"
+  },
+  "Indexes": {
+   "post_author_id": "author_id",
+   "post_bin": "deleted_at, id where deleted_at IS NOT NULL",
+   "post_created_at": "created_at",
+   "post_moved_to": "moved_to where moved_to IS NOT NULL"
+  },
+  "Foreign": {
+   "author_id": "users",
+   "thread_id": "threads"
+  }
+ },
+ "purged_files": {
+  "Columns": {
+   "created_at": "time.Time",
+   "force": "bool default",
+   "hash": "string",
+   "id": "int",
+   "keys": "string",
+   "next_at": "time.Time",
+   "state": "int default",
+   "tries": "int default"
+  },
+  "Unique": {
+   "hash": "hash"
+  },
+  "Indexes": {
+   "purgedfile_state_next_at": "state, next_at"
+  },
+  "Foreign": {}
+ },
+ "push_subs": {
+  "Columns": {
+   "auth": "[]byte",
+   "created_at": "time.Time",
+   "endpoint": "string",
+   "id": "int",
+   "key": "[]byte",
+   "lang": "string default",
+   "session_id": "int",
+   "user_id": "int"
+  },
+  "Unique": {
+   "endpoint": "endpoint"
+  },
+  "Indexes": {
+   "pushsub_session_id": "session_id",
+   "pushsub_user_id": "user_id"
+  },
+  "Foreign": {
+   "session_id": "sessions",
+   "user_id": "users"
+  }
+ },
+ "reactions": {
+  "Columns": {
+   "created_at": "time.Time",
+   "emoji": "string",
+   "id": "int",
+   "post_id": "int",
+   "user_id": "int"
+  },
+  "Unique": {
+   "reaction_post_id_user_id_emoji": "post_id, user_id, emoji"
+  },
+  "Indexes": {
+   "reaction_created_at": "created_at"
+  },
+  "Foreign": {
+   "post_id": "posts",
+   "user_id": "users"
+  }
+ },
+ "reports": {
+  "Columns": {
+   "created_at": "time.Time",
+   "handled_at": "time.Time null",
+   "handled_by": "int null",
+   "id": "int",
+   "note": "string default",
+   "post_id": "int",
+   "reason": "string",
+   "reporter_id": "int null",
+   "status": "string default"
+  },
+  "Unique": {},
+  "Indexes": {
+   "report_post_id": "post_id",
+   "report_reporter_id_post_id": "reporter_id, post_id",
+   "report_status_created_at": "status, created_at"
+  },
+  "Foreign": {
+   "post_id": "posts",
+   "reporter_id": "users"
+  }
+ },
+ "salvages": {
+  "Columns": {
+   "created_at": "time.Time",
+   "day": "string",
+   "id": "int",
+   "score": "int default",
+   "sunk_days": "int default",
+   "thread_id": "int"
+  },
+  "Unique": {
+   "day": "day"
+  },
+  "Indexes": {
+   "salvage_thread_id_created_at": "thread_id, created_at"
+  },
+  "Foreign": {
+   "thread_id": "threads"
+  }
+ },
+ "sections": {
+  "Columns": {
+   "created_at": "time.Time",
+   "id": "int",
+   "name": "string",
+   "position": "int default",
+   "updated_at": "time.Time"
+  },
+  "Unique": {
+   "name": "name"
+  },
+  "Indexes": {},
+  "Foreign": {}
+ },
+ "sessions": {
+  "Columns": {
+   "created_at": "time.Time",
+   "expires_at": "time.Time",
+   "id": "int",
+   "ip": "string default",
+   "last_seen_at": "time.Time null",
+   "token_hash": "string",
+   "user_agent": "string default",
+   "user_id": "int"
+  },
+  "Unique": {
+   "token_hash": "token_hash"
+  },
+  "Indexes": {
+   "session_expires_at": "expires_at",
+   "session_user_id": "user_id"
+  },
+  "Foreign": {
+   "user_id": "users"
+  }
+ },
+ "settings": {
+  "Columns": {
+   "id": "int",
+   "key": "string",
+   "updated_at": "time.Time",
+   "value": "string default"
+  },
+  "Unique": {
+   "key": "key"
+  },
+  "Indexes": {},
+  "Foreign": {}
+ },
+ "shop_codes": {
+  "Columns": {
+   "code": "string",
+   "id": "int",
+   "item_id": "int"
+  },
+  "Unique": {
+   "shopcode_item_id_code": "item_id, code"
+  },
+  "Indexes": {},
+  "Foreign": {
+   "item_id": "shop_items"
+  }
+ },
+ "shop_items": {
+  "Columns": {
+   "about": "string default",
+   "ask": "string default",
+   "badge": "int default",
+   "created_at": "time.Time",
+   "days": "int default",
+   "id": "int",
+   "image": "string default",
+   "image_full": "bool default",
+   "kind": "string",
+   "min_level": "int default",
+   "name": "string",
+   "off": "bool default",
+   "per_user": "int default",
+   "price": "int default",
+   "sold": "int default",
+   "stock": "int default"
+  },
+  "Unique": {},
+  "Indexes": {},
+  "Foreign": {}
+ },
+ "shop_orders": {
+  "Columns": {
+   "badge": "int default",
+   "code": "string default",
+   "created_at": "time.Time",
+   "days": "int default",
+   "handled_at": "time.Time null",
+   "handled_by": "int null",
+   "id": "int",
+   "input": "string default",
+   "item_id": "int null",
+   "key": "string",
+   "kind": "string",
+   "name": "string",
+   "price": "int",
+   "reply": "string default",
+   "status": "string default",
+   "thread_id": "int default",
+   "unseen": "bool default",
+   "user_id": "int"
+  },
+  "Unique": {
+   "shoporder_user_id_key": "user_id, key"
+  },
+  "Indexes": {
+   "shoporder_item_id": "item_id",
+   "shoporder_status_id": "status, id"
+  },
+  "Foreign": {
+   "item_id": "shop_items",
+   "user_id": "users"
+  }
+ },
+ "site_badges": {
+  "Columns": {
+   "about": "string default",
+   "created_at": "time.Time",
+   "glyph": "string default",
+   "id": "int",
+   "image": "string default",
+   "name": "string",
+   "tier": "string default"
+  },
+  "Unique": {},
+  "Indexes": {},
+  "Foreign": {}
+ },
+ "site_note_tos": {
+  "Columns": {
+   "created_at": "time.Time",
+   "id": "int",
+   "note_id": "int",
+   "read_at": "time.Time null",
+   "user_id": "int"
+  },
+  "Unique": {
+   "sitenoteto_note_id_user_id": "note_id, user_id"
+  },
+  "Indexes": {
+   "sitenoteto_created_at": "created_at",
+   "sitenoteto_user_id_read_at": "user_id, read_at"
+  },
+  "Foreign": {
+   "note_id": "site_notes",
+   "user_id": "users"
+  }
+ },
+ "site_notes": {
+  "Columns": {
+   "actor_id": "int",
+   "audience": "string default",
+   "body": "string default",
+   "created_at": "time.Time",
+   "done_at": "time.Time null",
+   "id": "int",
+   "kind": "string default",
+   "link": "string default",
+   "names": "string default",
+   "recalled_at": "time.Time null",
+   "seen": "int default",
+   "title": "string",
+   "total": "int default",
+   "upto": "int default"
+  },
+  "Unique": {},
+  "Indexes": {
+   "sitenote_kind_created_at": "kind, created_at"
+  },
+  "Foreign": {}
+ },
+ "thread_reads": {
+  "Columns": {
+   "floor": "int",
+   "id": "int",
+   "read_at": "time.Time",
+   "thread_id": "int",
+   "user_id": "int"
+  },
+  "Unique": {
+   "threadread_user_id_thread_id": "user_id, thread_id"
+  },
+  "Indexes": {
+   "threadread_read_at": "read_at"
+  },
+  "Foreign": {
+   "thread_id": "threads",
+   "user_id": "users"
+  }
+ },
+ "thread_views": {
+  "Columns": {
+   "id": "int",
+   "thread_id": "int",
+   "views": "int default"
+  },
+  "Unique": {
+   "thread_id": "thread_id"
+  },
+  "Indexes": {},
+  "Foreign": {
+   "thread_id": "threads"
+  }
+ },
+ "thread_watches": {
+  "Columns": {
+   "created_at": "time.Time",
+   "id": "int",
+   "thread_id": "int",
+   "user_id": "int"
+  },
+  "Unique": {
+   "threadwatch_user_id_thread_id": "user_id, thread_id"
+  },
+  "Indexes": {
+   "threadwatch_thread_id": "thread_id",
+   "threadwatch_user_id_created_at": "user_id, created_at"
+  },
+  "Foreign": {
+   "thread_id": "threads",
+   "user_id": "users"
+  }
+ },
+ "threads": {
+  "Columns": {
+   "anon_seq": "int default",
+   "anonymous": "bool default",
+   "answer_id": "int null",
+   "author_id": "int",
+   "board_id": "int",
+   "bookmark_count": "int default",
+   "bounty": "int default",
+   "bounty_until": "time.Time null",
+   "bump_points": "float64 default",
+   "bumped_at": "time.Time null",
+   "created_at": "time.Time",
+   "deleted_at": "time.Time null",
+   "deleted_by": "int null",
+   "featured_at": "time.Time null",
+   "featured_by": "int null",
+   "help": "int default",
+   "help_at": "time.Time null",
+   "help_by": "int null",
+   "hot_score": "float64 default",
+   "id": "int",
+   "image_count": "int default",
+   "image_thumb": "string default",
+   "image_todo": "int default",
+   "image_url": "string default",
+   "is_poll": "bool default",
+   "is_wager": "bool default",
+   "last_post_at": "time.Time",
+   "last_poster_id": "int null",
+   "locked": "bool default",
+   "moved_to": "int null",
+   "pinned": "bool default",
+   "purged_at": "time.Time null",
+   "reaction_count": "int default",
+   "replied_at": "time.Time null",
+   "reply_count": "int default",
+   "slow": "int default",
+   "slow_until": "time.Time null",
+   "tag": "int default",
+   "tint": "int default",
+   "tint_until": "time.Time null",
+   "title": "string",
+   "topic": "string default",
+   "topic_day": "string default",
+   "turn_at": "time.Time null",
+   "turn_by": "int null",
+   "updated_at": "time.Time",
+   "video_author": "string default",
+   "video_cover": "string default",
+   "video_cover_for": "string default",
+   "video_duration": "int default",
+   "video_thumb": "string default",
+   "video_title": "string default",
+   "video_url": "string default"
+  },
+  "Unique": {},
+  "Indexes": {
+   "thread_author_id": "author_id",
+   "thread_board_active": "board_id, pinned, last_post_at, id where deleted_at IS NULL",
+   "thread_board_hot": "board_id, pinned, hot_score, id where deleted_at IS NULL",
+   "thread_board_id_featured_at": "board_id, featured_at",
+   "thread_board_id_last_post_at": "board_id, last_post_at",
+   "thread_board_new": "board_id, pinned, created_at, id where deleted_at IS NULL",
+   "thread_created_at": "created_at",
+   "thread_featured_at": "featured_at",
+   "thread_hot_score": "hot_score",
+   "thread_image_todo": "image_todo, id where image_todo \u003e 0",
+   "thread_last_post_at": "last_post_at",
+   "thread_pinned_created_at_id": "pinned, created_at, id",
+   "thread_pinned_hot_score_id": "pinned, hot_score, id",
+   "thread_pinned_last_post_at_id": "pinned, last_post_at, id",
+   "thread_solved": "help_at, id where help = 2",
+   "thread_solved_board": "board_id, deleted_at, help_at, id where help = 2",
+   "thread_tag_active": "board_id, tag, deleted_at, pinned, last_post_at, id where tag \u003e 0",
+   "thread_tag_hot": "board_id, tag, deleted_at, pinned, hot_score, id where tag \u003e 0",
+   "thread_tag_new": "board_id, tag, deleted_at, pinned, created_at, id where tag \u003e 0",
+   "thread_topic_day": "topic_day",
+   "thread_turn_at": "turn_at, id where turn_at IS NOT NULL"
+  },
+  "Foreign": {
+   "author_id": "users",
+   "board_id": "boards",
+   "last_poster_id": "users"
+  }
+ },
+ "tips": {
+  "Columns": {
+   "amount": "int",
+   "created_at": "time.Time",
+   "day": "string",
+   "from_id": "int",
+   "id": "int",
+   "post_id": "int",
+   "to_id": "int"
+  },
+  "Unique": {},
+  "Indexes": {
+   "tip_from_id_day": "from_id, day",
+   "tip_post_id": "post_id",
+   "tip_to_id": "to_id"
+  },
+  "Foreign": {
+   "from_id": "users",
+   "post_id": "posts",
+   "to_id": "users"
+  }
+ },
+ "topup_batches": {
+  "Columns": {
+   "amount": "int",
+   "count": "int",
+   "created_at": "time.Time",
+   "created_by": "int",
+   "expires_at": "time.Time null",
+   "id": "int",
+   "name": "string default",
+   "off": "bool default"
+  },
+  "Unique": {},
+  "Indexes": {},
+  "Foreign": {}
+ },
+ "topup_codes": {
+  "Columns": {
+   "batch_id": "int",
+   "code": "string",
+   "id": "int",
+   "used_at": "time.Time null",
+   "used_by": "int null"
+  },
+  "Unique": {
+   "code": "code"
+  },
+  "Indexes": {
+   "topupcode_batch_id_used_at": "batch_id, used_at"
+  },
+  "Foreign": {
+   "batch_id": "topup_batches"
+  }
+ },
+ "two_factors": {
+  "Columns": {
+   "created_at": "time.Time",
+   "id": "int",
+   "last_step": "int64 default",
+   "recovery": "string default",
+   "secret": "string",
+   "user_id": "int"
+  },
+  "Unique": {
+   "user_id": "user_id"
+  },
+  "Indexes": {},
+  "Foreign": {
+   "user_id": "users"
+  }
+ },
+ "uploads": {
+  "Columns": {
+   "aside_at": "time.Time null",
+   "created_at": "time.Time",
+   "hash": "string",
+   "height": "int",
+   "id": "int",
+   "key": "string",
+   "size": "int",
+   "token_id": "int null",
+   "url": "string",
+   "user_id": "int",
+   "width": "int"
+  },
+  "Unique": {},
+  "Indexes": {
+   "upload_hash": "hash",
+   "upload_key": "key",
+   "upload_token": "token_id, created_at where token_id IS NOT NULL",
+   "upload_user_id_created_at": "user_id, created_at"
+  },
+  "Foreign": {
+   "user_id": "users"
+  }
+ },
+ "user_badges": {
+  "Columns": {
+   "badge": "string",
+   "created_at": "time.Time",
+   "id": "int",
+   "post_id": "int null",
+   "seen_at": "time.Time null",
+   "user_id": "int"
+  },
+  "Unique": {
+   "userbadge_user_id_badge": "user_id, badge"
+  },
+  "Indexes": {},
+  "Foreign": {
+   "user_id": "users"
+  }
+ },
+ "user_frames": {
+  "Columns": {
+   "created_at": "time.Time",
+   "frame": "string",
+   "id": "int",
+   "price": "int default",
+   "user_id": "int"
+  },
+  "Unique": {
+   "userframe_user_id_frame": "user_id, frame"
+  },
+  "Indexes": {},
+  "Foreign": {
+   "user_id": "users"
+  }
+ },
+ "user_tokens": {
+  "Columns": {
+   "created_at": "time.Time",
+   "email": "string",
+   "expires_at": "time.Time",
+   "id": "int",
+   "kind": "string",
+   "token_hash": "string",
+   "user_id": "int"
+  },
+  "Unique": {
+   "token_hash": "token_hash"
+  },
+  "Indexes": {
+   "usertoken_expires_at": "expires_at",
+   "usertoken_user_id_kind_created_at": "user_id, kind, created_at"
+  },
+  "Foreign": {
+   "user_id": "users"
+  }
+ },
+ "users": {
+  "Columns": {
+   "avatar": "string default",
+   "ban_at": "time.Time null",
+   "ban_by": "int null",
+   "ban_kind": "string null",
+   "ban_reason": "string default",
+   "ban_until": "time.Time null",
+   "bio": "string default",
+   "bot": "bool default",
+   "checkin_day": "string default",
+   "checkin_streak": "int default",
+   "checkin_total": "int default",
+   "coin_level": "int default",
+   "coins": "int default",
+   "created_at": "time.Time",
+   "deleted_at": "time.Time null",
+   "digest_mail": "bool null",
+   "dm_open": "bool default",
+   "email": "string",
+   "email_verified": "bool null",
+   "exp": "int default",
+   "frame": "string default",
+   "id": "int",
+   "invite_id": "int null",
+   "mod_boards": "string default",
+   "notice_mail": "bool default",
+   "password_hash": "string",
+   "pics_hidden": "bool default",
+   "renamed_at": "time.Time null",
+   "role": "string default",
+   "title": "string default",
+   "title_locked": "bool default",
+   "updated_at": "time.Time",
+   "username": "string",
+   "username_key": "string",
+   "vip_note": "string default",
+   "vip_stage": "int default",
+   "vip_until": "time.Time null",
+   "webauthn_id": "string null"
+  },
+  "Unique": {
+   "email": "email",
+   "username_key": "username_key",
+   "webauthn_id": "webauthn_id"
+  },
+  "Indexes": {
+   "user_created_at": "created_at",
+   "user_invite_id": "invite_id",
+   "user_mod_boards": "mod_boards",
+   "user_vip_until": "vip_until"
+  },
+  "Foreign": {}
+ },
+ "wager_bets": {
+  "Columns": {
+   "amount": "int",
+   "created_at": "time.Time",
+   "id": "int",
+   "option_id": "int",
+   "payout": "int default",
+   "updated_at": "time.Time",
+   "user_id": "int",
+   "wager_id": "int"
+  },
+  "Unique": {
+   "wagerbet_wager_id_user_id": "wager_id, user_id"
+  },
+  "Indexes": {
+   "wagerbet_user_id": "user_id"
+  },
+  "Foreign": {
+   "option_id": "wager_options",
+   "user_id": "users",
+   "wager_id": "wagers"
+  }
+ },
+ "wager_options": {
+  "Columns": {
+   "bettors": "int default",
+   "id": "int",
+   "pool": "int default",
+   "position": "int",
+   "text": "string",
+   "wager_id": "int"
+  },
+  "Unique": {
+   "wageroption_wager_id_position": "wager_id, position"
+  },
+  "Indexes": {},
+  "Foreign": {
+   "wager_id": "wagers"
+  }
+ },
+ "wagers": {
+  "Columns": {
+   "bettors": "int default",
+   "closes_at": "time.Time",
+   "created_at": "time.Time",
+   "id": "int",
+   "pool": "int default",
+   "question": "string default",
+   "settled_at": "time.Time null",
+   "settled_by": "int null",
+   "status": "string default",
+   "thread_id": "int",
+   "winner_id": "int null"
+  },
+  "Unique": {
+   "thread_id": "thread_id"
+  },
+  "Indexes": {
+   "wager_status_closes_at": "status, closes_at"
+  },
+  "Foreign": {
+   "thread_id": "threads"
+  }
+ }
+}

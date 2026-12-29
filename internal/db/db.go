@@ -41,7 +41,7 @@ func Open(driver, dsn string) (*ent.Client, error) {
 	g := &Gate{}
 	client.Use(g.hook(), changeLogHook())
 	gates.Store(client, g)
-	pools.Store(client, sdb)
+	pools.Store(client, drv)
 	return client, nil
 }
 
@@ -57,13 +57,19 @@ func (d *clientDriver) Close() error {
 	return d.Driver.Close()
 }
 
-var pools sync.Map // *ent.Client → *sql.DB
+var pools sync.Map // *ent.Client → *clientDriver
+
+func driverOf(c *ent.Client) *clientDriver {
+	d, _ := pools.Load(c)
+	drv, _ := d.(*clientDriver)
+	return drv
+}
 
 // Pool 返回 Open 给这个客户端开的连接池；不是 Open 打开的客户端返回 nil。
 // 要在同一条连接上执行几条语句（不能放进事务的那种，比如不挡写入地建索引）时用。
 func Pool(c *ent.Client) *sql.DB {
-	if d, ok := pools.Load(c); ok {
-		return d.(*sql.DB)
+	if d := driverOf(c); d != nil {
+		return d.DB()
 	}
 	return nil
 }
@@ -202,11 +208,19 @@ func sqliteURI(path string, q url.Values) string {
 
 // Migrate 自动迁移数据结构。Ent 默认只加不删（不删列、不删索引），符合"迁移只加不删"的约定。
 // PostgreSQL 和 SQLite 的表结构变更都在事务里执行，失败会整体回滚。
+// 跑完论坛才打开，所以 PostgreSQL 上大表的索引不在这里建，留到后台（late.go）。
 func Migrate(ctx context.Context, client *ent.Client) error {
-	if err := client.Schema.Create(ctx, migrate.WithForeignKeys(true)); err != nil {
+	big, err := bigTables(ctx, client)
+	if err != nil {
+		return err
+	}
+	if err := client.Schema.Create(ctx, migrate.WithForeignKeys(true), withLate(big)); err != nil {
 		return err
 	}
 	for _, q := range exprIndexes {
+		if ix, _ := plainIndex(q); big[ix.Table] {
+			continue // 已经有了的话不用建，没有就留到后台
+		}
 		if _, err := client.ExecContext(ctx, q); err != nil {
 			return err
 		}

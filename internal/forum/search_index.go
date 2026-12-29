@@ -71,7 +71,7 @@ var searchIndexes = []struct{ name, create string }{
 	{nameGrams, `CREATE INDEX CONCURRENTLY ` + nameGrams + ` ON users USING gin (` + gramsFunc + `(username_key))` + gramsWith},
 }
 
-// searchLock 是建索引时占的数据库锁的编号，随便取的，和别的程序不重就行。
+// searchLock 是建索引（不管是不是搜索用的）时占的数据库锁的编号，随便取的，和别的程序不重就行。
 const searchLock = 0x53756e6b656e // "Sunken"
 
 // SearchIndexed 表示搜索能用上索引了。
@@ -85,22 +85,25 @@ func (s *Service) EnsureSearchIndex(ctx context.Context, building func()) (bool,
 	if s.dialect != "postgres" || pool == nil {
 		return false, nil
 	}
+	ok := false
+	err := indexing(ctx, pool, func(conn *sql.Conn) (err error) {
+		ok, err = s.buildSearchIndex(ctx, conn, building)
+		return err
+	})
+	return ok, err
+}
+
+// indexing 占一条连接，抢到建索引的锁，再去做 do。
+func indexing(ctx context.Context, pool *sql.DB, do func(*sql.Conn) error) error {
 	// CREATE INDEX CONCURRENTLY 不能放进事务，会话设置又只对一条连接有效，所以要占着一条连接。
 	conn, err := pool.Conn(ctx)
 	if err != nil {
-		return false, err
+		return err
 	}
 	defer conn.Close()
-	var enc string
-	if err := conn.QueryRowContext(ctx, "SHOW server_encoding").Scan(&enc); err != nil {
-		return false, err
-	}
-	if enc != "UTF8" {
-		return false, nil
-	}
 	// 数据库可能给每条语句设了时限，建大索引会超过它。
 	if _, err := conn.ExecContext(ctx, "SET statement_timeout = 0"); err != nil {
-		return false, err
+		return err
 	}
 	defer conn.ExecContext(context.WithoutCancel(ctx), "RESET statement_timeout") //nolint:errcheck // 连接要是断了，池子会换一条
 	// 同时只让一个进程建：两个一起建同一张表的索引，数据库会当成死锁，掐掉一个。
@@ -108,16 +111,52 @@ func (s *Service) EnsureSearchIndex(ctx context.Context, building func()) (bool,
 	for {
 		var got bool
 		if err := conn.QueryRowContext(ctx, "SELECT pg_try_advisory_lock($1)", int64(searchLock)).Scan(&got); err != nil {
-			return false, err
+			return err
 		}
 		if got {
 			break
 		}
 		if err := sleep(ctx, 2*time.Second); err != nil {
-			return false, err
+			return err
 		}
 	}
 	defer conn.ExecContext(context.WithoutCancel(ctx), "SELECT pg_advisory_unlock($1)", int64(searchLock)) //nolint:errcheck // 连接断了锁自己会放
+	return do(conn)
+}
+
+// EnsureIndexes 建好迁移时因为表太大留下的索引（db.MissingIndexes），要放在后台跑；ctx 取消时停下，下次启动接着建。
+// 每开始建一个调用一次 building。返回建了几个。
+func (s *Service) EnsureIndexes(ctx context.Context, building func(db.Index)) (int, error) {
+	pool := db.Pool(s.db)
+	if s.dialect != "postgres" || pool == nil {
+		return 0, nil
+	}
+	n := 0
+	err := indexing(ctx, pool, func(conn *sql.Conn) error {
+		list, err := db.MissingIndexes(ctx, s.db)
+		if err != nil {
+			return err
+		}
+		for _, ix := range list {
+			start := func() { building(ix) }
+			if err := ensureIndex(ctx, conn, ix.Name, ix.Create, &start); err != nil {
+				return say.Errorf("建索引 %s：%w", ix.Name, err)
+			}
+			n++
+		}
+		return nil
+	})
+	return n, err
+}
+
+func (s *Service) buildSearchIndex(ctx context.Context, conn *sql.Conn, building func()) (bool, error) {
+	var enc string
+	if err := conn.QueryRowContext(ctx, "SHOW server_encoding").Scan(&enc); err != nil {
+		return false, err
+	}
+	if enc != "UTF8" {
+		return false, nil
+	}
 	var has bool
 	if err := conn.QueryRowContext(ctx, "SELECT to_regproc($1) IS NOT NULL", gramsFunc).Scan(&has); err != nil {
 		return false, err

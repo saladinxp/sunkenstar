@@ -451,7 +451,20 @@ func (s *Server) StartBackground(ctx context.Context) {
 }
 
 // searchIndex 建好搜索用的索引。从老版本升级、帖子很多的站第一次启动要建一会儿，这段时间搜索照旧能用，只是慢。
+// 升级时因为表太大没有当场建的索引也在这里建，排在前面：列表、帖子页要用。
 func (s *Server) searchIndex(ctx context.Context) {
+	began := time.Now()
+	n, err := s.svc.EnsureIndexes(ctx, func(ix db.Index) {
+		s.log.Info("正在后台建新版本要用的索引，帖子多的话要几分钟到几十分钟，不影响使用", "index", ix.Name, "table", ix.Table)
+	})
+	switch {
+	case ctx.Err() != nil:
+		return
+	case err != nil:
+		s.log.Error("建新版本要用的索引失败，有的页面会慢；下次启动时再试", "err", err)
+	case n > 0:
+		s.log.Info("新版本要用的索引建好了", "count", n, "took", time.Since(began).Round(time.Second).String())
+	}
 	var start time.Time
 	ok, err := s.svc.EnsureSearchIndex(ctx, func() {
 		start = time.Now()
