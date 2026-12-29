@@ -1673,6 +1673,12 @@ img.sticker { display: block; width: auto; height: auto; max-width: min(160px, 7
   .posts:not(.posts-op) .post-foot { display: contents; }
   .posts:not(.posts-op) .post-foot > * { grid-column: 1 / -1; }
   .posts:not(.posts-op) .post-acts { grid-row: 1; grid-column: 3; margin-left: 0; }
+  /* 平时藏着的那组（编辑、删除、移走……）浮在名字那一格的右边，不占地方，不然看不见的按钮会把名字后面的时间挤到下一行；
+     移上来时放不下才盖住名字后面的一点，底色和楼层一样。最宽就是那一格，再放不下就折行 */
+  .posts:not(.posts-op) .post-main { position: relative; }
+  .posts:not(.posts-op) .act-rest { position: absolute; grid-area: 1 / 1 / 2 / 2; top: -4px; right: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 14px; box-sizing: border-box; min-height: calc(100% + 8px); max-width: 100%; padding-left: 30px; white-space: nowrap; pointer-events: none; }
+  .posts:not(.posts-op) .act-rest > * { pointer-events: auto; }
+  .posts:not(.posts-op) :is(.post:hover, .post:focus-within) .act-rest, .posts:not(.posts-op) .act-rest:has(> [open]) { background: linear-gradient(to right, transparent, var(--post-bg, var(--card)) 26px); }
   .posts:not(.posts-op) .reactions { margin-top: 4px; }
   .posts:not(.posts-op) .reactions:not(:has(.rx)) { grid-row: 1; grid-column: 2; margin-top: 0; }
   .posts:not(.posts-op) .post-main > .floor { grid-column: 4; min-width: 3.2em; text-align: right; }
@@ -1683,12 +1689,11 @@ img.sticker { display: block; width: auto; height: auto; max-width: min(160px, 7
 a.act:hover, button.act:hover, .act-menu[open] > .act { color: var(--accent); }
 button.act { padding: 0; border: 0; background: none; cursor: pointer; }
 .post-acts { display: inline-flex; align-items: center; gap: 14px; margin-left: auto; }
-/* 一直显示的"已举报""评论""回复"排在最后；鼠标移上来才出现的编辑、删除、举报、引用排在它们左边，
-   不然看不见的按钮夹在"评论"和"回复"中间，两个字之间空出一大块 */
-.post-acts > .act-accept, .post-acts > .act-tip, .post-acts > .act-done, .post-acts > .act-ctx, .post-acts > .act-cm, .post-acts > .act-reply { order: 1; }
+/* 鼠标移上来才出现的编辑、删除、举报、引用是一组，排在一直显示的"已举报""评论""回复"左边 */
+.act-rest { display: contents; }
 @media (hover: hover) {
-  .post-acts > :not(.act-reply, .act-cm, .act-done, .act-tip, .act-ctx, .act-accept, .act-keep) { opacity: 0; transition: opacity .15s; }
-  .post:hover .post-acts > *, .post:focus-within .post-acts > *, .post-acts > [open] { opacity: 1; }
+  .act-rest > * { opacity: 0; transition: opacity .15s; }
+  .post:hover .act-rest > *, .post:focus-within .act-rest > *, .act-rest > [open] { opacity: 1; }
   .act-more { display: none; }
 }
 /* 已删除的楼层只有这一两个按钮，一直显示 */
@@ -1700,7 +1705,7 @@ button.act { padding: 0; border: 0; background: none; cursor: pointer; }
 .act-more[open] > summary { color: var(--accent); }
 @media (hover: none) {
   .post-acts { flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
-  .post-acts:not(:has(> .act-more[open])) > :not(.act-reply, .act-cm, .act-done, .act-tip, .act-ctx, .act-accept, .act-keep, .act-more, [open]) { display: none; }
+  .post-acts:not(:has(> .act-more[open])) > .act-rest > :not([open]) { display: none; }
 }
 /* 很窄的电脑窗口（不是触屏，按钮都排出来）：英文的按钮多，排不下时折行，不撑出横向滚动 */
 @media (max-width: 600px) {

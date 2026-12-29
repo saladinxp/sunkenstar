@@ -73,6 +73,7 @@ body::after {
 
 .card, .side-card { background: var(--glass); }
 .threads, .posts { background: var(--paper); }
+.posts { --post-bg: var(--paper); }
 .threads { border: 0; }
 .chip-mono { letter-spacing: .2em; }
 .seg { background: transparent; }

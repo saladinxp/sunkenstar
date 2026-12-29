@@ -736,44 +736,52 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 					@Reactions(post.ID, reactions, v.canReact(t), v.tipShown(t, post))
 					if v.hasActs(t, post) {
 						<span class="post-acts">
+							if v.hasMoreActs(t, post) {
+								// 平时藏着的收成一组：在电脑上鼠标移上来才出现，浮在一直显示的那几个左边，不占楼层头部那一行的地方
+								<span class="act-rest">
+									if v.canDrawAt(t, post) {
+										<a href={ drawURL(t.ID) } class="act act-draw">{ i18n.T(ctx, "draw.act") }</a>
+									}
+									if v.canCardAt(post) {
+										<a href={ templ.SafeURL(placeURL(t.ID)) } rel="nofollow" class="act act-card">{ i18n.T(ctx, "card.place") }</a>
+									}
+									if v.canOnly(t, post) {
+										<a href={ onlyURL(t, post) } rel="nofollow" class="act act-only">{ i18n.T(ctx, onlyKey(t, post)) }</a>
+									}
+									if v.canEdit(t, post) {
+										<a href={ editURL(post.ID) } class="act">{ i18n.T(ctx, "post.edit") }</a>
+									}
+									if v.canDelete(t, post) {
+										@deleteMenu(post, v.deleteNeedsReason(t, post), "", "")
+									}
+									@PicsSwitch(post, v, t)
+									if v.canMove(t, post) {
+										<a href={ templ.SafeURL(moveFloorURL(t.ID, post.Floor)) } rel="nofollow" class="act act-move">{ i18n.T(ctx, "split.act") }</a>
+									}
+									if !v.Reported[post.ID] && v.canReport(t, post) {
+										@ReportMenu(post, "", "", "")
+									}
+									if v.canReply(t) {
+										<a href={ replyActURL(t.ID, post.Floor, "quote") } rel="nofollow" class="act act-quote" data-reply-floor={ itoa(post.Floor) } data-reply-name={ w.Name } data-reply-label={ floorLabel(ctx, post.Floor) } data-quote={ Quote(ctx, t, post) }>{ i18n.T(ctx, "post.quote") }</a>
+									}
+								</span>
+							}
 							if v.canAccept(t, post) {
 								@acceptMenu(t, post, v)
 							}
 							if v.canTip(t, post) {
 								@TipBox(t, post, v.tipState(post))
 							}
-							if v.canDrawAt(t, post) {
-								<a href={ drawURL(t.ID) } class="act act-draw">{ i18n.T(ctx, "draw.act") }</a>
-							}
-							if v.canCardAt(post) {
-								<a href={ templ.SafeURL(placeURL(t.ID)) } rel="nofollow" class="act act-card">{ i18n.T(ctx, "card.place") }</a>
-							}
-							if v.canOnly(t, post) {
-								<a href={ onlyURL(t, post) } rel="nofollow" class="act act-only">{ i18n.T(ctx, onlyKey(t, post)) }</a>
-							}
 							if v.canContext(post) {
 								<a href={ floorURL(t.ID, post.Floor) } class="act act-ctx">{ i18n.T(ctx, "only.context") }</a>
 							}
-							if v.canEdit(t, post) {
-								<a href={ editURL(post.ID) } class="act">{ i18n.T(ctx, "post.edit") }</a>
-							}
-							if v.canDelete(t, post) {
-								@deleteMenu(post, v.deleteNeedsReason(t, post), "", "")
-							}
-							@PicsSwitch(post, v, t)
-							if v.canMove(t, post) {
-								<a href={ templ.SafeURL(moveFloorURL(t.ID, post.Floor)) } rel="nofollow" class="act act-move">{ i18n.T(ctx, "split.act") }</a>
-							}
 							if v.Reported[post.ID] {
 								<span class="act act-done">{ i18n.T(ctx, "report.done") }</span>
-							} else if v.canReport(t, post) {
-								@ReportMenu(post, "", "", "")
 							}
 							if v.canComment(t, post) {
 								<a href={ commentFormURL(t.ID, post, 0) } rel="nofollow" class="act act-cm" data-cm-open={ itoa(post.ID) }>{ i18n.T(ctx, "post.comment") }</a>
 							}
 							if v.canReply(t) {
-								<a href={ replyActURL(t.ID, post.Floor, "quote") } rel="nofollow" class="act act-quote" data-reply-floor={ itoa(post.Floor) } data-reply-name={ w.Name } data-reply-label={ floorLabel(ctx, post.Floor) } data-quote={ Quote(ctx, t, post) }>{ i18n.T(ctx, "post.quote") }</a>
 								<a href={ replyActURL(t.ID, post.Floor, "reply") } rel="nofollow" class="act act-reply" data-reply-floor={ itoa(post.Floor) } data-reply-name={ w.Name } data-reply-label={ floorLabel(ctx, post.Floor) }>{ i18n.T(ctx, "post.reply") }</a>
 							}
 							if v.hasMoreActs(t, post) {
