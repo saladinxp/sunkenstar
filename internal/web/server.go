@@ -63,6 +63,7 @@ type Server struct {
 	oauthLimit   *limiter // 去第三方网站登录
 	previewLimit *limiter // 发帖前的预览（每次要渲染一遍）
 	similarLimit *limiter // 发帖时找相似的帖子
+	mentionLimit *limiter // 写 @ 时提示名字，打一个字问一次
 	readLimit    *limiter // 说看到了第几层
 	draftLimit   *limiter // 存草稿、问草稿
 	pushLimit    *limiter // 开、关、试发推送
@@ -202,6 +203,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		oauthLimit:   newLimiter(rate.Every(2*time.Second), 10),
 		previewLimit: newUserLimiter(rate.Every(time.Second), 20),
 		similarLimit: newUserLimiter(rate.Every(time.Second), 20),
+		mentionLimit: newUserLimiter(rate.Every(300*time.Millisecond), 30),
 		pushLimit:    newUserLimiter(rate.Every(2*time.Second), 20),
 		readLimit:    newUserLimiter(rate.Every(time.Second), 60),
 		draftLimit:   newUserLimiter(rate.Every(2*time.Second), 60),
@@ -430,7 +432,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if n > 0 {
 					s.log.Info("清理很久没动过的草稿", "count", n)
 				}
-				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.fileLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.similarLimit, s.readLimit, s.draftLimit, s.exportLimit, s.codeLimit, s.picLimit, s.pushLimit, s.topupLimit, s.cardLimit, s.pwLimit, s.migrateLimit, s.smsLimit, s.apiLimit, s.appLimit, s.apiPostLimit} {
+				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.fileLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.similarLimit, s.mentionLimit, s.readLimit, s.draftLimit, s.exportLimit, s.codeLimit, s.picLimit, s.pushLimit, s.topupLimit, s.cardLimit, s.pwLimit, s.migrateLimit, s.smsLimit, s.apiLimit, s.appLimit, s.apiPostLimit} {
 					l.cleanup(time.Hour)
 				}
 				s.smsLog.cleanup(time.Now())

@@ -522,6 +522,194 @@
     putText(ta, start, end, text, start + text.length, start + text.length);
   }
 
+  // ---- 写 @ 时提示名字 ----
+
+  // 在能 @ 人的输入框（data-at 是正在哪个主题里写，发新帖是 0）里打了 @，光标下面列几个人，点一下或者回车补全。
+  // 名单由服务器给（GET /mentions）：先这个帖子里的，再我关注的，再全站。前面是英文字母、数字和 ._-+/=@ 的不算，和服务器认 @ 的规矩一样。
+  var atRe = /(?:^|[^A-Za-z0-9._\-+/=@])@([\p{L}\p{N}_-]{0,20})$/u;
+  var at = { box: null, say: null, ta: null, q: "", from: -1, off: -1, seq: 0, timer: 0, busy: false, got: {}, since: 0 };
+
+  // 打字的地方对应的输入框：普通模式的编辑框（id 是输入框的加上 -ve）也算它的。
+  function atBox(el) {
+    if (!el || !el.matches) return null;
+    if (el.matches("[data-at]")) return el;
+    var ta = el.classList.contains("ve") && document.getElementById(el.id.replace(/-ve$/, ""));
+    return ta && ta.hasAttribute("data-at") ? ta : null;
+  }
+
+  // 光标前面正在写的 @：打到了哪几个字、@ 在第几个字、在屏幕上的哪里。不是在写 @ 时是 null。
+  function atNow(ta) {
+    var ve = veOf(ta), m;
+    if (ve) {
+      var hit = ve.typing(atRe);
+      return hit && { q: hit.q, from: hit.from, rect: hit.rect };
+    }
+    var end = ta.selectionStart, v = ta.value.slice(0, end);
+    if (end !== ta.selectionEnd || !(m = atRe.exec(v.slice(-40)))) return null;
+    // 代码里的 @ 不是在叫人
+    if ((v.match(/^ {0,3}```/gm) || []).length % 2 || (v.slice(v.lastIndexOf("\n") + 1).match(/`/g) || []).length % 2) return null;
+    return { q: m[1], from: end - m[1].length - 1 };
+  }
+
+  // 输入框里第 i 个字在屏幕上的位置：输入框自己不说，照着它的样子排一份看不见的来量。
+  function charRect(ta, i) {
+    var cs = getComputedStyle(ta), d = document.createElement("div"), one = document.createElement("span"), line = ta.tagName === "INPUT";
+    ["direction", "boxSizing", "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth", "borderStyle", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
+      "fontStyle", "fontVariant", "fontWeight", "fontStretch", "fontSize", "lineHeight", "fontFamily", "textAlign", "textIndent", "letterSpacing", "wordSpacing", "tabSize"].forEach(function (k) { d.style[k] = cs[k]; });
+    d.style.cssText += ";position:absolute;top:0;left:0;visibility:hidden;overflow-wrap:break-word;white-space:" + (line ? "pre" : "pre-wrap");
+    if (!line) d.style.width = ta.clientWidth + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth) + "px"; // 滚动条不算
+    d.textContent = ta.value.slice(0, i);
+    one.textContent = ta.value.charAt(i) || ".";
+    d.appendChild(one);
+    document.body.appendChild(d);
+    var a = d.getBoundingClientRect(), b = one.getBoundingClientRect(), t = ta.getBoundingClientRect(), z = pageZoom();
+    d.remove();
+    var x = t.left + b.left - a.left - ta.scrollLeft * z, y = t.top + b.top - a.top - ta.scrollTop * z;
+    if (line) return { left: x, top: t.top, bottom: t.bottom }; // 一行的贴着框，不贴着字
+    return { left: x, top: y, bottom: y + b.height };
+  }
+
+  function atOpen() { return !!at.box && !at.box.hidden; }
+  function atItems() { return at.box ? Array.from(at.box.querySelectorAll(".at-one:not([hidden])")) : []; }
+
+  function atClose() {
+    clearTimeout(at.timer);
+    at.seq++;
+    if (at.box) at.box.hidden = true;
+    if (at.ta) [at.ta, at.ta._ve && at.ta._ve.el].forEach(function (e) { if (e) ["aria-controls", "aria-activedescendant", "aria-autocomplete"].forEach(function (a) { e.removeAttribute(a); }); });
+    at.ta = null;
+    at.from = -1;
+  }
+
+  function atPoint(li) {
+    atItems().forEach(function (x) { x.setAttribute("aria-selected", x === li ? "true" : "false"); });
+    var ve = veOf(at.ta), e = ve ? ve.el : at.ta;
+    e.setAttribute("aria-autocomplete", "list");
+    e.setAttribute("aria-controls", "at-list");
+    e.setAttribute("aria-activedescendant", li.id);
+  }
+
+  // 小框放在 @ 的下面；下面露不全（手机的键盘挡着）、上面更宽敞时放上面。
+  function atPlace(now) {
+    var r = now.rect || charRect(at.ta, now.from), b = at.box, z = pageZoom(), vv = window.visualViewport;
+    var top = vv ? vv.offsetTop : 0, bottom = vv ? vv.offsetTop + vv.height : window.innerHeight, w = document.documentElement.clientWidth;
+    b.style.left = b.style.top = "0px";
+    var o = b.getBoundingClientRect(), up = bottom - r.bottom < o.height + 14 && r.top - top > bottom - r.bottom;
+    var x = Math.max(8, Math.min(r.left - 12, w - 8 - o.width)), y = up ? r.top - o.height - 6 : r.bottom + 6;
+    b.style.left = Math.round((x - o.left) / z) + "px";
+    b.style.top = Math.round((y - o.top) / z) + "px";
+  }
+
+  function atShow(html) {
+    var now = at.ta && atNow(at.ta);
+    if (!now || now.from !== at.from || !html.trim()) { if (at.box) at.box.hidden = true; return; }
+    if (!at.box) {
+      at.box = document.createElement("div");
+      at.box.className = "at-pop";
+      at.say = document.createElement("p");
+      at.say.className = "sr-only";
+      at.say.setAttribute("role", "status");
+      document.body.append(at.box, at.say);
+      // 点名单时光标留在输入框里，手机上键盘也不收起来
+      at.box.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      at.box.addEventListener("mousemove", function (e) { var li = e.target.closest(".at-one"); if (li && li.getAttribute("aria-selected") !== "true") atPoint(li); });
+      at.box.addEventListener("click", function (e) { var li = e.target.closest(".at-one"); if (li) atPick(li); });
+    }
+    at.box.innerHTML = html;
+    at.box.hidden = false;
+    atPoint(atItems()[0]);
+    atPlace(now);
+    var say = at.box.querySelector("[data-say]").getAttribute("data-say");
+    if (at.say.textContent !== say) at.say.textContent = say;
+  }
+
+  // 打了字：先在列着的人里去掉对不上的（新的名单还没回来，这时按回车不能用错人），再去问。
+  function atLook(ta) {
+    var now = atNow(ta);
+    if (!now || now.from === at.off && at.offTa === ta) { if (!now) at.off = -1; atClose(); return; }
+    at.off = -1;
+    if (at.ta !== ta || at.from !== now.from) atClose();
+    at.ta = ta;
+    at.from = now.from;
+    at.q = now.q;
+    var key = now.q.toLowerCase(), where = ta.getAttribute("data-at") + "&p=" + (ta.getAttribute("data-at-post") || 0) + "&q=";
+    if (atOpen()) {
+      atItems().forEach(function (li) { li.hidden = li.getAttribute("data-name").toLowerCase().indexOf(key) < 0; });
+      var left = atItems(), on = left.filter(function (li) { return li.getAttribute("aria-selected") === "true"; })[0];
+      if (left.length) { atPoint(on || left[0]); atPlace(now); } else at.box.hidden = true;
+    }
+    clearTimeout(at.timer);
+    var seq = ++at.seq;
+    if (Date.now() - at.since > 60000) { at.got = {}; at.since = Date.now(); } // 问过的记一分钟：刚来回帖的人也要能列出来
+    if (at.got[where + key] !== undefined) { atShow(at.got[where + key]); return; }
+    for (var i = 1; i < key.length; i++) if (at.got[where + key.slice(0, i)] === "") { atShow(""); return; } // 前几个字就没有人，再多打也没有
+    at.timer = setTimeout(function () {
+      fetch(site("/mentions?t=" + where + encodeURIComponent(key)), { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } }).then(function (r) {
+        return r.status === 200 && !r.redirected ? r.text() : null;
+      }).then(function (html) {
+        if (html !== null) at.got[where + key] = html.trim();
+        if (seq === at.seq) atShow(html || "");
+      }).catch(function () { /* 断网了：不提示，照样能自己打 */ });
+    }, key ? 120 : 0);
+  }
+
+  function atPick(li) {
+    var ta = at.ta, now = ta && atNow(ta), name = "@" + li.getAttribute("data-name");
+    if (!now) { atClose(); return; }
+    at.busy = true;
+    var ve = veOf(ta);
+    if (ve) ve.complete(now.q.length + 1, name);
+    else {
+      var end = now.from + now.q.length + 1, gap = ta.value.charAt(end) === " "; // 后面本来就空着的，不再多空一格
+      replaceRange(ta, now.from, end, name + (gap ? "" : " "), now.from + name.length + 1, now.from + name.length + 1);
+    }
+    at.busy = false;
+    atClose();
+  }
+
+  document.addEventListener("input", function (e) {
+    var ta = !at.busy && atBox(e.target);
+    if (!ta) return;
+    // 电脑上用输入法拼字时，候选字就排在光标下面，先让开；手机的键盘打英文也算在拼字，照常提示。
+    if (e.isComposing && finePointer) { if (at.box) at.box.hidden = true; return; }
+    atLook(ta);
+  });
+  document.addEventListener("compositionend", function (e) {
+    var ta = atBox(e.target);
+    if (ta) setTimeout(function () { if (e.target.isConnected && document.activeElement === e.target) atLook(ta); }, 10); // 等编辑框自己收拾完
+  });
+  // 在捕获阶段：比编辑框的回车、评论框的发送先拿到。
+  document.addEventListener("keydown", function (e) {
+    if (!atOpen() || e.isComposing || e.keyCode === 229 || atBox(e.target) !== at.ta) return;
+    var items = atItems(), i = items.findIndex(function (li) { return li.getAttribute("aria-selected") === "true"; });
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") atPoint(items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]);
+    else if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey && items[i]) atPick(items[i]);
+    else if (e.key === "Escape") { at.off = at.from; at.offTa = at.ta; atClose(); } // 这一个 @ 不再提示
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+  // 光标挪到别处去了、不在写了，就收起来。
+  function atLeft() {
+    if (!at.ta) return;
+    var now = at.ta.isConnected && atNow(at.ta);
+    if (!now || now.from !== at.from || now.q !== at.q) atClose();
+  }
+  document.addEventListener("keyup", function (e) { if (/^(Arrow(Left|Right)|Home|End|Page)/.test(e.key)) atLeft(); });
+  document.addEventListener("click", function (e) { if (at.ta && !(at.box && at.box.contains(e.target))) setTimeout(atLeft, 0); });
+  document.addEventListener("focusout", function (e) { if (at.ta && atBox(e.target) === at.ta) atClose(); });
+  document.addEventListener("htmx:afterSwap", atLeft);
+  ["scroll", "resize"].forEach(function (k) {
+    var move = function (e) {
+      if (!atOpen() || e.target.nodeType === 1 && at.box.contains(e.target)) return;
+      var now = atNow(at.ta);
+      if (now) atPlace(now);
+    };
+    window.addEventListener(k, move, { capture: true, passive: true });
+    if (window.visualViewport) window.visualViewport.addEventListener(k, function () { move({ target: window }); });
+  });
+
   function emoTab(picker, id) {
     if (!picker) return;
     picker.querySelectorAll("[data-emo-tab]").forEach(function (b) {

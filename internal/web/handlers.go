@@ -114,6 +114,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /new", s.requireUser(s.newThreadForm))
 	mux.HandleFunc("POST /new", s.requireUser(s.createThread))
 	mux.HandleFunc("POST /preview", s.requireUser(s.preview))
+	mux.HandleFunc("GET /mentions", s.mentionPicks)
 	mux.HandleFunc("GET /similar", s.similar)
 	mux.HandleFunc("GET /search", s.search)
 	mux.HandleFunc("GET /top", s.top)

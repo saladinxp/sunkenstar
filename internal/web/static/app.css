@@ -1072,6 +1072,24 @@ img.sticker { display: block; width: auto; height: auto; max-width: min(160px, 7
 
 /* 发帖框下面的"表情"：点开是一块面板，上面一排表情包，下面是表情。和骰子一样对齐这一排的左边；
    往下弹，不挡住输入框，插进去的代码看得见（app.js 打开时把面板滚进屏幕） */
+/* 写 @ 时提示名字：浮在光标下面的一小列人（app.js） */
+.at-pop { position: absolute; z-index: 30; width: max-content; min-width: 216px; max-width: min(320px, calc(100vw - 16px)); overflow: hidden; border: 1px solid var(--line); border-radius: min(var(--r), 12px); background: var(--card); box-shadow: var(--pop-shadow); font-size: 14px; }
+.at-pop[hidden] { display: none; }
+.at-list { display: grid; gap: 1px; margin: 0; padding: 5px; list-style: none; }
+.at-one { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 5px 10px 5px 7px; border-radius: min(var(--r-sm), 8px); color: var(--ink); cursor: pointer; user-select: none; }
+.at-one[hidden] { display: none; }
+.at-one[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.at-name { flex: 1; min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.at-name mark { background: none; color: var(--accent); font-weight: 700; }
+.at-why { flex: none; margin-left: 10px; color: var(--ink-3); font-size: 12px; }
+.at-op { padding: 0 6px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-size: 11.5px; line-height: 18px; }
+.at-foot { display: flex; gap: 14px; margin: 0; padding: 6px 12px 7px; border-top: 1px solid var(--line); background: var(--soft); color: var(--ink-3); font-size: 11.5px; }
+.at-foot kbd { display: inline-block; min-width: 17px; margin-right: 3px; padding: 0 4px; border: 1px solid var(--line); border-radius: 4px; background: var(--card); font: 10.5px/16px var(--mono); text-align: center; }
+@media (hover: none) {
+  .at-foot { display: none; }
+  .at-one { padding-top: 8px; padding-bottom: 8px; }
+}
+
 .emo-menu > summary { gap: 6px; padding: 5px 10px; color: var(--ink-2); }
 .emo-menu { vertical-align: top; }
 .emo-menu > summary:hover, .emo-menu[open] > summary { color: var(--accent); }

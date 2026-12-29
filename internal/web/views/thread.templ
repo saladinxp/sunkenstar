@@ -863,7 +863,7 @@ templ CommentBox(t *ent.Thread, post *ent.Post, b CommentBlock, v Viewer) {
 			>
 				<input type="hidden" name="reply_to" value={ b.replyToValue() } class="cm-reply-to"/>
 				<input type="hidden" name="page" value={ itoa(b.Page) }/>
-				<input type="text" name="body" value={ b.Body } maxlength="500" required autocomplete="off" class="cm-input" placeholder={ commentPlaceholder(ctx, t, b) } aria-label={ i18n.T(ctx, "post.comment") }/>
+				<input type="text" name="body" value={ b.Body } maxlength="500" required autocomplete="off" class="cm-input" data-at={ itoa(t.ID) } data-at-post={ itoa(post.ID) } placeholder={ commentPlaceholder(ctx, t, b) } aria-label={ i18n.T(ctx, "post.comment") }/>
 				<button class="btn btn-sm btn-primary" type="submit">{ i18n.T(ctx, "cm.submit") }</button>
 				<p class="form-error cm-err" id={ "cerr" + itoa(post.ID) } role="alert">{ b.Err }</p>
 			</form>
@@ -1050,7 +1050,7 @@ templ ReplyBox(p Page, d ThreadData) {
 							<a href={ d.pageURL(d.Page) + "#reply" } class="linkish" id="reply-cancel" role="button">{ i18n.T(ctx, "reply.cancel") }</a>
 						</p>
 						@editorBar("#reply-body", 0)
-						<textarea id="reply-body" name="body" rows="4" maxlength="20000" required placeholder={ i18n.T(ctx, "reply.placeholder") } aria-label={ i18n.T(ctx, "reply.heading") }>{ d.ReplyBody }</textarea>
+						<textarea id="reply-body" name="body" data-at={ itoa(d.Thread.ID) } rows="4" maxlength="20000" required placeholder={ i18n.T(ctx, "reply.placeholder") } aria-label={ i18n.T(ctx, "reply.heading") }>{ d.ReplyBody }</textarea>
 						@editorPreview()
 						<p class="form-error" id="reply-error" role="alert">{ d.ReplyError }</p>
 						@uploadMsg(p)

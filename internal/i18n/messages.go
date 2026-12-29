@@ -69,6 +69,15 @@ var zh = map[string]string{
 	"quote.code":    "[代码]",
 	"post.op":       "楼主",
 
+	"at.label":  "提到谁",
+	"at.found":  "找到 %d 个人，按上下键挑，回车用上",
+	"at.op":     "楼主",
+	"at.here":   "在这帖里",
+	"at.follow": "我关注的",
+	"at.move":   "挑一个",
+	"at.use":    "用上",
+	"at.close":  "关掉",
+
 	"floor.1": "楼主",
 	"floor.2": "沙发",
 	"floor.3": "板凳",
@@ -5434,6 +5443,15 @@ var en = map[string]string{
 	"quote.image":   "[image]",
 	"quote.code":    "[code]",
 	"post.op":       "OP",
+
+	"at.label":  "Mention someone",
+	"at.found":  "%d people found. Up and down to choose, Enter to use",
+	"at.op":     "OP",
+	"at.here":   "In this thread",
+	"at.follow": "Following",
+	"at.move":   "choose",
+	"at.use":    "use",
+	"at.close":  "close",
 
 	"floor.1": "OP",
 	"floor.2": "#2",

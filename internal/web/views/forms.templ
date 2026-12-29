@@ -78,7 +78,7 @@ templ NewThreadPage(p Page, d NewThreadData) {
 					}
 					@field("body", i18n.T(ctx, "new.body"), "", errText(ctx, d.Errors, "body")) {
 						@editorBar("#body", 0)
-						<textarea id="body" name="body" rows="10" maxlength="20000" required placeholder={ i18n.T(ctx, "new.body_placeholder") }>{ d.Body }</textarea>
+						<textarea id="body" name="body" data-at="0" rows="10" maxlength="20000" required placeholder={ i18n.T(ctx, "new.body_placeholder") }>{ d.Body }</textarea>
 						@editorPreview()
 					}
 					@uploadMsg(p)
@@ -585,7 +585,7 @@ templ EditPostPage(p Page, d EditData) {
 				}
 				@field("body", i18n.T(ctx, "new.body"), "", errText(ctx, d.Errors, "body")) {
 					@editorBar("#body", d.Post.ID)
-					<textarea id="body" name="body" rows="12" maxlength="20000" required>{ d.Body }</textarea>
+					<textarea id="body" name="body" data-at={ itoa(d.Thread.ID) } rows="12" maxlength="20000" required>{ d.Body }</textarea>
 					@editorPreview()
 				}
 				@uploadMsg(p)

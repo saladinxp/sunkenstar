@@ -1416,6 +1416,33 @@
     var img = btn.querySelector("img"), big = btn.hasAttribute("data-sticker");
     this.drop([{ t: "line", r: [{ e: btn.getAttribute("data-emoji"), src: img.getAttribute("src"), big: big, m: {} }] }], big, focus);
   };
+  // 光标前面的字对得上 re（最后一截是打到一半的 @名字）时，说打了什么、@ 是这一行的第几个字、在屏幕上哪里。
+  // 代码、折叠块的标题里不算。app.js 的"写 @ 时提示名字"用。
+  P.typing = function (re) {
+    var s = getSelection();
+    if (!s.rangeCount || !s.isCollapsed || !this.el.contains(s.anchorNode) || s.anchorNode.nodeType !== 3 || this.inside("pre, code, .ve-bt")) return null;
+    var n = s.anchorNode, i = s.anchorOffset, r = document.createRange();
+    r.setStart(this.lineOf(n), 0);
+    r.setEnd(n, i);
+    var before = r.toString(), m = re.exec(before.slice(-40));
+    if (!m || i <= m[1].length) return null;
+    r.setStart(n, i - m[1].length - 1);
+    r.setEnd(n, i - m[1].length);
+    return { q: m[1], from: before.length - m[1].length - 1, rect: r.getBoundingClientRect() };
+  };
+  // 光标前面的 n 个字换成 text，后面空一格；本来就空着的不再多空。
+  P.complete = function (n, text) {
+    this.run(function () {
+      var r = this.sel(), t = r.startContainer, i = r.startOffset;
+      if (t.nodeType !== 3 || i < n) return;
+      var gap = /^[ \u00a0]/.test(t.data.slice(i));
+      r = document.createRange();
+      r.setStart(t, i - n);
+      r.setEnd(t, i + (gap ? 1 : 0));
+      this.pick(r);
+      exec("insertText", text + " ");
+    });
+  };
   P.dice = function (md) { this.drop([{ t: "dice", x: md.replace(/^\/roll\s*/, "") || "1d100" }], true, true); };
   P.upload = function (tag) { this.drop([{ t: "line", r: [{ raw: tag, m: {} }] }], true); };
   P.uploaded = function (tag, md) {

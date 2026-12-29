@@ -1,0 +1,32 @@
+package views
+
+import (
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// MentionPicks 是写 @ 时光标下面列的几个人（app.js 的"写 @ 时提示名字"放进浮着的小框里）。一个都没有时是空的，不弹。
+templ MentionPicks(ps []forum.MentionPick, typed string) {
+	if len(ps) > 0 {
+		<ul class="at-list" id="at-list" role="listbox" aria-label={ i18n.T(ctx, "at.label") } data-say={ i18n.T(ctx, "at.found", len(ps)) }>
+			for i, m := range ps {
+				<li class="at-one" id={ "at-" + itoa(i) } role="option" aria-selected="false" data-name={ m.User.Username }>
+					<span class={ userAv(m.User) + " av-sm" } aria-hidden="true">
+						@face(m.User)
+					</span>
+					<span class="at-name">
+						@templ.Raw(segHTML(forum.Highlight(m.User.Username, []string{typed})))
+					</span>
+					if m.Why != "" {
+						<span class={ "at-why", "at-" + m.Why }>{ i18n.T(ctx, "at."+m.Why) }</span>
+					}
+				</li>
+			}
+		</ul>
+		<p class="at-foot" aria-hidden="true">
+			<span><kbd>↑</kbd><kbd>↓</kbd> { i18n.T(ctx, "at.move") }</span>
+			<span><kbd>Enter</kbd> { i18n.T(ctx, "at.use") }</span>
+			<span><kbd>Esc</kbd> { i18n.T(ctx, "at.close") }</span>
+		</p>
+	}
+}

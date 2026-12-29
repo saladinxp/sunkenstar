@@ -1114,9 +1114,10 @@ var english = map[string]string{
 	"读每日话题失败":   "Reading the daily topic failed",
 
 	// internal/web/reads.go
-	"查读到哪了失败":  "Looking up reading positions failed",
-	"读最近的标题失败": "Reading recent titles failed",
-	"找相似的帖子失败": "Finding similar threads failed",
+	"查读到哪了失败":   "Looking up reading positions failed",
+	"读最近的标题失败":  "Reading recent titles failed",
+	"找相似的帖子失败":  "Finding similar threads failed",
+	"写 @ 时找人失败": "Looking up people for an @ mention failed",
 
 	// internal/web/reset.go
 	"发了邮件": "Email sent",
