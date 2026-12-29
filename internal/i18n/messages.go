@@ -8886,7 +8886,7 @@ var en = map[string]string{
 	"hours.day_5s":          "Fri",
 	"hours.day_6s":          "Sat",
 	"err.hours_time":        "Fill in both the start and the end for each ticked day, like 08:00 to 23:00.",
-	"err.hours_none":        "Tick at least one day. To stop posting in a board for good, use \"Moderators only\" under Permissions.",
+	"err.hours_none":        "Pick at least one day. To stop posting in a board for good, use \"Moderators only\" under Permissions.",
 
 	"anon.name":            "Anonymous %s",
 	"anon.name_n":          "Anonymous %s %d",
@@ -10343,7 +10343,7 @@ var en = map[string]string{
 	"captcha.place.thread":        "New threads",
 	"captcha.place.thread_hint":   "Admins and moderators skip it. Replies are never checked.",
 	"captcha.save":                "Save",
-	"captcha.save_hint":           "Untick everything to turn the check off everywhere.",
+	"captcha.save_hint":           "Turn everything off to remove the check everywhere.",
 	"captcha.sms_note":            "Sending codes by text always needs the check, because every text costs money. That one can't be turned off.",
 	"captcha.escape":              "If you chose “Cloudflare Turnstile only” and nobody can get past it (for example, the server can't reach Cloudflare), remove the two keys from the config and restart to fall back to the picture code. Passkey sign-in never needs the check.",
 	"captcha.loading":             "Loading the human check…",
