@@ -78,5 +78,5 @@ func TestModLogPage(t *testing.T) {
 	contains(t, "没有对得上的", page(admin, "/admin/log?q=zzz"), "没有对得上的", "去掉条件")
 	contains(t, "最早的以前", page(admin, "/admin/log?before=1"), "回到最新的")
 	contains(t, "乱填的条件", page(admin, "/admin/log?before=x&by=-1&days=3&kind=zz&page=9"), "禁言 7 天")
-	contains(t, "后台首页", page(admin, "/admin"), "lg-latest", "禁言 7 天")
+	contains(t, "后台首页", page(admin, "/admin"), "ov-log", "禁言 7 天")
 }

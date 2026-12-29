@@ -62,7 +62,7 @@ func TestHoursAdmin(t *testing.T) {
 	expect(t, res, http.StatusOK)
 	contains(t, "设置页", html, "发言时段", "没有限制，随时能发言", "站点时间现在是", `name="day_1_on" value="1" checked`, `name="day_0_to" value="23:00"`,
 		`href="/admin/hours" class="on" aria-current="page"`)
-	notContains(t, "默认没打开", html, `name="on" value="1" checked`)
+	contains(t, "默认没打开", html, `name="on" value="1" form="hours-form"`)
 
 	res, html = e.do(admin, "POST", "/admin/hours", url.Values{"on": {"1"}, "day_2_from": {"09:15"}, "day_2_to": {"10:00"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
@@ -93,7 +93,7 @@ func TestHoursAdmin(t *testing.T) {
 	_, html = e.do(admin, "GET", edit, nil, nil)
 	contains(t, "修改版块", html, `value="own" selected`, `name="day_1_to" value="02:00"`, `<span class="hours-next">第二天</span>`)
 	_, html = e.do(admin, "GET", "/admin/hours", nil, nil)
-	contains(t, "列出来", html, "周一到周二 18:00 到第二天 02:00", `href="`+edit+`"`)
+	contains(t, "列出来", html, "周一到周二 18:00 到第二天 02:00", `href="`+edit+`"`, `width="25.00%"`)
 	_, html = e.do(admin, "GET", "/admin/boards", nil, nil)
 	contains(t, "版块表的标签", html, "单独的发言时段")
 

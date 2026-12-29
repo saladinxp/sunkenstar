@@ -168,30 +168,86 @@ func (d NewThreadData) restAttrs(ctx context.Context, b *ent.Board) templ.Attrib
 	return templ.Attributes{"data-rest": restText(ctx, no), "data-opens": opensIn(no)}
 }
 
-// status 是后台页上面那句：现在能不能发言，到什么时候。
-func (d HoursAdminData) status(ctx context.Context) string {
-	w := d.Now.Week
+// lead 是后台页上面那句结论：现在能不能发言，到什么时候。
+func (d HoursAdminData) lead(ctx context.Context) deskNow {
+	w, clock := d.Now.Week, d.clock(ctx)
 	if !d.Now.On {
-		return i18n.T(ctx, "hours.status_off")
+		return deskNow{"clock", "gray", i18n.T(ctx, "hours.status_off"), i18n.T(ctx, "hours.status_off_text") + clock}
 	}
+	exempt := i18n.T(ctx, "hours.exempt")
 	if !w.Open(d.Clock) {
 		at := w.Next(d.Clock)
-		return i18n.T(ctx, "hours.status_rest", hoursWhen(ctx, d.Clock, at), leftText(ctx, at.Sub(d.Clock)))
+		return deskNow{"moon", "plum", i18n.T(ctx, "hours.status_rest", hoursWhen(ctx, d.Clock, at)), i18n.T(ctx, "hours.status_left", leftText(ctx, at.Sub(d.Clock))) + clock + exempt}
 	}
 	end := w.Until(d.Clock)
 	if end.IsZero() {
-		return i18n.T(ctx, "hours.status_always")
+		return deskNow{"clock", "ok", i18n.T(ctx, "hours.status_always"), clock}
 	}
-	return i18n.T(ctx, "hours.status_open", hoursWhen(ctx, d.Clock, end), leftText(ctx, end.Sub(d.Clock)))
+	return deskNow{"clock", "ok", i18n.T(ctx, "hours.status_open", hoursWhen(ctx, d.Clock, end)), i18n.T(ctx, "hours.status_left", leftText(ctx, end.Sub(d.Clock))) + clock + exempt}
 }
 
-// clock 是站点时间和时区："2026-12-22 14:32（Asia/Shanghai，UTC+08:00）"。
+// clock 是站点时间和时区："站点时间现在是 2026-12-22 14:32（Asia/Shanghai，UTC+08:00）"。
 func (d HoursAdminData) clock(ctx context.Context) string {
 	zone := "UTC" + d.Clock.Format("-07:00")
 	if name := d.Clock.Location().String(); name != "Local" && name != "UTC" {
 		zone = name + i18n.T(ctx, "hours.zone_sep") + zone
 	}
 	return i18n.T(ctx, "hours.clock", d.Clock.Format("2006-01-02 15:04"), zone)
+}
+
+// ---- 时间轴 ----
+
+// hoursBar 是时间轴上的一段：从哪开始、多宽，都是占一整天的百分之几。
+type hoursBar struct{ X, W string }
+
+// alwaysOpen 是一直能发言的版块的时间轴。
+var alwaysOpen = forum.WeekText(forum.WeekHours{{On: true}, {On: true}, {On: true}, {On: true}, {On: true}, {On: true}, {On: true}})
+
+func percent(minutes int) string {
+	return strconv.FormatFloat(float64(minutes)/14.4, 'f', 2, 64) + "%"
+}
+
+type axisTick struct{ X, Anchor, Text string }
+
+// axisTicks 是时间轴上面的刻度。离现在两个小时以内的不写，给"现在"让地方。
+func axisTicks(ctx context.Context, now time.Time) []axisTick {
+	var out []axisTick
+	for h := 0; h <= 24; h += 6 {
+		t := axisTick{percent(h * 60), "middle", strconv.Itoa(h)}
+		switch h {
+		case 0:
+			t.Anchor, t.Text = "start", i18n.T(ctx, "hours.axis_0")
+		case 24:
+			t.Anchor = "end"
+		}
+		if gap := now.Hour()*60 + now.Minute() - h*60; gap <= -120 || gap >= 120 {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// dayPart 是这个时间在一天里的位置。
+func dayPart(t time.Time) string { return percent(t.Hour()*60 + t.Minute()) }
+
+// dayBars 是一天里的两段：前一天延过零点的，和这一天自己的。没勾的、时间没填对的是空的一段。
+func dayBars(w forum.WeekInput, day time.Weekday) (tail, on hoursBar) {
+	read := func(d forum.DayInput) (from, to int, ok bool) {
+		a, err1 := time.Parse("15:04", d.From)
+		b, err2 := time.Parse("15:04", d.To)
+		return a.Hour()*60 + a.Minute(), b.Hour()*60 + b.Minute(), d.On && err1 == nil && err2 == nil
+	}
+	tail, on = hoursBar{"0%", "0%"}, hoursBar{"0%", "0%"}
+	if from, to, ok := read(w[(day+6)%7]); ok && to <= from {
+		tail.W = percent(to)
+	}
+	if from, to, ok := read(w[day]); ok {
+		if to <= from {
+			to = 24 * 60
+		}
+		on = hoursBar{percent(from), percent(to - from)}
+	}
+	return tail, on
 }
 
 // boardHoursText 是后台页里一个版块自己的设置。

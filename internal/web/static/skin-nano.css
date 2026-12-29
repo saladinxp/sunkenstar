@@ -583,3 +583,9 @@ a.n-who:hover { color: var(--accent-ink); }
   .pic-by { font-size: 11.5px; }
   .pic-tag { top: 9px; right: 9px; }
 }
+
+/* 后台概况的横幅，和首页那块同一张图 */
+.ov-band { border-radius: 18px; background: linear-gradient(90deg, rgb(8 20 56 / .62), rgb(8 20 56 / .2) 50%, transparent 74%), #0b1d44 url("nano-sea.webp") center 55% / cover no-repeat; box-shadow: 0 10px 34px -19px rgb(7 25 64 / .5); }
+@media (max-width: 600px) {
+  .ov-band { background: linear-gradient(transparent, rgb(8 20 56 / .72) 66%), #0b1d44 url("nano-sea.webp") 60% 55% / cover no-repeat; }
+}

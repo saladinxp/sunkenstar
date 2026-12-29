@@ -475,7 +475,7 @@ func TestConfBackup(t *testing.T) {
 		t.Fatalf("试的文件要删掉：%v", srv.Keys())
 	}
 	_, html = e.do(admin, "GET", "/admin/backup", nil, nil)
-	contains(t, "存好以后", html, "每次备份完传一份到", `value="backups/"`)
+	contains(t, "存好以后", html, "每次备份完传一份过去", `value="backups/"`)
 	lacksText(t, "存好以后", html, srv.SecretKey)
 
 	// 马上生效：备份完真的传过去了。
@@ -506,7 +506,7 @@ func TestConfBackup(t *testing.T) {
 		t.Fatalf("%+v", c)
 	}
 	_, html = e.do(admin, "GET", "/admin/backup", nil, nil)
-	contains(t, "关掉以后", html, "备份只存在这台服务器上")
+	contains(t, "关掉以后", html, "别的地方还没有")
 }
 
 // 备份和图片用同一个账号：只填桶名就行；不能是同一个桶。

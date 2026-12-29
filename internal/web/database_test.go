@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// 后台"数据库"：小站说够用，超过一百万层楼提醒换 PostgreSQL，概况里也有；只有管理员能看。
+// 后台"数据库"：小站说够用，超过一百万条帖子提醒换 PostgreSQL，概况里也有；只有管理员能看。
 func TestDatabasePage(t *testing.T) {
 	e, admin := confEnv(t)
 	alice := regUser(t, e, "alice")
@@ -35,7 +35,7 @@ func TestDatabasePage(t *testing.T) {
 	}
 	e.web.ForgetCaches()
 	_, html = e.do(admin, "GET", "/admin/database", nil, nil)
-	contains(t, "大站的数据库页", html, "该换成 PostgreSQL 了", "现在 150 万层", "怎么换", "先准备一个 PostgreSQL")
+	contains(t, "大站的数据库页", html, "该换成 PostgreSQL 了", "现在 150 万条", "怎么换", "先准备一个 PostgreSQL")
 	if strings.Contains(html, "现在这样就够用") {
 		t.Error("该换了还说够用")
 	}

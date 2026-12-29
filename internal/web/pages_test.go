@@ -69,8 +69,8 @@ func TestAdminMenu(t *testing.T) {
 		expect(t, res, http.StatusForbidden)
 	}
 
-	// 首页写着运行状况。
-	contains(t, "概况", html, "运行状况", "还没有备份过", "没配置，大家没法自己找回密码", `href="/admin/ai"`)
+	// 首页写着运行状况：要去弄一下的在前面，带按钮。
+	contains(t, "概况", html, "要留意", "去设置", "还没有备份过", "没配置，大家没法自己找回密码", `href="/admin/ai"`)
 	// 传过图片以后，没有异地备份就提醒一句。
 	notContains(t, "还没有图片", html, "图片备份")
 	res, _ := e.upload(admin, "a.png", testPNG(t, 20, 20, color.RGBA{40, 90, 200, 255}))

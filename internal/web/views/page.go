@@ -8,7 +8,6 @@ import (
 	"html"
 	"math"
 	"net/url"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -1794,6 +1793,7 @@ type AdminData struct {
 	Gone    map[int]bool      // 日志说的人里账号已经没了的
 	Welcome bool              // 刚装好：顶部显示接下来可以做什么
 	Orders  int               // 商城有几单等着处理
+	Clock   time.Time         // 站点时区里现在的时间，横幅上说早上好还是晚上好
 }
 
 // BoardsData 是后台的"版块和分区"，新建版块的页面也用它。
@@ -1834,6 +1834,8 @@ type BackupData struct {
 	MigrateOK bool   // 能不能用令牌迁移：要 HTTPS（本机地址除外）
 	Live      bool   // 是轮询拿到的区块
 	Ready     string // 刚确认完身份，可以下载的那一份
+	Restore   string // 选了要退回到哪一份
+	Run       RunWay
 	Move      MoveStatus
 	Conf      BackupConfData
 }
@@ -1927,18 +1929,6 @@ func (d BackupData) justDone() bool {
 		return false
 	}
 	return slices.ContainsFunc(d.Files, func(f backup.File) bool { return f.Name == d.Last.File })
-}
-
-// restoreCmd 是恢复用的命令，用最新的备份包当例子。
-func (d BackupData) restoreCmd() string {
-	file := "sunkenstar-backup-….tar.zst"
-	for _, f := range d.Files {
-		if f.Kind == "backup" {
-			file = f.Name
-			break
-		}
-	}
-	return "sunkenstar restore " + filepath.Join(d.Dir, file) + " --force"
 }
 
 // migrateCmd 是新服务器上要运行的命令。

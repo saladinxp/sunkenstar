@@ -19,7 +19,7 @@ type DatabaseData struct {
 	Version  string // PostgreSQL 的大版本
 	Same     bool   // PostgreSQL 和论坛在同一台机器上
 	Size     int64  // 占多少硬盘，字节
-	Posts    int    // 一共多少层楼
+	Posts    int    // 帖子数，主题和回帖加起来
 	Recent   int    // 最近 30 天新发的
 	Age      time.Duration
 	Busy     int // 最近一天有几个小时忙不过来
@@ -31,6 +31,22 @@ type MoveWay struct {
 	Cmds  []string // 停下论坛、搬数据；MoveTarget 的地方换成新数据库的地址
 	Start string   // 再启动论坛，不知道怎么启动的是空的
 	Conf  string   // 数据库的设置写在哪个文件，空的是环境变量或者启动参数里
+}
+
+// RunWay 是在这台服务器上停下论坛、跑一条 sunkenstar 命令、再启动，各怎么写，按这个站怎么装的来。
+type RunWay struct {
+	Stop          string // 不知道怎么停的是空的
+	Before, After string // 命令前面、命令名和参数后面要加的
+	Start         string // 不知道怎么启动的是空的
+}
+
+// Lines 是停下论坛和跑那条命令，一行一条：cmd 是命令名和它对着的东西，flags 是后面的参数。
+func (w RunWay) Lines(cmd, flags string) []string {
+	line := w.Before + " " + cmd + w.After + flags
+	if w.Stop == "" {
+		return []string{line}
+	}
+	return []string{w.Stop, line}
 }
 
 // MoveTarget 在 MoveWay.Cmds 里占着新数据库地址的位置。

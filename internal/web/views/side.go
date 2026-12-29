@@ -159,6 +159,7 @@ func modNavKey(on ModTab) string {
 
 // AdminCheck 是后台概况里"运行状况"的一行：State 是 ok、warn（要去看看）或者 off（没打开）。
 type AdminCheck struct {
+	Key                     string // 哪一样，挑图标用
 	Label, Text, URL, State string
 }
 

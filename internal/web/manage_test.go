@@ -180,10 +180,10 @@ func TestRemoveUsersPages(t *testing.T) {
 
 	// 管理日志记着，名字不给链接：主页没了，名字被别人注册走了也不能链过去。他以前的那几条也一样。
 	regUser(t, e, "eve")
-	for _, page := range []string{"/admin/log", "/admin"} {
+	for page, list := range map[string]string{"/admin/log": `<ul class="card lg`, "/admin": `<ul class="ov-list ov-log`} {
 		_, html = e.do(admin, "GET", page, nil, nil)
-		_, html, _ = strings.Cut(html, `<ul class="card lg`)
-		html, _, _ = strings.Cut(html, `</main>`)
+		_, html, _ = strings.Cut(html, list)
+		html, _, _ = strings.Cut(html, `</section>`) // 概况下面还有"新来的人"，重新注册的 eve 在那里
 		contains(t, page, html, "删账号", "eve", "空号二")
 		notContains(t, page, html, `href="/u/eve"`)
 	}

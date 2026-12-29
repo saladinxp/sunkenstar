@@ -218,9 +218,7 @@ templ s3Guide() {
 // backupConf 是备份的设置：保留几份、要不要传到对象存储。
 templ backupConf(d BackupConfData) {
 	<section id="bak-set">
-		<div class="section-title">
-			@label("bak.set", "BACKUP SETTINGS")
-		</div>
+		<h2 class="pg-h">{ i18n.T(ctx, "bak.set") }</h2>
 		switch d.Done {
 			case "tested":
 				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "bak.saved_tested") }</p>
@@ -233,7 +231,7 @@ templ backupConf(d BackupConfData) {
 			if d.Form.Locked != "" {
 				<p class="callout">{ i18n.T(ctx, "conf.locked", d.Form.Locked) }</p>
 			} else {
-				<label class="check conf-check"><input type="checkbox" name="remote" value="1" checked?={ d.Form.V["remote"] == "1" }/> <b>{ i18n.T(ctx, "bak.remote_use") }</b></label>
+				@deskSwitch("remote", d.Form.V["remote"] == "1", i18n.T(ctx, "bak.remote_use"), i18n.T(ctx, "bak.remote_what"), false)
 				<div class="bak-part">
 					<p class="hint">{ i18n.T(ctx, "bak.remote_hint") }</p>
 					if d.Shared {
@@ -247,13 +245,9 @@ templ backupConf(d BackupConfData) {
 						@confText(d.Form, "bk", "key", "Access Key ID", "", "")
 						@confSecret(d.Form, "bk", "secret", "Secret Access Key", "")
 						@confNum(d.Form, "bk", "remote_keep", i18n.T(ctx, "bak.set_remote_keep"), i18n.T(ctx, "bak.remote_keep_hint"), i18n.T(ctx, "bak.unit"), "1000", d.RemoteKeepLocked)
-						<div class="field">
-							<span class="field-label">{ i18n.T(ctx, "bak.images_label") }</span>
-							<label class="check"><input type="checkbox" name="images" value="1" checked?={ d.Form.V["images"] == "1" } disabled?={ d.ImagesLocked != "" }/> { i18n.T(ctx, "bak.images") }</label>
-							<p class="hint">{ confLockHint(ctx, d.ImagesLocked, i18n.T(ctx, "bak.images_hint")) }</p>
-						</div>
 					</div>
-					<label class="check conf-check"><input type="checkbox" name="vhost" value="1" checked?={ d.Form.V["vhost"] == "1" }/> { i18n.T(ctx, "s3.vhost") }</label>
+					@deskSwitch("images", d.Form.V["images"] == "1", i18n.T(ctx, "bak.images"), confLockHint(ctx, d.ImagesLocked, i18n.T(ctx, "bak.images_hint")), d.ImagesLocked != "")
+					@deskSwitch("vhost", d.Form.V["vhost"] == "1", i18n.T(ctx, "s3.vhost"), "", false)
 					@s3Guide()
 				</div>
 			}

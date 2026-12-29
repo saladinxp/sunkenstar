@@ -79,10 +79,12 @@
     if (t.form.requestSubmit) t.form.requestSubmit(); else t.form.submit();
   });
 
-  // 筛选的下拉框换了就查，不用再点"找"（没开 JS 时点"找"）。
+  // 筛选的下拉框换了就查，后台标题右边的开关点了就存，不用再点"找""保存"（没开 JS 时还要点）。
   document.addEventListener("change", function (e) {
     var t = e.target;
-    if (t.form && t.hasAttribute("data-auto-submit") && t.form.requestSubmit) t.form.requestSubmit();
+    if (!t.form || !t.hasAttribute("data-auto-submit") || !t.form.requestSubmit) return;
+    if (t.checked && t.hasAttribute("data-ask") && !window.confirm(t.getAttribute("data-ask"))) t.checked = false;
+    else t.form.requestSubmit();
   });
 
   // 换配色、换白天 / 黑夜、换列表密度：直接改 <html> 上的属性并记进 Cookie，不刷新页面。
@@ -1720,7 +1722,107 @@
     };
     r.readAsDataURL(f);
   });
+  // 后台填数字的框两边加上减一、加一。用键盘的按上下键就行，所以按钮不进 Tab 的顺序；没有脚本时就是普通的数字框。
+  document.querySelectorAll(".admin-main .num-in > input[type=number]").forEach(function (n) {
+    n.parentNode.classList.add("stepped");
+    [-1, 1].forEach(function (d) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.tabIndex = -1;
+      b.setAttribute("aria-hidden", "true");
+      b.disabled = n.disabled;
+      b.textContent = d < 0 ? "\u2212" : "+";
+      b.addEventListener("click", function () {
+        if (d < 0) n.stepDown(); else n.stepUp();
+        n.dispatchEvent(new Event("input", { bubbles: true }));
+        n.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      n.parentNode.insertBefore(b, d < 0 ? n : null);
+    });
+  });
   document.querySelectorAll("select#hours").forEach(boardHours);
+  // 后台里写了几个字、右边的预览：跟着填的变。
+  function seeText(el, v) {
+    v = v.trim();
+    el.textContent = v || el.getAttribute("data-empty");
+    el.classList.toggle("is-empty", !v);
+  }
+  document.querySelectorAll("[data-count-of]").forEach(function (n) {
+    var t = document.getElementById(n.getAttribute("data-count-of"));
+    t.addEventListener("input", function () { n.textContent = Array.from(t.value).length + " / " + t.maxLength; });
+  });
+  document.querySelectorAll("[data-see-in]").forEach(function (t) {
+    t.addEventListener("input", function () { seeText(document.getElementById(t.getAttribute("data-see-in")), t.value); });
+  });
+  document.querySelectorAll("[data-notice-form]").forEach(function (f) {
+    var see = document.querySelector('[data-see="notice"]'), link = see.querySelector('[data-see="link"]');
+    f.addEventListener("input", function () {
+      see.classList.toggle("notice-warn", f.querySelector('[name=warn][value="1"]').checked);
+      seeText(see.querySelector('[data-see="text"]'), f.elements.text.value);
+      seeText(link, f.elements.link_text.value);
+      link.classList.remove("is-empty");
+      link.hidden = !f.elements.link_url.value.trim();
+    });
+  });
+
+  // 后台的发言时段：改了哪天，时间轴照着重画；上面几个按钮按星期一的时间一次填好七天。
+  document.querySelectorAll("[data-hours-week]").forEach(function (box) {
+    var rows = [].slice.call(box.querySelectorAll(".hours-row")), pick = box.parentNode.querySelector("[data-hours-pick]");
+    function read(row) {
+      var i = row.querySelectorAll("input"), day = { on: i[0].checked && !!i[1].value && !!i[2].value };
+      [i[1].value, i[2].value].forEach(function (v, k) { var p = v.split(":"); day[k ? "to" : "from"] = p[0] * 60 + +p[1]; });
+      day.over = day.to <= day.from;
+      return day;
+    }
+    function bar(row, name, from, to) {
+      var r = row.querySelector(name);
+      r.setAttribute("x", from / 14.4 + "%");
+      r.setAttribute("width", (to - from) / 14.4 + "%");
+    }
+    function week(kind) { // 七天各是什么：[勾没勾, 开始, 结束]
+      var one = rows[0].querySelectorAll("input"), from = one[1].value || "08:00", to = one[2].value || "23:00";
+      if (kind === "late" && from === to) { from = "08:00"; to = "23:00"; }
+      return rows.map(function (_, k) {
+        if (kind === "all") return ["00:00", "00:00"];
+        return [from, kind === "late" && (k === 4 || k === 5) ? "02:00" : to];
+      });
+    }
+    function draw() {
+      var days = rows.map(read);
+      rows.forEach(function (row, k) {
+        var d = days[k], y = days[(k + 6) % 7];
+        bar(row, ".hr-on", d.on ? d.from : 0, d.on ? (d.over ? 1440 : d.to) : 0);
+        bar(row, ".hr-tail", 0, y.on && y.over ? y.to : 0);
+      });
+      if (!pick) return;
+      var found = false;
+      ["all", "same", "late"].forEach(function (kind) {
+        var want = week(kind), on = !found && rows.every(function (row, k) {
+          var i = row.querySelectorAll("input");
+          return i[0].checked && i[1].value === want[k][0] && i[2].value === want[k][1];
+        });
+        found = found || on;
+        pick.querySelector('[data-pick="' + kind + '"]').setAttribute("aria-pressed", on);
+      });
+    }
+    box.addEventListener("input", draw);
+    if (pick) {
+      pick.hidden = false;
+      pick.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-pick]");
+        if (!b) return;
+        week(b.getAttribute("data-pick")).forEach(function (d, k) {
+          var i = rows[k].querySelectorAll("input");
+          i[0].checked = true;
+          i[1].value = d[0];
+          i[2].value = d[1];
+          nextDay(rows[k]);
+        });
+        draw();
+      });
+    }
+    draw();
+  });
   document.querySelectorAll("[data-hours-copy]").forEach(function (b) {
     b.hidden = false;
     b.addEventListener("click", function () {

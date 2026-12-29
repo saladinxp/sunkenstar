@@ -1,8 +1,6 @@
 package views
 
 import (
-	"strconv"
-
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 )
@@ -91,26 +89,31 @@ templ chartCard(c chart) {
 					<span class="chart-delta">{ c.Delta }</span>
 				}
 			</p>
-			<div class="chart-plot">
-				<svg class="chart" viewBox={ "0 0 " + strconv.Itoa(chartW) + " " + strconv.Itoa(chartH) } role="img" aria-label={ c.Aria } tabindex="0" data-chart>
-					for _, t := range c.Ticks {
-						<line class="chart-grid-line" x1={ strconv.Itoa(chartLeft) } x2={ strconv.Itoa(chartRight) } y1={ t.Y } y2={ t.Y }></line>
-						<text class="chart-tick chart-tick-y" x={ strconv.Itoa(chartLeft - 6) } y={ t.TextY }>{ t.Label }</text>
-					}
-					for _, k := range c.Cols {
-						<g class={ "chart-col", templ.KV("is-open", k.Open) } data-when={ k.When } data-val={ k.Val } data-mid={ k.Mid }>
-							<title>{ k.When } · { k.Val }</title>
-							<rect class="chart-hit" x={ k.HitX } y={ strconv.Itoa(chartTop) } width={ k.HitW } height={ strconv.Itoa(chartBot - chartTop) }></rect>
-							if k.Path != "" {
-								<path class="chart-bar" d={ k.Path }></path>
-							}
-							if k.Label != "" {
-								<text class="chart-tick chart-tick-x" x={ k.LabelX } y={ strconv.Itoa(chartH - 5) }>{ k.Label }</text>
-							}
-						</g>
-					}
-				</svg>
-			</div>
+			@chartPlot(c)
 		}
 	</section>
+}
+
+// chartPlot 是图本身，统计页和概况共用。
+templ chartPlot(c chart) {
+	<div class="chart-plot">
+		<svg class="chart" viewBox={ c.Box.view() } role="img" aria-label={ c.Aria } tabindex="0" data-chart>
+			for _, t := range c.Ticks {
+				<line class="chart-grid-line" x1={ itoa(c.Box.Left) } x2={ itoa(c.Box.Right) } y1={ t.Y } y2={ t.Y }></line>
+				<text class="chart-tick chart-tick-y" x={ itoa(c.Box.Left - 6) } y={ t.TextY }>{ t.Label }</text>
+			}
+			for _, k := range c.Cols {
+				<g class={ "chart-col", templ.KV("is-open", k.Open) } data-when={ k.When } data-val={ k.Val } data-mid={ k.Mid }>
+					<title>{ k.When } · { k.Val }</title>
+					<rect class="chart-hit" x={ k.HitX } y={ itoa(c.Box.Top) } width={ k.HitW } height={ itoa(c.Box.Bot - c.Box.Top) }></rect>
+					if k.Path != "" {
+						<path class="chart-bar" d={ k.Path }></path>
+					}
+					if k.Label != "" {
+						<text class="chart-tick chart-tick-x" x={ k.LabelX } y={ itoa(c.Box.H - 5) }>{ k.Label }</text>
+					}
+				</g>
+			}
+		</svg>
+	</div>
 }

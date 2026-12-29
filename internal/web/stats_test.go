@@ -135,9 +135,9 @@ func TestStatsPage(t *testing.T) {
 	contains(t, "英文", html, "30 days</a>", "New members", "Sign-ups: 2", "Previous 30 days: 0")
 	notContains(t, "英文", html, "%!")
 
-	// 概况上今天的数字、昨天的和 14 天的走势，下面是最新的帖子和新来的人。
+	// 概况上今天的数字、和昨天比、14 天的图，下面是最新的帖子和新来的人。没有脚本也能换着看：单选框和四张图都在。
 	_, html = e.do(admin, "GET", "/admin", nil, nil)
-	contains(t, "概况", html, `<span class="ov-num-name">新注册</span> <b>2</b>`, "一共 2", "昨天 0", "新注册最近 14 天：0 0 0 0 0 0 0 0 0 0 0 0 0 2", `<a class="ov-title" href="/t/1">`, ">bob</b>")
+	contains(t, "概况", html, `<span>新注册</span> <b>2</b>`, "一共 2", "比昨天多 2", `id="ov-day-3"`, "没有等着处理的事", "新注册最近 14 天：0 0 0 0 0 0 0 0 0 0 0 0 0 2", `<a class="ov-title" href="/t/1">`, ">bob</b>")
 	notContains(t, "概况", html, "NaN", "%!")
 }
 

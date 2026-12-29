@@ -28,6 +28,8 @@ type Source struct {
 	// Uploads 是本地存图片的目录，不为空时把里面的图片也写进备份包。
 	// 存在对象存储和外部图床的图片不在这里，也不进备份。
 	Uploads string
+	// How 是谁做的，写进 manifest.json：auto、manual，空的不写。
+	How string
 }
 
 // Dump 导出整个数据库写到 w。论坛不用停：
@@ -37,7 +39,7 @@ func Dump(ctx context.Context, src Source, w io.Writer) (*Manifest, error) {
 }
 
 func dump(ctx context.Context, src Source, tables []*schema.Table, w io.Writer) (*Manifest, error) {
-	meta := Manifest{Version: src.Version}
+	meta := Manifest{Version: src.Version, How: src.How}
 	switch src.Driver {
 	case "sqlite":
 		path := db.SQLitePath(src.DSN)

@@ -1,10 +1,12 @@
 package views
 
 import (
+	"context"
 	"time"
 
 	"sunkenstar/internal/config"
 	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/theme"
 )
 
@@ -47,9 +49,59 @@ type LinksAdminData struct {
 type NoticeAdminData struct {
 	Form        forum.Notice
 	From, Until string // 表单里的时间
+	Start, Last string // 表单里选的"什么时候开始"和"显示多久"，没存成时照着填的显示
 	State       string // 公告现在：on 正在显示、wait 还没到时间、over 过了时间，没打开是空的
 	Clock       time.Time
 	Closed      forum.Closed
 	Errors      map[string]string
 	Done        string // notice、closed：刚存好哪一个
+}
+
+// NoticeDays 是"显示多久"里能直接选的几天。
+var NoticeDays = []int{1, 3, 7}
+
+func (d NoticeAdminData) start() string {
+	switch {
+	case d.Start != "":
+		return d.Start
+	case d.From != "":
+		return "at"
+	}
+	return "now"
+}
+
+func (d NoticeAdminData) last() string {
+	switch {
+	case d.Last != "":
+		return d.Last
+	case d.Until != "":
+		return "at"
+	}
+	return "ever"
+}
+
+func (d NoticeAdminData) members() string {
+	if d.Form.Members {
+		return "1"
+	}
+	return ""
+}
+
+// foot 是公告保存按钮旁边那句：现在在不在显示，什么时候开始、收掉。
+func (d NoticeAdminData) foot(ctx context.Context) string {
+	at := func(t time.Time) string {
+		return dmDayLabel(ctx, t, d.Clock.Location()) + " " + t.In(d.Clock.Location()).Format("15:04")
+	}
+	switch d.State {
+	case "on":
+		if d.Form.Until.IsZero() {
+			return i18n.T(ctx, "notice.state_on")
+		}
+		return i18n.T(ctx, "notice.state_until", at(d.Form.Until))
+	case "wait":
+		return i18n.T(ctx, "notice.state_wait", at(d.Form.From))
+	case "over":
+		return i18n.T(ctx, "notice.state_over")
+	}
+	return i18n.T(ctx, "notice.again")
 }

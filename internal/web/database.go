@@ -56,44 +56,53 @@ func (s *Server) databaseData(ctx context.Context) (*views.DatabaseData, error) 
 		}
 		container := update.InContainer()
 		d.Same = d.Postgres && db.SameMachine(ctx, s.cfg.DBDSN, container)
-		exe, _ := os.Executable()
-		if p, err := filepath.EvalSymlinks(exe); err == nil {
-			exe = p
-		}
-		d.Move = moveWay(s.cfg, exe, container)
+		d.Move = moveWay(s.cfg, thisExe(), container)
 		return d, nil
 	})
 }
 
-// moveWay 是这个站换数据库时用哪几条命令、设置写在哪，按怎么装的来。exe 是正在跑的程序。
-func moveWay(cfg *config.Config, exe string, container bool) views.MoveWay {
-	const to = ` switch-db --to "` + views.MoveTarget + `"`
-	fixed := cfg.Source(config.KeyDBDriver) == config.FromEnv || cfg.Source(config.KeyDBDSN) == config.FromEnv
-	abs := func(p string) string {
-		if a, err := filepath.Abs(p); err == nil {
-			return a
-		}
+// thisExe 是正在跑的程序在哪。
+func thisExe() string {
+	exe, _ := os.Executable()
+	if p, err := filepath.EvalSymlinks(exe); err == nil {
 		return p
 	}
-	m := views.MoveWay{Conf: abs(cfg.File)}
+	return exe
+}
+
+func absPath(p string) string {
+	if a, err := filepath.Abs(p); err == nil {
+		return a
+	}
+	return p
+}
+
+// runWay 是这个站停下来跑一条命令、再启动，各怎么写，按怎么装的来。exe 是正在跑的程序。
+func runWay(cfg *config.Config, exe string, container bool) views.RunWay {
 	switch {
 	case container:
-		m.Cmds, m.Start = []string{"docker compose stop sunkenstar", "docker compose run --rm sunkenstar" + to}, "docker compose up -d"
-		if fixed {
-			m.Conf = "docker-compose.yml"
-		}
+		return views.RunWay{Stop: "docker compose stop sunkenstar", Before: "docker compose run --rm sunkenstar", Start: "docker compose up -d"}
 	case filepath.Dir(exe) == installDir:
-		m.Cmds = []string{
-			"sudo systemctl stop sunkenstar",
-			"sudo systemd-run --pipe --wait -p User=sunkenstar -p EnvironmentFile=/etc/sunkenstar/sunkenstar.env " + exe + to,
+		return views.RunWay{
+			Stop:   "sudo systemctl stop sunkenstar",
+			Before: "sudo systemd-run --pipe --wait -p User=sunkenstar -p EnvironmentFile=/etc/sunkenstar/sunkenstar.env " + exe,
+			Start:  "sudo systemctl start sunkenstar",
 		}
-		m.Start = "sudo systemctl start sunkenstar"
-		if fixed {
+	}
+	return views.RunWay{Before: shellWord(exe), After: " --data-dir " + shellWord(absPath(cfg.DataDir))}
+}
+
+// moveWay 是这个站换数据库时用哪几条命令、设置写在哪。
+func moveWay(cfg *config.Config, exe string, container bool) views.MoveWay {
+	w := runWay(cfg, exe, container)
+	m := views.MoveWay{Cmds: w.Lines("switch-db", ` --to "`+views.MoveTarget+`"`), Start: w.Start, Conf: absPath(cfg.File)}
+	if cfg.Source(config.KeyDBDriver) == config.FromEnv || cfg.Source(config.KeyDBDSN) == config.FromEnv {
+		switch {
+		case container:
+			m.Conf = "docker-compose.yml"
+		case filepath.Dir(exe) == installDir:
 			m.Conf = "/etc/sunkenstar/sunkenstar.env"
-		}
-	default:
-		m.Cmds = []string{shellWord(exe) + strings.Replace(to, " --to", " --data-dir "+shellWord(abs(cfg.DataDir))+" --to", 1)}
-		if fixed {
+		default:
 			m.Conf = ""
 		}
 	}

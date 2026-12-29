@@ -14,15 +14,19 @@ import (
 //
 // 图是服务器画好的 SVG，没有脚本也看得到；指到一根柱子时的浮层见 app.js。
 
-// 图的坐标，和屏幕上的像素差不多。左边留给刻度，下面留给日期。
-const (
-	chartW, chartH       = 360, 134
-	chartLeft, chartTop  = 34, 10
-	chartRight, chartBot = chartW - 12, chartH - 20
+// chartBox 是图有多大，单位和屏幕上的像素差不多。四边留出来的地方：左边写刻度，下面写日期。
+type chartBox struct{ W, H, Left, Top, Right, Bot, Bar int } // Bar 是柱子最宽多少
+
+var (
+	statsBox = chartBox{W: 360, H: 134, Left: 34, Top: 10, Right: 348, Bot: 114, Bar: 24} // 统计页，几张并排
+	wideBox  = chartBox{W: 840, H: 178, Left: 40, Top: 10, Right: 838, Bot: 154, Bar: 34} // 概况，一整行
 )
+
+func (b chartBox) view() string { return "0 0 " + strconv.Itoa(b.W) + " " + strconv.Itoa(b.H) }
 
 // chart 是一张柱状图。
 type chart struct {
+	Box       chartBox
 	Key, Chip string // 标题的 i18n 键和旁边的英文小字
 	Total     string // 最上面的大数字
 	Note      string // 大数字旁边的说明，比如"平均每天"
@@ -96,8 +100,8 @@ func bucketName(ctx context.Context, span string, b forum.Bucket) string {
 	return b.From.Format("01-02") + " " + i18n.T(ctx, fmt.Sprintf("hours.day_%ds", int(b.From.Weekday())))
 }
 
-func newChart(ctx context.Context, st *forum.Statistics, key, chip string, val func(forum.Bucket) (int, bool)) chart {
-	c := chart{Key: key, Chip: chip}
+func newChart(ctx context.Context, box chartBox, st *forum.Statistics, key, chip string, val func(forum.Bucket) (int, bool)) chart {
+	c := chart{Box: box, Key: key, Chip: chip}
 	top := 0
 	for _, b := range st.Buckets {
 		if v, ok := val(b); ok {
@@ -106,18 +110,18 @@ func newChart(ctx context.Context, st *forum.Statistics, key, chip string, val f
 	}
 	step := tickStep(top)
 	top = max((top+step-1)/step, 1) * step
-	y := func(v int) float64 { return chartBot - float64(v)/float64(top)*(chartBot-chartTop) }
+	y := func(v int) float64 { return float64(box.Bot) - float64(v)/float64(top)*float64(box.Bot-box.Top) }
 	for v := 0; v <= top; v += step {
 		c.Ticks = append(c.Ticks, chartTick{Y: num1(math.Round(y(v)) + 0.5), TextY: num1(math.Round(y(v)) + 3.5), Label: fmtNum(ctx, v)})
 	}
-	slot := float64(chartRight-chartLeft) / float64(len(st.Buckets))
-	w := min(24, slot-2)
+	slot := float64(box.Right-box.Left) / float64(len(st.Buckets))
+	w := min(float64(box.Bar), slot-2)
 	for i, b := range st.Buckets {
-		left := chartLeft + float64(i)*slot
+		left := float64(box.Left) + float64(i)*slot
 		mid := left + slot/2
 		col := chartCol{
 			HitX: num1(left), HitW: num1(slot), Open: b.Open, When: bucketName(ctx, st.Span, b),
-			LabelX: num1(mid), Mid: num1(mid / chartW * 100),
+			LabelX: num1(mid), Mid: num1(mid / float64(box.W) * 100),
 		}
 		if b.Open {
 			col.When += i18n.T(ctx, "stats.open")
@@ -125,8 +129,8 @@ func newChart(ctx context.Context, st *forum.Statistics, key, chip string, val f
 		if v, ok := val(b); ok {
 			col.Val = i18n.T(ctx, key+"_n", fmtExact(v))
 			if v > 0 {
-				h := max(float64(chartBot)-y(v), 1.5) // 再少也要看得见
-				col.Path = barPath(mid-w/2, chartBot-h, w, h)
+				h := max(float64(box.Bot)-y(v), 1.5) // 再少也要看得见
+				col.Path = barPath(mid-w/2, float64(box.Bot)-h, w, h)
 			}
 		} else {
 			col.Val = i18n.T(ctx, "stats.none")
@@ -163,7 +167,7 @@ func deltaText(ctx context.Context, span string, now, before int) string {
 func statsCharts(ctx context.Context, st *forum.Statistics) []chart {
 	var out []chart
 	visit := func(key, chip string, avg bool, sum func(forum.Totals) int, val func(forum.DayCount) int) {
-		c := newChart(ctx, st, key, chip, func(b forum.Bucket) (int, bool) { return val(b.Visit), b.Seen })
+		c := newChart(ctx, statsBox, st, key, chip, func(b forum.Bucket) (int, bool) { return val(b.Visit), b.Seen })
 		c.Total, c.Empty = fmtExact(sum(st.Sum)), !st.Seen
 		if avg {
 			c.Note = i18n.T(ctx, "stats.avg")
@@ -174,7 +178,7 @@ func statsCharts(ctx context.Context, st *forum.Statistics) []chart {
 		out = append(out, c)
 	}
 	made := func(key, chip string, sum func(forum.Totals) int, val func(forum.Bucket) int) {
-		c := newChart(ctx, st, key, chip, func(b forum.Bucket) (int, bool) { return val(b), true })
+		c := newChart(ctx, statsBox, st, key, chip, func(b forum.Bucket) (int, bool) { return val(b), true })
 		c.Total, c.Delta = fmtExact(sum(st.Sum)), deltaText(ctx, st.Span, sum(st.Sum), sum(st.Prev))
 		out = append(out, c)
 	}

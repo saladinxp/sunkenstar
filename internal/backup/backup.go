@@ -70,6 +70,8 @@ type Manifest struct {
 	Driver  string    `json:"driver"`  // 来源数据库：sqlite 或 postgres
 	Created time.Time `json:"created"`
 	Tables  []Table   `json:"tables"`
+	How     string    `json:"how,omitempty"`    // 谁做的：auto 每天自动，manual 后台点的；别的没有，以前的包也没有
+	Images  bool      `json:"images,omitempty"` // 带着图片和附件
 
 	// 备份里图片的数量和总大小。manifest.json 最先写，那时还不知道，所以不写进去：
 	// 导出、恢复完才有值（来自 checksums.json）。
@@ -285,7 +287,7 @@ func scanRows(ctx context.Context, q queryer, t *schema.Table, cols []string, wh
 // （PostgreSQL 的可重复读事务，或者 SQLite 的 VACUUM INTO 副本），各表之间才对得上。
 // uploads 不为空时把这个目录里的图片也写进去。
 func export(ctx context.Context, q queryer, dialect string, tables []*schema.Table, m Manifest, uploads string, w io.Writer) (*Manifest, error) {
-	m.Product, m.Format, m.Driver = Product, Format, dialect
+	m.Product, m.Format, m.Driver, m.Images = Product, Format, dialect, uploads != ""
 	if m.Created.IsZero() {
 		m.Created = time.Now()
 	}

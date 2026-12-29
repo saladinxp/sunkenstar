@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -403,7 +405,19 @@ func (s *Server) noticeSave(w http.ResponseWriter, r *http.Request) {
 		}
 		return t
 	}
-	n.From, n.Until = when("from"), when("until")
+	// "马上""7 天"这些不用填时间；没有这两项的（选了定个时间）看填的
+	if f.Get("start") != "now" {
+		n.From = when("from")
+	}
+	if days, err := strconv.Atoi(f.Get("last")); err == nil && slices.Contains(views.NoticeDays, days) {
+		from := n.From
+		if from.IsZero() {
+			from = s.svc.LocalNow().Truncate(time.Minute)
+		}
+		n.Until = from.AddDate(0, 0, days)
+	} else if f.Get("last") != "ever" {
+		n.Until = when("until")
+	}
 	var err error = fe
 	if len(fe) == 0 {
 		err = s.svc.SetNotice(ctx, currentUser(ctx), n)
@@ -411,7 +425,8 @@ func (s *Server) noticeSave(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.As(err, &fe):
 		s.renderNoticeAdmin(w, r, http.StatusUnprocessableEntity, func(d *views.NoticeAdminData) {
-			d.Form, d.From, d.Until, d.Errors = n, f.Get("from"), f.Get("until"), fe
+			d.Form, d.From, d.Until, d.Start, d.Last, d.Errors = n, f.Get("from"), f.Get("until"), f.Get("start"), f.Get("last"), fe
+			d.State = ""
 		})
 	case err != nil:
 		s.handleErr(w, r, err)

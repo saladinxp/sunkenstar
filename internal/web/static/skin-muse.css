@@ -727,3 +727,10 @@ body::after {
   .pic.big .pic-title { font-size: 14.5px; }
   .pic-tag { right: 11px; }
 }
+
+/* 后台概况的横幅：同一条船，切两个角；白天也是夜里的样子 */
+.ov-band { --space: #070b14; background: linear-gradient(var(--space-tint), var(--space-tint)), linear-gradient(90deg, color-mix(in srgb, var(--space) 90%, transparent), color-mix(in srgb, var(--space) 45%, transparent) 46%, transparent 74%), url("muse-orbit.webp") 50% 46% / cover no-repeat, var(--space); background-blend-mode: color, normal, normal, normal; clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 16px 100%, 0 calc(100% - 16px)); }
+.ov-band :is(li a, li b), .ov-do a { border-radius: 0; }
+@media (max-width: 600px) {
+  .ov-band { background: linear-gradient(var(--space-tint), var(--space-tint)), linear-gradient(transparent, color-mix(in srgb, var(--space) 86%, transparent) 62%), url("muse-orbit.webp") 58% 46% / cover no-repeat, var(--space); }
+}

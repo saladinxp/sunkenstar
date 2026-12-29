@@ -1,0 +1,105 @@
+package views
+
+import "sunkenstar/internal/i18n"
+
+// 后台几页共用的样子：彩色方块里的小图标、圆的大图标、最上面一句结论。样式都是 .dk-*，在 app.css"后台：几页共用的"。
+
+// deskPage 是后台一页的外框：左边菜单，右边标题、一句说明和内容。act 放在标题右边，没有的传 nil。
+templ deskPage(p Page, here, title, intro string, act templ.Component) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, here)
+			<div class="admin-main dk">
+				@pageHead(title, intro, nil) {
+					if act != nil {
+						@act
+					}
+				}
+				{ children... }
+			</div>
+		</div>
+	}
+}
+
+// deskToggle 是一页或者一张卡标题右边的开关，管的是页面里 id 为 form 的那张表单里的 name，by 是标题的 id。
+// 有脚本时一点就连着表单一起存（ask 不是空的，打开前先问一句）；没有脚本时跟着"保存"一起存。
+templ deskToggle(form, name, by string, on bool, ask string) {
+	<label class="pg-switch">
+		<span>
+			if on {
+				{ i18n.T(ctx, "plugin.is_on") }
+			} else {
+				{ i18n.T(ctx, "plugin.is_off") }
+			}
+		</span>
+		<input
+			class="tgl"
+			type="checkbox"
+			role="switch"
+			name={ name }
+			value="1"
+			checked?={ on }
+			form={ form }
+			aria-labelledby={ by }
+			if ask != "" {
+				data-ask={ ask }
+			}
+			data-auto-submit
+		/>
+	</label>
+}
+
+// pickRadio 是一排里挑一个的一格（外面套 .dk-pick），now 是现在选的。
+templ pickRadio(name, value, now, text string) {
+	<label><input type="radio" name={ name } value={ value } checked?={ value == now }/><span>{ text }</span></label>
+}
+
+// fieldErr 是一格下面的出错说明，几个字段共用一格时写第一个有错的。
+templ fieldErr(errs map[string]string, fields ...string) {
+	for _, f := range fields {
+		if msg := errText(ctx, errs, f); msg != "" {
+			<p class="field-err">{ msg }</p>
+			{{ break }}
+		}
+	}
+}
+
+// deskSwitch 是表单里的一行开关：左边名字和说明，右边开关。整行都能点。
+templ deskSwitch(name string, on bool, title, hint string, locked bool) {
+	<label class="dk-sw">
+		<span>
+			<b>{ title }</b>
+			if hint != "" {
+				<small>{ hint }</small>
+			}
+		</span>
+		<input class="tgl" type="checkbox" role="switch" name={ name } value="1" checked?={ on } disabled?={ locked }/>
+	</label>
+}
+
+// deskTile 是彩色方块里的小图标，tone 是 ok、warn、red、blue、plum、gray。
+templ deskTile(icon, tone string) {
+	<span class={ "dk-tile", "is-" + tone } aria-hidden="true">
+		@lineIcon(deskIcons[icon], 20)
+	</span>
+}
+
+// deskLead 是一页最上面的结论：现在怎么样，一句话。icon 是 busy 时转圈。右边放这一页最要紧的那个按钮。
+templ deskLead(icon, tone, title, text string) {
+	<div class={ "dk-lead", "is-" + tone }>
+		<span class="dk-round" aria-hidden="true">
+			if icon == "busy" {
+				<span class="upd-spin"></span>
+			} else {
+				@lineIcon(deskIcons[icon], 23)
+			}
+		</span>
+		<div role="status">
+			<h2>{ title }</h2>
+			if text != "" {
+				<p>{ text }</p>
+			}
+		</div>
+		{ children... }
+	</div>
+}

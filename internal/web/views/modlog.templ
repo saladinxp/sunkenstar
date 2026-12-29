@@ -93,14 +93,46 @@ templ modLogBody(d ModLogData) {
 	}
 }
 
-// modLogLatest 是后台首页上最近的几条，不分天，时间写上日子。
+// modLogLatest 是后台首页上最近的几条，一条两行，细节去管理日志里看。
 templ modLogLatest(logs []*ent.ModLog, gone map[int]bool) {
 	if len(logs) == 0 {
-		<p class="card pg-none">{ i18n.T(ctx, "log.empty") }</p>
+		<p class="dk-none">{ i18n.T(ctx, "log.empty") }</p>
 	} else {
-		<ul class="card lg lg-latest">
+		<ul class="ov-list ov-log">
 			for _, r := range joinLogs(logs) {
-				@modLogRow(r, gone, i18n.RelTime(ctx, r.one().CreatedAt))
+				{{ l := r.one() }}
+				{{ color, icon := logLook(l.Action) }}
+				{{ text, href := r.target(ctx, gone) }}
+				<li>
+					<span class={ "lg-i", "lg-" + color }>
+						@lineIcon(logIcons[icon], 18)
+					</span>
+					<div>
+						<p class="ov-log-what">
+							<span>{ r.title(ctx) }</span>
+							<b>
+								if href != "" {
+									<a href={ templ.SafeURL(href) }>{ text }</a>
+								} else {
+									{ text }
+								}
+							</b>
+						</p>
+						<p>
+							<span>
+								if forum.IsDeleted(l.Edges.Actor) {
+									{ i18n.T(ctx, "user.gone") }
+								} else {
+									{ authorName(l.Edges.Actor) }
+								}
+							</span>
+							if s := r.brief(ctx, gone); s != "" {
+								<span class="ov-log-why">{ s }</span>
+							}
+						</p>
+					</div>
+					<time datetime={ isoTime(l.CreatedAt) } title={ fullTime(l.CreatedAt) }>{ i18n.RelTime(ctx, l.CreatedAt) }</time>
+				</li>
 			}
 		</ul>
 	}

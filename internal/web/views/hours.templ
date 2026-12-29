@@ -1,6 +1,8 @@
 package views
 
 import (
+	"time"
+
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
@@ -118,62 +120,117 @@ templ boardHoursField(f BoardForm, errs map[string]string) {
 	</fieldset>
 }
 
-// HoursAdminPage 是后台的"发言时段"：现在能不能发言、站点时间是几点，全站的时段，哪些版块是单独设的。
+// HoursAdminPage 是后台的"发言时段"：现在能不能发言，一个星期七条时间轴，哪些版块是单独设的。
 templ HoursAdminPage(p Page, d HoursAdminData) {
-	@Layout(p) {
-		<div class="admin-wrap">
-			@adminNav(p, "hours")
-			<div class="admin-main">
-				<p class="chip-mono">POSTING HOURS</p>
-				<h1 class="form-title">{ i18n.T(ctx, "hours.heading") }</h1>
-				<p class="inv-intro">{ i18n.T(ctx, "hours.intro") }</p>
-				if d.Saved {
-					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "hours.saved") }</p>
-				}
-				<div class="card mail-card hours-status">
-					<p class={ "mail-status", templ.KV("mail-off", d.Now.On && !d.Now.Week.Open(d.Clock)) }>
-						<span class="mail-dot" aria-hidden="true"></span>
-						<span>{ d.status(ctx) }</span>
-					</p>
-					<p class="hint">{ d.clock(ctx) }</p>
+	{{ now := d.lead(ctx) }}
+	{{ today := d.Clock.Weekday() }}
+	@deskPage(p, "hours", i18n.T(ctx, "hours.heading"), i18n.T(ctx, "hours.intro"), deskToggle("hours-form", "on", "pg-h", d.On, "")) {
+		if d.Saved {
+			<p class="callout callout-ok" role="status">{ i18n.T(ctx, "hours.saved") }</p>
+		}
+		<section class="card dk-card">
+			@deskLead(now.Icon, now.Tone, now.Title, now.Text)
+			<form method="post" action="/admin/hours" id="hours-form" data-once>
+				<div class="dk-pick" data-hours-pick hidden>
+					<span>{ i18n.T(ctx, "hours.pick") }</span>
+					<button type="button" data-pick="late">{ i18n.T(ctx, "hours.pick_late") }</button>
+					<button type="button" data-pick="same">{ i18n.T(ctx, "hours.pick_same") }</button>
+					<button type="button" data-pick="all">{ i18n.T(ctx, "hours.pick_all") }</button>
 				</div>
-				<form method="post" action="/admin/hours" class="card hours-form">
-					<label class="check hours-switch">
-						<input type="checkbox" name="on" value="1" checked?={ d.On }/>
-						<b>{ i18n.T(ctx, "hours.switch") }</b>
-					</label>
-					<div class="hours-week">
-						@hoursRows(d.Week)
-						if msg := errText(ctx, d.Errors, "hours"); msg != "" {
-							<p class="field-err" role="alert">{ msg }</p>
-						}
-						<p class="hint">{ i18n.T(ctx, "hours.rows_hint") }</p>
-					</div>
-					<div class="form-actions">
-						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "hours.save") }</button>
-					</div>
-				</form>
-				<div class="section-title">
-					@label("hours.boards", "BOARDS")
-				</div>
-				<div class="card hours-boards">
-					if len(d.Boards) > 0 {
-						<ul>
-							for _, b := range d.Boards {
-								<li>
-									<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
-									<span>{ boardHoursText(ctx, b) }</span>
-									<a class="btn btn-ghost btn-sm" href={ templ.SafeURL(boardEditURL(b.ID)) }>{ i18n.T(ctx, "admin.edit") }</a>
-								</li>
+				<div class="hr-week" data-hours-week>
+					@hoursAxis(d.Clock)
+					for _, w := range weekOrder {
+						<div class={ "hr-day", "hours-row", templ.KV("is-today", w == today) }>
+							<label class="check">
+								<input type="checkbox" name={ dayField(w, "on") } value="1" checked?={ d.Week[w].On }/>
+								<b>{ i18n.T(ctx, dayKey(w)+"s") }</b>
+								if w == today {
+									<span class="dk-chip is-blue">{ i18n.T(ctx, "dm.today") }</span>
+								}
+							</label>
+							if w == today {
+								@hoursTrack(d.Week, w, 22, dayPart(d.Clock))
+							} else {
+								@hoursTrack(d.Week, w, 22, "")
 							}
-						</ul>
+							<span class="hours-span">
+								<input type="time" name={ dayField(w, "from") } value={ d.Week[w].From } aria-label={ i18n.T(ctx, "hours.from", dayName(ctx, w)) }/>
+								<span aria-hidden="true">{ i18n.T(ctx, "hours.till") }</span>
+								<input type="time" name={ dayField(w, "to") } value={ d.Week[w].To } aria-label={ i18n.T(ctx, "hours.to", dayName(ctx, w)) }/>
+								<span class="hours-next" hidden?={ !overnight(d.Week[w]) }>{ i18n.T(ctx, "hours.next") }</span>
+							</span>
+						</div>
 					}
-					<p class="hint">
-						{ i18n.T(ctx, "hours.boards_hint") }
-						<a href="/admin/boards">{ i18n.T(ctx, "hours.boards_link") }</a>
-					</p>
 				</div>
-			</div>
-		</div>
+				if msg := errText(ctx, d.Errors, "hours"); msg != "" {
+					<p class="form-error hr-err" role="alert">{ msg }</p>
+				}
+				<div class="dk-foot dk-save">
+					<p>{ i18n.T(ctx, "hours.rows_hint") }{ i18n.T(ctx, "hours.zone_hint") }</p>
+					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "hours.save") }</button>
+				</div>
+			</form>
+		</section>
+		<h2 class="pg-h">
+			{ i18n.T(ctx, "hours.boards") }
+			<small>{ i18n.T(ctx, "hours.boards_hint") }</small>
+			<a href="/admin/boards">{ i18n.T(ctx, "hours.boards_link") }</a>
+		</h2>
+		<section class="card dk-card">
+			if len(d.Boards) == 0 {
+				<p class="dk-none">{ i18n.T(ctx, "hours.boards_none") }</p>
+			} else {
+				<ul class="hr-boards">
+					for _, b := range d.Boards {
+						{{ mode, w := forum.BoardHours(b) }}
+						<li>
+							<a href={ templ.SafeURL(boardEditURL(b.ID)) }>
+								if mode == forum.HoursAlways {
+									@deskTile("clock", "ok")
+									<b>{ b.Name }</b>
+									@hoursTrack(alwaysOpen, today, 12, "")
+									<span class="dk-chip is-ok">{ boardHoursText(ctx, b) }</span>
+								} else {
+									@deskTile("moon", "plum")
+									<b>{ b.Name }</b>
+									@hoursTrack(forum.WeekText(w), today, 12, "")
+									<span class="dk-chip is-plum">{ boardHoursText(ctx, b) }</span>
+								}
+							</a>
+						</li>
+					}
+				</ul>
+			}
+		</section>
 	}
+}
+
+// hoursAxis 是七条时间轴上面的刻度，现在几点标在上面。
+templ hoursAxis(now time.Time) {
+	<svg class="hr-axis" width="100%" height="20" aria-hidden="true">
+		for _, t := range axisTicks(ctx, now) {
+			<text x={ t.X } y="14" text-anchor={ t.Anchor }>{ t.Text }</text>
+		}
+		<svg x={ dayPart(now) } overflow="visible">
+			<rect x="-18" y="1" width="36" height="17" rx="5"></rect>
+			<text class="hr-is-now" y="13.5" text-anchor="middle">{ i18n.T(ctx, "hours.axis_now") }</text>
+		</svg>
+	</svg>
+}
+
+// hoursTrack 是一天的时间轴：深色是这一天开放的，浅色是前一天延过零点的那一段；now 是现在在哪（"89.2%"），不是今天的给空的。
+// 位置都用百分比写在 SVG 的属性里：页面的安全规则不让写行内样式。改了时间，页面脚本照着重画（见 app.js）。
+templ hoursTrack(w forum.WeekInput, day time.Weekday, h int, now string) {
+	{{ tail, on := dayBars(w, day) }}
+	<svg class="hr-track" width="100%" height={ itoa(h) } aria-hidden="true">
+		<rect class="hr-bg" width="100%" height={ itoa(h) } rx="6"></rect>
+		<line x1="25%" x2="25%" y2={ itoa(h) }></line>
+		<line x1="50%" x2="50%" y2={ itoa(h) }></line>
+		<line x1="75%" x2="75%" y2={ itoa(h) }></line>
+		<rect class="hr-tail" x={ tail.X } width={ tail.W } height={ itoa(h) } rx="6"></rect>
+		<rect class="hr-on" x={ on.X } width={ on.W } height={ itoa(h) } rx="6"></rect>
+		if now != "" {
+			<line class="hr-now" x1={ now } x2={ now } y1="-6" y2={ itoa(h + 6) }></line>
+		}
+	</svg>
 }

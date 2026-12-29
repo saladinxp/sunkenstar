@@ -27,7 +27,7 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := views.AdminData{
-		Stats: *stats, Logs: logs, Checks: s.adminChecks(r),
+		Stats: *stats, Logs: logs, Checks: s.adminChecks(r), Clock: s.svc.LocalNow(),
 		Welcome: r.URL.Query().Get("welcome") == "1",
 	}
 	if d.Gone, err = s.svc.LogsGone(ctx, logs); err != nil {
@@ -76,61 +76,61 @@ func (s *Server) adminChecks(r *http.Request) []views.AdminCheck {
 	ctx := r.Context()
 	t := func(key string, args ...any) string { return i18n.T(ctx, key, args...) }
 	var out []views.AdminCheck
-	add := func(label, url, state, text string) {
-		out = append(out, views.AdminCheck{Label: label, URL: url, State: state, Text: text})
+	add := func(key, label, url, state, text string) {
+		out = append(out, views.AdminCheck{Key: key, Label: label, URL: url, State: state, Text: text})
 	}
 
 	switch u := s.upd.Status(); {
 	case u.Available:
-		add(t("admin.version"), "/admin/update", "warn", u.Current+" · "+t("upd.found", u.Latest.Version))
+		add("version", t("admin.version"), "/admin/update", "warn", u.Current+" · "+t("upd.found", u.Latest.Version))
 	case !u.Enabled:
-		add(t("admin.version"), "/admin/update", "off", u.Current+" · "+t("admin.check_noupd"))
+		add("version", t("admin.version"), "/admin/update", "off", u.Current+" · "+t("admin.check_noupd"))
 	case u.CheckErr != "":
-		add(t("admin.version"), "/admin/update", "warn", u.Current+" · "+t("upd.check_failed"))
+		add("version", t("admin.version"), "/admin/update", "warn", u.Current+" · "+t("upd.check_failed"))
 	case u.CheckedAt.IsZero():
-		add(t("admin.version"), "/admin/update", "ok", u.Current)
+		add("version", t("admin.version"), "/admin/update", "ok", u.Current)
 	default:
-		add(t("admin.version"), "/admin/update", "ok", u.Current+" · "+t("upd.latest"))
+		add("version", t("admin.version"), "/admin/update", "ok", u.Current+" · "+t("upd.latest"))
 	}
 
 	if d, err := s.databaseData(ctx); err != nil {
 		s.log.Warn("看数据库多大失败", "err", err)
 	} else if need := d.Need(); need != "" {
-		add(t("dbs.heading"), "/admin/database", "warn", d.Short(ctx)+" · "+t("dbs.need_"+need))
+		add("database", t("dbs.heading"), "/admin/database", "warn", d.Short(ctx)+" · "+t("dbs.need_"+need))
 	} else {
-		add(t("dbs.heading"), "/admin/database", "ok", d.Short(ctx))
+		add("database", t("dbs.heading"), "/admin/database", "ok", d.Short(ctx))
 	}
 
 	if text, bad := s.baseCheck(r); bad {
-		add(t("base.heading"), "/admin/site#base", "warn", text)
+		add("base", t("base.heading"), "/admin/site#base", "warn", text)
 	}
 
 	b := s.bak.Status()
 	switch {
 	case b.Last != nil && b.Last.Err != "":
-		add(t("admin.backup"), "/admin/backup", "warn", t("bak.failed"))
+		add("backup", t("admin.backup"), "/admin/backup", "warn", t("bak.failed"))
 	case len(b.Files) == 0:
-		add(t("admin.backup"), "/admin/backup", "warn", t("admin.check_nobak"))
+		add("backup", t("admin.backup"), "/admin/backup", "warn", t("admin.check_nobak"))
 	case b.Keep == 0:
-		add(t("admin.backup"), "/admin/backup", "warn", t("admin.check_bakoff", i18n.RelTime(ctx, b.Files[0].Time)))
+		add("backup", t("admin.backup"), "/admin/backup", "warn", t("admin.check_bakoff", i18n.RelTime(ctx, b.Files[0].Time)))
 	default:
-		add(t("admin.backup"), "/admin/backup", "ok", t("admin.check_bak", i18n.RelTime(ctx, b.Files[0].Time)))
+		add("backup", t("admin.backup"), "/admin/backup", "ok", t("admin.check_bak", i18n.RelTime(ctx, b.Files[0].Time)))
 	}
 	// 每天的备份包不带图片，没设异地备份的话图片只有这一份。图片存在对象存储或图床的站没有这一行。
 	switch rem := b.Remote; {
 	case !b.Uploads:
 	case rem == nil || !rem.Images:
-		add(t("admin.check_images"), "/admin/backup", "warn", t("admin.check_noimg"))
+		add("images", t("admin.check_images"), "/admin/backup", "warn", t("admin.check_noimg"))
 	case rem.Last != nil && (rem.Last.Err != "" || rem.Last.Images != nil && rem.Last.Images.Err != ""):
-		add(t("admin.check_images"), "/admin/backup", "warn", t("admin.check_imgbad"))
+		add("images", t("admin.check_images"), "/admin/backup", "warn", t("admin.check_imgbad"))
 	default:
-		add(t("admin.check_images"), "/admin/backup", "ok", t("admin.check_img"))
+		add("images", t("admin.check_images"), "/admin/backup", "ok", t("admin.check_img"))
 	}
 
 	if m := s.mailNow.Load(); m.sender != nil {
-		add(t("admin.mail"), "/admin/mail", "ok", t("admin.mail_on", m.sender.Name(), m.from))
+		add("mail", t("admin.mail"), "/admin/mail", "ok", t("admin.mail_on", m.sender.Name(), m.from))
 	} else {
-		add(t("admin.mail"), "/admin/mail", "warn", t("admin.check_nomail"))
+		add("mail", t("admin.mail"), "/admin/mail", "warn", t("admin.check_nomail"))
 	}
 
 	var ways []string
@@ -143,25 +143,25 @@ func (s *Server) adminChecks(r *http.Request) []views.AdminCheck {
 		ways = append(ways, t("admin.sms"))
 	}
 	if len(ways) > 0 {
-		add(t("admin.signin"), "/admin/signin", "ok", strings.Join(ways, t("settings.comma")))
+		add("signin", t("admin.signin"), "/admin/signin", "ok", strings.Join(ways, t("settings.comma")))
 	} else {
-		add(t("admin.signin"), "/admin/signin", "off", t("admin.check_off"))
+		add("signin", t("admin.signin"), "/admin/signin", "off", t("admin.check_off"))
 	}
 
 	if rs, err := s.svc.ReviewSettings(ctx); err != nil {
 		s.log.Error("读先审后发的设置失败", "err", err)
 	} else if rs.Mode == forum.ReviewOff && rs.Flagged {
-		add(t("review.heading"), "/admin/review/settings", "ok", t("admin.check_flagged"))
+		add("review", t("review.heading"), "/admin/review/settings", "ok", t("admin.check_flagged"))
 	} else if rs.On() {
-		add(t("review.heading"), "/admin/review/settings", "ok", t("review.mode."+rs.Mode))
+		add("review", t("review.heading"), "/admin/review/settings", "ok", t("review.mode."+rs.Mode))
 	} else {
-		add(t("review.heading"), "/admin/review/settings", "off", t("admin.check_off"))
+		add("review", t("review.heading"), "/admin/review/settings", "off", t("admin.check_off"))
 	}
 
 	if ai := s.aiNow.Load(); ai.client != nil {
-		add(t("ai.heading"), "/admin/ai", "ok", ai.client.Model)
+		add("ai", t("ai.heading"), "/admin/ai", "ok", ai.client.Model)
 	} else {
-		add(t("ai.heading"), "/admin/ai", "off", t("admin.check_off"))
+		add("ai", t("ai.heading"), "/admin/ai", "off", t("admin.check_off"))
 	}
 	return out
 }

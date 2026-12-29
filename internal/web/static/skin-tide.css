@@ -602,3 +602,9 @@ a.av:hover { color: var(--accent); }
     .tri .sunk-go { grid-column: 2; justify-self: start; }
   }
 }
+
+/* 后台概况的横幅，也是这头鲸鱼 */
+.ov-band { background: linear-gradient(var(--sea-tint), var(--sea-tint)), linear-gradient(90deg, color-mix(in srgb, var(--sea) 88%, transparent), color-mix(in srgb, var(--sea) 45%, transparent) 46%, transparent 74%), url("tide-whale.webp") 66% 50% / cover no-repeat, var(--sea); background-blend-mode: color, normal, normal, normal; box-shadow: 0 10px 28px -18px #002344; }
+@media (max-width: 600px) {
+  .ov-band { background: linear-gradient(var(--sea-tint), var(--sea-tint)), linear-gradient(transparent, color-mix(in srgb, var(--sea) 84%, transparent) 62%), url("tide-whale.webp") 72% 50% / cover no-repeat, var(--sea); }
+}

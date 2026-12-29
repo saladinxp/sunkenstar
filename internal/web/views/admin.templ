@@ -1,6 +1,8 @@
 package views
 
 import (
+	"net/url"
+	"path/filepath"
 	"strconv"
 	"sunkenstar/internal/backup"
 	"sunkenstar/internal/ent/report"
@@ -9,20 +11,37 @@ import (
 	"sunkenstar/internal/update"
 )
 
-// AdminPage 是后台的首页：要处理的事、几个数字、运行状况、最近的管理日志。别的都在左边菜单里，一项一页。
+// AdminPage 是后台的首页：横幅上说有几件事等着处理，下面是几个数字和最近 14 天的图、最新的帖子、要留意的、管理日志。
+// 别的都在左边菜单里，一项一页。后台只有这一页放大图。
 templ AdminPage(p Page, d AdminData) {
+	{{ todos, total := d.todos(ctx, p) }}
+	{{ warn, fine := d.checks() }}
 	@Layout(p) {
 		<div class="admin-wrap">
 			@adminNav(p, "")
-			<div class="admin-main">
-				<header class="ov-head">
-					<h1 class="form-title">{ i18n.T(ctx, "admin.overview") }</h1>
+			<div class="admin-main dk">
+				<header class="ov-band">
 					<nav class="ov-do" aria-label={ i18n.T(ctx, "ov.do") }>
-						<a class="btn btn-sm btn-ghost" href="/admin/notice">{ i18n.T(ctx, "ov.do_notice") }</a>
-						<a class="btn btn-sm btn-ghost" href="/admin/boards/new">{ i18n.T(ctx, "ov.do_board") }</a>
-						<a class="btn btn-sm btn-ghost" href="/admin/invites">{ i18n.T(ctx, "ov.do_invite") }</a>
-						<a class="btn btn-sm btn-ghost" href="/admin/backup">{ i18n.T(ctx, "ov.do_backup") }</a>
+						@ovDo("/admin/notice", "mega", "ov.do_notice")
+						@ovDo("/admin/boards/new", "plus", "ov.do_board")
+						@ovDo("/admin/invites", "key", "ov.do_invite")
+						@ovDo("/admin/backup", "save", "ov.do_backup")
 					</nav>
+					<p>{ d.hello(ctx, p.User.Username) }</p>
+					<h1>
+						if total > 0 {
+							{ i18n.T(ctx, "ov.todo", total) }
+						} else {
+							{ i18n.T(ctx, "ov.todo_none") }
+						}
+					</h1>
+					if total > 0 {
+						<ul>
+							for _, t := range todos {
+								<li><a class={ templ.KV("hot", t.Hot) } href={ templ.SafeURL(t.URL) }><b>{ fmtExact(t.N) }</b>{ t.Name }</a></li>
+							}
+						</ul>
+					}
 				</header>
 				if d.Welcome {
 					<div class="callout welcome">
@@ -35,30 +54,18 @@ templ AdminPage(p Page, d AdminData) {
 						</ul>
 					</div>
 				}
-				<div class="ov-todo">
-					@ovTodo("/admin/reports", "flag", i18n.T(ctx, "ov.reports"), p.OpenReports)
-					@ovTodo("/admin/review", "held", i18n.T(ctx, "ov.review"), p.HeldOpen)
-					if p.Shop && d.Orders > 0 {
-						@ovTodo("/admin/plugins/shop/orders", "shop", i18n.T(ctx, "ov.orders"), d.Orders)
-					}
-					@ovTodo("#checks", "watch", i18n.T(ctx, "ov.watch"), d.warnings())
-				</div>
 				if d.Days != nil {
-					<div class="ov-nums">
-						for _, m := range d.metrics(ctx) {
-							@ovNum(m)
-						}
-					</div>
+					@ovDays(d.metrics(ctx))
 				}
 				<div class="ov-cols">
-					<div class="ov-main">
-						<section class="card ov-card">
+					<div class="dk-gap">
+						<section class="card dk-card">
 							<header>
 								<h2>{ i18n.T(ctx, "ov.latest") }</h2>
 								<a href="/admin/posts">{ i18n.T(ctx, "ov.all") } →</a>
 							</header>
 							if len(d.Latest) == 0 {
-								<p class="ov-none">{ i18n.T(ctx, "ov.no_threads") }</p>
+								<p class="dk-none">{ i18n.T(ctx, "ov.no_threads") }</p>
 							} else {
 								<ul class="ov-list">
 									for _, t := range d.Latest {
@@ -78,25 +85,33 @@ templ AdminPage(p Page, d AdminData) {
 								</ul>
 							}
 						</section>
-						<section class="card ov-card">
+						<section class="card dk-card">
+							<header>
+								<h2>{ i18n.T(ctx, "admin.modlog") }</h2>
+								<a href="/admin/log">{ i18n.T(ctx, "ov.all") } →</a>
+							</header>
+							@modLogLatest(d.Logs, d.Gone)
+						</section>
+					</div>
+					<div class="dk-gap ov-side">
+						@ovChecks(warn, fine)
+						<section class="card dk-card">
 							<header>
 								<h2>{ i18n.T(ctx, "ov.people") }</h2>
 								<a href="/admin/users">{ i18n.T(ctx, "ov.all") } →</a>
 							</header>
 							if len(d.People) == 0 {
-								<p class="ov-none">{ i18n.T(ctx, "ov.no_people") }</p>
+								<p class="dk-none">{ i18n.T(ctx, "ov.no_people") }</p>
 							} else {
 								<ul class="ov-people">
 									for _, u := range d.People {
 										<li>
 											<a href={ templ.SafeURL(userURL(u.Username)) }>
-												<span class={ userAv(u) + " av-sm" } aria-hidden="true">
+												<span class={ userAv(u) } aria-hidden="true">
 													@face(u)
 												</span>
-												<span>
-													<b>{ u.Username }</b>
-													<time datetime={ isoTime(u.CreatedAt) } title={ fullTime(u.CreatedAt) }>{ i18n.RelTime(ctx, u.CreatedAt) }</time>
-												</span>
+												<b>{ u.Username }</b>
+												<time datetime={ isoTime(u.CreatedAt) } title={ fullTime(u.CreatedAt) }>{ i18n.RelTime(ctx, u.CreatedAt) }</time>
 											</a>
 										</li>
 									}
@@ -104,85 +119,93 @@ templ AdminPage(p Page, d AdminData) {
 							}
 						</section>
 					</div>
-					<section class="card ov-card ov-checks" id="checks">
-						<header>
-							<h2>{ i18n.T(ctx, "admin.checks") }</h2>
-						</header>
-						<ul class="set-list check-list">
-							for _, c := range d.Checks {
-								<li>
-									<a href={ templ.SafeURL(c.URL) }>
-										<span class={ "mail-dot", "check-" + c.State } aria-hidden="true"></span>
-										<span class="check-what">
-											<b>{ c.Label }</b>
-											<span class={ "set-now", templ.KV("set-warn", c.State == "warn") }>{ c.Text }</span>
-										</span>
-									</a>
-								</li>
-							}
-						</ul>
-					</section>
 				</div>
-				<div class="section-title">
-					@label("admin.modlog", "MOD LOG")
-					if len(d.Logs) > 0 {
-						<a class="section-more" href="/admin/log">{ i18n.T(ctx, "admin.modlog_all") } →</a>
-					}
-				</div>
-				@modLogLatest(d.Logs, d.Gone)
 			</div>
 		</div>
 	}
 }
 
-// ovTodo 是一件要处理的事和有几件，点了去处理；没有时淡下去。
-templ ovTodo(url, icon, name string, n int) {
-	<a class={ "card ov-todo-one", "ov-" + icon, templ.KV("has", n > 0) } href={ templ.SafeURL(url) }>
-		<span class="ov-ico">
-			@ovIcon(icon)
-		</span>
-		<span class="ov-what">{ name }</span>
-		if n > 0 {
-			<b>{ fmtExact(n) }</b>
-		} else {
-			<span class="ov-clear">{ i18n.T(ctx, "ov.clear") }</span>
-		}
+// ovDo 是横幅右上角的一个常用操作。
+templ ovDo(url, icon, key string) {
+	<a href={ templ.SafeURL(url) }>
+		@lineIcon(deskIcons[icon], 15)
+		{ i18n.T(ctx, key) }
 	</a>
 }
 
-templ ovIcon(key string) {
-	<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-		switch key {
-			case "flag":
-				<path d="M6 21V4.5M6 5h11.5l-2.3 4 2.3 4H6"></path>
-			case "held":
-				<circle cx="12" cy="12" r="8"></circle>
-				<path d="M12 7.5V12l3 2"></path>
-			case "shop":
-				<path d="M4.5 11.5h15v8h-15zM3.5 7.5h17v4h-17zM12 7.5v12M12 7.5S11 3.5 8.4 3.9C6 4.3 7 7.5 12 7.5zM12 7.5s1-4 3.6-3.6C18 4.3 17 7.5 12 7.5z"></path>
-			default:
-				<path d="M12 4 3.5 19h17ZM12 10v4M12 16.6v.1"></path>
+// ovDays 是四个数字和下面的图。数字是单选框的标签，点哪个下面就是哪个的图，没有脚本也能换。
+templ ovDays(ms []ovMetric) {
+	<section class="card dk-card ov-days" role="radiogroup" aria-label={ i18n.T(ctx, "ov.days") }>
+		for i := range ms {
+			<input type="radio" class="sr-only" name="ov-day" id={ "ov-day-" + itoa(i) } checked?={ i == 0 }/>
 		}
-	</svg>
+		<div class="ov-tabs">
+			for i, m := range ms {
+				<label for={ "ov-day-" + itoa(i) }>
+					<span>{ m.Name }</span>
+					<b>{ m.Today }</b>
+					<small>
+						<span class={ templ.KV("up", m.Up) }>{ m.Diff }</span>
+						if m.Total != "" {
+							<span>{ m.Total }</span>
+						}
+					</small>
+				</label>
+			}
+		</div>
+		<div class="ov-plots">
+			<p>{ i18n.T(ctx, "ov.days") }<a href="/admin/stats">{ i18n.T(ctx, "ov.stats") } →</a></p>
+			for _, m := range ms {
+				<div class="ov-plot">
+					@chartPlot(m.Chart)
+				</div>
+			}
+		</div>
+	</section>
 }
 
-// ovNum 是一样今天的数字、昨天的，和最近 14 天的走势。
-templ ovNum(m ovMetric) {
-	<a class="card ov-num" href="/admin/stats">
-		<span class="ov-num-name">{ m.Name }</span>
-		<b>{ m.Today }</b>
-		<svg class="ov-spark" viewBox="0 0 112 34" role="img" aria-label={ m.Aria }>
-			for _, k := range m.Bars {
-				<path class={ templ.KV("is-now", k.Now) } d={ k.Path }></path>
+// ovChecks 是运行状况：要去弄一下的带按钮，排在前面；好着的收成下面几行。
+templ ovChecks(warn, fine []AdminCheck) {
+	<section class="card dk-card" id="checks">
+		<header>
+			if len(warn) > 0 {
+				<h2>{ i18n.T(ctx, "ov.watch") }</h2>
+				<span class="dk-chip is-warn">{ i18n.T(ctx, "ov.watch_n", len(warn)) }</span>
+			} else {
+				<h2>{ i18n.T(ctx, "admin.checks") }</h2>
+				<span class="dk-chip is-ok">{ i18n.T(ctx, "ov.watch_none") }</span>
 			}
-		</svg>
-		<small>
-			<span>{ m.Yesterday }</span>
-			if m.Total != "" {
-				<span>{ m.Total }</span>
+		</header>
+		if len(warn) > 0 {
+			<ul class="dk-care">
+				for _, c := range warn {
+					<li>
+						@deskTile(checkIcons[c.Key], "warn")
+						<div>
+							<b>{ c.Label }</b>
+							<p>{ c.Text }</p>
+						</div>
+						<a class="btn btn-sm btn-ghost" href={ templ.SafeURL(c.URL) }>{ i18n.T(ctx, c.do()) }</a>
+					</li>
+				}
+			</ul>
+		}
+		<ul class="dk-fine">
+			for _, c := range fine {
+				<li class={ "is-" + c.State }>
+					<a href={ templ.SafeURL(c.URL) }>
+						if c.State == "ok" {
+							@lineIcon(deskIcons["ok"], 15)
+						} else {
+							@lineIcon(deskIcons["minus"], 15)
+						}
+						{ c.Label }
+						<span>{ c.Text }</span>
+					</a>
+				</li>
 			}
-		</small>
-	</a>
+		</ul>
+	</section>
 }
 
 // adminPage 是后台一页的外框：左边菜单，右边标题、一句说明和内容。
@@ -212,7 +235,7 @@ templ UpdatePage(p Page, d UpdateData) {
 
 // BackupPage 是后台的"备份和迁移"。
 templ BackupPage(p Page, d BackupData) {
-	@adminPage(p, "backup", "BACKUP", i18n.T(ctx, "admin.backup_page"), i18n.T(ctx, "admin.backup_intro")) {
+	@deskPage(p, "backup", i18n.T(ctx, "admin.backup_page"), i18n.T(ctx, "admin.backup_intro"), nil) {
 		@BackupPanel(d)
 		@backupConf(d.Conf)
 	}
@@ -563,144 +586,195 @@ templ updateCheck(d UpdateData) {
 // 正在备份或者新服务器正在拉取数据时，每秒用 HTMX 刷新一次自己。
 templ BackupPanel(d BackupData) {
 	if d.polling() {
-		<section id="backup" class="upd bak" hx-get="/admin/backup" hx-trigger="every 1s" hx-swap="outerHTML">
+		<section id="backup" class="bak" hx-get="/admin/backup" hx-trigger="every 1s" hx-swap="outerHTML">
 			@backupInner(d)
 		</section>
 	} else {
-		<section id="backup" class="upd bak">
+		<section id="backup" class="bak">
 			@backupInner(d)
 		</section>
 	}
 }
 
 templ backupInner(d BackupData) {
-	<div class="card upd-card">
-		<div class="upd-body">
-			<div class="upd-row">
-				<p class="upd-status">
-					if d.Keep > 0 {
-						<span>{ i18n.T(ctx, "bak.auto", backup.AutoHour, d.Keep) }</span>
-					} else {
-						<span>{ i18n.T(ctx, "bak.auto_off") }</span>
+	{{ now := d.now(ctx) }}
+	<section class="card dk-card">
+		@deskLead(now.Icon, now.Tone, now.Title, now.Text) {
+			if !d.Running {
+				<form class="bak-run" method="post" action="/admin/backup" hx-post="/admin/backup" hx-target="#backup" hx-swap="outerHTML" hx-disabled-elt="find button">
+					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "bak.run") }</button>
+					if d.Uploads {
+						<label><input class="tgl" type="checkbox" role="switch" name="uploads" value="1"/>{ i18n.T(ctx, "bak.with_uploads") }</label>
 					}
-				</p>
-				if d.Running {
-					<p class="upd-head" role="status">
-						<span class="upd-spin" aria-hidden="true"></span>
-						if d.Phase == "upload" {
-							{ i18n.T(ctx, "bak.uploading") }
-						} else if d.Phase == "images" {
-							{ d.imageProgress(ctx) }
+				</form>
+			}
+		}
+		if d.Last != nil && !d.Running && d.Last.Err != "" {
+			<div class="upd-msg upd-bad" role="alert">
+				<b>{ i18n.T(ctx, "bak.failed") }</b>
+				<span>{ d.Last.Err }</span>
+			</div>
+		}
+		if d.FilesErr != "" {
+			<p class="form-error">{ d.FilesErr }</p>
+		}
+		if d.Ready != "" {
+			<div class="upd-msg upd-good" role="status">
+				<b>{ i18n.T(ctx, "confirm.ready") }</b>
+				<span><a href={ templ.URL(bakURL(d.Ready)) }>{ i18n.T(ctx, "confirm.ready_link", d.Ready) }</a></span>
+			</div>
+		}
+		<div class="bak-two">
+			<div class="bak-place">
+				@deskTile("server", "ok")
+				<div>
+					<b>{ i18n.T(ctx, "bak.here") }</b>
+					<p>
+						if len(d.Files) > 0 {
+							{ i18n.T(ctx, "bak.here_has", len(d.Files), backup.Size(d.total())) }
+							<br/>
+						}
+						if d.Keep > 0 {
+							{ i18n.T(ctx, "bak.auto", backup.AutoHour, d.Keep) }
 						} else {
-							{ i18n.T(ctx, "bak.running") }
+							{ i18n.T(ctx, "bak.auto_off") }
 						}
 					</p>
-				} else {
-					<form class="bak-run" method="post" action="/admin/backup" hx-post="/admin/backup" hx-target="#backup" hx-swap="outerHTML" hx-disabled-elt="find button">
-						if d.Uploads {
-							<label class="check"><input type="checkbox" name="uploads" value="1" checked/> { i18n.T(ctx, "bak.with_uploads") }</label>
-						}
-						<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "bak.run") }</button>
-					</form>
-				}
+					<code>{ d.Dir }</code>
+				</div>
 			</div>
-			if d.Uploads && d.Keep > 0 {
-				if d.Remote != nil && d.Remote.Images {
-					<p class="hint bak-note">{ i18n.T(ctx, "bak.auto_images_remote") }</p>
-				} else {
-					<p class="hint bak-note">{ i18n.T(ctx, "bak.auto_images") }</p>
-				}
-			}
-			if d.Last != nil && !d.Running {
-				if d.Last.Err != "" {
-					<div class="upd-msg upd-bad" role="alert">
-						<b>{ i18n.T(ctx, "bak.failed") }</b>
-						<span>{ d.Last.Err }</span>
+			if d.Remote == nil {
+				<p class="bak-way">{ i18n.T(ctx, "bak.apart") }</p>
+				<div class="bak-place is-warn">
+					@deskTile("cloud", "warn")
+					<div>
+						<b>{ i18n.T(ctx, "bak.nowhere") }</b>
+						<p>{ i18n.T(ctx, "bak.remote_off") }</p>
+						<a class="btn btn-sm btn-ghost" href="#bak-set">{ i18n.T(ctx, "bak.nowhere_go") }</a>
 					</div>
-				} else if d.justDone() {
-					<div class="upd-msg upd-good" role="status">
-						if d.Last.Uploads > 0 {
-							<b>{ i18n.T(ctx, "bak.done_uploads", d.Last.File, fmtNum(ctx, int(d.Last.Rows)), fmtNum(ctx, int(d.Last.Uploads)), backup.Size(d.Last.Size)) }</b>
-						} else {
-							<b>{ i18n.T(ctx, "bak.done", d.Last.File, fmtNum(ctx, int(d.Last.Rows)), backup.Size(d.Last.Size)) }</b>
-						}
-					</div>
-				}
-			}
-			if d.FilesErr != "" {
-				<p class="form-error">{ d.FilesErr }</p>
-			}
-			if d.Ready != "" {
-				<div class="upd-msg upd-good" role="status">
-					<b>{ i18n.T(ctx, "confirm.ready") }</b>
-					<span><a href={ templ.URL(bakURL(d.Ready)) }>{ i18n.T(ctx, "confirm.ready_link", d.Ready) }</a></span>
 				</div>
-			}
-			if len(d.Files) == 0 {
-				<p class="upd-off">{ i18n.T(ctx, "bak.empty") }</p>
 			} else {
-				<div class="table-wrap bak-files">
-					<table class="table">
-						<thead>
-							<tr>
-								<th>{ i18n.T(ctx, "bak.time") }</th>
-								<th>{ i18n.T(ctx, "bak.file") }</th>
-								<th class="num">{ i18n.T(ctx, "bak.size") }</th>
-								<th><span class="sr-only">{ i18n.T(ctx, "bak.download") }</span></th>
-							</tr>
-						</thead>
-						<tbody>
-							for _, f := range d.Files {
-								<tr>
-									<td class="mono bak-nowrap">{ bakTime(f.Time) }</td>
-									<td class="bak-name">
-										<code>{ f.Name }</code>
-										if f.Kind == "upgrade" {
-											<span class="badge">{ i18n.T(ctx, "bak.kind_upgrade") }</span>
-										}
-										if f.Remote {
-											<span class="badge badge-ok">{ i18n.T(ctx, "bak.uploaded") }</span>
-										}
-									</td>
-									<td class="num mono bak-nowrap">{ backup.Size(f.Size) }</td>
-									<td>
-										<div class="bak-act">
-											<a class="btn btn-sm btn-ghost" href={ templ.URL(bakURL(f.Name)) }>{ i18n.T(ctx, "bak.download") }</a>
-											<form method="post" action={ templ.URL(bakDeleteURL(f.Name)) } hx-post={ bakDeleteURL(f.Name) } hx-target="#backup" hx-swap="outerHTML" hx-confirm={ i18n.T(ctx, "bak.confirm_delete", f.Name) } hx-disabled-elt="find button">
-												<button class="btn btn-sm btn-ghost" type="submit">{ i18n.T(ctx, "bak.delete") }</button>
-											</form>
-										</div>
-									</td>
-								</tr>
-							}
-						</tbody>
-					</table>
-				</div>
+				<p class="bak-way joined">{ i18n.T(ctx, "bak.joined") }</p>
+				@backupRemote(d)
 			}
-			<p class="hint bak-hint">{ i18n.T(ctx, "bak.hint", d.Dir) }</p>
-			<p class="hint bak-hint">{ i18n.T(ctx, "bak.restore_hint") }</p>
-			<pre class="upd-cmd"><code>{ d.restoreCmd() }</code></pre>
-			@backupRemote(d)
-			<div class="upd-new">
-				<p class="bak-sub">{ i18n.T(ctx, "bak.migrate") }</p>
-				<p class="hint">{ i18n.T(ctx, "bak.migrate_hint") }</p>
+		</div>
+		if days := d.days(ctx); len(days) > 1 {
+			<div class="bak-days">
+				<p>{ i18n.T(ctx, "bak.days") }</p>
+				<ol>
+					for _, x := range days {
+						<li><b>{ x.Day }</b><span>{ x.Size }</span></li>
+					}
+				</ol>
+			</div>
+		}
+	</section>
+	if len(d.Files) > 0 {
+		<h2 class="pg-h">{ i18n.T(ctx, "bak.files") }<small>{ i18n.T(ctx, "bak.files_care") }</small></h2>
+		<section class="card dk-card">
+			<ul class="bak-files">
+				for _, f := range d.Files {
+					{{ k := bakKind(f) }}
+					<li>
+						@deskTile(k.Icon, k.Tone)
+						<div>
+							<p>
+								<b>{ bakDay(ctx, f.Time) }</b>
+								if k.Name != "" {
+									<span class={ "dk-chip", "is-" + k.Tone }>{ i18n.T(ctx, k.Name) }</span>
+								}
+								if f.Images {
+									<span class="dk-chip is-blue">{ i18n.T(ctx, "bak.has_images") }</span>
+								}
+								if f.Remote {
+									<span class="dk-chip is-ok">{ i18n.T(ctx, "bak.uploaded") }</span>
+								}
+							</p>
+							<code>{ f.Name }</code>
+						</div>
+						<span class="bak-size">{ backup.Size(f.Size) }</span>
+						<div class="bak-act">
+							<a class="bak-get" href={ templ.URL(bakURL(f.Name)) } title={ i18n.T(ctx, "bak.download") } aria-label={ i18n.T(ctx, "bak.download") + " " + f.Name }>
+								@lineIcon(deskIcons["save"], 17)
+							</a>
+							if backup.CanRestore(f.Name) {
+								<a href={ templ.URL("/admin/backup?restore=" + url.QueryEscape(f.Name) + "#bak-back") } title={ i18n.T(ctx, "bak.back_one") } aria-label={ i18n.T(ctx, "bak.back_one") + " " + f.Name }>
+									@lineIcon(deskIcons["back"], 17)
+								</a>
+							}
+							<form method="post" action={ templ.URL(bakDeleteURL(f.Name)) } hx-post={ bakDeleteURL(f.Name) } hx-target="#backup" hx-swap="outerHTML" hx-confirm={ i18n.T(ctx, "bak.confirm_delete", f.Name) } hx-disabled-elt="find button">
+								<button type="submit" title={ i18n.T(ctx, "bak.delete") } aria-label={ i18n.T(ctx, "bak.delete") + " " + f.Name }>
+									@lineIcon(deskIcons["bin"], 17)
+								</button>
+							</form>
+						</div>
+					</li>
+				}
+			</ul>
+			if d.Uploads && d.Keep > 0 {
+				<p class="dk-foot">
+					if d.Remote != nil && d.Remote.Images {
+						{ i18n.T(ctx, "bak.auto_images_remote") }
+					} else {
+						{ i18n.T(ctx, "bak.auto_images") }
+					}
+				</p>
+			}
+		</section>
+	}
+	<h2 class="pg-h">{ i18n.T(ctx, "bak.use") }</h2>
+	<div class="dk-two">
+		<section class="card dk-go" id="bak-back">
+			@deskTile("back", "blue")
+			<div>
+				<h3>{ i18n.T(ctx, "bak.back") }</h3>
+				<p>{ i18n.T(ctx, "bak.back_text") }</p>
+				<details open?={ d.Restore != "" }>
+					<summary class="btn btn-sm btn-ghost">{ i18n.T(ctx, "bak.how") }</summary>
+					if f := d.restoreFile(); f != nil {
+						<p>{ i18n.T(ctx, "bak.back_this", bakDay(ctx, f.Time)) }</p>
+						<pre class="upd-cmd"><code>{ d.restoreCmd(filepath.Join(d.Dir, f.Name)) }</code></pre>
+						if len(d.Files) > 1 {
+							<p class="hint">{ i18n.T(ctx, "bak.back_other") }</p>
+						}
+					} else {
+						<pre class="upd-cmd"><code>{ d.restoreCmd("sunkenstar-backup-….tar.zst") }</code></pre>
+					}
+					if d.Remote != nil {
+						<p>{ i18n.T(ctx, "bak.restore_remote") }</p>
+						<pre class="upd-cmd"><code>{ d.restoreCmd("remote:latest") }</code></pre>
+						if d.Remote.Images {
+							<p>{ i18n.T(ctx, "bak.restore_images") }</p>
+							<pre class="upd-cmd"><code>{ d.Run.Before + " restore remote:images" + d.Run.After }</code></pre>
+						}
+					}
+					<p class="hint">{ i18n.T(ctx, "bak.restore_hint") }</p>
+				</details>
+			</div>
+		</section>
+		<section class={ "card dk-go", templ.KV("wide", d.Token != "" || d.Move.Active || d.Move.Moved) } id="bak-move">
+			@deskTile("move", "blue")
+			<div>
+				<h3>{ i18n.T(ctx, "bak.migrate") }</h3>
+				<p>{ i18n.T(ctx, "bak.migrate_hint") }</p>
 				@moveStatus(d.Move)
 				if !d.MigrateOK {
 					<p class="upd-block">{ i18n.T(ctx, "bak.migrate_https") }</p>
 				} else if d.Token != "" {
-					<p class="hint">{ i18n.T(ctx, "bak.token_wizard", bakClock(d.TokenExpires)) }</p>
+					<p>{ i18n.T(ctx, "bak.token_wizard", bakClock(d.TokenExpires)) }</p>
 					<dl class="bak-token">
 						<dt>{ i18n.T(ctx, "setup.move_url") }</dt>
 						<dd><code>{ d.SiteURL }</code></dd>
 						<dt>{ i18n.T(ctx, "setup.move_token") }</dt>
 						<dd><code>{ d.Token }</code></dd>
 					</dl>
-					<p class="hint">{ i18n.T(ctx, "bak.token_shown") }</p>
+					<p>{ i18n.T(ctx, "bak.token_shown") }</p>
 					<pre class="upd-cmd"><code>{ d.migrateCmd(false) }</code></pre>
-					<p class="hint">{ i18n.T(ctx, "bak.token_docker") }</p>
+					<p>{ i18n.T(ctx, "bak.token_docker") }</p>
 					<pre class="upd-cmd"><code>{ d.migrateCmd(true) }</code></pre>
-					<p class="hint">{ i18n.T(ctx, "bak.token_sync") }</p>
+					<p>{ i18n.T(ctx, "bak.token_sync") }</p>
 					<pre class="upd-cmd"><code>{ d.syncCmd() }</code></pre>
+					<p class="hint">{ i18n.T(ctx, "bak.migrate_after") }</p>
 					@tokenCancel()
 				} else {
 					if d.Exporting {
@@ -712,100 +786,92 @@ templ backupInner(d BackupData) {
 						</div>
 					}
 					<form method="post" action="/admin/backup/token" hx-post="/admin/backup/token" hx-target="#backup" hx-swap="outerHTML" hx-disabled-elt="find button">
-						<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "bak.token_new") }</button>
+						<button class="btn btn-sm btn-ghost" type="submit">{ i18n.T(ctx, "bak.token_new") }</button>
 					</form>
 				}
-				<p class="hint">{ i18n.T(ctx, "bak.migrate_after") }</p>
 			</div>
-		</div>
+		</section>
 	</div>
 }
 
-// backupRemote 是"异地备份"小节：传到哪、上次的结果、远端有几份。
+// backupRemote 是另一个地方的那份：传到哪、留几份、有几份，上次传得怎么样。
 templ backupRemote(d BackupData) {
-	<div class="upd-new bak-remote">
-		<p class="bak-sub">{ i18n.T(ctx, "bak.remote") }</p>
-		if d.Remote == nil {
-			<p class="hint">{ i18n.T(ctx, "bak.remote_off") }</p>
+	{{ bad := d.Remote.Last != nil && d.Remote.Last.Err != "" && !d.Running || d.Remote.Err != "" }}
+	<div class={ "bak-place", templ.KV("is-warn", bad) }>
+		if bad {
+			@deskTile("cloud", "warn")
 		} else {
-			<div class="upd-row">
-				<p class="bak-where">{ i18n.T(ctx, "bak.remote_to") }<code>{ d.Remote.Where }</code>{ d.keepText(ctx) }</p>
-				if !d.Running {
-					<form method="post" action="/admin/backup/sync" hx-post="/admin/backup/sync" hx-target="#backup" hx-swap="outerHTML" hx-disabled-elt="find button">
-						<button class="btn btn-sm btn-ghost" type="submit">{ i18n.T(ctx, "bak.remote_sync") }</button>
-					</form>
+			@deskTile("cloud", "ok")
+		}
+		<div>
+			<b>{ i18n.T(ctx, "bak.remote") }</b>
+			<p>
+				if d.Remote.Loaded && len(d.Remote.Files) > 0 {
+					{ i18n.T(ctx, "bak.here_has", len(d.Remote.Files), backup.Size(sizes(d.Remote.Files))) }
+					<br/>
+				} else if d.Remote.Loaded {
+					{ i18n.T(ctx, "bak.remote_none") }
+					<br/>
+				} else if d.Remote.Loading {
+					<span class="upd-head" role="status"><span class="upd-spin" aria-hidden="true"></span>{ i18n.T(ctx, "bak.remote_loading") }</span>
 				}
-			</div>
-			if l := d.Remote.Last; l != nil && !d.Running {
-				if l.Err != "" {
-					<div class="upd-msg upd-bad bak-remote-err" role="alert">
-						<b>{ i18n.T(ctx, "bak.remote_failed") }</b>
-						switch l.Step {
-							case "list":
-								<span>{ i18n.T(ctx, "bak.remote_err_list") }</span>
-							case "upload":
-								<span>{ i18n.T(ctx, "bak.remote_err_upload", l.File, l.Pending) }</span>
-							case "delete":
-								<span>{ i18n.T(ctx, "bak.remote_err_delete", l.File) }</span>
-						}
-						<code>{ l.Err }</code>
-					</div>
-					<p class="hint">{ i18n.T(ctx, "bak.remote_safe") }</p>
-				} else if d.justSynced() {
-					<div class="upd-msg upd-good" role="status">
-						if l.Uploaded == 0 && l.Deleted == 0 {
-							<b>{ i18n.T(ctx, "bak.remote_uptodate") }</b>
-						} else if l.Deleted > 0 {
-							<b>{ i18n.T(ctx, "bak.remote_done_del", l.Uploaded, backup.Size(l.Bytes), l.Deleted) }</b>
-						} else {
-							<b>{ i18n.T(ctx, "bak.remote_done", l.Uploaded, backup.Size(l.Bytes)) }</b>
-						}
-					</div>
-				}
+				{ i18n.T(ctx, "bak.remote_to") }{ d.keepText(ctx) }
+			</p>
+			<code>{ d.Remote.Where }</code>
+			if !d.Running {
+				<form method="post" action="/admin/backup/sync" hx-post="/admin/backup/sync" hx-target="#backup" hx-swap="outerHTML" hx-disabled-elt="find button">
+					<button class="btn btn-sm btn-ghost" type="submit">{ i18n.T(ctx, "bak.remote_sync") }</button>
+				</form>
 			}
-			if d.Remote.Images && !d.Running {
-				@imageResult(d)
+		</div>
+	</div>
+	<div class="bak-said">
+		if l := d.Remote.Last; l != nil && !d.Running {
+			if l.Err != "" {
+				<div class="upd-msg upd-bad bak-remote-err" role="alert">
+					<b>{ i18n.T(ctx, "bak.remote_failed") }</b>
+					switch l.Step {
+						case "list":
+							<span>{ i18n.T(ctx, "bak.remote_err_list") }</span>
+						case "upload":
+							<span>{ i18n.T(ctx, "bak.remote_err_upload", l.File, l.Pending) }</span>
+						case "delete":
+							<span>{ i18n.T(ctx, "bak.remote_err_delete", l.File) }</span>
+					}
+					<code>{ l.Err }</code>
+				</div>
+				<p class="hint">{ i18n.T(ctx, "bak.remote_safe") }</p>
+			} else if d.justSynced() {
+				<div class="upd-msg upd-good" role="status">
+					if l.Uploaded == 0 && l.Deleted == 0 {
+						<b>{ i18n.T(ctx, "bak.remote_uptodate") }</b>
+					} else if l.Deleted > 0 {
+						<b>{ i18n.T(ctx, "bak.remote_done_del", l.Uploaded, backup.Size(l.Bytes), l.Deleted) }</b>
+					} else {
+						<b>{ i18n.T(ctx, "bak.remote_done", l.Uploaded, backup.Size(l.Bytes)) }</b>
+					}
+				</div>
 			}
-			if d.Remote.Err != "" && (d.Remote.Last == nil || d.Remote.Last.Err == "" || d.Running) {
-				<p class="form-error bak-remote-err">{ i18n.T(ctx, "bak.remote_list_err") } <code>{ d.Remote.Err }</code></p>
-			}
-			if !d.Remote.Loaded {
-				if d.Remote.Loading {
-					<p class="upd-head" role="status"><span class="upd-spin" aria-hidden="true"></span>{ i18n.T(ctx, "bak.remote_loading") }</p>
-				}
-			} else if len(d.Remote.Files) == 0 {
-				<p class="upd-off">{ i18n.T(ctx, "bak.remote_none") }</p>
-			} else {
-				<details class="bak-remote-list">
-					<summary>{ i18n.T(ctx, "bak.remote_count", len(d.Remote.Files), bakTime(d.Remote.Files[0].Time), backup.Size(d.Remote.Files[0].Size)) }</summary>
-					<div class="table-wrap bak-files">
-						<table class="table">
-							<thead>
-								<tr>
-									<th>{ i18n.T(ctx, "bak.time") }</th>
-									<th>{ i18n.T(ctx, "bak.file") }</th>
-									<th class="num">{ i18n.T(ctx, "bak.size") }</th>
-								</tr>
-							</thead>
-							<tbody>
-								for _, f := range d.Remote.Files {
-									<tr>
-										<td class="mono bak-nowrap">{ bakTime(f.Time) }</td>
-										<td class="bak-name"><code>{ f.Name }</code></td>
-										<td class="num mono bak-nowrap">{ backup.Size(f.Size) }</td>
-									</tr>
-								}
-							</tbody>
-						</table>
-					</div>
-				</details>
-			}
-			<p class="hint bak-hint">{ i18n.T(ctx, "bak.restore_remote") }</p>
-			<pre class="upd-cmd"><code>sunkenstar restore remote:latest <span class="cmd-flag">--force</span></code></pre>
-			if d.Remote.Images {
-				<p class="hint bak-hint">{ i18n.T(ctx, "bak.restore_images") }</p>
-				<pre class="upd-cmd"><code>sunkenstar restore remote:images</code></pre>
-			}
+		}
+		if d.Remote.Images && !d.Running {
+			@imageResult(d)
+		}
+		if d.Remote.Err != "" && (d.Remote.Last == nil || d.Remote.Last.Err == "" || d.Running) {
+			<p class="form-error bak-remote-err">{ i18n.T(ctx, "bak.remote_list_err") } <code>{ d.Remote.Err }</code></p>
+		}
+		if d.Remote.Loaded && len(d.Remote.Files) > 0 {
+			<details class="bak-remote-list">
+				<summary>{ i18n.T(ctx, "bak.remote_count", len(d.Remote.Files), bakDay(ctx, d.Remote.Files[0].Time), backup.Size(d.Remote.Files[0].Size)) }</summary>
+				<ul>
+					for _, f := range d.Remote.Files {
+						<li>
+							<b>{ bakDay(ctx, f.Time) }</b>
+							<code>{ f.Name }</code>
+							<span class="bak-size">{ backup.Size(f.Size) }</span>
+						</li>
+					}
+				</ul>
+			</details>
 		}
 	</div>
 }

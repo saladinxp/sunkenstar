@@ -26,17 +26,17 @@ func TestDatabaseNeed(t *testing.T) {
 		need, says string
 		fill       string // 三段里涂了哪几段，标出名字的那一段大写
 	}{
-		{"小站", lite, "", "离一百万层楼还早着呢", "A.."},
+		{"小站", lite, "", "离一百万条帖子还早着呢", "A.."},
 		{"新开的站，算不出速度", with(lite, func(d *DatabaseData) { d.Age, d.Recent = 3*day, 90_000 }), "", "还早着呢", "A.."},
 		{"没人发帖", with(lite, func(d *DatabaseData) { d.Posts, d.Recent = 999_999, 0 }), "", "还早着呢", "A.."},
-		{"还要几年", with(lite, func(d *DatabaseData) { d.Posts, d.Recent = 100_000, 25_000 }), "", "还要大约 3 年才到一百万层楼", "A.."},
-		{"还要几个月", with(lite, func(d *DatabaseData) { d.Posts, d.Recent = 500_000, 50_000 }), "", "还要大约 10 个月到一百万层楼", "A.."},
+		{"还要几年", with(lite, func(d *DatabaseData) { d.Posts, d.Recent = 100_000, 25_000 }), "", "还要大约 3 年才到一百万条帖子", "A.."},
+		{"还要几个月", with(lite, func(d *DatabaseData) { d.Posts, d.Recent = 500_000, 50_000 }), "", "还要大约 10 个月到一百万条帖子", "A.."},
 		{"开了 10 天，按 10 天算", with(lite, func(d *DatabaseData) { d.Age, d.Posts, d.Recent = 10*day, 100_000, 100_000 }), "", "还要大约 3 个月", "A.."},
 		{"快到了", with(lite, func(d *DatabaseData) { d.Posts, d.Recent = 950_000, 50_000 }), "", "可以开始准备了", "A.."},
 		{"差一层", with(lite, func(d *DatabaseData) { d.Posts = sqlitePosts - 1 }), "", "可以开始准备了", "A.."},
 		{"SQLite 到头了", with(lite, func(d *DatabaseData) { d.Posts = sqlitePosts }), "pg", "搜索会越来越慢", ".B."},
 		{"SQLite 再大也是先换 PostgreSQL", with(lite, func(d *DatabaseData) { d.Posts, d.Busy = 80_000_000, 20 }), "pg", "搜索会越来越慢", ".B."},
-		{"PostgreSQL 够用，四十年就不说几年了", pg, "", "离五千万层楼还早着呢", "aB."},
+		{"PostgreSQL 够用，四十年就不说几年了", pg, "", "离五千万条帖子还早着呢", "aB."},
 		{"小站忙，不怪数据库", with(pg, func(d *DatabaseData) { d.Busy = 24 }), "", "", "aB."},
 		{"大站偶尔忙", with(pg, func(d *DatabaseData) { d.Posts, d.Busy = busyPosts, busyHours-1 }), "", "", "aB."},
 		{"大站常忙", with(pg, func(d *DatabaseData) { d.Posts, d.Busy = busyPosts, busyHours }), "apart", "有 3 个小时忙不过来", "..C"},
@@ -68,7 +68,7 @@ func TestDatabaseNeed(t *testing.T) {
 
 func TestDatabaseWords(t *testing.T) {
 	ctx := context.Background()
-	for n, want := range map[int]string{0: "0 层", 145: "145 层", 9_999: "9999 层", 10_000: "1 万层", 12_999: "1.2 万层", 1_500_145: "150 万层", 99_999_999: "9999.9 万层", 123_000_000: "1.2 亿层"} {
+	for n, want := range map[int]string{0: "0 条", 145: "145 条", 9_999: "9999 条", 10_000: "1 万条", 12_999: "1.2 万条", 1_500_145: "150 万条", 99_999_999: "9999.9 万条", 123_000_000: "1.2 亿条"} {
 		if got := floors(ctx, n); got != want {
 			t.Errorf("%d 层写成 %q，应该是 %q", n, got, want)
 		}

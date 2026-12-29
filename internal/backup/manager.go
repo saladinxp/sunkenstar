@@ -71,6 +71,8 @@ type File struct {
 	Kind string // backup：备份包；upgrade：在线升级前的备份
 	// Remote：本地的这份已经传到远端了（同名同大小）；远端列表里的都是 true。
 	Remote bool
+	How    string // 谁做的，见 Manifest；以前的包和远端列表里的不知道，是空的
+	Images bool   // 带着图片和附件
 }
 
 // Status 是后台页面要显示的状态。
@@ -119,6 +121,9 @@ type Manager struct {
 	lastSync      *SyncResult
 	images        *ImageSync      // 正在传图片时的进度
 	sending       map[string]bool // 这会儿正在传的几张
+
+	lookMu sync.Mutex
+	looked map[string]File // 看过包头的备份，免得每次列出来都打开一遍
 }
 
 // NewManager 创建 Manager。
@@ -248,8 +253,46 @@ func (m *Manager) Files() ([]File, error) {
 		}
 		out = append(out, File{Name: e.Name(), Size: fi.Size(), Time: fi.ModTime(), Kind: kind})
 	}
+	m.look(out)
 	slices.SortFunc(out, func(a, b File) int { return b.Time.Compare(a.Time) })
 	return out, nil
+}
+
+// look 给备份包填上是谁做的、带没带图片，写在包最前面的 manifest.json 里。看过的记着；读不出来的空着，不算错。
+func (m *Manager) look(files []File) {
+	m.lookMu.Lock()
+	defer m.lookMu.Unlock()
+	now := make(map[string]File, len(files))
+	for i := range files {
+		f := &files[i]
+		if f.Kind != "backup" {
+			continue
+		}
+		was, ok := m.looked[f.Name]
+		if !ok || was.Size != f.Size || !was.Time.Equal(f.Time) {
+			was = *f
+			if man, err := readManifest(filepath.Join(m.opt.Dir, f.Name)); err == nil {
+				was.How, was.Images = man.How, man.Images
+			}
+		}
+		f.How, f.Images = was.How, was.Images
+		now[f.Name] = was
+	}
+	m.looked = now
+}
+
+func readManifest(path string) (*Manifest, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	r, err := NewReader(f)
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+	return r.Manifest, nil
 }
 
 // fileKind 判断文件是不是备份；临时文件、快照和别的文件返回空串。
@@ -264,6 +307,9 @@ func fileKind(name string) string {
 	}
 	return ""
 }
+
+// CanRestore 表示这份能用 sunkenstar restore 恢复。以前升级前备份的是整个 SQLite 文件（.db），那种是自己换回去的。
+func CanRestore(name string) bool { return fileKind(name) != "" && strings.HasSuffix(name, Ext) }
 
 // Path 返回备份文件的完整路径。只认备份目录里列得出来的文件名，防止借下载读到别的文件。
 func (m *Manager) Path(name string) (string, error) {
@@ -335,6 +381,10 @@ func (m *Manager) backup(ctx context.Context, auto, uploads bool) (*Result, erro
 	m.mu.Unlock()
 
 	src := m.opt.Source
+	src.How = "manual"
+	if auto {
+		src.How = "auto"
+	}
 	if uploads {
 		src.Uploads = m.opt.Uploads
 	}

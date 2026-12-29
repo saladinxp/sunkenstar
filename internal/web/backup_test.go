@@ -30,7 +30,7 @@ func TestAdminBackup(t *testing.T) {
 
 	res, html := e.do(admin, "GET", "/admin/backup", nil, nil)
 	expect(t, res, 200)
-	for _, want := range []string{`id="backup"`, "立即备份", "还没有备份", "生成迁移令牌", "sunkenstar restore ", "异地备份", "在下面的“备份设置”里填一个对象存储", `id="bak-set"`} {
+	for _, want := range []string{`id="backup"`, "立即备份", "还没有备份过", "生成迁移令牌", " restore sunkenstar-backup-", "别的地方还没有", "在下面填一个对象存储", `id="bak-set"`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("备份页缺少 %q", want)
 		}
@@ -113,7 +113,7 @@ func TestAdminBackupRemote(t *testing.T) {
 	// 第一次打开：远端列表在后台读，区块轮询到读完。
 	_, frag := e.do(admin, "GET", "/admin/backup", nil, hx)
 	host := strings.TrimPrefix(srv.URL, "http://")
-	for _, want := range []string{"异地备份", "每次备份完传一份到", "forum/backups/ @ " + host, "远端保留最近 2 份", "立即上传", "sunkenstar restore remote:latest <span class=\"cmd-flag\">--force</span>"} {
+	for _, want := range []string{"异地备份", "每次备份完传一份过去，那边留最近 2 份", "forum/backups/ @ " + host, "立即上传", " restore remote:latest"} {
 		if !strings.Contains(frag, want) {
 			t.Errorf("区块里缺少 %q", want)
 		}
@@ -132,7 +132,7 @@ func TestAdminBackupRemote(t *testing.T) {
 			time.Sleep(30 * time.Millisecond)
 		}
 	}
-	waitFor("远端还没有备份")
+	waitFor("那边还没有备份")
 
 	// 普通用户不能点上传。
 	res, _ := e.do(member, "POST", "/admin/backup/sync", url.Values{}, hx)
@@ -142,7 +142,7 @@ func TestAdminBackupRemote(t *testing.T) {
 	e.do(admin, "POST", "/admin/backup", url.Values{}, hx)
 	frag = waitFor("已上传 1 份")
 	name := regexp.MustCompile(`sunkenstar-backup-[0-9-]+\.tar\.zst`).FindString(frag)
-	if !strings.Contains(frag, "远端有 1 份") || !strings.Contains(frag, `badge-ok`) {
+	if !strings.Contains(frag, "看看那边的 1 份") || !strings.Contains(frag, "已上传</span>") {
 		t.Fatalf("应该显示远端有 1 份，本地那份标上已上传：%.2000s", frag)
 	}
 	if _, ok := srv.Object("backups/" + name); !ok {
@@ -168,7 +168,7 @@ func TestAdminBackupRemote(t *testing.T) {
 	res, _ = e.do(admin, "POST", "/admin/backup/sync", url.Values{}, hx)
 	expect(t, res, 200)
 	frag = waitFor("已上传 1 份")
-	if strings.Contains(frag, "上传到对象存储失败") || !strings.Contains(frag, "远端有 2 份") {
+	if strings.Contains(frag, "上传到对象存储失败") || !strings.Contains(frag, "看看那边的 2 份") {
 		t.Fatalf("重试以后应该是两份：%.2000s", frag)
 	}
 	if !strings.Contains(e.logs.String(), "管理员开始上传备份到对象存储") {
@@ -187,7 +187,7 @@ func TestAdminBackupRemote(t *testing.T) {
 		t.Fatalf("上传图片失败：%+v", up)
 	}
 	_, frag = e.do(admin, "GET", "/admin/backup", nil, hx)
-	for _, want := range []string{"图片和附件也会传过去", "sunkenstar restore remote:images"} {
+	for _, want := range []string{"图片和附件也会传过去", " restore remote:images"} {
 		if !strings.Contains(frag, want) {
 			t.Errorf("区块里缺少 %q：%.3000s", want, frag)
 		}

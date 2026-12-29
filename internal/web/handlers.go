@@ -2030,7 +2030,7 @@ func (s *Server) updateDone(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) backupData(r *http.Request) views.BackupData {
 	site, ok := s.siteURL(r)
-	return views.BackupData{Status: s.bak.Status(), SiteURL: site, MigrateOK: ok, Move: s.sync.status(r.Context()), Conf: s.backupConf(r)}
+	return views.BackupData{Status: s.bak.Status(), SiteURL: site, MigrateOK: ok, Move: s.sync.status(r.Context()), Conf: s.backupConf(r), Run: runWay(s.cfg, thisExe(), update.InContainer())}
 }
 
 // siteURL 是这个站对外的地址：设置了 SUNKENSTAR_BASE_URL 就用它，否则按当前请求推断。
@@ -2065,6 +2065,12 @@ func (s *Server) backupPanel(w http.ResponseWriter, r *http.Request) {
 		if name := r.URL.Query().Get("ready"); name != "" {
 			if _, err := s.bak.Path(name); err == nil {
 				d.Ready = name
+			}
+		}
+		// 选了要退回到哪一份：把命令写给他
+		if name := r.URL.Query().Get("restore"); backup.CanRestore(name) {
+			if _, err := s.bak.Path(name); err == nil {
+				d.Restore = name
 			}
 		}
 		s.backupPage(w, r, d)
