@@ -10,13 +10,21 @@ The name means a star resting on the sea floor. Good threads sink too, so every 
 
 It ships with four styles, and each visitor can switch between them from the header:
 
-| **Tide** (default): follow the latest replies | **Clean**: read in peace |
-|---|---|
-| ![Tide style in the Ice palette](docs/screenshots/en/tide.webp) | ![Clean style in the Teal palette](docs/screenshots/en/clean.webp) |
-| Every row shows who replied last and how long ago | Boards on the left, one column of titles, larger text inside threads |
-| **Nano**: browse pictures and videos | **Muse**: artwork and atmosphere |
-| ![Nano style in the dark Nebula palette](docs/screenshots/en/nano.webp) | ![Muse style in the Rose gold palette](docs/screenshots/en/muse.webp) |
-| Two cards per row, with covers for video and photo threads | A starship outside a porthole, with room for your own character art |
+**Tide** (default): follow the latest replies. Every row shows who replied last and how long ago.
+
+![Tide style in the Ice palette](docs/screenshots/en/tide.webp)
+
+**Muse**: artwork and atmosphere. A starship outside a porthole, with room for your own character art.
+
+![Muse style in the Rose gold palette](docs/screenshots/en/muse.webp)
+
+**Nano**: browse pictures and videos. Two cards per row, with covers for video and photo threads.
+
+![Nano style in the dark Nebula palette](docs/screenshots/en/nano.webp)
+
+**Clean**: read in peace. Boards on the left, one column of titles, larger text inside threads.
+
+![Clean style in the Teal palette](docs/screenshots/en/clean.webp)
 
 There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light and a dark version. You can also pick any color of your own, add custom CSS, or upload a style pack ([making one](docs/themes.en.md) takes one CSS file). The layout fits phones and desktops alike, and scales up on 2K and 4K screens, where the home page becomes three columns.
 
