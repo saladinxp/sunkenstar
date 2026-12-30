@@ -39,6 +39,8 @@ const (
 	FieldHelp = "help"
 	// FieldReplyToView holds the string denoting the reply_to_view field in the database.
 	FieldReplyToView = "reply_to_view"
+	// FieldTrade holds the string denoting the trade field in the database.
+	FieldTrade = "trade"
 	// FieldViewAccess holds the string denoting the view_access field in the database.
 	FieldViewAccess = "view_access"
 	// FieldThreadAccess holds the string denoting the thread_access field in the database.
@@ -83,6 +85,7 @@ var Columns = []string{
 	FieldAnonymous,
 	FieldHelp,
 	FieldReplyToView,
+	FieldTrade,
 	FieldViewAccess,
 	FieldThreadAccess,
 	FieldReplyAccess,
@@ -136,6 +139,8 @@ var (
 	DefaultHelp bool
 	// DefaultReplyToView holds the default value on creation for the "reply_to_view" field.
 	DefaultReplyToView bool
+	// DefaultTrade holds the default value on creation for the "trade" field.
+	DefaultTrade bool
 	// DefaultMinLevel holds the default value on creation for the "min_level" field.
 	DefaultMinLevel int
 	// MinLevelValidator is a validator for the "min_level" field. It is called by the builders before save.
@@ -169,6 +174,7 @@ const (
 	ViewAccessAll     ViewAccess = "all"
 	ViewAccessMembers ViewAccess = "members"
 	ViewAccessVip     ViewAccess = "vip"
+	ViewAccessGuests  ViewAccess = "guests"
 	ViewAccessStaff   ViewAccess = "staff"
 )
 
@@ -179,7 +185,7 @@ func (va ViewAccess) String() string {
 // ViewAccessValidator is a validator for the "view_access" field enum values. It is called by the builders before save.
 func ViewAccessValidator(va ViewAccess) error {
 	switch va {
-	case ViewAccessAll, ViewAccessMembers, ViewAccessVip, ViewAccessStaff:
+	case ViewAccessAll, ViewAccessMembers, ViewAccessVip, ViewAccessGuests, ViewAccessStaff:
 		return nil
 	default:
 		return fmt.Errorf("board: invalid enum value for view_access field: %q", va)
@@ -306,6 +312,11 @@ func ByHelp(opts ...sql.OrderTermOption) OrderOption {
 // ByReplyToView orders the results by the reply_to_view field.
 func ByReplyToView(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldReplyToView, opts...).ToFunc()
+}
+
+// ByTrade orders the results by the trade field.
+func ByTrade(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTrade, opts...).ToFunc()
 }
 
 // ByViewAccess orders the results by the view_access field.

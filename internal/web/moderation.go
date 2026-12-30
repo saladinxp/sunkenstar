@@ -283,6 +283,7 @@ func (s *Server) modLogData(ctx context.Context, q url.Values) (d views.ModLogDa
 	today := dayStart(now, loc)
 	f := forum.LogFilter{
 		Kind: q.Get("kind"), Query: strings.TrimSpace(q.Get("q")), By: max(atoi(q.Get("by"), 0), 0), Before: max(atoi(q.Get("before"), 0), 0),
+		Of:       max(atoi(q.Get("of"), 0), 0),
 		Settings: currentUser(ctx).Role == user.RoleAdmin, // 设置、发通知只给管理员看，版主连有几条都看不到
 	}
 	if !slices.Contains(forum.LogKinds, f.Kind) || f.Kind == forum.LogSetting && !f.Settings {
@@ -292,6 +293,15 @@ func (s *Server) modLogData(ctx context.Context, q url.Values) (d views.ModLogDa
 		d.Days, f.Since = n, today.AddDate(0, 0, 1-n)
 	}
 	f.Actions, f.Pages, f.Codes = views.FindLogWords(ctx, f.Query)
+	if f.Of > 0 {
+		who, err := s.svc.UsersByID(ctx, []int{f.Of})
+		if err != nil {
+			return d, err
+		}
+		if d.Of = who[f.Of]; d.Of == nil {
+			f.Of = 0
+		}
+	}
 	d.Filter, d.Loc = f, loc
 	if d.Logs, d.More, err = s.svc.FindLogs(ctx, f, forum.ModLogsPerPage); err != nil {
 		return d, err
@@ -521,6 +531,31 @@ func (s *Server) reports(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := views.ReportsData{Groups: groups, Page: page, Pages: max((total+reportsPerPage-1)/reportsPerPage, 1), Total: total}
+	var authors, reporters []int
+	for _, g := range groups {
+		if forum.CanSeePast(currentUser(ctx), g.Post.Edges.Author) {
+			authors = append(authors, g.Post.AuthorID)
+		}
+		for _, x := range g.Reports {
+			if x.ReporterID != nil {
+				reporters = append(reporters, *x.ReporterID)
+			}
+		}
+	}
+	if d.Punished, err = s.svc.PunishedOf(ctx, authors); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if d.Wrong, err = s.svc.WrongReporters(ctx, reporters); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	set, err := s.svc.ReportHide(ctx)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	d.Skip = set.SkipWrong && set.People > 0
 	s.render(w, r, http.StatusOK, views.ReportsPage(s.page(r, i18n.T(ctx, "mod.tab.reports")), d))
 }
 
@@ -619,4 +654,50 @@ func (s *Server) liftUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	redirect(w, r, "/u/"+url.PathEscape(u.Username)+"#ban")
+}
+
+// addModNote 在一个人的版务卡里记一条给别的版主看的备注。
+func (s *Server) addModNote(w http.ResponseWriter, r *http.Request) {
+	if !s.parseForm(w, r) {
+		return
+	}
+	ctx := r.Context()
+	u, err := s.svc.UserByName(ctx, r.PathValue("name"))
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	note := r.PostFormValue("note")
+	_, err = s.svc.AddModNote(ctx, currentUser(ctx), u.ID, note)
+	var fe forum.FormError
+	if errors.As(err, &fe) {
+		d, err := s.userData(r, u)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		d.NoteErr, d.NoteValue = fe["note"], note
+		s.render(w, r, http.StatusUnprocessableEntity, views.UserPage(s.page(r, u.Username), d))
+		return
+	}
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	redirect(w, r, views.UserURL(u.Username)+"#ban")
+}
+
+// dropModNote 删掉一条备注，回到那个人的主页。
+func (s *Server) dropModNote(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	u, err := s.svc.DropModNote(r.Context(), currentUser(r.Context()), id)
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	redirect(w, r, views.UserURL(u.Username)+"#ban")
 }

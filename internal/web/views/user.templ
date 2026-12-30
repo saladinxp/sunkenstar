@@ -96,7 +96,7 @@ templ UserPage(p Page, d UserData) {
 			</aside>
 			<section class="profile-content">
 				if d.showMod() {
-					@modBox(d)
+					@modBox(p, d)
 				}
 				<nav class="seg profile-tabs" aria-label={ d.Profile.Username }>
 					<a href={ templ.SafeURL(userURL(d.Profile.Username)) } class={ templ.KV("on", d.threadsTab()) } { currentAttr(d.threadsTab())... }>
@@ -193,8 +193,8 @@ templ userReplyRow(r *ent.Post) {
 // modBox 是个人主页上的版务卡（版主和管理员看别人时）：管理员能改身份；
 // 版主、管理员能看现在的处罚、解除，以及禁言或封禁。
 // 默认收起，正在受罚时展开；从举报队列点"处理作者"过来时地址带 #ban，app.js 会把它展开。
-templ modBox(d UserData) {
-	<details class="card ban-box" id="ban" open?={ d.Ban != nil || d.TitleErr != "" || d.CoinsErr != "" || d.NameErr != "" }>
+templ modBox(p Page, d UserData) {
+	<details class="card ban-box" id="ban" open?={ d.Ban != nil || d.TitleErr != "" || d.CoinsErr != "" || d.NameErr != "" || d.NoteErr != "" }>
 		<summary class="ban-sum">
 			<span class="mod-label">{ i18n.T(ctx, "mod.bar") }</span>
 			if d.Unverified {
@@ -208,9 +208,13 @@ templ modBox(d UserData) {
 			} else {
 				<span class="ban-sum-text">{ i18n.T(ctx, "user.role") } · { i18n.T(ctx, roleLabel(d.Profile.Role)) }</span>
 			}
+			@pastTags(d)
 			<span class="ban-sum-caret" aria-hidden="true"></span>
 		</summary>
 		<div class="mb">
+			if d.Past != nil {
+				@pastBox(p, d)
+			}
 			if d.showBan() {
 				@banSection(d)
 			}

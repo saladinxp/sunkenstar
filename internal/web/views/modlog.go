@@ -26,6 +26,7 @@ type ModLogData struct {
 	Days   int            // 最近多少天，0 是不限
 	Counts map[string]int // 各类几条
 	Actors []*ent.User    // 做过操作的人
+	Of     *ent.User      // 只看对着他的（从版务卡点过来的）
 	Loc    *time.Location
 
 	// 页头下面的数字：今天、这七天、这七天改过几次设置
@@ -59,6 +60,9 @@ func (d ModLogData) url(kind string, before int) string {
 	if d.Filter.By > 0 {
 		q.Set("by", strconv.Itoa(d.Filter.By))
 	}
+	if d.Filter.Of > 0 {
+		q.Set("of", strconv.Itoa(d.Filter.Of))
+	}
 	if d.Days > 0 {
 		q.Set("days", strconv.Itoa(d.Days))
 	}
@@ -73,7 +77,9 @@ func (d ModLogData) olderURL() string {
 }
 
 // filtered 是有没有加条件（分类不算）。
-func (d ModLogData) filtered() bool { return d.Filter.Query != "" || d.Filter.By > 0 || d.Days > 0 }
+func (d ModLogData) filtered() bool {
+	return d.Filter.Query != "" || d.Filter.By > 0 || d.Filter.Of > 0 || d.Days > 0
+}
 
 // logDay 是一天。
 type logDay struct {
@@ -600,4 +606,10 @@ func logLongKey(l *ent.ModLog) string {
 
 func logLongText(l *ent.ModLog) bool {
 	return (l.Action == modlog.ActionPostEdit || l.Action == modlog.ActionReviewReject) && l.Detail != ""
+}
+
+// notOf 是同样的条件，不只看这个人。
+func (d ModLogData) notOf() string {
+	d.Filter.Of = 0
+	return d.url(d.Filter.Kind, 0)
 }

@@ -51,6 +51,7 @@ type BoardInput struct {
 	Anonymous                      bool // 匿名版块：之后在这里发的新主题是匿名主题
 	Help                           bool // 求助版：之后在这里发的新主题都是求助帖
 	ReplyToView                    bool // 能用"回复可见"（见 replyonly.go）
+	Trade                          bool // 交易版块：楼主很像还有别的号时自动提醒（见 same.go）
 
 	// 谁能看、谁能发主题、谁能回帖，和"达到门槛的人"的门槛（见 access.go）。前三个空着是所有人。
 	View              board.ViewAccess
@@ -112,6 +113,9 @@ func (in *BoardInput) checkHours(fe FormError) {
 
 // checkAccess 整理并检查权限的几项。认不出来的选项报错，不当成"所有人"放开。
 func (in *BoardInput) checkAccess(fe FormError) {
+	if in.Trade && in.Anonymous {
+		fe["trade"] = "err.trade_anon" // 匿名发的不能说是谁和谁，提醒不了
+	}
 	in.View = cmp.Or(in.View, board.DefaultViewAccess)
 	in.Thread = cmp.Or(in.Thread, board.DefaultThreadAccess)
 	in.Reply = cmp.Or(in.Reply, board.DefaultReplyAccess)
@@ -182,7 +186,7 @@ func (s *Service) CreateBoardIn(ctx context.Context, in BoardInput) (*ent.Board,
 		var err error
 		b, err = tx.Board.Create().
 			SetSlug(in.Slug).SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetIcon(in.Icon).SetPosition(in.Position).SetSectionID(in.Section).
-			SetAnonymous(in.Anonymous).SetHelp(in.Help).SetReplyToView(in.ReplyToView).
+			SetAnonymous(in.Anonymous).SetHelp(in.Help).SetReplyToView(in.ReplyToView).SetTrade(in.Trade).
 			SetViewAccess(in.View).SetThreadAccess(in.Thread).SetReplyAccess(in.Reply).
 			SetMinLevel(in.MinLevel).SetMinDays(in.MinDays).SetHours(in.hours).SetTags(tags).
 			SetCreatedAt(now).SetUpdatedAt(now).
@@ -234,7 +238,7 @@ func (s *Service) UpdateBoard(ctx context.Context, id int, in BoardInput) (*ent.
 		}
 		b, err = upd.
 			SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetIcon(in.Icon).SetPosition(in.Position).SetSectionID(in.Section).
-			SetAnonymous(in.Anonymous).SetHelp(in.Help).SetReplyToView(in.ReplyToView).
+			SetAnonymous(in.Anonymous).SetHelp(in.Help).SetReplyToView(in.ReplyToView).SetTrade(in.Trade).
 			SetViewAccess(in.View).SetThreadAccess(in.Thread).SetReplyAccess(in.Reply).
 			SetMinLevel(in.MinLevel).SetMinDays(in.MinDays).SetHours(in.hours).
 			SetUpdatedAt(s.Now()).

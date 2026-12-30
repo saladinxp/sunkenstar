@@ -28,12 +28,14 @@ import (
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/footprint"
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/invite"
 	"sunkenstar/internal/ent/mailnote"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
+	"sunkenstar/internal/ent/modnote"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
@@ -42,6 +44,8 @@ import (
 	"sunkenstar/internal/ent/pushsub"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
+	"sunkenstar/internal/ent/samecheck"
+	"sunkenstar/internal/ent/samepair"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/shoporder"
 	"sunkenstar/internal/ent/sitenoteto"
@@ -497,6 +501,20 @@ func (_c *UserCreate) SetModBoards(v string) *UserCreate {
 func (_c *UserCreate) SetNillableModBoards(v *string) *UserCreate {
 	if v != nil {
 		_c.SetModBoards(*v)
+	}
+	return _c
+}
+
+// SetSeeBoards sets the "see_boards" field.
+func (_c *UserCreate) SetSeeBoards(v string) *UserCreate {
+	_c.mutation.SetSeeBoards(v)
+	return _c
+}
+
+// SetNillableSeeBoards sets the "see_boards" field if the given value is not nil.
+func (_c *UserCreate) SetNillableSeeBoards(v *string) *UserCreate {
+	if v != nil {
+		_c.SetSeeBoards(*v)
 	}
 	return _c
 }
@@ -1439,6 +1457,81 @@ func (_c *UserCreate) AddShopOrders(v ...*ShopOrder) *UserCreate {
 	return _c.AddShopOrderIDs(ids...)
 }
 
+// AddStaffNoteIDs adds the "staff_notes" edge to the ModNote entity by IDs.
+func (_c *UserCreate) AddStaffNoteIDs(ids ...int) *UserCreate {
+	_c.mutation.AddStaffNoteIDs(ids...)
+	return _c
+}
+
+// AddStaffNotes adds the "staff_notes" edges to the ModNote entity.
+func (_c *UserCreate) AddStaffNotes(v ...*ModNote) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddStaffNoteIDs(ids...)
+}
+
+// AddFootprintIDs adds the "footprints" edge to the Footprint entity by IDs.
+func (_c *UserCreate) AddFootprintIDs(ids ...int) *UserCreate {
+	_c.mutation.AddFootprintIDs(ids...)
+	return _c
+}
+
+// AddFootprints adds the "footprints" edges to the Footprint entity.
+func (_c *UserCreate) AddFootprints(v ...*Footprint) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddFootprintIDs(ids...)
+}
+
+// AddSameAIDs adds the "same_a" edge to the SamePair entity by IDs.
+func (_c *UserCreate) AddSameAIDs(ids ...int) *UserCreate {
+	_c.mutation.AddSameAIDs(ids...)
+	return _c
+}
+
+// AddSameA adds the "same_a" edges to the SamePair entity.
+func (_c *UserCreate) AddSameA(v ...*SamePair) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddSameAIDs(ids...)
+}
+
+// AddSameBIDs adds the "same_b" edge to the SamePair entity by IDs.
+func (_c *UserCreate) AddSameBIDs(ids ...int) *UserCreate {
+	_c.mutation.AddSameBIDs(ids...)
+	return _c
+}
+
+// AddSameB adds the "same_b" edges to the SamePair entity.
+func (_c *UserCreate) AddSameB(v ...*SamePair) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddSameBIDs(ids...)
+}
+
+// AddSameCheckIDs adds the "same_checks" edge to the SameCheck entity by IDs.
+func (_c *UserCreate) AddSameCheckIDs(ids ...int) *UserCreate {
+	_c.mutation.AddSameCheckIDs(ids...)
+	return _c
+}
+
+// AddSameChecks adds the "same_checks" edges to the SameCheck entity.
+func (_c *UserCreate) AddSameChecks(v ...*SameCheck) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddSameCheckIDs(ids...)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_c *UserCreate) Mutation() *UserMutation {
 	return _c.mutation
@@ -1557,6 +1650,10 @@ func (_c *UserCreate) defaults() {
 	if _, ok := _c.mutation.ModBoards(); !ok {
 		v := user.DefaultModBoards
 		_c.mutation.SetModBoards(v)
+	}
+	if _, ok := _c.mutation.SeeBoards(); !ok {
+		v := user.DefaultSeeBoards
+		_c.mutation.SetSeeBoards(v)
 	}
 	if _, ok := _c.mutation.Bot(); !ok {
 		v := user.DefaultBot
@@ -1709,6 +1806,14 @@ func (_c *UserCreate) check() error {
 	if v, ok := _c.mutation.ModBoards(); ok {
 		if err := user.ModBoardsValidator(v); err != nil {
 			return &ValidationError{Name: "mod_boards", err: fmt.Errorf(`ent: validator failed for field "User.mod_boards": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.SeeBoards(); !ok {
+		return &ValidationError{Name: "see_boards", err: errors.New(`ent: missing required field "User.see_boards"`)}
+	}
+	if v, ok := _c.mutation.SeeBoards(); ok {
+		if err := user.SeeBoardsValidator(v); err != nil {
+			return &ValidationError{Name: "see_boards", err: fmt.Errorf(`ent: validator failed for field "User.see_boards": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.Bot(); !ok {
@@ -1872,6 +1977,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ModBoards(); ok {
 		_spec.SetField(user.FieldModBoards, field.TypeString, value)
 		_node.ModBoards = value
+	}
+	if value, ok := _c.mutation.SeeBoards(); ok {
+		_spec.SetField(user.FieldSeeBoards, field.TypeString, value)
+		_node.SeeBoards = value
 	}
 	if value, ok := _c.mutation.InviteID(); ok {
 		_spec.SetField(user.FieldInviteID, field.TypeInt, value)
@@ -2817,6 +2926,86 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
+	if nodes := _c.mutation.StaffNotesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.StaffNotesTable,
+			Columns: []string{user.StaffNotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(modnote.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.FootprintsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.FootprintsTable,
+			Columns: []string{user.FootprintsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(footprint.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.SameAIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SameATable,
+			Columns: []string{user.SameAColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(samepair.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.SameBIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SameBTable,
+			Columns: []string{user.SameBColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(samepair.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.SameChecksIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SameChecksTable,
+			Columns: []string{user.SameChecksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(samecheck.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
 }
 
@@ -3340,6 +3529,18 @@ func (u *UserUpsert) SetModBoards(v string) *UserUpsert {
 // UpdateModBoards sets the "mod_boards" field to the value that was provided on create.
 func (u *UserUpsert) UpdateModBoards() *UserUpsert {
 	u.SetExcluded(user.FieldModBoards)
+	return u
+}
+
+// SetSeeBoards sets the "see_boards" field.
+func (u *UserUpsert) SetSeeBoards(v string) *UserUpsert {
+	u.Set(user.FieldSeeBoards, v)
+	return u
+}
+
+// UpdateSeeBoards sets the "see_boards" field to the value that was provided on create.
+func (u *UserUpsert) UpdateSeeBoards() *UserUpsert {
+	u.SetExcluded(user.FieldSeeBoards)
 	return u
 }
 
@@ -4010,6 +4211,20 @@ func (u *UserUpsertOne) SetModBoards(v string) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateModBoards() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateModBoards()
+	})
+}
+
+// SetSeeBoards sets the "see_boards" field.
+func (u *UserUpsertOne) SetSeeBoards(v string) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetSeeBoards(v)
+	})
+}
+
+// UpdateSeeBoards sets the "see_boards" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateSeeBoards() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateSeeBoards()
 	})
 }
 
@@ -4858,6 +5073,20 @@ func (u *UserUpsertBulk) SetModBoards(v string) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateModBoards() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateModBoards()
+	})
+}
+
+// SetSeeBoards sets the "see_boards" field.
+func (u *UserUpsertBulk) SetSeeBoards(v string) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetSeeBoards(v)
+	})
+}
+
+// UpdateSeeBoards sets the "see_boards" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateSeeBoards() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateSeeBoards()
 	})
 }
 

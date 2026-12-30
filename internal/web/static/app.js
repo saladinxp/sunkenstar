@@ -199,6 +199,29 @@
     show();
   })();
 
+  // 搜索页选标签：选了版块只列它的标签，它没有标签就不让选；没选版块的都列着，选了哪个标签，版块跟着换过去。
+  (function () {
+    var tag = document.querySelector("[data-sx-tag]"), board = document.querySelector("[data-sx-board]");
+    if (!tag || !board) return;
+    var groups = Array.prototype.slice.call(tag.querySelectorAll("optgroup"));
+    function show() {
+      var had = tag.value, any = false;
+      groups.forEach(function (g) {
+        var on = !board.value || g.getAttribute("data-board") === board.value;
+        if (on) { tag.appendChild(g); any = true; } else if (g.parentNode) g.parentNode.removeChild(g);
+      });
+      tag.value = had;
+      if (tag.selectedIndex < 0) tag.value = "";
+      tag.disabled = !any;
+    }
+    board.addEventListener("change", show);
+    tag.addEventListener("change", function () {
+      var g = tag.selectedOptions[0] && tag.selectedOptions[0].parentNode;
+      if (g && g.hasAttribute && g.hasAttribute("data-board") && !board.value) { board.value = g.getAttribute("data-board"); show(); }
+    });
+    show();
+  })();
+
   document.addEventListener("click", function (e) {
     var t = e.target;
 

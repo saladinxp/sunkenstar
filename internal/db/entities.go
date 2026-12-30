@@ -31,6 +31,7 @@ import (
 	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/footprint"
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/hookjob"
 	"sunkenstar/internal/ent/identity"
@@ -39,6 +40,7 @@ import (
 	"sunkenstar/internal/ent/mailnote"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
+	"sunkenstar/internal/ent/modnote"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
@@ -53,6 +55,8 @@ import (
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/salvage"
+	"sunkenstar/internal/ent/samecheck"
+	"sunkenstar/internal/ent/samepair"
 	"sunkenstar/internal/ent/section"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
@@ -103,6 +107,7 @@ var EntityTables = map[string]string{
 	ent.TypeConversation: conversation.Table,
 	ent.TypeThreadWatch:  threadwatch.Table,
 	ent.TypeFollow:       follow.Table,
+	ent.TypeFootprint:    footprint.Table,
 	ent.TypeHeldPost:     heldpost.Table,
 	ent.TypeHookJob:      hookjob.Table,
 	ent.TypeBlock:        block.Table,
@@ -121,6 +126,7 @@ var EntityTables = map[string]string{
 	ent.TypeMailNote:     mailnote.Table,
 	ent.TypeMessage:      message.Table,
 	ent.TypeModLog:       modlog.Table,
+	ent.TypeModNote:      modnote.Table,
 	ent.TypeNotification: notification.Table,
 	ent.TypeOldName:      oldname.Table,
 	ent.TypePasskey:      passkey.Table,
@@ -135,6 +141,8 @@ var EntityTables = map[string]string{
 	ent.TypeReaction:     reaction.Table,
 	ent.TypeReport:       report.Table,
 	ent.TypeSalvage:      salvage.Table,
+	ent.TypeSameCheck:    samecheck.Table,
+	ent.TypeSamePair:     samepair.Table,
 	ent.TypeSection:      section.Table,
 	ent.TypeSession:      session.Table,
 	ent.TypeSetting:      setting.Table,

@@ -175,6 +175,20 @@ func (_c *BoardCreate) SetNillableReplyToView(v *bool) *BoardCreate {
 	return _c
 }
 
+// SetTrade sets the "trade" field.
+func (_c *BoardCreate) SetTrade(v bool) *BoardCreate {
+	_c.mutation.SetTrade(v)
+	return _c
+}
+
+// SetNillableTrade sets the "trade" field if the given value is not nil.
+func (_c *BoardCreate) SetNillableTrade(v *bool) *BoardCreate {
+	if v != nil {
+		_c.SetTrade(*v)
+	}
+	return _c
+}
+
 // SetViewAccess sets the "view_access" field.
 func (_c *BoardCreate) SetViewAccess(v board.ViewAccess) *BoardCreate {
 	_c.mutation.SetViewAccess(v)
@@ -377,6 +391,10 @@ func (_c *BoardCreate) defaults() {
 		v := board.DefaultReplyToView
 		_c.mutation.SetReplyToView(v)
 	}
+	if _, ok := _c.mutation.Trade(); !ok {
+		v := board.DefaultTrade
+		_c.mutation.SetTrade(v)
+	}
 	if _, ok := _c.mutation.ViewAccess(); !ok {
 		v := board.DefaultViewAccess
 		_c.mutation.SetViewAccess(v)
@@ -473,6 +491,9 @@ func (_c *BoardCreate) check() error {
 	}
 	if _, ok := _c.mutation.ReplyToView(); !ok {
 		return &ValidationError{Name: "reply_to_view", err: errors.New(`ent: missing required field "Board.reply_to_view"`)}
+	}
+	if _, ok := _c.mutation.Trade(); !ok {
+		return &ValidationError{Name: "trade", err: errors.New(`ent: missing required field "Board.trade"`)}
 	}
 	if _, ok := _c.mutation.ViewAccess(); !ok {
 		return &ValidationError{Name: "view_access", err: errors.New(`ent: missing required field "Board.view_access"`)}
@@ -612,6 +633,10 @@ func (_c *BoardCreate) createSpec() (*Board, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ReplyToView(); ok {
 		_spec.SetField(board.FieldReplyToView, field.TypeBool, value)
 		_node.ReplyToView = value
+	}
+	if value, ok := _c.mutation.Trade(); ok {
+		_spec.SetField(board.FieldTrade, field.TypeBool, value)
+		_node.Trade = value
 	}
 	if value, ok := _c.mutation.ViewAccess(); ok {
 		_spec.SetField(board.FieldViewAccess, field.TypeEnum, value)
@@ -854,6 +879,18 @@ func (u *BoardUpsert) SetReplyToView(v bool) *BoardUpsert {
 // UpdateReplyToView sets the "reply_to_view" field to the value that was provided on create.
 func (u *BoardUpsert) UpdateReplyToView() *BoardUpsert {
 	u.SetExcluded(board.FieldReplyToView)
+	return u
+}
+
+// SetTrade sets the "trade" field.
+func (u *BoardUpsert) SetTrade(v bool) *BoardUpsert {
+	u.Set(board.FieldTrade, v)
+	return u
+}
+
+// UpdateTrade sets the "trade" field to the value that was provided on create.
+func (u *BoardUpsert) UpdateTrade() *BoardUpsert {
+	u.SetExcluded(board.FieldTrade)
 	return u
 }
 
@@ -1181,6 +1218,20 @@ func (u *BoardUpsertOne) SetReplyToView(v bool) *BoardUpsertOne {
 func (u *BoardUpsertOne) UpdateReplyToView() *BoardUpsertOne {
 	return u.Update(func(s *BoardUpsert) {
 		s.UpdateReplyToView()
+	})
+}
+
+// SetTrade sets the "trade" field.
+func (u *BoardUpsertOne) SetTrade(v bool) *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetTrade(v)
+	})
+}
+
+// UpdateTrade sets the "trade" field to the value that was provided on create.
+func (u *BoardUpsertOne) UpdateTrade() *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateTrade()
 	})
 }
 
@@ -1693,6 +1744,20 @@ func (u *BoardUpsertBulk) SetReplyToView(v bool) *BoardUpsertBulk {
 func (u *BoardUpsertBulk) UpdateReplyToView() *BoardUpsertBulk {
 	return u.Update(func(s *BoardUpsert) {
 		s.UpdateReplyToView()
+	})
+}
+
+// SetTrade sets the "trade" field.
+func (u *BoardUpsertBulk) SetTrade(v bool) *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetTrade(v)
+	})
+}
+
+// UpdateTrade sets the "trade" field to the value that was provided on create.
+func (u *BoardUpsertBulk) UpdateTrade() *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateTrade()
 	})
 }
 

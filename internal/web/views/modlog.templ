@@ -40,6 +40,9 @@ templ modLogBody(d ModLogData) {
 		if d.Filter.Kind != forum.LogAll {
 			<input type="hidden" name="kind" value={ d.Filter.Kind }/>
 		}
+		if d.Of != nil {
+			<input type="hidden" name="of" value={ itoa(d.Of.ID) }/>
+		}
 		<div class="um-find">
 			<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>
 			<input type="search" name="q" value={ d.Filter.Query } maxlength="100" placeholder={ i18n.T(ctx, "log.find") } aria-label={ i18n.T(ctx, "log.find") }/>
@@ -59,6 +62,15 @@ templ modLogBody(d ModLogData) {
 			</select>
 		</div>
 	</form>
+	if d.Of != nil {
+		<p class="lg-of">
+			<span class={ userAv(d.Of) + " av-xs" } aria-hidden="true">
+				@face(d.Of)
+			</span>
+			<span>{ i18n.T(ctx, "log.of", authorName(d.Of)) }</span>
+			<a href={ templ.SafeURL(d.notOf()) }>{ i18n.T(ctx, "log.of_all") }</a>
+		</p>
+	}
 	if len(d.Logs) == 0 {
 		if d.filtered() || d.Filter.Before > 0 {
 			<p class="card pg-none">

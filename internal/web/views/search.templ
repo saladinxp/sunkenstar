@@ -73,37 +73,79 @@ templ searchPeople(d SearchData) {
 templ searchPosts(d SearchData) {
 	<form class="card search-form" method="get" action="/search" role="search">
 		<div class="search-row">
-			<input type="search" name="q" value={ d.Query } maxlength="100" placeholder={ i18n.T(ctx, "search.placeholder") } aria-label={ i18n.T(ctx, "search.heading") } autofocus?={ d.Query == "" }/>
+			<input type="search" name="q" value={ d.Query } maxlength="100" placeholder={ i18n.T(ctx, "search.placeholder") } aria-label={ i18n.T(ctx, "search.heading") } autofocus?={ d.Query == "" && d.Author == "" }/>
 			<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "search.submit") }</button>
 		</div>
-		<div class="search-opts">
-			<select name="board" aria-label={ i18n.T(ctx, "search.board") }>
-				<option value="">{ i18n.T(ctx, "search.all_boards") }</option>
-				@boardSelectGroups(d.groups(), boardOptionOf(d.BoardID))
-			</select>
-			<select name="when" aria-label={ i18n.T(ctx, "search.when") }>
-				<option value="">{ i18n.T(ctx, "search.any_time") }</option>
-				for _, w := range forum.SearchSpans {
-					<option value={ string(w) } selected?={ w == d.When }>{ i18n.T(ctx, "search.when_"+string(w)) }</option>
+		<div class="sx">
+			<label class={ templ.KV("on", d.BoardID > 0) }>
+				{ i18n.T(ctx, "search.board") }
+				<select name="board" data-sx-board>
+					<option value="">{ i18n.T(ctx, "search.all_boards") }</option>
+					@boardSelectGroups(d.groups(), boardOptionOf(d.BoardID))
+				</select>
+			</label>
+			if d.anyTags() {
+				<label class={ templ.KV("on", d.Tag.ID > 0) }>
+					{ i18n.T(ctx, "search.tag") }
+					<select name="tag" data-sx-tag>
+						<option value="">{ i18n.T(ctx, "search.any_tag") }</option>
+						for _, b := range d.Boards {
+							if ts := forum.TagsOf(b).List; len(ts) > 0 {
+								<optgroup label={ b.Name } data-board={ itoa(b.ID) }>
+									for _, t := range ts {
+										<option value={ forum.TagValue(b.ID, t.ID) } selected?={ b.ID == d.BoardID && t.ID == d.Tag.ID }>{ t.Name }</option>
+									}
+								</optgroup>
+							}
+						}
+					</select>
+				</label>
+			}
+			<label class={ templ.KV("on", d.Author != ""), templ.KV("sx-who", d.Who != nil) }>
+				{ i18n.T(ctx, "search.author") }
+				if d.Who != nil {
+					<span class={ userAv(d.Who) + " av-xs" } aria-hidden="true">
+						@face(d.Who)
+					</span>
 				}
-			</select>
-			<span class="search-in">
-				<label class="radio">
-					<input type="radio" name="in" value="" checked?={ !d.TitleOnly }/>
-					<span>{ i18n.T(ctx, "search.in_all") }</span>
-				</label>
-				<label class="radio">
-					<input type="radio" name="in" value="title" checked?={ d.TitleOnly }/>
-					<span>{ i18n.T(ctx, "search.in_title") }</span>
-				</label>
-			</span>
+				<input type="text" name="author" value={ d.Author } maxlength="60" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder={ i18n.T(ctx, "search.anyone") }/>
+			</label>
+			<label class={ templ.KV("on", d.When != "") }>
+				{ i18n.T(ctx, "search.when") }
+				<select name="when">
+					<option value="">{ i18n.T(ctx, "search.any_time") }</option>
+					for _, w := range forum.SearchSpans {
+						<option value={ string(w) } selected?={ w == d.When }>{ i18n.T(ctx, "search.when_"+string(w)) }</option>
+					}
+				</select>
+			</label>
 		</div>
+		<span class="search-in">
+			<label class="radio">
+				<input type="radio" name="in" value="" checked?={ !d.TitleOnly }/>
+				<span>{ i18n.T(ctx, "search.in_all") }</span>
+			</label>
+			<label class="radio">
+				<input type="radio" name="in" value="title" checked?={ d.TitleOnly }/>
+				<span>{ i18n.T(ctx, "search.in_title") }</span>
+			</label>
+		</span>
 	</form>
+	if d.Err == "" && d.asked() {
+		if sum := d.sumHTML(ctx); sum != "" {
+			<p class="sx-sum">
+				<span>
+					@templ.Raw(sum)
+				</span>
+				<a href={ templ.SafeURL(searchClear(d)) }>{ i18n.T(ctx, "search.clear") }</a>
+			</p>
+		}
+	}
 	if d.Err != "" {
 		<p class="form-error" role="alert">{ d.Err }</p>
-	} else if d.Query == "" {
+	} else if !d.asked() {
 		@searchEmpty(i18n.T(ctx, "search.hint"))
-	} else if len(d.Results) == 0 && d.When != "" {
+	} else if len(d.Results) == 0 && d.When != "" && d.Query != "" {
 		@searchPeople(d)
 		@searchEmpty(i18n.T(ctx, "search.none_when", d.Query)) {
 			<a class="btn btn-sm" href={ templ.SafeURL(searchAnyTime(d)) }>{ i18n.T(ctx, "search.again_any") }</a>
@@ -111,7 +153,7 @@ templ searchPosts(d SearchData) {
 		@Pager(searchPrev(d), "", i18n.T(ctx, "search.page", d.Page))
 	} else if len(d.Results) == 0 {
 		@searchPeople(d)
-		@searchEmpty(i18n.T(ctx, "search.none", d.Query))
+		@searchEmpty(d.noneText(ctx))
 		@Pager(searchPrev(d), "", i18n.T(ctx, "search.page", d.Page))
 	} else {
 		@searchPeople(d)

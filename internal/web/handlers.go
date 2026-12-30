@@ -134,6 +134,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /checkin", s.requireUser(s.checkin))
 	mux.HandleFunc("POST /u/{name}/restrict", s.requireMod(s.restrictUser))
 	mux.HandleFunc("POST /u/{name}/unrestrict", s.requireMod(s.liftUser))
+	mux.HandleFunc("POST /u/{name}/note", s.requireMod(s.addModNote))
+	mux.HandleFunc("POST /admin/notes/{id}/delete", s.requireMod(s.dropModNote))
 	mux.HandleFunc("POST /u/{name}/reset-link", s.requireAdmin(s.confirm("confirm.reset_link", s.resetLink)))
 	mux.HandleFunc("POST /u/{name}/2fa-off", s.requireAdmin(s.confirm("confirm.2fa_off", s.adminTwoFactorOff)))
 	mux.HandleFunc("POST /u/{name}/verify", s.requireAdmin(s.adminVerify))
@@ -261,6 +263,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /admin/boards/{id}/delete", s.requireAdmin(s.boardDelete))
 	mux.HandleFunc("POST /admin/boards/{id}/delete", s.requireAdmin(s.confirm("confirm.board_delete", s.boardDeletePost)))
 	mux.HandleFunc("POST /admin/boards/{id}/mods", s.requireAdmin(s.boardMods))
+	mux.HandleFunc("POST /admin/boards/{id}/guests", s.requireAdmin(s.boardGuests))
+	mux.HandleFunc("POST /admin/boards/{id}/guests/{user}/delete", s.requireAdmin(s.boardGuestDrop))
 	mux.HandleFunc("POST /admin/boards/{id}/tags", s.requireAdmin(s.boardTags))
 	mux.HandleFunc("POST /admin/signin/oauth/{provider}", s.requireAdmin(s.confirm("confirm.conf", s.oauthSave)))
 	mux.HandleFunc("POST /admin/signin/oauth/oidc", s.requireAdmin(s.confirm("confirm.conf", s.oidcSave)))
@@ -853,8 +857,8 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 			p.Share.Image = views.FirstImage(d.OP.BodyHTML)
 		}
 	}
-	if forum.IsVIPBoard(t.Edges.Board) {
-		p.Share.Image = "" // 会员版块的页面上不出现图片原来的地址（见 views/vip.go）
+	if forum.PicsGuarded(t.Edges.Board) {
+		p.Share.Image = "" // 会员版块、指定的人才能看的版块，页面上不出现图片原来的地址（见 views/vip.go）
 	}
 	if t.DeletedAt != nil {
 		p.NoIndex = true // 删掉的主题只有版主看得到
@@ -1499,6 +1503,11 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 			}
 			d.BanBy = by[*d.Ban.By]
 		}
+		if forum.CanSeePast(me, u) {
+			if d.Past, err = s.svc.PastOf(ctx, me, u); err != nil {
+				return d, err
+			}
+		}
 	}
 	return d, nil
 }
@@ -1810,7 +1819,7 @@ func boardFormOf(b *ent.Board) views.BoardForm {
 		week = forum.DefaultWeek()
 	}
 	return views.BoardForm{
-		Slug: b.Slug, Name: b.Name, Description: b.Description, Color: b.Color, Icon: b.Icon, Position: b.Position, Section: b.SectionID, Anonymous: b.Anonymous, Help: b.Help, ReplyToView: b.ReplyToView,
+		Slug: b.Slug, Name: b.Name, Description: b.Description, Color: b.Color, Icon: b.Icon, Position: b.Position, Section: b.SectionID, Anonymous: b.Anonymous, Help: b.Help, ReplyToView: b.ReplyToView, Trade: b.Trade,
 		View: string(b.ViewAccess), Thread: string(b.ThreadAccess), Reply: string(b.ReplyAccess),
 		MinLevel: b.MinLevel, MinDays: b.MinDays,
 		Hours: mode, Week: forum.WeekText(week),
@@ -1842,6 +1851,7 @@ func readBoardForm(r *http.Request) views.BoardForm {
 		Anonymous:   r.PostFormValue("anonymous") == "1",
 		Help:        r.PostFormValue("help") == "1",
 		ReplyToView: r.PostFormValue("reply_to_view") == "1",
+		Trade:       r.PostFormValue("trade") == "1",
 		View:        r.PostFormValue("view_access"),
 		Thread:      r.PostFormValue("thread_access"),
 		Reply:       r.PostFormValue("reply_access"),
@@ -1854,7 +1864,7 @@ func readBoardForm(r *http.Request) views.BoardForm {
 
 func boardInput(f views.BoardForm) forum.BoardInput {
 	return forum.BoardInput{
-		Slug: f.Slug, Name: f.Name, Description: f.Description, Color: f.Color, Icon: f.Icon, Position: f.Position, Section: f.Section, Anonymous: f.Anonymous, Help: f.Help, ReplyToView: f.ReplyToView,
+		Slug: f.Slug, Name: f.Name, Description: f.Description, Color: f.Color, Icon: f.Icon, Position: f.Position, Section: f.Section, Anonymous: f.Anonymous, Help: f.Help, ReplyToView: f.ReplyToView, Trade: f.Trade,
 		View: board.ViewAccess(f.View), Thread: board.ThreadAccess(f.Thread), Reply: board.ReplyAccess(f.Reply),
 		MinLevel: f.MinLevel, MinDays: f.MinDays,
 		Hours: f.Hours, Week: f.Week,
@@ -1865,6 +1875,10 @@ func boardInput(f views.BoardForm) forum.BoardInput {
 func (s *Server) renderBoardEdit(w http.ResponseWriter, r *http.Request, status int, d views.BoardEditData) {
 	var err error
 	if d.Mods, err = s.svc.BoardMods(r.Context(), d.Board.ID); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if d.Guests, err = s.svc.BoardGuests(r.Context(), d.Board.ID); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
@@ -2224,4 +2238,66 @@ func (s *Server) migrateExport(w http.ResponseWriter, r *http.Request) {
 	}
 	done = true
 	s.log.Info(doneMsg, "tables", len(m.Tables), "rows", m.TotalRows())
+}
+
+// boardGuests 往"指定的人"的名单里加人，一次能加好几个。有没找到的、不用加的名字就留在这一页说清楚。
+func (s *Server) boardGuests(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	if !s.parseForm(w, r) {
+		return
+	}
+	ctx := r.Context()
+	b, err := s.svc.Board(ctx, id)
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	names := r.PostFormValue("guests")
+	d := views.BoardEditData{Board: b, Form: boardFormOf(b)}
+	res, err := s.svc.AddBoardGuests(ctx, currentUser(ctx), b.ID, names)
+	var fe forum.FormError
+	switch {
+	case errors.As(err, &fe):
+		d.GuestText, d.GuestMsgs = names, []string{i18n.T(ctx, fe["guests"])}
+	case errors.Is(err, forum.ErrGuestLimit):
+		d.GuestText, d.GuestMsgs = names, []string{i18n.T(ctx, "err.guest_full", forum.MaxBoardGuests)}
+	case err != nil:
+		s.handleErr(w, r, err)
+		return
+	default:
+		if len(res.Missing) > 0 {
+			d.GuestText = strings.Join(res.Missing, " ")
+			d.GuestMsgs = append(d.GuestMsgs, i18n.T(ctx, "guest.missing", strings.Join(res.Missing, i18n.T(ctx, "guest.sep"))))
+			if len(res.Added) > 0 {
+				d.GuestMsgs = append(d.GuestMsgs, i18n.T(ctx, "guest.others"))
+			}
+		}
+		if len(res.Staff) > 0 {
+			d.GuestMsgs = append(d.GuestMsgs, i18n.T(ctx, "guest.staff", strings.Join(res.Staff, i18n.T(ctx, "guest.sep"))))
+		}
+		if len(d.GuestMsgs) == 0 {
+			redirect(w, r, "/admin/boards/"+strconv.Itoa(b.ID)+"#guests")
+			return
+		}
+	}
+	s.renderBoardEdit(w, r, http.StatusUnprocessableEntity, d)
+}
+
+// boardGuestDrop 把一个人移出名单。
+func (s *Server) boardGuestDrop(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	who := atoi(r.PathValue("user"), 0)
+	if !ok || who <= 0 {
+		s.notFound(w, r)
+		return
+	}
+	if err := s.svc.DropBoardGuest(r.Context(), currentUser(r.Context()), id, who); err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	redirect(w, r, "/admin/boards/"+strconv.Itoa(id)+"#guests")
 }

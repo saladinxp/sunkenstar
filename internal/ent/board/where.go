@@ -115,6 +115,11 @@ func ReplyToView(v bool) predicate.Board {
 	return predicate.Board(sql.FieldEQ(FieldReplyToView, v))
 }
 
+// Trade applies equality check predicate on the "trade" field. It's identical to TradeEQ.
+func Trade(v bool) predicate.Board {
+	return predicate.Board(sql.FieldEQ(FieldTrade, v))
+}
+
 // MinLevel applies equality check predicate on the "min_level" field. It's identical to MinLevelEQ.
 func MinLevel(v int) predicate.Board {
 	return predicate.Board(sql.FieldEQ(FieldMinLevel, v))
@@ -653,6 +658,16 @@ func ReplyToViewEQ(v bool) predicate.Board {
 // ReplyToViewNEQ applies the NEQ predicate on the "reply_to_view" field.
 func ReplyToViewNEQ(v bool) predicate.Board {
 	return predicate.Board(sql.FieldNEQ(FieldReplyToView, v))
+}
+
+// TradeEQ applies the EQ predicate on the "trade" field.
+func TradeEQ(v bool) predicate.Board {
+	return predicate.Board(sql.FieldEQ(FieldTrade, v))
+}
+
+// TradeNEQ applies the NEQ predicate on the "trade" field.
+func TradeNEQ(v bool) predicate.Board {
+	return predicate.Board(sql.FieldNEQ(FieldTrade, v))
 }
 
 // ViewAccessEQ applies the EQ predicate on the "view_access" field.

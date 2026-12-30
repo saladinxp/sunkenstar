@@ -65,6 +65,8 @@ func accessNotes(ctx context.Context, b *ent.Board) []string {
 		out = append(out, i18n.T(ctx, "vip.board_note", VIPName(ctx)))
 	case board.ViewAccessStaff:
 		return append(out, i18n.T(ctx, "access.note_staff")) // 别人都进不来，发帖、回帖不用再说
+	case board.ViewAccessGuests:
+		out = append(out, i18n.T(ctx, "access.note_guests"))
 	}
 	// 发主题和回帖是同一个条件时合成一句。
 	if string(b.ThreadAccess) == string(b.ReplyAccess) {
@@ -94,6 +96,8 @@ func lockTitle(ctx context.Context, b *ent.Board) string {
 		return i18n.T(ctx, "vip.board", VIPName(ctx))
 	case board.ViewAccessStaff:
 		return i18n.T(ctx, "access.staff")
+	case board.ViewAccessGuests:
+		return i18n.T(ctx, "access.guests")
 	}
 	return ""
 }

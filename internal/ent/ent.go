@@ -36,6 +36,7 @@ import (
 	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/footprint"
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/hookjob"
 	"sunkenstar/internal/ent/identity"
@@ -44,6 +45,7 @@ import (
 	"sunkenstar/internal/ent/mailnote"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
+	"sunkenstar/internal/ent/modnote"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
@@ -58,6 +60,8 @@ import (
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/salvage"
+	"sunkenstar/internal/ent/samecheck"
+	"sunkenstar/internal/ent/samepair"
 	"sunkenstar/internal/ent/section"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
@@ -177,6 +181,7 @@ func checkColumn(t, c string) error {
 			emojipack.Table:    emojipack.ValidColumn,
 			explog.Table:       explog.ValidColumn,
 			follow.Table:       follow.ValidColumn,
+			footprint.Table:    footprint.ValidColumn,
 			heldpost.Table:     heldpost.ValidColumn,
 			hookjob.Table:      hookjob.ValidColumn,
 			identity.Table:     identity.ValidColumn,
@@ -185,6 +190,7 @@ func checkColumn(t, c string) error {
 			mailnote.Table:     mailnote.ValidColumn,
 			message.Table:      message.ValidColumn,
 			modlog.Table:       modlog.ValidColumn,
+			modnote.Table:      modnote.ValidColumn,
 			notification.Table: notification.ValidColumn,
 			oldname.Table:      oldname.ValidColumn,
 			passkey.Table:      passkey.ValidColumn,
@@ -199,6 +205,8 @@ func checkColumn(t, c string) error {
 			reaction.Table:     reaction.ValidColumn,
 			report.Table:       report.ValidColumn,
 			salvage.Table:      salvage.ValidColumn,
+			samecheck.Table:    samecheck.ValidColumn,
+			samepair.Table:     samepair.ValidColumn,
 			section.Table:      section.ValidColumn,
 			session.Table:      session.ValidColumn,
 			setting.Table:      setting.ValidColumn,

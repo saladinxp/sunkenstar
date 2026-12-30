@@ -389,6 +389,9 @@ type SearchData struct {
 	BoardID   int
 	TitleOnly bool
 	When      forum.SearchSpan // 时间范围，空的是不限
+	Tag       forum.BoardTag   // 只搜 BoardID 那个版块里这个标签的，ID 是 0 时不限
+	Author    string           // 填的作者
+	Who       *ent.User        // 填的是谁，没有这个人时是 nil
 	Page      int
 	Results   []*ent.Post // 楼层，带着主题、版块和作者
 	HasMore   bool
@@ -414,6 +417,12 @@ func searchURL(d SearchData, page int) string {
 	}
 	if d.BoardID > 0 {
 		v.Set("board", strconv.Itoa(d.BoardID))
+	}
+	if d.Tag.ID > 0 {
+		v.Set("tag", forum.TagValue(d.BoardID, d.Tag.ID))
+	}
+	if d.Author != "" {
+		v.Set("author", d.Author)
 	}
 	if d.TitleOnly {
 		v.Set("in", "title")
@@ -1003,6 +1012,10 @@ type ReportsData struct {
 	Groups      []forum.ReportGroup
 	Page, Pages int
 	Total       int // 一共几层楼
+
+	Punished map[int]forum.Punished     // 作者以前被处罚过几次，没有过的、看的人管不着的不在里面
+	Wrong    map[int]forum.ReportRecord // 老是报错的举报人
+	Skip     bool                       // 老是报错的人不算人数（后台"多人举报"开着）
 }
 
 // ReportsURL 是举报队列第 page 页的地址。
@@ -1753,7 +1766,10 @@ type UserData struct {
 	CanBan        bool // 版主看普通成员（管理员还能看版主）：可以禁言、封禁
 	ShowBan       bool // 显示处罚状态：版主和管理员看别人的主页
 	Ban           *forum.Restriction
-	BanBy         *ent.User // 处理人
+	BanBy         *ent.User   // 处理人
+	Past          *forum.Past // 以前的记录和内部备注（只对版主和管理员有值）
+	NoteErr       string      // 记备注出错时的文案键
+	NoteValue     string      // 出错时填的备注
 	Stats         forum.UserStats
 
 	Unverified bool // 这个人还没验证邮箱（只对版主和管理员有值）
@@ -2184,6 +2200,7 @@ type BoardForm struct {
 	Anonymous                      bool
 	Help                           bool
 	ReplyToView                    bool // 能用"回复可见"
+	Trade                          bool // 交易版块
 
 	View, Thread, Reply string // 谁能看、谁能发主题、谁能回帖
 	MinLevel, MinDays   int    // "达到门槛的人"的门槛

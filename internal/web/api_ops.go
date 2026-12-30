@@ -53,7 +53,7 @@ var boardParams = []apiParam{
 	{name: "icon", kind: kindString, enum: append([]string{iconAuto}, forum.BoardIcons...), doc: bi{"图标，auto 是按地址和名字自动配", "Icon; auto picks one from the slug and name"}},
 	{name: "section_id", kind: kindInt, doc: bi{"放在哪个分区，0 是不放进分区", "Section to put it in, 0 for none"}},
 	{name: "position", kind: kindInt, doc: bi{"排序，小的在前", "Sort order, lower comes first"}},
-	{name: "view_access", kind: kindString, enum: enumOf(forum.ViewAccesses), doc: bi{"谁能看：all 所有人，members 登录的人，vip 会员（要打开“会员”插件），staff 只有版主", "Who can read: all, members (signed in), vip (premium members, needs the Premium plugin), staff (moderators only)"}},
+	{name: "view_access", kind: kindString, enum: enumOf(forum.ViewAccesses), doc: bi{"谁能看：all 所有人，members 登录的人，vip 会员（要打开“会员”插件），guests 指定的人（名单在版块的修改页里加），staff 只有版主", "Who can read: all, members (signed in), vip (premium members, needs the Premium plugin), guests (people on a list kept on the board's edit page), staff (moderators only)"}},
 	{name: "thread_access", kind: kindString, enum: enumOf(forum.ThreadAccesses), doc: bi{"谁能发主题：all 登录的人，trusted 达到门槛的人，staff 只有版主（适合公告）", "Who can start threads: all, trusted (meets min_level / min_days), staff (good for announcements)"}},
 	{name: "reply_access", kind: kindString, enum: enumOf(forum.ReplyAccesses), doc: bi{"谁能回帖，写法同上", "Who can reply, same values"}},
 	{name: "min_level", kind: kindInt, doc: bi{"trusted 的门槛：要达到几级", "Level required by trusted"}},
@@ -61,6 +61,7 @@ var boardParams = []apiParam{
 	{name: "anonymous", kind: kindBool, doc: bi{"匿名版块：以后在这里发的主题都是匿名的", "Anonymous board: new threads hide their authors"}},
 	{name: "help", kind: kindBool, doc: bi{"求助版：以后在这里发的主题都是求助帖", "Help board: new threads are help requests"}},
 	{name: "reply_to_view", kind: kindBool, doc: bi{"能不能用“回复可见”", "Allow reply-to-view content"}},
+	{name: "trade", kind: kindBool, doc: bi{"交易版块：楼主很像还有别的号、也在交易版块说过话的，帖子上面自动提醒大家。匿名版块不能开", "Trading board: warns readers when the author seems to have another account that also posts in trading boards. Not for anonymous boards"}},
 	{name: "tags", kind: kindStrings, doc: bi{"版块的标签，按显示的顺序写全：名字没变的留着，没写进来的就删掉（帖子还在，只是没有标签了）。最多 20 个，每个最多 20 个字。改名要在后台改", "The board's full list of tags, in display order. Tags with the same name are kept; tags left out are removed (their threads stay, untagged). Up to 20 tags of 20 characters. Renaming is done in the admin pages"}},
 	{name: "tag_required", kind: kindBool, doc: bi{"发主题必须选一个标签", "New threads must have a tag"}},
 }
@@ -450,6 +451,7 @@ type boardJSON struct {
 	Anonymous   bool     `json:"anonymous"`
 	Help        bool     `json:"help"`
 	ReplyToView bool     `json:"reply_to_view"`
+	Trade       bool     `json:"trade"`
 	Tags        []string `json:"tags"`
 	TagRequired bool     `json:"tag_required"`
 	Threads     int      `json:"threads"`
@@ -610,7 +612,7 @@ func (s *Server) boardOf(c *apiCall, b *ent.Board) boardJSON {
 		ID: b.ID, Slug: b.Slug, Name: b.Name, Description: b.Description, URL: s.absURL(c.r, "/b/"+b.Slug), Color: b.Color, Icon: cmp.Or(b.Icon, iconAuto),
 		SectionID: b.SectionID, Position: b.Position,
 		View: string(b.ViewAccess), Thread: string(b.ThreadAccess), Reply: string(b.ReplyAccess), MinLevel: b.MinLevel, MinDays: b.MinDays,
-		Anonymous: b.Anonymous, Help: b.Help, ReplyToView: b.ReplyToView, Threads: b.ThreadCount,
+		Anonymous: b.Anonymous, Help: b.Help, ReplyToView: b.ReplyToView, Trade: b.Trade, Threads: b.ThreadCount,
 	}
 }
 
@@ -944,6 +946,7 @@ func boardForm(c *apiCall, f views.BoardForm) views.BoardForm {
 	f.Anonymous = c.on("anonymous", f.Anonymous)
 	f.Help = c.on("help", f.Help)
 	f.ReplyToView = c.on("reply_to_view", f.ReplyToView)
+	f.Trade = c.on("trade", f.Trade)
 	return f
 }
 

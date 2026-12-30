@@ -172,7 +172,7 @@ func VIPNoteText(ctx context.Context, u *ent.User, app string) string {
 // ---- 会员版块里的图 ----
 //
 // 图片的地址（/uploads/年/月/哈希.png）谁拿到都能打开，还会被 CDN 一直存着，在原地址上加检查没有用。
-// 所以会员版块的页面上不出现原来的地址，换成 /p/{楼层}/img/{记号}：每次打开都查一遍看不看得到那层楼。
+// 所以会员版块（还有指定的人才能看的版块）的页面上不出现原来的地址，换成 /p/{楼层}/img/{记号}：每次打开都查一遍看不看得到那层楼。
 // 记号是原地址的哈希，从它推不出原地址。
 
 var (
@@ -190,7 +190,7 @@ func picToken(src string) string {
 
 // guarded 表示主题 t 里的图要换地址。不知道它在哪个版块时也换：多查一遍，不会漏。
 func guarded(t *ent.Thread) bool {
-	return t != nil && (t.Edges.Board == nil || forum.IsVIPBoard(t.Edges.Board))
+	return t != nil && (t.Edges.Board == nil || forum.PicsGuarded(t.Edges.Board))
 }
 
 // guardBody 把正文 h 里论坛自己存的图换成 post 这层楼要查过才给的地址。

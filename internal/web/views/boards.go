@@ -38,7 +38,7 @@ type boardTag struct{ Text, Class, Title string }
 func boardTagsOf(ctx context.Context, b *ent.Board) (out []boardTag) {
 	add := func(text, class string) { out = append(out, boardTag{Text: text, Class: class}) }
 	switch b.ViewAccess {
-	case board.ViewAccessStaff:
+	case board.ViewAccessStaff, board.ViewAccessGuests:
 		add(lockTitle(ctx, b), "um-admin")
 	case board.ViewAccessVip:
 		add(lockTitle(ctx, b), "um-warn")
@@ -53,6 +53,9 @@ func boardTagsOf(ctx context.Context, b *ent.Board) (out []boardTag) {
 	}
 	if b.ReplyToView {
 		add(i18n.T(ctx, "hide.label"), "")
+	}
+	if b.Trade {
+		add(i18n.T(ctx, "trade.tag"), "")
 	}
 	if b.ViewAccess != board.ViewAccessStaff {
 		if b.ThreadAccess != board.ThreadAccessAll {

@@ -44,6 +44,8 @@ func (ModLog) Fields() []ent.Field {
 			"user_name",
 			"notice_send", "notice_recall",
 			"thread_purge", "post_purge",
+			"board_guest_add", "board_guest_remove",
+			"user_same", "user_same_no", "user_same_undo",
 		).Immutable(),
 		field.Int("thread_id").Optional().Nillable().Immutable(),
 		field.Int("floor").Optional().Nillable().Immutable(),
@@ -64,5 +66,7 @@ func (ModLog) Edges() []ent.Edge {
 }
 
 func (ModLog) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("created_at"), index.Fields("thread_id"), index.Fields("action"), index.Fields("actor_id")}
+	return []ent.Index{index.Fields("created_at"), index.Fields("thread_id"), index.Fields("action"), index.Fields("actor_id"),
+		index.Fields("target_user_id"), // 这个人以前的记录，见 forum/modnotes.go
+	}
 }

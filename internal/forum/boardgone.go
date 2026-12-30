@@ -318,10 +318,10 @@ func (s *Service) dropBoard(ctx context.Context, actor *ent.User, from *ent.Boar
 	})
 }
 
-// dropMods 把版块从它的版主管着的名单里去掉。
+// dropMods 把版块从它的版主管着的、能看它的人的名单里去掉。
 func (s *Service) dropMods(ctx context.Context, tx *ent.Tx, id int) error {
 	mods := func() ([]*ent.User, error) {
-		return tx.User.Query().Where(isBoardMod(), user.ModBoardsContains(boardKey(id))).Order(user.ByID()).All(ctx)
+		return tx.User.Query().Where(user.Or(user.And(isBoardMod(), user.ModBoardsContains(boardKey(id))), isGuestOf(id))).Order(user.ByID()).All(ctx)
 	}
 	us, err := mods()
 	if err != nil || len(us) == 0 {
@@ -338,8 +338,8 @@ func (s *Service) dropMods(ctx context.Context, tx *ent.Tx, id int) error {
 		return err
 	}
 	for _, u := range us {
-		left := slices.DeleteFunc(ModBoardIDs(u), func(b int) bool { return b == id })
-		if err := tx.User.UpdateOneID(u.ID).SetModBoards(joinBoards(left)).Exec(ctx); err != nil {
+		left := func(ids []int) string { return joinBoards(slices.DeleteFunc(ids, func(b int) bool { return b == id })) }
+		if err := tx.User.UpdateOneID(u.ID).SetModBoards(left(ModBoardIDs(u))).SetSeeBoards(left(GuestBoardIDs(u))).Exec(ctx); err != nil {
 			return err
 		}
 	}

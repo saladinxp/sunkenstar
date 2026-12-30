@@ -23,12 +23,16 @@ import (
 	"sunkenstar/internal/ent/draft"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/footprint"
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/mailnote"
+	"sunkenstar/internal/ent/modnote"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
+	"sunkenstar/internal/ent/samecheck"
+	"sunkenstar/internal/ent/samepair"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/shoporder"
 	"sunkenstar/internal/ent/sitenoteto"
@@ -133,6 +137,7 @@ func (s *Service) DeleteAccount(ctx context.Context, u *ent.User, confirm, passw
 			SetAvatar("").
 			ClearWebauthnID().
 			SetModBoards("").
+			SetSeeBoards("").
 			ClearBanKind().
 			ClearBanUntil().
 			ClearBanAt().
@@ -197,6 +202,12 @@ func clearAccount(ctx context.Context, tx *ent.Tx, id int) error {
 		func() (int, error) { return tx.AppHide.Delete().Where(apphide.UserID(id)).Exec(ctx) },
 		func() (int, error) { return dropCards(ctx, tx, id, 0) },
 		func() (int, error) { return tx.ShopOrder.Delete().Where(shoporder.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.ModNote.Delete().Where(modnote.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.Footprint.Delete().Where(footprint.UserID(id)).Exec(ctx) },
+		func() (int, error) { return tx.SameCheck.Delete().Where(samecheck.UserID(id)).Exec(ctx) },
+		func() (int, error) {
+			return tx.SamePair.Delete().Where(samepair.Or(samepair.UserA(id), samepair.UserB(id))).Exec(ctx)
+		},
 	}
 	for _, del := range dels {
 		if _, err := del(); err != nil {

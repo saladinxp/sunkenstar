@@ -28,12 +28,14 @@ import (
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/footprint"
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/invite"
 	"sunkenstar/internal/ent/mailnote"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
+	"sunkenstar/internal/ent/modnote"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
@@ -43,6 +45,8 @@ import (
 	"sunkenstar/internal/ent/pushsub"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
+	"sunkenstar/internal/ent/samecheck"
+	"sunkenstar/internal/ent/samepair"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/shoporder"
 	"sunkenstar/internal/ent/sitenoteto"
@@ -611,6 +615,20 @@ func (_u *UserUpdate) SetModBoards(v string) *UserUpdate {
 func (_u *UserUpdate) SetNillableModBoards(v *string) *UserUpdate {
 	if v != nil {
 		_u.SetModBoards(*v)
+	}
+	return _u
+}
+
+// SetSeeBoards sets the "see_boards" field.
+func (_u *UserUpdate) SetSeeBoards(v string) *UserUpdate {
+	_u.mutation.SetSeeBoards(v)
+	return _u
+}
+
+// SetNillableSeeBoards sets the "see_boards" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableSeeBoards(v *string) *UserUpdate {
+	if v != nil {
+		_u.SetSeeBoards(*v)
 	}
 	return _u
 }
@@ -1576,6 +1594,81 @@ func (_u *UserUpdate) AddShopOrders(v ...*ShopOrder) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddShopOrderIDs(ids...)
+}
+
+// AddStaffNoteIDs adds the "staff_notes" edge to the ModNote entity by IDs.
+func (_u *UserUpdate) AddStaffNoteIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddStaffNoteIDs(ids...)
+	return _u
+}
+
+// AddStaffNotes adds the "staff_notes" edges to the ModNote entity.
+func (_u *UserUpdate) AddStaffNotes(v ...*ModNote) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddStaffNoteIDs(ids...)
+}
+
+// AddFootprintIDs adds the "footprints" edge to the Footprint entity by IDs.
+func (_u *UserUpdate) AddFootprintIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddFootprintIDs(ids...)
+	return _u
+}
+
+// AddFootprints adds the "footprints" edges to the Footprint entity.
+func (_u *UserUpdate) AddFootprints(v ...*Footprint) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddFootprintIDs(ids...)
+}
+
+// AddSameAIDs adds the "same_a" edge to the SamePair entity by IDs.
+func (_u *UserUpdate) AddSameAIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddSameAIDs(ids...)
+	return _u
+}
+
+// AddSameA adds the "same_a" edges to the SamePair entity.
+func (_u *UserUpdate) AddSameA(v ...*SamePair) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddSameAIDs(ids...)
+}
+
+// AddSameBIDs adds the "same_b" edge to the SamePair entity by IDs.
+func (_u *UserUpdate) AddSameBIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddSameBIDs(ids...)
+	return _u
+}
+
+// AddSameB adds the "same_b" edges to the SamePair entity.
+func (_u *UserUpdate) AddSameB(v ...*SamePair) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddSameBIDs(ids...)
+}
+
+// AddSameCheckIDs adds the "same_checks" edge to the SameCheck entity by IDs.
+func (_u *UserUpdate) AddSameCheckIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddSameCheckIDs(ids...)
+	return _u
+}
+
+// AddSameChecks adds the "same_checks" edges to the SameCheck entity.
+func (_u *UserUpdate) AddSameChecks(v ...*SameCheck) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddSameCheckIDs(ids...)
 }
 
 // Mutation returns the UserMutation object of the builder.
@@ -2756,6 +2849,111 @@ func (_u *UserUpdate) RemoveShopOrders(v ...*ShopOrder) *UserUpdate {
 	return _u.RemoveShopOrderIDs(ids...)
 }
 
+// ClearStaffNotes clears all "staff_notes" edges to the ModNote entity.
+func (_u *UserUpdate) ClearStaffNotes() *UserUpdate {
+	_u.mutation.ClearStaffNotes()
+	return _u
+}
+
+// RemoveStaffNoteIDs removes the "staff_notes" edge to ModNote entities by IDs.
+func (_u *UserUpdate) RemoveStaffNoteIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveStaffNoteIDs(ids...)
+	return _u
+}
+
+// RemoveStaffNotes removes "staff_notes" edges to ModNote entities.
+func (_u *UserUpdate) RemoveStaffNotes(v ...*ModNote) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveStaffNoteIDs(ids...)
+}
+
+// ClearFootprints clears all "footprints" edges to the Footprint entity.
+func (_u *UserUpdate) ClearFootprints() *UserUpdate {
+	_u.mutation.ClearFootprints()
+	return _u
+}
+
+// RemoveFootprintIDs removes the "footprints" edge to Footprint entities by IDs.
+func (_u *UserUpdate) RemoveFootprintIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveFootprintIDs(ids...)
+	return _u
+}
+
+// RemoveFootprints removes "footprints" edges to Footprint entities.
+func (_u *UserUpdate) RemoveFootprints(v ...*Footprint) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveFootprintIDs(ids...)
+}
+
+// ClearSameA clears all "same_a" edges to the SamePair entity.
+func (_u *UserUpdate) ClearSameA() *UserUpdate {
+	_u.mutation.ClearSameA()
+	return _u
+}
+
+// RemoveSameAIDs removes the "same_a" edge to SamePair entities by IDs.
+func (_u *UserUpdate) RemoveSameAIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveSameAIDs(ids...)
+	return _u
+}
+
+// RemoveSameA removes "same_a" edges to SamePair entities.
+func (_u *UserUpdate) RemoveSameA(v ...*SamePair) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveSameAIDs(ids...)
+}
+
+// ClearSameB clears all "same_b" edges to the SamePair entity.
+func (_u *UserUpdate) ClearSameB() *UserUpdate {
+	_u.mutation.ClearSameB()
+	return _u
+}
+
+// RemoveSameBIDs removes the "same_b" edge to SamePair entities by IDs.
+func (_u *UserUpdate) RemoveSameBIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveSameBIDs(ids...)
+	return _u
+}
+
+// RemoveSameB removes "same_b" edges to SamePair entities.
+func (_u *UserUpdate) RemoveSameB(v ...*SamePair) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveSameBIDs(ids...)
+}
+
+// ClearSameChecks clears all "same_checks" edges to the SameCheck entity.
+func (_u *UserUpdate) ClearSameChecks() *UserUpdate {
+	_u.mutation.ClearSameChecks()
+	return _u
+}
+
+// RemoveSameCheckIDs removes the "same_checks" edge to SameCheck entities by IDs.
+func (_u *UserUpdate) RemoveSameCheckIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveSameCheckIDs(ids...)
+	return _u
+}
+
+// RemoveSameChecks removes "same_checks" edges to SameCheck entities.
+func (_u *UserUpdate) RemoveSameChecks(v ...*SameCheck) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveSameCheckIDs(ids...)
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *UserUpdate) Save(ctx context.Context) (int, error) {
 	_u.defaults()
@@ -2862,6 +3060,11 @@ func (_u *UserUpdate) check() error {
 	if v, ok := _u.mutation.ModBoards(); ok {
 		if err := user.ModBoardsValidator(v); err != nil {
 			return &ValidationError{Name: "mod_boards", err: fmt.Errorf(`ent: validator failed for field "User.mod_boards": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.SeeBoards(); ok {
+		if err := user.SeeBoardsValidator(v); err != nil {
+			return &ValidationError{Name: "see_boards", err: fmt.Errorf(`ent: validator failed for field "User.see_boards": %w`, err)}
 		}
 	}
 	return nil
@@ -3025,6 +3228,9 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.ModBoards(); ok {
 		_spec.SetField(user.FieldModBoards, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.SeeBoards(); ok {
+		_spec.SetField(user.FieldSeeBoards, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.InviteID(); ok {
 		_spec.SetField(user.FieldInviteID, field.TypeInt, value)
@@ -5612,6 +5818,231 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.StaffNotesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.StaffNotesTable,
+			Columns: []string{user.StaffNotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(modnote.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedStaffNotesIDs(); len(nodes) > 0 && !_u.mutation.StaffNotesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.StaffNotesTable,
+			Columns: []string{user.StaffNotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(modnote.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.StaffNotesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.StaffNotesTable,
+			Columns: []string{user.StaffNotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(modnote.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.FootprintsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.FootprintsTable,
+			Columns: []string{user.FootprintsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(footprint.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedFootprintsIDs(); len(nodes) > 0 && !_u.mutation.FootprintsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.FootprintsTable,
+			Columns: []string{user.FootprintsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(footprint.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.FootprintsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.FootprintsTable,
+			Columns: []string{user.FootprintsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(footprint.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.SameACleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SameATable,
+			Columns: []string{user.SameAColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(samepair.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedSameAIDs(); len(nodes) > 0 && !_u.mutation.SameACleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SameATable,
+			Columns: []string{user.SameAColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(samepair.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SameAIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SameATable,
+			Columns: []string{user.SameAColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(samepair.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.SameBCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SameBTable,
+			Columns: []string{user.SameBColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(samepair.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedSameBIDs(); len(nodes) > 0 && !_u.mutation.SameBCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SameBTable,
+			Columns: []string{user.SameBColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(samepair.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SameBIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SameBTable,
+			Columns: []string{user.SameBColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(samepair.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.SameChecksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SameChecksTable,
+			Columns: []string{user.SameChecksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(samecheck.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedSameChecksIDs(); len(nodes) > 0 && !_u.mutation.SameChecksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SameChecksTable,
+			Columns: []string{user.SameChecksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(samecheck.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SameChecksIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SameChecksTable,
+			Columns: []string{user.SameChecksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(samecheck.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -6167,6 +6598,20 @@ func (_u *UserUpdateOne) SetModBoards(v string) *UserUpdateOne {
 func (_u *UserUpdateOne) SetNillableModBoards(v *string) *UserUpdateOne {
 	if v != nil {
 		_u.SetModBoards(*v)
+	}
+	return _u
+}
+
+// SetSeeBoards sets the "see_boards" field.
+func (_u *UserUpdateOne) SetSeeBoards(v string) *UserUpdateOne {
+	_u.mutation.SetSeeBoards(v)
+	return _u
+}
+
+// SetNillableSeeBoards sets the "see_boards" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableSeeBoards(v *string) *UserUpdateOne {
+	if v != nil {
+		_u.SetSeeBoards(*v)
 	}
 	return _u
 }
@@ -7132,6 +7577,81 @@ func (_u *UserUpdateOne) AddShopOrders(v ...*ShopOrder) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.AddShopOrderIDs(ids...)
+}
+
+// AddStaffNoteIDs adds the "staff_notes" edge to the ModNote entity by IDs.
+func (_u *UserUpdateOne) AddStaffNoteIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddStaffNoteIDs(ids...)
+	return _u
+}
+
+// AddStaffNotes adds the "staff_notes" edges to the ModNote entity.
+func (_u *UserUpdateOne) AddStaffNotes(v ...*ModNote) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddStaffNoteIDs(ids...)
+}
+
+// AddFootprintIDs adds the "footprints" edge to the Footprint entity by IDs.
+func (_u *UserUpdateOne) AddFootprintIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddFootprintIDs(ids...)
+	return _u
+}
+
+// AddFootprints adds the "footprints" edges to the Footprint entity.
+func (_u *UserUpdateOne) AddFootprints(v ...*Footprint) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddFootprintIDs(ids...)
+}
+
+// AddSameAIDs adds the "same_a" edge to the SamePair entity by IDs.
+func (_u *UserUpdateOne) AddSameAIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddSameAIDs(ids...)
+	return _u
+}
+
+// AddSameA adds the "same_a" edges to the SamePair entity.
+func (_u *UserUpdateOne) AddSameA(v ...*SamePair) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddSameAIDs(ids...)
+}
+
+// AddSameBIDs adds the "same_b" edge to the SamePair entity by IDs.
+func (_u *UserUpdateOne) AddSameBIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddSameBIDs(ids...)
+	return _u
+}
+
+// AddSameB adds the "same_b" edges to the SamePair entity.
+func (_u *UserUpdateOne) AddSameB(v ...*SamePair) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddSameBIDs(ids...)
+}
+
+// AddSameCheckIDs adds the "same_checks" edge to the SameCheck entity by IDs.
+func (_u *UserUpdateOne) AddSameCheckIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddSameCheckIDs(ids...)
+	return _u
+}
+
+// AddSameChecks adds the "same_checks" edges to the SameCheck entity.
+func (_u *UserUpdateOne) AddSameChecks(v ...*SameCheck) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddSameCheckIDs(ids...)
 }
 
 // Mutation returns the UserMutation object of the builder.
@@ -8312,6 +8832,111 @@ func (_u *UserUpdateOne) RemoveShopOrders(v ...*ShopOrder) *UserUpdateOne {
 	return _u.RemoveShopOrderIDs(ids...)
 }
 
+// ClearStaffNotes clears all "staff_notes" edges to the ModNote entity.
+func (_u *UserUpdateOne) ClearStaffNotes() *UserUpdateOne {
+	_u.mutation.ClearStaffNotes()
+	return _u
+}
+
+// RemoveStaffNoteIDs removes the "staff_notes" edge to ModNote entities by IDs.
+func (_u *UserUpdateOne) RemoveStaffNoteIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveStaffNoteIDs(ids...)
+	return _u
+}
+
+// RemoveStaffNotes removes "staff_notes" edges to ModNote entities.
+func (_u *UserUpdateOne) RemoveStaffNotes(v ...*ModNote) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveStaffNoteIDs(ids...)
+}
+
+// ClearFootprints clears all "footprints" edges to the Footprint entity.
+func (_u *UserUpdateOne) ClearFootprints() *UserUpdateOne {
+	_u.mutation.ClearFootprints()
+	return _u
+}
+
+// RemoveFootprintIDs removes the "footprints" edge to Footprint entities by IDs.
+func (_u *UserUpdateOne) RemoveFootprintIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveFootprintIDs(ids...)
+	return _u
+}
+
+// RemoveFootprints removes "footprints" edges to Footprint entities.
+func (_u *UserUpdateOne) RemoveFootprints(v ...*Footprint) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveFootprintIDs(ids...)
+}
+
+// ClearSameA clears all "same_a" edges to the SamePair entity.
+func (_u *UserUpdateOne) ClearSameA() *UserUpdateOne {
+	_u.mutation.ClearSameA()
+	return _u
+}
+
+// RemoveSameAIDs removes the "same_a" edge to SamePair entities by IDs.
+func (_u *UserUpdateOne) RemoveSameAIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveSameAIDs(ids...)
+	return _u
+}
+
+// RemoveSameA removes "same_a" edges to SamePair entities.
+func (_u *UserUpdateOne) RemoveSameA(v ...*SamePair) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveSameAIDs(ids...)
+}
+
+// ClearSameB clears all "same_b" edges to the SamePair entity.
+func (_u *UserUpdateOne) ClearSameB() *UserUpdateOne {
+	_u.mutation.ClearSameB()
+	return _u
+}
+
+// RemoveSameBIDs removes the "same_b" edge to SamePair entities by IDs.
+func (_u *UserUpdateOne) RemoveSameBIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveSameBIDs(ids...)
+	return _u
+}
+
+// RemoveSameB removes "same_b" edges to SamePair entities.
+func (_u *UserUpdateOne) RemoveSameB(v ...*SamePair) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveSameBIDs(ids...)
+}
+
+// ClearSameChecks clears all "same_checks" edges to the SameCheck entity.
+func (_u *UserUpdateOne) ClearSameChecks() *UserUpdateOne {
+	_u.mutation.ClearSameChecks()
+	return _u
+}
+
+// RemoveSameCheckIDs removes the "same_checks" edge to SameCheck entities by IDs.
+func (_u *UserUpdateOne) RemoveSameCheckIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveSameCheckIDs(ids...)
+	return _u
+}
+
+// RemoveSameChecks removes "same_checks" edges to SameCheck entities.
+func (_u *UserUpdateOne) RemoveSameChecks(v ...*SameCheck) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveSameCheckIDs(ids...)
+}
+
 // Where appends a list predicates to the UserUpdate builder.
 func (_u *UserUpdateOne) Where(ps ...predicate.User) *UserUpdateOne {
 	_u.mutation.Where(ps...)
@@ -8431,6 +9056,11 @@ func (_u *UserUpdateOne) check() error {
 	if v, ok := _u.mutation.ModBoards(); ok {
 		if err := user.ModBoardsValidator(v); err != nil {
 			return &ValidationError{Name: "mod_boards", err: fmt.Errorf(`ent: validator failed for field "User.mod_boards": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.SeeBoards(); ok {
+		if err := user.SeeBoardsValidator(v); err != nil {
+			return &ValidationError{Name: "see_boards", err: fmt.Errorf(`ent: validator failed for field "User.see_boards": %w`, err)}
 		}
 	}
 	return nil
@@ -8611,6 +9241,9 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.ModBoards(); ok {
 		_spec.SetField(user.FieldModBoards, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.SeeBoards(); ok {
+		_spec.SetField(user.FieldSeeBoards, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.InviteID(); ok {
 		_spec.SetField(user.FieldInviteID, field.TypeInt, value)
@@ -11191,6 +11824,231 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(shoporder.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.StaffNotesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.StaffNotesTable,
+			Columns: []string{user.StaffNotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(modnote.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedStaffNotesIDs(); len(nodes) > 0 && !_u.mutation.StaffNotesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.StaffNotesTable,
+			Columns: []string{user.StaffNotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(modnote.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.StaffNotesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.StaffNotesTable,
+			Columns: []string{user.StaffNotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(modnote.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.FootprintsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.FootprintsTable,
+			Columns: []string{user.FootprintsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(footprint.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedFootprintsIDs(); len(nodes) > 0 && !_u.mutation.FootprintsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.FootprintsTable,
+			Columns: []string{user.FootprintsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(footprint.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.FootprintsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.FootprintsTable,
+			Columns: []string{user.FootprintsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(footprint.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.SameACleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SameATable,
+			Columns: []string{user.SameAColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(samepair.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedSameAIDs(); len(nodes) > 0 && !_u.mutation.SameACleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SameATable,
+			Columns: []string{user.SameAColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(samepair.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SameAIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SameATable,
+			Columns: []string{user.SameAColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(samepair.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.SameBCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SameBTable,
+			Columns: []string{user.SameBColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(samepair.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedSameBIDs(); len(nodes) > 0 && !_u.mutation.SameBCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SameBTable,
+			Columns: []string{user.SameBColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(samepair.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SameBIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SameBTable,
+			Columns: []string{user.SameBColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(samepair.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.SameChecksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SameChecksTable,
+			Columns: []string{user.SameChecksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(samecheck.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedSameChecksIDs(); len(nodes) > 0 && !_u.mutation.SameChecksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SameChecksTable,
+			Columns: []string{user.SameChecksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(samecheck.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SameChecksIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SameChecksTable,
+			Columns: []string{user.SameChecksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(samecheck.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

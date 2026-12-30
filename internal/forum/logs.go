@@ -34,9 +34,11 @@ var logActions = map[string][]modlog.Action{
 		modlog.ActionUserResetLink, modlog.ActionUserVerify, modlog.ActionUserTitle, modlog.ActionUserCoins, modlog.ActionUser2faOff,
 		modlog.ActionUserAvatar, modlog.ActionUserAvatarOff, modlog.ActionUserAdd, modlog.ActionUserEmail, modlog.ActionUserDelete, modlog.ActionUserName,
 		modlog.ActionBadgeGive, modlog.ActionBadgeTake, modlog.ActionVipGive, modlog.ActionVipTake,
+		modlog.ActionUserSame, modlog.ActionUserSameNo, modlog.ActionUserSameUndo,
 	},
 	LogBoard: {
 		modlog.ActionBoardAdd, modlog.ActionBoardEdit, modlog.ActionBoardDelete, modlog.ActionBoardModAdd, modlog.ActionBoardModRemove,
+		modlog.ActionBoardGuestAdd, modlog.ActionBoardGuestRemove,
 		modlog.ActionSectionAdd, modlog.ActionSectionEdit, modlog.ActionSectionDelete,
 	},
 	LogSetting: {modlog.ActionSetting, modlog.ActionNoticeSend, modlog.ActionNoticeRecall},
@@ -115,6 +117,11 @@ func LogActions() []modlog.Action {
 		modlog.ActionUserName,
 		modlog.ActionNoticeSend,
 		modlog.ActionNoticeRecall,
+		modlog.ActionBoardGuestAdd,
+		modlog.ActionBoardGuestRemove,
+		modlog.ActionUserSame,
+		modlog.ActionUserSameNo,
+		modlog.ActionUserSameUndo,
 	}
 }
 
@@ -136,6 +143,7 @@ type LogFilter struct {
 	Actions  []string  // 搜的词对上了哪几种操作
 	Codes    []string  // 搜的词对上了哪几项设置（SetChange.Key）
 	By       int       // 谁做的，0 是不限
+	Of       int       // 对着谁，0 是不限
 	Since    time.Time // 多久以内，零值是不限
 	Before   int       // 只要比这一条更早的，0 是从最新的开始
 	Settings bool      // 看得到"后台设置"这一类：只有管理员
@@ -149,6 +157,9 @@ func (f LogFilter) where() []predicate.ModLog {
 	}
 	if f.By > 0 {
 		ps = append(ps, modlog.ActorID(f.By))
+	}
+	if f.Of > 0 {
+		ps = append(ps, modlog.TargetUserID(f.Of))
 	}
 	if !f.Since.IsZero() {
 		ps = append(ps, modlog.CreatedAtGTE(f.Since))

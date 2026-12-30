@@ -76,6 +76,8 @@ func (User) Fields() []ent.Field {
 		// 当版主的版块（版块版主）："," + 版块 ID + "," 连起来，比如 ",3,7,"，空表示不是哪个版块的版主。
 		// 全站版主（role=moderator）和管理员不用填，本来就管所有版块。见 forum 包 boardmods.go。
 		field.String("mod_boards").MaxLen(1000).Default(""),
+		// 在哪几个"指定的人能看"的版块的名单里，写法和 mod_boards 一样。见 forum 包 boardguests.go。
+		field.String("see_boards").MaxLen(1000).Default(""),
 		// 注册时用的邀请码（invites 表的 ID），没用邀请码注册的是空的。
 		// 不建外键：邀请码表引用了用户表（谁生成的），两边都建外键就绕成一圈，备份恢复时排不出先后。
 		field.Int("invite_id").Optional().Nillable(),
@@ -149,6 +151,11 @@ func (User) Edges() []ent.Edge {
 		edge.To("app_cards", AppCard.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("app_hides", AppHide.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("shop_orders", ShopOrder.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("staff_notes", ModNote.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("footprints", Footprint.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("same_a", SamePair.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("same_b", SamePair.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("same_checks", SameCheck.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 
@@ -156,6 +163,7 @@ func (User) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("invite_id"),  // 后台的邀请码列表：每个邀请码谁用过
 		index.Fields("mod_boards"), // 版块页列出这个版块的版主：不用把所有用户看一遍
+		index.Fields("see_boards"), // 版块页列出名单里的人
 		index.Fields("created_at"), // 数据统计：一段时间里注册的人
 		index.Fields("vip_until"),  // 后台的会员名单，和每小时看一次谁快到期了
 	}

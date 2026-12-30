@@ -210,6 +210,11 @@ func ModBoards(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldModBoards, v))
 }
 
+// SeeBoards applies equality check predicate on the "see_boards" field. It's identical to SeeBoardsEQ.
+func SeeBoards(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldSeeBoards, v))
+}
+
 // InviteID applies equality check predicate on the "invite_id" field. It's identical to InviteIDEQ.
 func InviteID(v int) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldInviteID, v))
@@ -1735,6 +1740,71 @@ func ModBoardsContainsFold(v string) predicate.User {
 	return predicate.User(sql.FieldContainsFold(FieldModBoards, v))
 }
 
+// SeeBoardsEQ applies the EQ predicate on the "see_boards" field.
+func SeeBoardsEQ(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldSeeBoards, v))
+}
+
+// SeeBoardsNEQ applies the NEQ predicate on the "see_boards" field.
+func SeeBoardsNEQ(v string) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldSeeBoards, v))
+}
+
+// SeeBoardsIn applies the In predicate on the "see_boards" field.
+func SeeBoardsIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldIn(FieldSeeBoards, vs...))
+}
+
+// SeeBoardsNotIn applies the NotIn predicate on the "see_boards" field.
+func SeeBoardsNotIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldSeeBoards, vs...))
+}
+
+// SeeBoardsGT applies the GT predicate on the "see_boards" field.
+func SeeBoardsGT(v string) predicate.User {
+	return predicate.User(sql.FieldGT(FieldSeeBoards, v))
+}
+
+// SeeBoardsGTE applies the GTE predicate on the "see_boards" field.
+func SeeBoardsGTE(v string) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldSeeBoards, v))
+}
+
+// SeeBoardsLT applies the LT predicate on the "see_boards" field.
+func SeeBoardsLT(v string) predicate.User {
+	return predicate.User(sql.FieldLT(FieldSeeBoards, v))
+}
+
+// SeeBoardsLTE applies the LTE predicate on the "see_boards" field.
+func SeeBoardsLTE(v string) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldSeeBoards, v))
+}
+
+// SeeBoardsContains applies the Contains predicate on the "see_boards" field.
+func SeeBoardsContains(v string) predicate.User {
+	return predicate.User(sql.FieldContains(FieldSeeBoards, v))
+}
+
+// SeeBoardsHasPrefix applies the HasPrefix predicate on the "see_boards" field.
+func SeeBoardsHasPrefix(v string) predicate.User {
+	return predicate.User(sql.FieldHasPrefix(FieldSeeBoards, v))
+}
+
+// SeeBoardsHasSuffix applies the HasSuffix predicate on the "see_boards" field.
+func SeeBoardsHasSuffix(v string) predicate.User {
+	return predicate.User(sql.FieldHasSuffix(FieldSeeBoards, v))
+}
+
+// SeeBoardsEqualFold applies the EqualFold predicate on the "see_boards" field.
+func SeeBoardsEqualFold(v string) predicate.User {
+	return predicate.User(sql.FieldEqualFold(FieldSeeBoards, v))
+}
+
+// SeeBoardsContainsFold applies the ContainsFold predicate on the "see_boards" field.
+func SeeBoardsContainsFold(v string) predicate.User {
+	return predicate.User(sql.FieldContainsFold(FieldSeeBoards, v))
+}
+
 // InviteIDEQ applies the EQ predicate on the "invite_id" field.
 func InviteIDEQ(v int) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldInviteID, v))
@@ -3221,6 +3291,121 @@ func HasShopOrders() predicate.User {
 func HasShopOrdersWith(preds ...predicate.ShopOrder) predicate.User {
 	return predicate.User(func(s *sql.Selector) {
 		step := newShopOrdersStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasStaffNotes applies the HasEdge predicate on the "staff_notes" edge.
+func HasStaffNotes() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, StaffNotesTable, StaffNotesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasStaffNotesWith applies the HasEdge predicate on the "staff_notes" edge with a given conditions (other predicates).
+func HasStaffNotesWith(preds ...predicate.ModNote) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newStaffNotesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasFootprints applies the HasEdge predicate on the "footprints" edge.
+func HasFootprints() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, FootprintsTable, FootprintsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasFootprintsWith applies the HasEdge predicate on the "footprints" edge with a given conditions (other predicates).
+func HasFootprintsWith(preds ...predicate.Footprint) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newFootprintsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasSameA applies the HasEdge predicate on the "same_a" edge.
+func HasSameA() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, SameATable, SameAColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasSameAWith applies the HasEdge predicate on the "same_a" edge with a given conditions (other predicates).
+func HasSameAWith(preds ...predicate.SamePair) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newSameAStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasSameB applies the HasEdge predicate on the "same_b" edge.
+func HasSameB() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, SameBTable, SameBColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasSameBWith applies the HasEdge predicate on the "same_b" edge with a given conditions (other predicates).
+func HasSameBWith(preds ...predicate.SamePair) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newSameBStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasSameChecks applies the HasEdge predicate on the "same_checks" edge.
+func HasSameChecks() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, SameChecksTable, SameChecksColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasSameChecksWith applies the HasEdge predicate on the "same_checks" edge with a given conditions (other predicates).
+func HasSameChecksWith(preds ...predicate.SameCheck) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newSameChecksStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

@@ -184,3 +184,42 @@ func TestSearchUsersPage(t *testing.T) {
 		}
 	}
 }
+
+// 搜索页的四格条件：按作者、标签；填了的变色，有一句说明和"清掉条件"；没有这个人时直说。
+func TestSearchByPage(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	admin, alice := e.signup(t, "boss"), e.signup(t, "alice")
+	boards, _ := e.svc.Boards(ctx)
+	b := boards[0]
+	res, _ := e.do(admin, "POST", "/admin/boards/"+strconv.Itoa(b.ID)+"/tags", url.Values{"tag_new": {"电影\n剧集"}}, nil)
+	expect(t, res, 200)
+	b, _ = e.svc.DB().Board.Get(ctx, b.ID)
+	tag := forum.TagValue(b.ID, forum.TagsOf(b).List[1].ID)
+	e.do(alice, "POST", "/new", url.Values{"board": {strconv.Itoa(b.ID)}, "tag": {tag}, "title": {"追剧的快递"}, "body": {"好看"}}, nil)
+	e.do(admin, "POST", "/new", url.Values{"board": {strconv.Itoa(b.ID)}, "title": {"站长的快递"}, "body": {"通知"}}, nil)
+	get := func(q url.Values) string {
+		t.Helper()
+		res, html := e.do(e.client(true), "GET", "/search?"+q.Encode(), nil, nil)
+		expect(t, res, 200)
+		return html
+	}
+	html := get(url.Values{"author": {"@Alice"}})
+	contains(t, "只填作者", html, "alice 发的 · 搜索", "追剧的快递", "<b>alice</b> 发的，找到 <b>1</b> 处", `href="/search">清掉条件`, `value="alice"`)
+	if strings.Contains(html, "站长的快递") || strings.Contains(html, " autofocus") {
+		t.Error("混进了别人的，或者抢了焦点")
+	}
+	html = get(url.Values{"q": {"快递"}, "tag": {tag}})
+	contains(t, "只选标签", html, "追剧的<mark>快递</mark>", "在 <b>"+b.Name+" · 剧集</b> 里", `value="`+tag+`" selected`, `href="/search?q=`)
+	if strings.Contains(html, "站长的") {
+		t.Error("没有这个标签的也出来了")
+	}
+	html = get(url.Values{"q": {"快递"}, "tag": {tag}, "board": {strconv.Itoa(boards[1].ID)}})
+	contains(t, "标签是别的版块的", html, "没有找到包含“快递”的帖子")
+	if strings.Contains(html, `value="`+tag+`" selected`) {
+		t.Error("别的版块的标签还选着")
+	}
+	contains(t, "没有这个人", get(url.Values{"author": {"nobody"}, "q": {"快递"}}), "没有叫“nobody”的人")
+	contains(t, "没找到", get(url.Values{"author": {"alice"}, "q": {"没有的词"}}), "这里面没有找到包含“没有的词”的帖子")
+	contains(t, "什么都不填", get(url.Values{}), "只填作者也能搜", " autofocus")
+}

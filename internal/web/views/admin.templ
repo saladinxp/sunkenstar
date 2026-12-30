@@ -283,6 +283,7 @@ templ BoardNewPage(p Page, d BoardsData) {
 			@boardAnonField(d.Form.Anonymous, false)
 			@boardHelpField(d.Form.Help, false)
 			@boardHideField(d.Form.ReplyToView)
+			@boardTradeField(d.Form.Trade, d.Errors)
 			<div class="form-actions span-2">
 				<a class="btn btn-ghost" href="/admin/boards">{ i18n.T(ctx, "admin.cancel") }</a>
 				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "admin.create") }</button>
@@ -972,7 +973,7 @@ templ ReportsPage(p Page, d ReportsData) {
 			<p class="muted mod-intro">{ d.intro(ctx) }</p>
 			<ol class="report-list">
 				for _, g := range d.Groups {
-					@reportCard(p, g, d.Page)
+					@reportCard(p, d, g)
 				}
 			</ol>
 			@Pager(d.prev(), d.next(), i18n.T(ctx, "reports.pager", d.Page, d.Pages, d.Total))
@@ -980,7 +981,7 @@ templ ReportsPage(p Page, d ReportsData) {
 	}
 }
 
-templ reportCard(p Page, g forum.ReportGroup, page int) {
+templ reportCard(p Page, d ReportsData, g forum.ReportGroup) {
 	<li class="card report-card">
 		<header class="report-head">
 			<span class="report-tags">
@@ -1017,6 +1018,9 @@ templ reportCard(p Page, g forum.ReportGroup, page int) {
 				</span>
 				@userLink(g.Post.Edges.Author)
 				<time class="muted" datetime={ isoTime(g.Post.CreatedAt) } title={ fullTime(g.Post.CreatedAt) }>{ bakTime(g.Post.CreatedAt) }</time>
+				if x, ok := d.Punished[g.Post.AuthorID]; ok {
+					<a class="rec-tag red" href={ templ.SafeURL(userURL(authorName(g.Post.Edges.Author)) + "#ban") }>{ punishedText(ctx, x.Mutes, x.Bans) }</a>
+				}
 			</p>
 			<p class="report-excerpt">{ postExcerpt(g.Post) }</p>
 		</div>
@@ -1054,6 +1058,15 @@ templ reportCard(p Page, g forum.ReportGroup, page int) {
 						if r.Note != "" {
 							<q>{ r.Note }</q>
 						}
+						if x, ok := d.Wrong[*r.ReporterID]; ok {
+							<span class="rec-tag">
+								if d.Skip {
+									{ i18n.T(ctx, "reports.wrong_skip", x.All, x.Wrong) }
+								} else {
+									{ i18n.T(ctx, "reports.wrong", x.All, x.Wrong) }
+								}
+							</span>
+						}
 					</li>
 				}
 			}
@@ -1068,8 +1081,8 @@ templ reportCard(p Page, g forum.ReportGroup, page int) {
 			}
 			<span class="report-btns">
 				<form method="post" action={ dismissURL(g.Post.ID) } class="inline">
-					if page > 1 {
-						<input type="hidden" name="page" value={ itoa(page) }/>
+					if d.Page > 1 {
+						<input type="hidden" name="page" value={ itoa(d.Page) }/>
 					}
 					<button class="btn btn-ghost btn-sm" type="submit">
 						if g.Hidden() {
@@ -1079,7 +1092,7 @@ templ reportCard(p Page, g forum.ReportGroup, page int) {
 						}
 					</button>
 				</form>
-				@deleteMenu(g.Post, true, reportDeleteReason(ctx, g), string(ReportsURL(page)))
+				@deleteMenu(g.Post, true, reportDeleteReason(ctx, g), string(ReportsURL(d.Page)))
 			</span>
 		</footer>
 	</li>

@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/i18n"
 )
 
@@ -19,6 +20,10 @@ type BoardEditData struct {
 	TagNew  string   // 没保存成时"加标签"里填的
 	TagMust bool     // 勾着"必须选一个标签"
 	TagErr  string   // 标签没保存成的文案键
+
+	Guests    []*ent.User // 名单：指定的人才能看的版块
+	GuestText string      // 没加成时输入框里的名字
+	GuestMsgs []string    // 加的结果：没有的名字、本来就看得到的、出错的话
 
 	Mods    []*ent.User // 这个版块的版块版主
 	ModName string      // 添加版主出错时输入框里的用户名
@@ -73,11 +78,15 @@ templ BoardEditPage(p Page, d BoardEditData) {
 					@boardAnonField(d.Form.Anonymous, true)
 					@boardHelpField(d.Form.Help, true)
 					@boardHideField(d.Form.ReplyToView)
+					@boardTradeField(d.Form.Trade, d.Errors)
 					<div class="form-actions span-2">
 						<a class="btn btn-ghost" href="/admin/boards">{ i18n.T(ctx, "admin.cancel") }</a>
 						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "admin.save") }</button>
 					</div>
 				</form>
+				if d.Board.ViewAccess == board.ViewAccessGuests {
+					@boardGuestsPanel(d)
+				}
 				@boardTagsPanel(d)
 				@boardModsPanel(d)
 			</div>

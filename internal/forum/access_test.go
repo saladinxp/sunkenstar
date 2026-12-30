@@ -265,6 +265,31 @@ func TestBoardViewAccess(t *testing.T) {
 			t.Error("CanViewBoard 不对")
 		}
 
+		// ---- 指定的人可见 ----
+		gb := setAccess(t, s, b, forum.BoardInput{View: board.ViewAccessGuests})
+		_, err = s.AddBoardGuests(ctx, admin, b.ID, "bob")
+		must(err)
+		for _, name := range []string{"游客", "alice"} {
+			check("指定的人时"+name, personal(everyone[name]), nil)
+			if has(s.BoardsFor(ctx, everyone[name])) || has(s.ViewableBoards(ctx, everyone[name])) {
+				t.Errorf("%s 不在名单里，不该看到这个版块的名字", name)
+			}
+		}
+		for name, u := range map[string]*ent.User{"bob": reload(t, s, bob), "本版版主": keeper, "管理员": admin} {
+			check("指定的人时"+name, personal(u), all)
+			if !has(s.BoardsFor(ctx, u)) {
+				t.Errorf("%s 该看到这个版块", name)
+			}
+		}
+		check("指定的人时", shared(), nil)
+		if st, err = s.Stats(ctx); err != nil || st.Threads != 1 {
+			t.Errorf("指定的人才能看的版块不算进社区数字：%+v %v", st, err)
+		}
+		if forum.BoardPublic(gb) {
+			t.Error("指定的人才能看的不是公开的")
+		}
+		must(s.DropBoardGuest(ctx, admin, b.ID, bob.ID))
+
 		// ---- 仅版主可见 ----
 		setAccess(t, s, b, forum.BoardInput{View: board.ViewAccessStaff})
 		for _, name := range []string{"游客", "alice", "bob"} { // 楼主自己也看不到了

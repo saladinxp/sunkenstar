@@ -31,6 +31,7 @@ import (
 	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/footprint"
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/hookjob"
 	"sunkenstar/internal/ent/identity"
@@ -39,6 +40,7 @@ import (
 	"sunkenstar/internal/ent/mailnote"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
+	"sunkenstar/internal/ent/modnote"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
@@ -53,6 +55,8 @@ import (
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/salvage"
+	"sunkenstar/internal/ent/samecheck"
+	"sunkenstar/internal/ent/samepair"
 	"sunkenstar/internal/ent/schema"
 	"sunkenstar/internal/ent/section"
 	"sunkenstar/internal/ent/session"
@@ -697,32 +701,36 @@ func init() {
 	boardDescReplyToView := boardFields[9].Descriptor()
 	// board.DefaultReplyToView holds the default value on creation for the reply_to_view field.
 	board.DefaultReplyToView = boardDescReplyToView.Default.(bool)
+	// boardDescTrade is the schema descriptor for trade field.
+	boardDescTrade := boardFields[10].Descriptor()
+	// board.DefaultTrade holds the default value on creation for the trade field.
+	board.DefaultTrade = boardDescTrade.Default.(bool)
 	// boardDescMinLevel is the schema descriptor for min_level field.
-	boardDescMinLevel := boardFields[13].Descriptor()
+	boardDescMinLevel := boardFields[14].Descriptor()
 	// board.DefaultMinLevel holds the default value on creation for the min_level field.
 	board.DefaultMinLevel = boardDescMinLevel.Default.(int)
 	// board.MinLevelValidator is a validator for the "min_level" field. It is called by the builders before save.
 	board.MinLevelValidator = boardDescMinLevel.Validators[0].(func(int) error)
 	// boardDescMinDays is the schema descriptor for min_days field.
-	boardDescMinDays := boardFields[14].Descriptor()
+	boardDescMinDays := boardFields[15].Descriptor()
 	// board.DefaultMinDays holds the default value on creation for the min_days field.
 	board.DefaultMinDays = boardDescMinDays.Default.(int)
 	// board.MinDaysValidator is a validator for the "min_days" field. It is called by the builders before save.
 	board.MinDaysValidator = boardDescMinDays.Validators[0].(func(int) error)
 	// boardDescHours is the schema descriptor for hours field.
-	boardDescHours := boardFields[15].Descriptor()
+	boardDescHours := boardFields[16].Descriptor()
 	// board.DefaultHours holds the default value on creation for the hours field.
 	board.DefaultHours = boardDescHours.Default.(string)
 	// board.HoursValidator is a validator for the "hours" field. It is called by the builders before save.
 	board.HoursValidator = boardDescHours.Validators[0].(func(string) error)
 	// boardDescTags is the schema descriptor for tags field.
-	boardDescTags := boardFields[16].Descriptor()
+	boardDescTags := boardFields[17].Descriptor()
 	// board.DefaultTags holds the default value on creation for the tags field.
 	board.DefaultTags = boardDescTags.Default.(string)
 	// board.TagsValidator is a validator for the "tags" field. It is called by the builders before save.
 	board.TagsValidator = boardDescTags.Validators[0].(func(string) error)
 	// boardDescThreadCount is the schema descriptor for thread_count field.
-	boardDescThreadCount := boardFields[17].Descriptor()
+	boardDescThreadCount := boardFields[18].Descriptor()
 	// board.DefaultThreadCount holds the default value on creation for the thread_count field.
 	board.DefaultThreadCount = boardDescThreadCount.Default.(int)
 	// board.ThreadCountValidator is a validator for the "thread_count" field. It is called by the builders before save.
@@ -1118,6 +1126,58 @@ func init() {
 	followDescCreatedAt := followFields[2].Descriptor()
 	// follow.DefaultCreatedAt holds the default value on creation for the created_at field.
 	follow.DefaultCreatedAt = followDescCreatedAt.Default.(func() time.Time)
+	footprintFields := schema.Footprint{}.Fields()
+	_ = footprintFields
+	// footprintDescBrowser is the schema descriptor for browser field.
+	footprintDescBrowser := footprintFields[1].Descriptor()
+	// footprint.BrowserValidator is a validator for the "browser" field. It is called by the builders before save.
+	footprint.BrowserValidator = func() func(string) error {
+		validators := footprintDescBrowser.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(browser string) error {
+			for _, fn := range fns {
+				if err := fn(browser); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// footprintDescIP is the schema descriptor for ip field.
+	footprintDescIP := footprintFields[2].Descriptor()
+	// footprint.DefaultIP holds the default value on creation for the ip field.
+	footprint.DefaultIP = footprintDescIP.Default.(string)
+	// footprint.IPValidator is a validator for the "ip" field. It is called by the builders before save.
+	footprint.IPValidator = footprintDescIP.Validators[0].(func(string) error)
+	// footprintDescDay is the schema descriptor for day field.
+	footprintDescDay := footprintFields[3].Descriptor()
+	// footprint.DayValidator is a validator for the "day" field. It is called by the builders before save.
+	footprint.DayValidator = func() func(string) error {
+		validators := footprintDescDay.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(day string) error {
+			for _, fn := range fns {
+				if err := fn(day); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// footprintDescCreatedAt is the schema descriptor for created_at field.
+	footprintDescCreatedAt := footprintFields[4].Descriptor()
+	// footprint.DefaultCreatedAt holds the default value on creation for the created_at field.
+	footprint.DefaultCreatedAt = footprintDescCreatedAt.Default.(func() time.Time)
+	// footprintDescLastAt is the schema descriptor for last_at field.
+	footprintDescLastAt := footprintFields[5].Descriptor()
+	// footprint.DefaultLastAt holds the default value on creation for the last_at field.
+	footprint.DefaultLastAt = footprintDescLastAt.Default.(func() time.Time)
 	heldpostFields := schema.HeldPost{}.Fields()
 	_ = heldpostFields
 	// heldpostDescTitle is the schema descriptor for title field.
@@ -1362,6 +1422,30 @@ func init() {
 	modlogDescCreatedAt := modlogFields[7].Descriptor()
 	// modlog.DefaultCreatedAt holds the default value on creation for the created_at field.
 	modlog.DefaultCreatedAt = modlogDescCreatedAt.Default.(func() time.Time)
+	modnoteFields := schema.ModNote{}.Fields()
+	_ = modnoteFields
+	// modnoteDescBody is the schema descriptor for body field.
+	modnoteDescBody := modnoteFields[2].Descriptor()
+	// modnote.BodyValidator is a validator for the "body" field. It is called by the builders before save.
+	modnote.BodyValidator = func() func(string) error {
+		validators := modnoteDescBody.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(body string) error {
+			for _, fn := range fns {
+				if err := fn(body); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// modnoteDescCreatedAt is the schema descriptor for created_at field.
+	modnoteDescCreatedAt := modnoteFields[3].Descriptor()
+	// modnote.DefaultCreatedAt holds the default value on creation for the created_at field.
+	modnote.DefaultCreatedAt = modnoteDescCreatedAt.Default.(func() time.Time)
 	notificationFields := schema.Notification{}.Fields()
 	_ = notificationFields
 	// notificationDescNote is the schema descriptor for note field.
@@ -1777,6 +1861,58 @@ func init() {
 	salvageDescCreatedAt := salvageFields[4].Descriptor()
 	// salvage.DefaultCreatedAt holds the default value on creation for the created_at field.
 	salvage.DefaultCreatedAt = salvageDescCreatedAt.Default.(func() time.Time)
+	samecheckFields := schema.SameCheck{}.Fields()
+	_ = samecheckFields
+	// samecheckDescDay is the schema descriptor for day field.
+	samecheckDescDay := samecheckFields[1].Descriptor()
+	// samecheck.DayValidator is a validator for the "day" field. It is called by the builders before save.
+	samecheck.DayValidator = func() func(string) error {
+		validators := samecheckDescDay.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(day string) error {
+			for _, fn := range fns {
+				if err := fn(day); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// samecheckDescWhat is the schema descriptor for what field.
+	samecheckDescWhat := samecheckFields[2].Descriptor()
+	// samecheck.WhatValidator is a validator for the "what" field. It is called by the builders before save.
+	samecheck.WhatValidator = func() func(string) error {
+		validators := samecheckDescWhat.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(what string) error {
+			for _, fn := range fns {
+				if err := fn(what); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// samecheckDescCreatedAt is the schema descriptor for created_at field.
+	samecheckDescCreatedAt := samecheckFields[3].Descriptor()
+	// samecheck.DefaultCreatedAt holds the default value on creation for the created_at field.
+	samecheck.DefaultCreatedAt = samecheckDescCreatedAt.Default.(func() time.Time)
+	samepairFields := schema.SamePair{}.Fields()
+	_ = samepairFields
+	// samepairDescShown is the schema descriptor for shown field.
+	samepairDescShown := samepairFields[3].Descriptor()
+	// samepair.DefaultShown holds the default value on creation for the shown field.
+	samepair.DefaultShown = samepairDescShown.Default.(bool)
+	// samepairDescCreatedAt is the schema descriptor for created_at field.
+	samepairDescCreatedAt := samepairFields[5].Descriptor()
+	// samepair.DefaultCreatedAt holds the default value on creation for the created_at field.
+	samepair.DefaultCreatedAt = samepairDescCreatedAt.Default.(func() time.Time)
 	sectionMixin := schema.Section{}.Mixin()
 	sectionMixinFields0 := sectionMixin[0].Fields()
 	_ = sectionMixinFields0
@@ -2710,8 +2846,14 @@ func init() {
 	user.DefaultModBoards = userDescModBoards.Default.(string)
 	// user.ModBoardsValidator is a validator for the "mod_boards" field. It is called by the builders before save.
 	user.ModBoardsValidator = userDescModBoards.Validators[0].(func(string) error)
+	// userDescSeeBoards is the schema descriptor for see_boards field.
+	userDescSeeBoards := userFields[31].Descriptor()
+	// user.DefaultSeeBoards holds the default value on creation for the see_boards field.
+	user.DefaultSeeBoards = userDescSeeBoards.Default.(string)
+	// user.SeeBoardsValidator is a validator for the "see_boards" field. It is called by the builders before save.
+	user.SeeBoardsValidator = userDescSeeBoards.Validators[0].(func(string) error)
 	// userDescBot is the schema descriptor for bot field.
-	userDescBot := userFields[32].Descriptor()
+	userDescBot := userFields[33].Descriptor()
 	// user.DefaultBot holds the default value on creation for the bot field.
 	user.DefaultBot = userDescBot.Default.(bool)
 	userbadgeFields := schema.UserBadge{}.Fields()

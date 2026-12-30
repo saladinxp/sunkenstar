@@ -25,6 +25,8 @@ var skipChangeLog = map[string]bool{
 	ent.TypeLinkCard:     true, // 丢了会再抓
 	ent.TypePic:          true, // 丢了会从正文里再找出来
 	ent.TypeHookJob:      true, // 排上几秒就发出去删掉了
+	ent.TypeFootprint:    true, // 谁在哪个浏览器上登录着，一直在变
+	ent.TypeSameCheck:    true, // 今天查过几次，过两天就删
 }
 
 // changeLogHook 在每次增删改之后写一条 change_logs 记录。

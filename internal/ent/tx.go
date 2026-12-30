@@ -72,6 +72,8 @@ type Tx struct {
 	ExpLog *ExpLogClient
 	// Follow is the client for interacting with the Follow builders.
 	Follow *FollowClient
+	// Footprint is the client for interacting with the Footprint builders.
+	Footprint *FootprintClient
 	// HeldPost is the client for interacting with the HeldPost builders.
 	HeldPost *HeldPostClient
 	// HookJob is the client for interacting with the HookJob builders.
@@ -88,6 +90,8 @@ type Tx struct {
 	Message *MessageClient
 	// ModLog is the client for interacting with the ModLog builders.
 	ModLog *ModLogClient
+	// ModNote is the client for interacting with the ModNote builders.
+	ModNote *ModNoteClient
 	// Notification is the client for interacting with the Notification builders.
 	Notification *NotificationClient
 	// OldName is the client for interacting with the OldName builders.
@@ -116,6 +120,10 @@ type Tx struct {
 	Report *ReportClient
 	// Salvage is the client for interacting with the Salvage builders.
 	Salvage *SalvageClient
+	// SameCheck is the client for interacting with the SameCheck builders.
+	SameCheck *SameCheckClient
+	// SamePair is the client for interacting with the SamePair builders.
+	SamePair *SamePairClient
 	// Section is the client for interacting with the Section builders.
 	Section *SectionClient
 	// Session is the client for interacting with the Session builders.
@@ -326,6 +334,7 @@ func (tx *Tx) init() {
 	tx.EmojiPack = NewEmojiPackClient(tx.config)
 	tx.ExpLog = NewExpLogClient(tx.config)
 	tx.Follow = NewFollowClient(tx.config)
+	tx.Footprint = NewFootprintClient(tx.config)
 	tx.HeldPost = NewHeldPostClient(tx.config)
 	tx.HookJob = NewHookJobClient(tx.config)
 	tx.Identity = NewIdentityClient(tx.config)
@@ -334,6 +343,7 @@ func (tx *Tx) init() {
 	tx.MailNote = NewMailNoteClient(tx.config)
 	tx.Message = NewMessageClient(tx.config)
 	tx.ModLog = NewModLogClient(tx.config)
+	tx.ModNote = NewModNoteClient(tx.config)
 	tx.Notification = NewNotificationClient(tx.config)
 	tx.OldName = NewOldNameClient(tx.config)
 	tx.Passkey = NewPasskeyClient(tx.config)
@@ -348,6 +358,8 @@ func (tx *Tx) init() {
 	tx.Reaction = NewReactionClient(tx.config)
 	tx.Report = NewReportClient(tx.config)
 	tx.Salvage = NewSalvageClient(tx.config)
+	tx.SameCheck = NewSameCheckClient(tx.config)
+	tx.SamePair = NewSamePairClient(tx.config)
 	tx.Section = NewSectionClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)
 	tx.Setting = NewSettingClient(tx.config)

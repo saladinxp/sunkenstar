@@ -577,7 +577,8 @@ var (
 		{Name: "anonymous", Type: field.TypeBool, Default: false},
 		{Name: "help", Type: field.TypeBool, Default: false},
 		{Name: "reply_to_view", Type: field.TypeBool, Default: false},
-		{Name: "view_access", Type: field.TypeEnum, Enums: []string{"all", "members", "vip", "staff"}, Default: "all"},
+		{Name: "trade", Type: field.TypeBool, Default: false},
+		{Name: "view_access", Type: field.TypeEnum, Enums: []string{"all", "members", "vip", "guests", "staff"}, Default: "all"},
 		{Name: "thread_access", Type: field.TypeEnum, Enums: []string{"all", "trusted", "staff"}, Default: "all"},
 		{Name: "reply_access", Type: field.TypeEnum, Enums: []string{"all", "trusted", "staff"}, Default: "all"},
 		{Name: "min_level", Type: field.TypeInt, Default: 0},
@@ -1193,6 +1194,52 @@ var (
 			},
 		},
 	}
+	// FootprintsColumns holds the columns for the "footprints" table.
+	FootprintsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "browser", Type: field.TypeString, Size: 32},
+		{Name: "ip", Type: field.TypeString, Size: 32, Default: ""},
+		{Name: "day", Type: field.TypeString, Size: 10},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "last_at", Type: field.TypeTime},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// FootprintsTable holds the schema information for the "footprints" table.
+	FootprintsTable = &schema.Table{
+		Name:       "footprints",
+		Columns:    FootprintsColumns,
+		PrimaryKey: []*schema.Column{FootprintsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "footprints_users_footprints",
+				Columns:    []*schema.Column{FootprintsColumns[6]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "footprint_user_id",
+				Unique:  false,
+				Columns: []*schema.Column{FootprintsColumns[6]},
+			},
+			{
+				Name:    "footprint_browser",
+				Unique:  false,
+				Columns: []*schema.Column{FootprintsColumns[1]},
+			},
+			{
+				Name:    "footprint_ip",
+				Unique:  false,
+				Columns: []*schema.Column{FootprintsColumns[2]},
+			},
+			{
+				Name:    "footprint_day",
+				Unique:  false,
+				Columns: []*schema.Column{FootprintsColumns[3]},
+			},
+		},
+	}
 	// HeldPostsColumns holds the columns for the "held_posts" table.
 	HeldPostsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -1425,7 +1472,7 @@ var (
 	// ModLogsColumns holds the columns for the "mod_logs" table.
 	ModLogsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins", "user_2fa_off", "wager_close", "wager_settle", "wager_void", "board_mod_add", "board_mod_remove", "thread_feature", "thread_unfeature", "review_approve", "review_reject", "help_open", "help_accept", "help_close", "help_drop", "thread_tag", "user_avatar", "user_avatar_off", "user_add", "user_email", "badge_give", "badge_take", "post_move", "thread_merge", "thread_slow", "thread_slow_off", "thread_timer", "thread_timer_off", "thread_auto_lock", "thread_auto_unlock", "pics_off", "pics_on", "vip_give", "vip_take", "thread_tint_off", "user_delete", "setting", "board_add", "board_edit", "board_delete", "section_add", "section_edit", "section_delete", "user_name", "notice_send", "notice_recall", "thread_purge", "post_purge"}},
+		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins", "user_2fa_off", "wager_close", "wager_settle", "wager_void", "board_mod_add", "board_mod_remove", "thread_feature", "thread_unfeature", "review_approve", "review_reject", "help_open", "help_accept", "help_close", "help_drop", "thread_tag", "user_avatar", "user_avatar_off", "user_add", "user_email", "badge_give", "badge_take", "post_move", "thread_merge", "thread_slow", "thread_slow_off", "thread_timer", "thread_timer_off", "thread_auto_lock", "thread_auto_unlock", "pics_off", "pics_on", "vip_give", "vip_take", "thread_tint_off", "user_delete", "setting", "board_add", "board_edit", "board_delete", "section_add", "section_edit", "section_delete", "user_name", "notice_send", "notice_recall", "thread_purge", "post_purge", "board_guest_add", "board_guest_remove", "user_same", "user_same_no", "user_same_undo"}},
 		{Name: "thread_id", Type: field.TypeInt, Nullable: true},
 		{Name: "floor", Type: field.TypeInt, Nullable: true},
 		{Name: "target_user_id", Type: field.TypeInt, Nullable: true},
@@ -1467,6 +1514,40 @@ var (
 				Name:    "modlog_actor_id",
 				Unique:  false,
 				Columns: []*schema.Column{ModLogsColumns[8]},
+			},
+			{
+				Name:    "modlog_target_user_id",
+				Unique:  false,
+				Columns: []*schema.Column{ModLogsColumns[4]},
+			},
+		},
+	}
+	// ModNotesColumns holds the columns for the "mod_notes" table.
+	ModNotesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "author_id", Type: field.TypeInt},
+		{Name: "body", Type: field.TypeString, Size: 1200},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// ModNotesTable holds the schema information for the "mod_notes" table.
+	ModNotesTable = &schema.Table{
+		Name:       "mod_notes",
+		Columns:    ModNotesColumns,
+		PrimaryKey: []*schema.Column{ModNotesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "mod_notes_users_staff_notes",
+				Columns:    []*schema.Column{ModNotesColumns[4]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "modnote_user_id",
+				Unique:  false,
+				Columns: []*schema.Column{ModNotesColumns[4]},
 			},
 		},
 	}
@@ -2061,6 +2142,82 @@ var (
 				Name:    "salvage_thread_id_created_at",
 				Unique:  false,
 				Columns: []*schema.Column{SalvagesColumns[5], SalvagesColumns[4]},
+			},
+		},
+	}
+	// SameChecksColumns holds the columns for the "same_checks" table.
+	SameChecksColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "day", Type: field.TypeString, Size: 10},
+		{Name: "what", Type: field.TypeString, Size: 48},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// SameChecksTable holds the schema information for the "same_checks" table.
+	SameChecksTable = &schema.Table{
+		Name:       "same_checks",
+		Columns:    SameChecksColumns,
+		PrimaryKey: []*schema.Column{SameChecksColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "same_checks_users_same_checks",
+				Columns:    []*schema.Column{SameChecksColumns[4]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "samecheck_user_id_day_what",
+				Unique:  true,
+				Columns: []*schema.Column{SameChecksColumns[4], SameChecksColumns[1], SameChecksColumns[2]},
+			},
+			{
+				Name:    "samecheck_day",
+				Unique:  false,
+				Columns: []*schema.Column{SameChecksColumns[1]},
+			},
+		},
+	}
+	// SamePairsColumns holds the columns for the "same_pairs" table.
+	SamePairsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "same", Type: field.TypeBool},
+		{Name: "shown", Type: field.TypeBool, Default: false},
+		{Name: "decided_by", Type: field.TypeInt},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "user_a", Type: field.TypeInt},
+		{Name: "user_b", Type: field.TypeInt},
+	}
+	// SamePairsTable holds the schema information for the "same_pairs" table.
+	SamePairsTable = &schema.Table{
+		Name:       "same_pairs",
+		Columns:    SamePairsColumns,
+		PrimaryKey: []*schema.Column{SamePairsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "same_pairs_users_same_a",
+				Columns:    []*schema.Column{SamePairsColumns[5]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "same_pairs_users_same_b",
+				Columns:    []*schema.Column{SamePairsColumns[6]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "samepair_user_a_user_b",
+				Unique:  true,
+				Columns: []*schema.Column{SamePairsColumns[5], SamePairsColumns[6]},
+			},
+			{
+				Name:    "samepair_user_b",
+				Unique:  false,
+				Columns: []*schema.Column{SamePairsColumns[6]},
 			},
 		},
 	}
@@ -2863,6 +3020,7 @@ var (
 		{Name: "digest_mail", Type: field.TypeBool, Nullable: true},
 		{Name: "webauthn_id", Type: field.TypeString, Unique: true, Nullable: true, Size: 64},
 		{Name: "mod_boards", Type: field.TypeString, Size: 1000, Default: ""},
+		{Name: "see_boards", Type: field.TypeString, Size: 1000, Default: ""},
 		{Name: "invite_id", Type: field.TypeInt, Nullable: true},
 		{Name: "bot", Type: field.TypeBool, Default: false},
 		{Name: "renamed_at", Type: field.TypeTime, Nullable: true},
@@ -2877,12 +3035,17 @@ var (
 			{
 				Name:    "user_invite_id",
 				Unique:  false,
-				Columns: []*schema.Column{UsersColumns[34]},
+				Columns: []*schema.Column{UsersColumns[35]},
 			},
 			{
 				Name:    "user_mod_boards",
 				Unique:  false,
 				Columns: []*schema.Column{UsersColumns[33]},
+			},
+			{
+				Name:    "user_see_boards",
+				Unique:  false,
+				Columns: []*schema.Column{UsersColumns[34]},
 			},
 			{
 				Name:    "user_created_at",
@@ -3136,6 +3299,7 @@ var (
 		EmojiPacksTable,
 		ExpLogsTable,
 		FollowsTable,
+		FootprintsTable,
 		HeldPostsTable,
 		HookJobsTable,
 		IdentitiesTable,
@@ -3144,6 +3308,7 @@ var (
 		MailNotesTable,
 		MessagesTable,
 		ModLogsTable,
+		ModNotesTable,
 		NotificationsTable,
 		OldNamesTable,
 		PasskeysTable,
@@ -3158,6 +3323,8 @@ var (
 		ReactionsTable,
 		ReportsTable,
 		SalvagesTable,
+		SameChecksTable,
+		SamePairsTable,
 		SectionsTable,
 		SessionsTable,
 		SettingsTable,
@@ -3241,6 +3408,7 @@ func init() {
 	ExpLogsTable.ForeignKeys[0].RefTable = UsersTable
 	FollowsTable.ForeignKeys[0].RefTable = UsersTable
 	FollowsTable.ForeignKeys[1].RefTable = UsersTable
+	FootprintsTable.ForeignKeys[0].RefTable = UsersTable
 	HeldPostsTable.ForeignKeys[0].RefTable = ThreadsTable
 	HeldPostsTable.ForeignKeys[1].RefTable = UsersTable
 	HeldPostsTable.Annotation = &entsql.Annotation{
@@ -3255,6 +3423,7 @@ func init() {
 	ModLogsTable.Annotation = &entsql.Annotation{
 		Table: "mod_logs",
 	}
+	ModNotesTable.ForeignKeys[0].RefTable = UsersTable
 	NotificationsTable.ForeignKeys[0].RefTable = CommentsTable
 	NotificationsTable.ForeignKeys[1].RefTable = PostsTable
 	NotificationsTable.ForeignKeys[2].RefTable = UsersTable
@@ -3280,6 +3449,9 @@ func init() {
 	ReportsTable.ForeignKeys[0].RefTable = PostsTable
 	ReportsTable.ForeignKeys[1].RefTable = UsersTable
 	SalvagesTable.ForeignKeys[0].RefTable = ThreadsTable
+	SameChecksTable.ForeignKeys[0].RefTable = UsersTable
+	SamePairsTable.ForeignKeys[0].RefTable = UsersTable
+	SamePairsTable.ForeignKeys[1].RefTable = UsersTable
 	SessionsTable.ForeignKeys[0].RefTable = UsersTable
 	ShopCodesTable.ForeignKeys[0].RefTable = ShopItemsTable
 	ShopOrdersTable.ForeignKeys[0].RefTable = ShopItemsTable

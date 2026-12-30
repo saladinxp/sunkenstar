@@ -81,6 +81,8 @@ const (
 	FieldWebauthnID = "webauthn_id"
 	// FieldModBoards holds the string denoting the mod_boards field in the database.
 	FieldModBoards = "mod_boards"
+	// FieldSeeBoards holds the string denoting the see_boards field in the database.
+	FieldSeeBoards = "see_boards"
 	// FieldInviteID holds the string denoting the invite_id field in the database.
 	FieldInviteID = "invite_id"
 	// FieldBot holds the string denoting the bot field in the database.
@@ -205,6 +207,16 @@ const (
 	EdgeAppHides = "app_hides"
 	// EdgeShopOrders holds the string denoting the shop_orders edge name in mutations.
 	EdgeShopOrders = "shop_orders"
+	// EdgeStaffNotes holds the string denoting the staff_notes edge name in mutations.
+	EdgeStaffNotes = "staff_notes"
+	// EdgeFootprints holds the string denoting the footprints edge name in mutations.
+	EdgeFootprints = "footprints"
+	// EdgeSameA holds the string denoting the same_a edge name in mutations.
+	EdgeSameA = "same_a"
+	// EdgeSameB holds the string denoting the same_b edge name in mutations.
+	EdgeSameB = "same_b"
+	// EdgeSameChecks holds the string denoting the same_checks edge name in mutations.
+	EdgeSameChecks = "same_checks"
 	// Table holds the table name of the user in the database.
 	Table = "users"
 	// SessionsTable is the table that holds the sessions relation/edge.
@@ -613,6 +625,41 @@ const (
 	ShopOrdersInverseTable = "shop_orders"
 	// ShopOrdersColumn is the table column denoting the shop_orders relation/edge.
 	ShopOrdersColumn = "user_id"
+	// StaffNotesTable is the table that holds the staff_notes relation/edge.
+	StaffNotesTable = "mod_notes"
+	// StaffNotesInverseTable is the table name for the ModNote entity.
+	// It exists in this package in order to avoid circular dependency with the "modnote" package.
+	StaffNotesInverseTable = "mod_notes"
+	// StaffNotesColumn is the table column denoting the staff_notes relation/edge.
+	StaffNotesColumn = "user_id"
+	// FootprintsTable is the table that holds the footprints relation/edge.
+	FootprintsTable = "footprints"
+	// FootprintsInverseTable is the table name for the Footprint entity.
+	// It exists in this package in order to avoid circular dependency with the "footprint" package.
+	FootprintsInverseTable = "footprints"
+	// FootprintsColumn is the table column denoting the footprints relation/edge.
+	FootprintsColumn = "user_id"
+	// SameATable is the table that holds the same_a relation/edge.
+	SameATable = "same_pairs"
+	// SameAInverseTable is the table name for the SamePair entity.
+	// It exists in this package in order to avoid circular dependency with the "samepair" package.
+	SameAInverseTable = "same_pairs"
+	// SameAColumn is the table column denoting the same_a relation/edge.
+	SameAColumn = "user_a"
+	// SameBTable is the table that holds the same_b relation/edge.
+	SameBTable = "same_pairs"
+	// SameBInverseTable is the table name for the SamePair entity.
+	// It exists in this package in order to avoid circular dependency with the "samepair" package.
+	SameBInverseTable = "same_pairs"
+	// SameBColumn is the table column denoting the same_b relation/edge.
+	SameBColumn = "user_b"
+	// SameChecksTable is the table that holds the same_checks relation/edge.
+	SameChecksTable = "same_checks"
+	// SameChecksInverseTable is the table name for the SameCheck entity.
+	// It exists in this package in order to avoid circular dependency with the "samecheck" package.
+	SameChecksInverseTable = "same_checks"
+	// SameChecksColumn is the table column denoting the same_checks relation/edge.
+	SameChecksColumn = "user_id"
 )
 
 // Columns holds all SQL columns for user fields.
@@ -651,6 +698,7 @@ var Columns = []string{
 	FieldDigestMail,
 	FieldWebauthnID,
 	FieldModBoards,
+	FieldSeeBoards,
 	FieldInviteID,
 	FieldBot,
 	FieldRenamedAt,
@@ -734,6 +782,10 @@ var (
 	DefaultModBoards string
 	// ModBoardsValidator is a validator for the "mod_boards" field. It is called by the builders before save.
 	ModBoardsValidator func(string) error
+	// DefaultSeeBoards holds the default value on creation for the "see_boards" field.
+	DefaultSeeBoards string
+	// SeeBoardsValidator is a validator for the "see_boards" field. It is called by the builders before save.
+	SeeBoardsValidator func(string) error
 	// DefaultBot holds the default value on creation for the "bot" field.
 	DefaultBot bool
 )
@@ -959,6 +1011,11 @@ func ByWebauthnID(opts ...sql.OrderTermOption) OrderOption {
 // ByModBoards orders the results by the mod_boards field.
 func ByModBoards(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldModBoards, opts...).ToFunc()
+}
+
+// BySeeBoards orders the results by the see_boards field.
+func BySeeBoards(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSeeBoards, opts...).ToFunc()
 }
 
 // ByInviteID orders the results by the invite_id field.
@@ -1771,6 +1828,76 @@ func ByShopOrders(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newShopOrdersStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByStaffNotesCount orders the results by staff_notes count.
+func ByStaffNotesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newStaffNotesStep(), opts...)
+	}
+}
+
+// ByStaffNotes orders the results by staff_notes terms.
+func ByStaffNotes(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newStaffNotesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByFootprintsCount orders the results by footprints count.
+func ByFootprintsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newFootprintsStep(), opts...)
+	}
+}
+
+// ByFootprints orders the results by footprints terms.
+func ByFootprints(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newFootprintsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// BySameACount orders the results by same_a count.
+func BySameACount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newSameAStep(), opts...)
+	}
+}
+
+// BySameA orders the results by same_a terms.
+func BySameA(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSameAStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// BySameBCount orders the results by same_b count.
+func BySameBCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newSameBStep(), opts...)
+	}
+}
+
+// BySameB orders the results by same_b terms.
+func BySameB(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSameBStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// BySameChecksCount orders the results by same_checks count.
+func BySameChecksCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newSameChecksStep(), opts...)
+	}
+}
+
+// BySameChecks orders the results by same_checks terms.
+func BySameChecks(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSameChecksStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newSessionsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -2175,5 +2302,40 @@ func newShopOrdersStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(ShopOrdersInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, ShopOrdersTable, ShopOrdersColumn),
+	)
+}
+func newStaffNotesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(StaffNotesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, StaffNotesTable, StaffNotesColumn),
+	)
+}
+func newFootprintsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(FootprintsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, FootprintsTable, FootprintsColumn),
+	)
+}
+func newSameAStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SameAInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, SameATable, SameAColumn),
+	)
+}
+func newSameBStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SameBInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, SameBTable, SameBColumn),
+	)
+}
+func newSameChecksStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SameChecksInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, SameChecksTable, SameChecksColumn),
 	)
 }

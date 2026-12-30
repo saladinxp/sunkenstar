@@ -40,6 +40,7 @@ import (
 	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/footprint"
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/hookjob"
 	"sunkenstar/internal/ent/identity"
@@ -48,6 +49,7 @@ import (
 	"sunkenstar/internal/ent/mailnote"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
+	"sunkenstar/internal/ent/modnote"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
@@ -62,6 +64,8 @@ import (
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/salvage"
+	"sunkenstar/internal/ent/samecheck"
+	"sunkenstar/internal/ent/samepair"
 	"sunkenstar/internal/ent/section"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
@@ -159,6 +163,8 @@ type Client struct {
 	ExpLog *ExpLogClient
 	// Follow is the client for interacting with the Follow builders.
 	Follow *FollowClient
+	// Footprint is the client for interacting with the Footprint builders.
+	Footprint *FootprintClient
 	// HeldPost is the client for interacting with the HeldPost builders.
 	HeldPost *HeldPostClient
 	// HookJob is the client for interacting with the HookJob builders.
@@ -175,6 +181,8 @@ type Client struct {
 	Message *MessageClient
 	// ModLog is the client for interacting with the ModLog builders.
 	ModLog *ModLogClient
+	// ModNote is the client for interacting with the ModNote builders.
+	ModNote *ModNoteClient
 	// Notification is the client for interacting with the Notification builders.
 	Notification *NotificationClient
 	// OldName is the client for interacting with the OldName builders.
@@ -203,6 +211,10 @@ type Client struct {
 	Report *ReportClient
 	// Salvage is the client for interacting with the Salvage builders.
 	Salvage *SalvageClient
+	// SameCheck is the client for interacting with the SameCheck builders.
+	SameCheck *SameCheckClient
+	// SamePair is the client for interacting with the SamePair builders.
+	SamePair *SamePairClient
 	// Section is the client for interacting with the Section builders.
 	Section *SectionClient
 	// Session is the client for interacting with the Session builders.
@@ -293,6 +305,7 @@ func (c *Client) init() {
 	c.EmojiPack = NewEmojiPackClient(c.config)
 	c.ExpLog = NewExpLogClient(c.config)
 	c.Follow = NewFollowClient(c.config)
+	c.Footprint = NewFootprintClient(c.config)
 	c.HeldPost = NewHeldPostClient(c.config)
 	c.HookJob = NewHookJobClient(c.config)
 	c.Identity = NewIdentityClient(c.config)
@@ -301,6 +314,7 @@ func (c *Client) init() {
 	c.MailNote = NewMailNoteClient(c.config)
 	c.Message = NewMessageClient(c.config)
 	c.ModLog = NewModLogClient(c.config)
+	c.ModNote = NewModNoteClient(c.config)
 	c.Notification = NewNotificationClient(c.config)
 	c.OldName = NewOldNameClient(c.config)
 	c.Passkey = NewPasskeyClient(c.config)
@@ -315,6 +329,8 @@ func (c *Client) init() {
 	c.Reaction = NewReactionClient(c.config)
 	c.Report = NewReportClient(c.config)
 	c.Salvage = NewSalvageClient(c.config)
+	c.SameCheck = NewSameCheckClient(c.config)
+	c.SamePair = NewSamePairClient(c.config)
 	c.Section = NewSectionClient(c.config)
 	c.Session = NewSessionClient(c.config)
 	c.Setting = NewSettingClient(c.config)
@@ -461,6 +477,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		EmojiPack:    NewEmojiPackClient(cfg),
 		ExpLog:       NewExpLogClient(cfg),
 		Follow:       NewFollowClient(cfg),
+		Footprint:    NewFootprintClient(cfg),
 		HeldPost:     NewHeldPostClient(cfg),
 		HookJob:      NewHookJobClient(cfg),
 		Identity:     NewIdentityClient(cfg),
@@ -469,6 +486,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		MailNote:     NewMailNoteClient(cfg),
 		Message:      NewMessageClient(cfg),
 		ModLog:       NewModLogClient(cfg),
+		ModNote:      NewModNoteClient(cfg),
 		Notification: NewNotificationClient(cfg),
 		OldName:      NewOldNameClient(cfg),
 		Passkey:      NewPasskeyClient(cfg),
@@ -483,6 +501,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Reaction:     NewReactionClient(cfg),
 		Report:       NewReportClient(cfg),
 		Salvage:      NewSalvageClient(cfg),
+		SameCheck:    NewSameCheckClient(cfg),
+		SamePair:     NewSamePairClient(cfg),
 		Section:      NewSectionClient(cfg),
 		Session:      NewSessionClient(cfg),
 		Setting:      NewSettingClient(cfg),
@@ -556,6 +576,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		EmojiPack:    NewEmojiPackClient(cfg),
 		ExpLog:       NewExpLogClient(cfg),
 		Follow:       NewFollowClient(cfg),
+		Footprint:    NewFootprintClient(cfg),
 		HeldPost:     NewHeldPostClient(cfg),
 		HookJob:      NewHookJobClient(cfg),
 		Identity:     NewIdentityClient(cfg),
@@ -564,6 +585,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		MailNote:     NewMailNoteClient(cfg),
 		Message:      NewMessageClient(cfg),
 		ModLog:       NewModLogClient(cfg),
+		ModNote:      NewModNoteClient(cfg),
 		Notification: NewNotificationClient(cfg),
 		OldName:      NewOldNameClient(cfg),
 		Passkey:      NewPasskeyClient(cfg),
@@ -578,6 +600,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Reaction:     NewReactionClient(cfg),
 		Report:       NewReportClient(cfg),
 		Salvage:      NewSalvageClient(cfg),
+		SameCheck:    NewSameCheckClient(cfg),
+		SamePair:     NewSamePairClient(cfg),
 		Section:      NewSectionClient(cfg),
 		Session:      NewSessionClient(cfg),
 		Setting:      NewSettingClient(cfg),
@@ -636,14 +660,15 @@ func (c *Client) Use(hooks ...Hook) {
 		c.AppHide, c.AppNote, c.AppVIP, c.Attachment, c.Block, c.Board, c.Bookmark,
 		c.ChangeLog, c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DayStat,
 		c.DiceRoll, c.Digest, c.Draft, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack,
-		c.ExpLog, c.Follow, c.HeldPost, c.HookJob, c.Identity, c.Invite, c.LinkCard,
-		c.MailNote, c.Message, c.ModLog, c.Notification, c.OldName, c.Passkey, c.Pic,
-		c.Poll, c.PollOption, c.PollVote, c.Post, c.PostRevision, c.PurgedFile,
-		c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section, c.Session, c.Setting,
-		c.ShopCode, c.ShopItem, c.ShopOrder, c.SiteBadge, c.SiteNote, c.SiteNoteTo,
-		c.Thread, c.ThreadRead, c.ThreadView, c.ThreadWatch, c.Tip, c.TopupBatch,
-		c.TopupCode, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame,
-		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
+		c.ExpLog, c.Follow, c.Footprint, c.HeldPost, c.HookJob, c.Identity, c.Invite,
+		c.LinkCard, c.MailNote, c.Message, c.ModLog, c.ModNote, c.Notification,
+		c.OldName, c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote, c.Post,
+		c.PostRevision, c.PurgedFile, c.PushSub, c.Reaction, c.Report, c.Salvage,
+		c.SameCheck, c.SamePair, c.Section, c.Session, c.Setting, c.ShopCode,
+		c.ShopItem, c.ShopOrder, c.SiteBadge, c.SiteNote, c.SiteNoteTo, c.Thread,
+		c.ThreadRead, c.ThreadView, c.ThreadWatch, c.Tip, c.TopupBatch, c.TopupCode,
+		c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager,
+		c.WagerBet, c.WagerOption,
 	} {
 		n.Use(hooks...)
 	}
@@ -657,14 +682,15 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.AppHide, c.AppNote, c.AppVIP, c.Attachment, c.Block, c.Board, c.Bookmark,
 		c.ChangeLog, c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DayStat,
 		c.DiceRoll, c.Digest, c.Draft, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack,
-		c.ExpLog, c.Follow, c.HeldPost, c.HookJob, c.Identity, c.Invite, c.LinkCard,
-		c.MailNote, c.Message, c.ModLog, c.Notification, c.OldName, c.Passkey, c.Pic,
-		c.Poll, c.PollOption, c.PollVote, c.Post, c.PostRevision, c.PurgedFile,
-		c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section, c.Session, c.Setting,
-		c.ShopCode, c.ShopItem, c.ShopOrder, c.SiteBadge, c.SiteNote, c.SiteNoteTo,
-		c.Thread, c.ThreadRead, c.ThreadView, c.ThreadWatch, c.Tip, c.TopupBatch,
-		c.TopupCode, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame,
-		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
+		c.ExpLog, c.Follow, c.Footprint, c.HeldPost, c.HookJob, c.Identity, c.Invite,
+		c.LinkCard, c.MailNote, c.Message, c.ModLog, c.ModNote, c.Notification,
+		c.OldName, c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote, c.Post,
+		c.PostRevision, c.PurgedFile, c.PushSub, c.Reaction, c.Report, c.Salvage,
+		c.SameCheck, c.SamePair, c.Section, c.Session, c.Setting, c.ShopCode,
+		c.ShopItem, c.ShopOrder, c.SiteBadge, c.SiteNote, c.SiteNoteTo, c.Thread,
+		c.ThreadRead, c.ThreadView, c.ThreadWatch, c.Tip, c.TopupBatch, c.TopupCode,
+		c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager,
+		c.WagerBet, c.WagerOption,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -731,6 +757,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ExpLog.mutate(ctx, m)
 	case *FollowMutation:
 		return c.Follow.mutate(ctx, m)
+	case *FootprintMutation:
+		return c.Footprint.mutate(ctx, m)
 	case *HeldPostMutation:
 		return c.HeldPost.mutate(ctx, m)
 	case *HookJobMutation:
@@ -747,6 +775,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Message.mutate(ctx, m)
 	case *ModLogMutation:
 		return c.ModLog.mutate(ctx, m)
+	case *ModNoteMutation:
+		return c.ModNote.mutate(ctx, m)
 	case *NotificationMutation:
 		return c.Notification.mutate(ctx, m)
 	case *OldNameMutation:
@@ -775,6 +805,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Report.mutate(ctx, m)
 	case *SalvageMutation:
 		return c.Salvage.mutate(ctx, m)
+	case *SameCheckMutation:
+		return c.SameCheck.mutate(ctx, m)
+	case *SamePairMutation:
+		return c.SamePair.mutate(ctx, m)
 	case *SectionMutation:
 		return c.Section.mutate(ctx, m)
 	case *SessionMutation:
@@ -5583,6 +5617,155 @@ func (c *FollowClient) mutate(ctx context.Context, m *FollowMutation) (Value, er
 	}
 }
 
+// FootprintClient is a client for the Footprint schema.
+type FootprintClient struct {
+	config
+}
+
+// NewFootprintClient returns a client for the Footprint from the given config.
+func NewFootprintClient(c config) *FootprintClient {
+	return &FootprintClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `footprint.Hooks(f(g(h())))`.
+func (c *FootprintClient) Use(hooks ...Hook) {
+	c.hooks.Footprint = append(c.hooks.Footprint, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `footprint.Intercept(f(g(h())))`.
+func (c *FootprintClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Footprint = append(c.inters.Footprint, interceptors...)
+}
+
+// Create returns a builder for creating a Footprint entity.
+func (c *FootprintClient) Create() *FootprintCreate {
+	mutation := newFootprintMutation(c.config, OpCreate)
+	return &FootprintCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Footprint entities.
+func (c *FootprintClient) CreateBulk(builders ...*FootprintCreate) *FootprintCreateBulk {
+	return &FootprintCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *FootprintClient) MapCreateBulk(slice any, setFunc func(*FootprintCreate, int)) *FootprintCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &FootprintCreateBulk{err: fmt.Errorf("calling to FootprintClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*FootprintCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &FootprintCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Footprint.
+func (c *FootprintClient) Update() *FootprintUpdate {
+	mutation := newFootprintMutation(c.config, OpUpdate)
+	return &FootprintUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *FootprintClient) UpdateOne(_m *Footprint) *FootprintUpdateOne {
+	mutation := newFootprintMutation(c.config, OpUpdateOne, withFootprint(_m))
+	return &FootprintUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *FootprintClient) UpdateOneID(id int) *FootprintUpdateOne {
+	mutation := newFootprintMutation(c.config, OpUpdateOne, withFootprintID(id))
+	return &FootprintUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Footprint.
+func (c *FootprintClient) Delete() *FootprintDelete {
+	mutation := newFootprintMutation(c.config, OpDelete)
+	return &FootprintDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *FootprintClient) DeleteOne(_m *Footprint) *FootprintDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *FootprintClient) DeleteOneID(id int) *FootprintDeleteOne {
+	builder := c.Delete().Where(footprint.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &FootprintDeleteOne{builder}
+}
+
+// Query returns a query builder for Footprint.
+func (c *FootprintClient) Query() *FootprintQuery {
+	return &FootprintQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeFootprint},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Footprint entity by its id.
+func (c *FootprintClient) Get(ctx context.Context, id int) (*Footprint, error) {
+	return c.Query().Where(footprint.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *FootprintClient) GetX(ctx context.Context, id int) *Footprint {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a Footprint.
+func (c *FootprintClient) QueryUser(_m *Footprint) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(footprint.Table, footprint.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, footprint.UserTable, footprint.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *FootprintClient) Hooks() []Hook {
+	return c.hooks.Footprint
+}
+
+// Interceptors returns the client interceptors.
+func (c *FootprintClient) Interceptors() []Interceptor {
+	return c.inters.Footprint
+}
+
+func (c *FootprintClient) mutate(ctx context.Context, m *FootprintMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&FootprintCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&FootprintUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&FootprintUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&FootprintDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Footprint mutation op: %q", m.Op())
+	}
+}
+
 // HeldPostClient is a client for the HeldPost schema.
 type HeldPostClient struct {
 	config
@@ -6772,6 +6955,155 @@ func (c *ModLogClient) mutate(ctx context.Context, m *ModLogMutation) (Value, er
 		return (&ModLogDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown ModLog mutation op: %q", m.Op())
+	}
+}
+
+// ModNoteClient is a client for the ModNote schema.
+type ModNoteClient struct {
+	config
+}
+
+// NewModNoteClient returns a client for the ModNote from the given config.
+func NewModNoteClient(c config) *ModNoteClient {
+	return &ModNoteClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `modnote.Hooks(f(g(h())))`.
+func (c *ModNoteClient) Use(hooks ...Hook) {
+	c.hooks.ModNote = append(c.hooks.ModNote, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `modnote.Intercept(f(g(h())))`.
+func (c *ModNoteClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ModNote = append(c.inters.ModNote, interceptors...)
+}
+
+// Create returns a builder for creating a ModNote entity.
+func (c *ModNoteClient) Create() *ModNoteCreate {
+	mutation := newModNoteMutation(c.config, OpCreate)
+	return &ModNoteCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ModNote entities.
+func (c *ModNoteClient) CreateBulk(builders ...*ModNoteCreate) *ModNoteCreateBulk {
+	return &ModNoteCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ModNoteClient) MapCreateBulk(slice any, setFunc func(*ModNoteCreate, int)) *ModNoteCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ModNoteCreateBulk{err: fmt.Errorf("calling to ModNoteClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ModNoteCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ModNoteCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ModNote.
+func (c *ModNoteClient) Update() *ModNoteUpdate {
+	mutation := newModNoteMutation(c.config, OpUpdate)
+	return &ModNoteUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ModNoteClient) UpdateOne(_m *ModNote) *ModNoteUpdateOne {
+	mutation := newModNoteMutation(c.config, OpUpdateOne, withModNote(_m))
+	return &ModNoteUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ModNoteClient) UpdateOneID(id int) *ModNoteUpdateOne {
+	mutation := newModNoteMutation(c.config, OpUpdateOne, withModNoteID(id))
+	return &ModNoteUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ModNote.
+func (c *ModNoteClient) Delete() *ModNoteDelete {
+	mutation := newModNoteMutation(c.config, OpDelete)
+	return &ModNoteDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ModNoteClient) DeleteOne(_m *ModNote) *ModNoteDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ModNoteClient) DeleteOneID(id int) *ModNoteDeleteOne {
+	builder := c.Delete().Where(modnote.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ModNoteDeleteOne{builder}
+}
+
+// Query returns a query builder for ModNote.
+func (c *ModNoteClient) Query() *ModNoteQuery {
+	return &ModNoteQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeModNote},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ModNote entity by its id.
+func (c *ModNoteClient) Get(ctx context.Context, id int) (*ModNote, error) {
+	return c.Query().Where(modnote.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ModNoteClient) GetX(ctx context.Context, id int) *ModNote {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a ModNote.
+func (c *ModNoteClient) QueryUser(_m *ModNote) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(modnote.Table, modnote.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, modnote.UserTable, modnote.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ModNoteClient) Hooks() []Hook {
+	return c.hooks.ModNote
+}
+
+// Interceptors returns the client interceptors.
+func (c *ModNoteClient) Interceptors() []Interceptor {
+	return c.inters.ModNote
+}
+
+func (c *ModNoteClient) mutate(ctx context.Context, m *ModNoteMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ModNoteCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ModNoteUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ModNoteUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ModNoteDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ModNote mutation op: %q", m.Op())
 	}
 }
 
@@ -9210,6 +9542,320 @@ func (c *SalvageClient) mutate(ctx context.Context, m *SalvageMutation) (Value, 
 		return (&SalvageDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Salvage mutation op: %q", m.Op())
+	}
+}
+
+// SameCheckClient is a client for the SameCheck schema.
+type SameCheckClient struct {
+	config
+}
+
+// NewSameCheckClient returns a client for the SameCheck from the given config.
+func NewSameCheckClient(c config) *SameCheckClient {
+	return &SameCheckClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `samecheck.Hooks(f(g(h())))`.
+func (c *SameCheckClient) Use(hooks ...Hook) {
+	c.hooks.SameCheck = append(c.hooks.SameCheck, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `samecheck.Intercept(f(g(h())))`.
+func (c *SameCheckClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SameCheck = append(c.inters.SameCheck, interceptors...)
+}
+
+// Create returns a builder for creating a SameCheck entity.
+func (c *SameCheckClient) Create() *SameCheckCreate {
+	mutation := newSameCheckMutation(c.config, OpCreate)
+	return &SameCheckCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SameCheck entities.
+func (c *SameCheckClient) CreateBulk(builders ...*SameCheckCreate) *SameCheckCreateBulk {
+	return &SameCheckCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SameCheckClient) MapCreateBulk(slice any, setFunc func(*SameCheckCreate, int)) *SameCheckCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SameCheckCreateBulk{err: fmt.Errorf("calling to SameCheckClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SameCheckCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SameCheckCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SameCheck.
+func (c *SameCheckClient) Update() *SameCheckUpdate {
+	mutation := newSameCheckMutation(c.config, OpUpdate)
+	return &SameCheckUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SameCheckClient) UpdateOne(_m *SameCheck) *SameCheckUpdateOne {
+	mutation := newSameCheckMutation(c.config, OpUpdateOne, withSameCheck(_m))
+	return &SameCheckUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SameCheckClient) UpdateOneID(id int) *SameCheckUpdateOne {
+	mutation := newSameCheckMutation(c.config, OpUpdateOne, withSameCheckID(id))
+	return &SameCheckUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SameCheck.
+func (c *SameCheckClient) Delete() *SameCheckDelete {
+	mutation := newSameCheckMutation(c.config, OpDelete)
+	return &SameCheckDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SameCheckClient) DeleteOne(_m *SameCheck) *SameCheckDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SameCheckClient) DeleteOneID(id int) *SameCheckDeleteOne {
+	builder := c.Delete().Where(samecheck.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SameCheckDeleteOne{builder}
+}
+
+// Query returns a query builder for SameCheck.
+func (c *SameCheckClient) Query() *SameCheckQuery {
+	return &SameCheckQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSameCheck},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SameCheck entity by its id.
+func (c *SameCheckClient) Get(ctx context.Context, id int) (*SameCheck, error) {
+	return c.Query().Where(samecheck.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SameCheckClient) GetX(ctx context.Context, id int) *SameCheck {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a SameCheck.
+func (c *SameCheckClient) QueryUser(_m *SameCheck) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(samecheck.Table, samecheck.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, samecheck.UserTable, samecheck.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *SameCheckClient) Hooks() []Hook {
+	return c.hooks.SameCheck
+}
+
+// Interceptors returns the client interceptors.
+func (c *SameCheckClient) Interceptors() []Interceptor {
+	return c.inters.SameCheck
+}
+
+func (c *SameCheckClient) mutate(ctx context.Context, m *SameCheckMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SameCheckCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SameCheckUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SameCheckUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SameCheckDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SameCheck mutation op: %q", m.Op())
+	}
+}
+
+// SamePairClient is a client for the SamePair schema.
+type SamePairClient struct {
+	config
+}
+
+// NewSamePairClient returns a client for the SamePair from the given config.
+func NewSamePairClient(c config) *SamePairClient {
+	return &SamePairClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `samepair.Hooks(f(g(h())))`.
+func (c *SamePairClient) Use(hooks ...Hook) {
+	c.hooks.SamePair = append(c.hooks.SamePair, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `samepair.Intercept(f(g(h())))`.
+func (c *SamePairClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SamePair = append(c.inters.SamePair, interceptors...)
+}
+
+// Create returns a builder for creating a SamePair entity.
+func (c *SamePairClient) Create() *SamePairCreate {
+	mutation := newSamePairMutation(c.config, OpCreate)
+	return &SamePairCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SamePair entities.
+func (c *SamePairClient) CreateBulk(builders ...*SamePairCreate) *SamePairCreateBulk {
+	return &SamePairCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SamePairClient) MapCreateBulk(slice any, setFunc func(*SamePairCreate, int)) *SamePairCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SamePairCreateBulk{err: fmt.Errorf("calling to SamePairClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SamePairCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SamePairCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SamePair.
+func (c *SamePairClient) Update() *SamePairUpdate {
+	mutation := newSamePairMutation(c.config, OpUpdate)
+	return &SamePairUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SamePairClient) UpdateOne(_m *SamePair) *SamePairUpdateOne {
+	mutation := newSamePairMutation(c.config, OpUpdateOne, withSamePair(_m))
+	return &SamePairUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SamePairClient) UpdateOneID(id int) *SamePairUpdateOne {
+	mutation := newSamePairMutation(c.config, OpUpdateOne, withSamePairID(id))
+	return &SamePairUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SamePair.
+func (c *SamePairClient) Delete() *SamePairDelete {
+	mutation := newSamePairMutation(c.config, OpDelete)
+	return &SamePairDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SamePairClient) DeleteOne(_m *SamePair) *SamePairDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SamePairClient) DeleteOneID(id int) *SamePairDeleteOne {
+	builder := c.Delete().Where(samepair.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SamePairDeleteOne{builder}
+}
+
+// Query returns a query builder for SamePair.
+func (c *SamePairClient) Query() *SamePairQuery {
+	return &SamePairQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSamePair},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SamePair entity by its id.
+func (c *SamePairClient) Get(ctx context.Context, id int) (*SamePair, error) {
+	return c.Query().Where(samepair.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SamePairClient) GetX(ctx context.Context, id int) *SamePair {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryA queries the a edge of a SamePair.
+func (c *SamePairClient) QueryA(_m *SamePair) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(samepair.Table, samepair.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, samepair.ATable, samepair.AColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryB queries the b edge of a SamePair.
+func (c *SamePairClient) QueryB(_m *SamePair) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(samepair.Table, samepair.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, samepair.BTable, samepair.BColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *SamePairClient) Hooks() []Hook {
+	return c.hooks.SamePair
+}
+
+// Interceptors returns the client interceptors.
+func (c *SamePairClient) Interceptors() []Interceptor {
+	return c.inters.SamePair
+}
+
+func (c *SamePairClient) mutate(ctx context.Context, m *SamePairMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SamePairCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SamePairUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SamePairUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SamePairDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SamePair mutation op: %q", m.Op())
 	}
 }
 
@@ -13235,6 +13881,86 @@ func (c *UserClient) QueryShopOrders(_m *User) *ShopOrderQuery {
 	return query
 }
 
+// QueryStaffNotes queries the staff_notes edge of a User.
+func (c *UserClient) QueryStaffNotes(_m *User) *ModNoteQuery {
+	query := (&ModNoteClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(modnote.Table, modnote.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.StaffNotesTable, user.StaffNotesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryFootprints queries the footprints edge of a User.
+func (c *UserClient) QueryFootprints(_m *User) *FootprintQuery {
+	query := (&FootprintClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(footprint.Table, footprint.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.FootprintsTable, user.FootprintsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySameA queries the same_a edge of a User.
+func (c *UserClient) QuerySameA(_m *User) *SamePairQuery {
+	query := (&SamePairClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(samepair.Table, samepair.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.SameATable, user.SameAColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySameB queries the same_b edge of a User.
+func (c *UserClient) QuerySameB(_m *User) *SamePairQuery {
+	query := (&SamePairClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(samepair.Table, samepair.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.SameBTable, user.SameBColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySameChecks queries the same_checks edge of a User.
+func (c *UserClient) QuerySameChecks(_m *User) *SameCheckQuery {
+	query := (&SameCheckClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(samecheck.Table, samecheck.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.SameChecksTable, user.SameChecksColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *UserClient) Hooks() []Hook {
 	return c.hooks.User
@@ -14240,25 +14966,27 @@ type (
 		AICheck, APIToken, AnonAlias, App, AppCard, AppCoin, AppGrant, AppHide, AppNote,
 		AppVIP, Attachment, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog,
 		Comment, Conversation, DayStat, DiceRoll, Digest, Draft, Draw, DrawWinner,
-		Emoji, EmojiPack, ExpLog, Follow, HeldPost, HookJob, Identity, Invite,
-		LinkCard, MailNote, Message, ModLog, Notification, OldName, Passkey, Pic, Poll,
-		PollOption, PollVote, Post, PostRevision, PurgedFile, PushSub, Reaction,
-		Report, Salvage, Section, Session, Setting, ShopCode, ShopItem, ShopOrder,
-		SiteBadge, SiteNote, SiteNoteTo, Thread, ThreadRead, ThreadView, ThreadWatch,
-		Tip, TopupBatch, TopupCode, TwoFactor, Upload, User, UserBadge, UserFrame,
-		UserToken, Wager, WagerBet, WagerOption []ent.Hook
+		Emoji, EmojiPack, ExpLog, Follow, Footprint, HeldPost, HookJob, Identity,
+		Invite, LinkCard, MailNote, Message, ModLog, ModNote, Notification, OldName,
+		Passkey, Pic, Poll, PollOption, PollVote, Post, PostRevision, PurgedFile,
+		PushSub, Reaction, Report, Salvage, SameCheck, SamePair, Section, Session,
+		Setting, ShopCode, ShopItem, ShopOrder, SiteBadge, SiteNote, SiteNoteTo,
+		Thread, ThreadRead, ThreadView, ThreadWatch, Tip, TopupBatch, TopupCode,
+		TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
+		WagerOption []ent.Hook
 	}
 	inters struct {
 		AICheck, APIToken, AnonAlias, App, AppCard, AppCoin, AppGrant, AppHide, AppNote,
 		AppVIP, Attachment, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog,
 		Comment, Conversation, DayStat, DiceRoll, Digest, Draft, Draw, DrawWinner,
-		Emoji, EmojiPack, ExpLog, Follow, HeldPost, HookJob, Identity, Invite,
-		LinkCard, MailNote, Message, ModLog, Notification, OldName, Passkey, Pic, Poll,
-		PollOption, PollVote, Post, PostRevision, PurgedFile, PushSub, Reaction,
-		Report, Salvage, Section, Session, Setting, ShopCode, ShopItem, ShopOrder,
-		SiteBadge, SiteNote, SiteNoteTo, Thread, ThreadRead, ThreadView, ThreadWatch,
-		Tip, TopupBatch, TopupCode, TwoFactor, Upload, User, UserBadge, UserFrame,
-		UserToken, Wager, WagerBet, WagerOption []ent.Interceptor
+		Emoji, EmojiPack, ExpLog, Follow, Footprint, HeldPost, HookJob, Identity,
+		Invite, LinkCard, MailNote, Message, ModLog, ModNote, Notification, OldName,
+		Passkey, Pic, Poll, PollOption, PollVote, Post, PostRevision, PurgedFile,
+		PushSub, Reaction, Report, Salvage, SameCheck, SamePair, Section, Session,
+		Setting, ShopCode, ShopItem, ShopOrder, SiteBadge, SiteNote, SiteNoteTo,
+		Thread, ThreadRead, ThreadView, ThreadWatch, Tip, TopupBatch, TopupCode,
+		TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
+		WagerOption []ent.Interceptor
 	}
 )
 

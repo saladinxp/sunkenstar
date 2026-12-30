@@ -29,12 +29,14 @@ import (
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/footprint"
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/invite"
 	"sunkenstar/internal/ent/mailnote"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
+	"sunkenstar/internal/ent/modnote"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
@@ -44,6 +46,8 @@ import (
 	"sunkenstar/internal/ent/pushsub"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
+	"sunkenstar/internal/ent/samecheck"
+	"sunkenstar/internal/ent/samepair"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/shoporder"
 	"sunkenstar/internal/ent/sitenoteto"
@@ -130,6 +134,11 @@ type UserQuery struct {
 	withAppCards          *AppCardQuery
 	withAppHides          *AppHideQuery
 	withShopOrders        *ShopOrderQuery
+	withStaffNotes        *ModNoteQuery
+	withFootprints        *FootprintQuery
+	withSameA             *SamePairQuery
+	withSameB             *SamePairQuery
+	withSameChecks        *SameCheckQuery
 	modifiers             []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -1443,6 +1452,116 @@ func (_q *UserQuery) QueryShopOrders() *ShopOrderQuery {
 	return query
 }
 
+// QueryStaffNotes chains the current query on the "staff_notes" edge.
+func (_q *UserQuery) QueryStaffNotes() *ModNoteQuery {
+	query := (&ModNoteClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(modnote.Table, modnote.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.StaffNotesTable, user.StaffNotesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryFootprints chains the current query on the "footprints" edge.
+func (_q *UserQuery) QueryFootprints() *FootprintQuery {
+	query := (&FootprintClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(footprint.Table, footprint.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.FootprintsTable, user.FootprintsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QuerySameA chains the current query on the "same_a" edge.
+func (_q *UserQuery) QuerySameA() *SamePairQuery {
+	query := (&SamePairClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(samepair.Table, samepair.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.SameATable, user.SameAColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QuerySameB chains the current query on the "same_b" edge.
+func (_q *UserQuery) QuerySameB() *SamePairQuery {
+	query := (&SamePairClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(samepair.Table, samepair.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.SameBTable, user.SameBColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QuerySameChecks chains the current query on the "same_checks" edge.
+func (_q *UserQuery) QuerySameChecks() *SameCheckQuery {
+	query := (&SameCheckClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(samecheck.Table, samecheck.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.SameChecksTable, user.SameChecksColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // First returns the first User entity from the query.
 // Returns a *NotFoundError when no User was found.
 func (_q *UserQuery) First(ctx context.Context) (*User, error) {
@@ -1693,6 +1812,11 @@ func (_q *UserQuery) Clone() *UserQuery {
 		withAppCards:          _q.withAppCards.Clone(),
 		withAppHides:          _q.withAppHides.Clone(),
 		withShopOrders:        _q.withShopOrders.Clone(),
+		withStaffNotes:        _q.withStaffNotes.Clone(),
+		withFootprints:        _q.withFootprints.Clone(),
+		withSameA:             _q.withSameA.Clone(),
+		withSameB:             _q.withSameB.Clone(),
+		withSameChecks:        _q.withSameChecks.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -2338,6 +2462,61 @@ func (_q *UserQuery) WithShopOrders(opts ...func(*ShopOrderQuery)) *UserQuery {
 	return _q
 }
 
+// WithStaffNotes tells the query-builder to eager-load the nodes that are connected to
+// the "staff_notes" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithStaffNotes(opts ...func(*ModNoteQuery)) *UserQuery {
+	query := (&ModNoteClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withStaffNotes = query
+	return _q
+}
+
+// WithFootprints tells the query-builder to eager-load the nodes that are connected to
+// the "footprints" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithFootprints(opts ...func(*FootprintQuery)) *UserQuery {
+	query := (&FootprintClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withFootprints = query
+	return _q
+}
+
+// WithSameA tells the query-builder to eager-load the nodes that are connected to
+// the "same_a" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithSameA(opts ...func(*SamePairQuery)) *UserQuery {
+	query := (&SamePairClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSameA = query
+	return _q
+}
+
+// WithSameB tells the query-builder to eager-load the nodes that are connected to
+// the "same_b" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithSameB(opts ...func(*SamePairQuery)) *UserQuery {
+	query := (&SamePairClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSameB = query
+	return _q
+}
+
+// WithSameChecks tells the query-builder to eager-load the nodes that are connected to
+// the "same_checks" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithSameChecks(opts ...func(*SameCheckQuery)) *UserQuery {
+	query := (&SameCheckClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSameChecks = query
+	return _q
+}
+
 // GroupBy is used to group vertices by one or more fields/columns.
 // It is often used with aggregate functions, like: count, max, mean, min, sum.
 //
@@ -2416,7 +2595,7 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 	var (
 		nodes       = []*User{}
 		_spec       = _q.querySpec()
-		loadedTypes = [58]bool{
+		loadedTypes = [63]bool{
 			_q.withSessions != nil,
 			_q.withPushSubs != nil,
 			_q.withThreads != nil,
@@ -2475,6 +2654,11 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 			_q.withAppCards != nil,
 			_q.withAppHides != nil,
 			_q.withShopOrders != nil,
+			_q.withStaffNotes != nil,
+			_q.withFootprints != nil,
+			_q.withSameA != nil,
+			_q.withSameB != nil,
+			_q.withSameChecks != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -2898,6 +3082,41 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 		if err := _q.loadShopOrders(ctx, query, nodes,
 			func(n *User) { n.Edges.ShopOrders = []*ShopOrder{} },
 			func(n *User, e *ShopOrder) { n.Edges.ShopOrders = append(n.Edges.ShopOrders, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withStaffNotes; query != nil {
+		if err := _q.loadStaffNotes(ctx, query, nodes,
+			func(n *User) { n.Edges.StaffNotes = []*ModNote{} },
+			func(n *User, e *ModNote) { n.Edges.StaffNotes = append(n.Edges.StaffNotes, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withFootprints; query != nil {
+		if err := _q.loadFootprints(ctx, query, nodes,
+			func(n *User) { n.Edges.Footprints = []*Footprint{} },
+			func(n *User, e *Footprint) { n.Edges.Footprints = append(n.Edges.Footprints, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withSameA; query != nil {
+		if err := _q.loadSameA(ctx, query, nodes,
+			func(n *User) { n.Edges.SameA = []*SamePair{} },
+			func(n *User, e *SamePair) { n.Edges.SameA = append(n.Edges.SameA, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withSameB; query != nil {
+		if err := _q.loadSameB(ctx, query, nodes,
+			func(n *User) { n.Edges.SameB = []*SamePair{} },
+			func(n *User, e *SamePair) { n.Edges.SameB = append(n.Edges.SameB, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withSameChecks; query != nil {
+		if err := _q.loadSameChecks(ctx, query, nodes,
+			func(n *User) { n.Edges.SameChecks = []*SameCheck{} },
+			func(n *User, e *SameCheck) { n.Edges.SameChecks = append(n.Edges.SameChecks, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -4638,6 +4857,156 @@ func (_q *UserQuery) loadShopOrders(ctx context.Context, query *ShopOrderQuery, 
 	}
 	query.Where(predicate.ShopOrder(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(user.ShopOrdersColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.UserID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadStaffNotes(ctx context.Context, query *ModNoteQuery, nodes []*User, init func(*User), assign func(*User, *ModNote)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(modnote.FieldUserID)
+	}
+	query.Where(predicate.ModNote(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.StaffNotesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.UserID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadFootprints(ctx context.Context, query *FootprintQuery, nodes []*User, init func(*User), assign func(*User, *Footprint)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(footprint.FieldUserID)
+	}
+	query.Where(predicate.Footprint(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.FootprintsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.UserID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadSameA(ctx context.Context, query *SamePairQuery, nodes []*User, init func(*User), assign func(*User, *SamePair)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(samepair.FieldUserA)
+	}
+	query.Where(predicate.SamePair(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.SameAColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.UserA
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_a" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadSameB(ctx context.Context, query *SamePairQuery, nodes []*User, init func(*User), assign func(*User, *SamePair)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(samepair.FieldUserB)
+	}
+	query.Where(predicate.SamePair(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.SameBColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.UserB
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_b" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadSameChecks(ctx context.Context, query *SameCheckQuery, nodes []*User, init func(*User), assign func(*User, *SameCheck)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(samecheck.FieldUserID)
+	}
+	query.Where(predicate.SameCheck(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.SameChecksColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

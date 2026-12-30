@@ -35,6 +35,7 @@ import (
 	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/footprint"
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/hookjob"
 	"sunkenstar/internal/ent/identity"
@@ -43,6 +44,7 @@ import (
 	"sunkenstar/internal/ent/mailnote"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
+	"sunkenstar/internal/ent/modnote"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
@@ -58,6 +60,8 @@ import (
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/salvage"
+	"sunkenstar/internal/ent/samecheck"
+	"sunkenstar/internal/ent/samepair"
 	"sunkenstar/internal/ent/section"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
@@ -128,6 +132,7 @@ const (
 	TypeEmojiPack    = "EmojiPack"
 	TypeExpLog       = "ExpLog"
 	TypeFollow       = "Follow"
+	TypeFootprint    = "Footprint"
 	TypeHeldPost     = "HeldPost"
 	TypeHookJob      = "HookJob"
 	TypeIdentity     = "Identity"
@@ -136,6 +141,7 @@ const (
 	TypeMailNote     = "MailNote"
 	TypeMessage      = "Message"
 	TypeModLog       = "ModLog"
+	TypeModNote      = "ModNote"
 	TypeNotification = "Notification"
 	TypeOldName      = "OldName"
 	TypePasskey      = "Passkey"
@@ -150,6 +156,8 @@ const (
 	TypeReaction     = "Reaction"
 	TypeReport       = "Report"
 	TypeSalvage      = "Salvage"
+	TypeSameCheck    = "SameCheck"
+	TypeSamePair     = "SamePair"
 	TypeSection      = "Section"
 	TypeSession      = "Session"
 	TypeSetting      = "Setting"
@@ -11746,6 +11754,7 @@ type BoardMutation struct {
 	anonymous       *bool
 	help            *bool
 	reply_to_view   *bool
+	trade           *bool
 	view_access     *board.ViewAccess
 	thread_access   *board.ThreadAccess
 	reply_access    *board.ReplyAccess
@@ -12336,6 +12345,42 @@ func (m *BoardMutation) ResetReplyToView() {
 	m.reply_to_view = nil
 }
 
+// SetTrade sets the "trade" field.
+func (m *BoardMutation) SetTrade(b bool) {
+	m.trade = &b
+}
+
+// Trade returns the value of the "trade" field in the mutation.
+func (m *BoardMutation) Trade() (r bool, exists bool) {
+	v := m.trade
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTrade returns the old "trade" field's value of the Board entity.
+// If the Board object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BoardMutation) OldTrade(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTrade is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTrade requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTrade: %w", err)
+	}
+	return oldValue.Trade, nil
+}
+
+// ResetTrade resets all changes to the "trade" field.
+func (m *BoardMutation) ResetTrade() {
+	m.trade = nil
+}
+
 // SetViewAccess sets the "view_access" field.
 func (m *BoardMutation) SetViewAccess(ba board.ViewAccess) {
 	m.view_access = &ba
@@ -12772,7 +12817,7 @@ func (m *BoardMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *BoardMutation) Fields() []string {
-	fields := make([]string, 0, 20)
+	fields := make([]string, 0, 21)
 	if m.created_at != nil {
 		fields = append(fields, board.FieldCreatedAt)
 	}
@@ -12808,6 +12853,9 @@ func (m *BoardMutation) Fields() []string {
 	}
 	if m.reply_to_view != nil {
 		fields = append(fields, board.FieldReplyToView)
+	}
+	if m.trade != nil {
+		fields = append(fields, board.FieldTrade)
 	}
 	if m.view_access != nil {
 		fields = append(fields, board.FieldViewAccess)
@@ -12865,6 +12913,8 @@ func (m *BoardMutation) Field(name string) (ent.Value, bool) {
 		return m.Help()
 	case board.FieldReplyToView:
 		return m.ReplyToView()
+	case board.FieldTrade:
+		return m.Trade()
 	case board.FieldViewAccess:
 		return m.ViewAccess()
 	case board.FieldThreadAccess:
@@ -12914,6 +12964,8 @@ func (m *BoardMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldHelp(ctx)
 	case board.FieldReplyToView:
 		return m.OldReplyToView(ctx)
+	case board.FieldTrade:
+		return m.OldTrade(ctx)
 	case board.FieldViewAccess:
 		return m.OldViewAccess(ctx)
 	case board.FieldThreadAccess:
@@ -13022,6 +13074,13 @@ func (m *BoardMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetReplyToView(v)
+		return nil
+	case board.FieldTrade:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTrade(v)
 		return nil
 	case board.FieldViewAccess:
 		v, ok := value.(board.ViewAccess)
@@ -13226,6 +13285,9 @@ func (m *BoardMutation) ResetField(name string) error {
 		return nil
 	case board.FieldReplyToView:
 		m.ResetReplyToView()
+		return nil
+	case board.FieldTrade:
+		m.ResetTrade()
 		return nil
 	case board.FieldViewAccess:
 		m.ResetViewAccess()
@@ -25908,6 +25970,659 @@ func (m *FollowMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Follow edge %s", name)
 }
 
+// FootprintMutation represents an operation that mutates the Footprint nodes in the graph.
+type FootprintMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	browser       *string
+	ip            *string
+	day           *string
+	created_at    *time.Time
+	last_at       *time.Time
+	clearedFields map[string]struct{}
+	user          *int
+	cleareduser   bool
+	done          bool
+	oldValue      func(context.Context) (*Footprint, error)
+	predicates    []predicate.Footprint
+}
+
+var _ ent.Mutation = (*FootprintMutation)(nil)
+
+// footprintOption allows management of the mutation configuration using functional options.
+type footprintOption func(*FootprintMutation)
+
+// newFootprintMutation creates new mutation for the Footprint entity.
+func newFootprintMutation(c config, op Op, opts ...footprintOption) *FootprintMutation {
+	m := &FootprintMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeFootprint,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withFootprintID sets the ID field of the mutation.
+func withFootprintID(id int) footprintOption {
+	return func(m *FootprintMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Footprint
+		)
+		m.oldValue = func(ctx context.Context) (*Footprint, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Footprint.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withFootprint sets the old Footprint of the mutation.
+func withFootprint(node *Footprint) footprintOption {
+	return func(m *FootprintMutation) {
+		m.oldValue = func(context.Context) (*Footprint, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m FootprintMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m FootprintMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *FootprintMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *FootprintMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Footprint.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *FootprintMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *FootprintMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the Footprint entity.
+// If the Footprint object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FootprintMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *FootprintMutation) ResetUserID() {
+	m.user = nil
+}
+
+// SetBrowser sets the "browser" field.
+func (m *FootprintMutation) SetBrowser(s string) {
+	m.browser = &s
+}
+
+// Browser returns the value of the "browser" field in the mutation.
+func (m *FootprintMutation) Browser() (r string, exists bool) {
+	v := m.browser
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBrowser returns the old "browser" field's value of the Footprint entity.
+// If the Footprint object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FootprintMutation) OldBrowser(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBrowser is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBrowser requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBrowser: %w", err)
+	}
+	return oldValue.Browser, nil
+}
+
+// ResetBrowser resets all changes to the "browser" field.
+func (m *FootprintMutation) ResetBrowser() {
+	m.browser = nil
+}
+
+// SetIP sets the "ip" field.
+func (m *FootprintMutation) SetIP(s string) {
+	m.ip = &s
+}
+
+// IP returns the value of the "ip" field in the mutation.
+func (m *FootprintMutation) IP() (r string, exists bool) {
+	v := m.ip
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIP returns the old "ip" field's value of the Footprint entity.
+// If the Footprint object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FootprintMutation) OldIP(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIP is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIP requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIP: %w", err)
+	}
+	return oldValue.IP, nil
+}
+
+// ResetIP resets all changes to the "ip" field.
+func (m *FootprintMutation) ResetIP() {
+	m.ip = nil
+}
+
+// SetDay sets the "day" field.
+func (m *FootprintMutation) SetDay(s string) {
+	m.day = &s
+}
+
+// Day returns the value of the "day" field in the mutation.
+func (m *FootprintMutation) Day() (r string, exists bool) {
+	v := m.day
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDay returns the old "day" field's value of the Footprint entity.
+// If the Footprint object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FootprintMutation) OldDay(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDay is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDay requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDay: %w", err)
+	}
+	return oldValue.Day, nil
+}
+
+// ResetDay resets all changes to the "day" field.
+func (m *FootprintMutation) ResetDay() {
+	m.day = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *FootprintMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *FootprintMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Footprint entity.
+// If the Footprint object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FootprintMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *FootprintMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetLastAt sets the "last_at" field.
+func (m *FootprintMutation) SetLastAt(t time.Time) {
+	m.last_at = &t
+}
+
+// LastAt returns the value of the "last_at" field in the mutation.
+func (m *FootprintMutation) LastAt() (r time.Time, exists bool) {
+	v := m.last_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastAt returns the old "last_at" field's value of the Footprint entity.
+// If the Footprint object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FootprintMutation) OldLastAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastAt: %w", err)
+	}
+	return oldValue.LastAt, nil
+}
+
+// ResetLastAt resets all changes to the "last_at" field.
+func (m *FootprintMutation) ResetLastAt() {
+	m.last_at = nil
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *FootprintMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[footprint.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *FootprintMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *FootprintMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *FootprintMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// Where appends a list predicates to the FootprintMutation builder.
+func (m *FootprintMutation) Where(ps ...predicate.Footprint) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the FootprintMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *FootprintMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Footprint, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *FootprintMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *FootprintMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Footprint).
+func (m *FootprintMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *FootprintMutation) Fields() []string {
+	fields := make([]string, 0, 6)
+	if m.user != nil {
+		fields = append(fields, footprint.FieldUserID)
+	}
+	if m.browser != nil {
+		fields = append(fields, footprint.FieldBrowser)
+	}
+	if m.ip != nil {
+		fields = append(fields, footprint.FieldIP)
+	}
+	if m.day != nil {
+		fields = append(fields, footprint.FieldDay)
+	}
+	if m.created_at != nil {
+		fields = append(fields, footprint.FieldCreatedAt)
+	}
+	if m.last_at != nil {
+		fields = append(fields, footprint.FieldLastAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *FootprintMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case footprint.FieldUserID:
+		return m.UserID()
+	case footprint.FieldBrowser:
+		return m.Browser()
+	case footprint.FieldIP:
+		return m.IP()
+	case footprint.FieldDay:
+		return m.Day()
+	case footprint.FieldCreatedAt:
+		return m.CreatedAt()
+	case footprint.FieldLastAt:
+		return m.LastAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *FootprintMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case footprint.FieldUserID:
+		return m.OldUserID(ctx)
+	case footprint.FieldBrowser:
+		return m.OldBrowser(ctx)
+	case footprint.FieldIP:
+		return m.OldIP(ctx)
+	case footprint.FieldDay:
+		return m.OldDay(ctx)
+	case footprint.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case footprint.FieldLastAt:
+		return m.OldLastAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown Footprint field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *FootprintMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case footprint.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case footprint.FieldBrowser:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBrowser(v)
+		return nil
+	case footprint.FieldIP:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIP(v)
+		return nil
+	case footprint.FieldDay:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDay(v)
+		return nil
+	case footprint.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case footprint.FieldLastAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Footprint field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *FootprintMutation) AddedFields() []string {
+	var fields []string
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *FootprintMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *FootprintMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown Footprint numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *FootprintMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *FootprintMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *FootprintMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown Footprint nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *FootprintMutation) ResetField(name string) error {
+	switch name {
+	case footprint.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case footprint.FieldBrowser:
+		m.ResetBrowser()
+		return nil
+	case footprint.FieldIP:
+		m.ResetIP()
+		return nil
+	case footprint.FieldDay:
+		m.ResetDay()
+		return nil
+	case footprint.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case footprint.FieldLastAt:
+		m.ResetLastAt()
+		return nil
+	}
+	return fmt.Errorf("unknown Footprint field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *FootprintMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.user != nil {
+		edges = append(edges, footprint.EdgeUser)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *FootprintMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case footprint.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *FootprintMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *FootprintMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *FootprintMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.cleareduser {
+		edges = append(edges, footprint.EdgeUser)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *FootprintMutation) EdgeCleared(name string) bool {
+	switch name {
+	case footprint.EdgeUser:
+		return m.cleareduser
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *FootprintMutation) ClearEdge(name string) error {
+	switch name {
+	case footprint.EdgeUser:
+		m.ClearUser()
+		return nil
+	}
+	return fmt.Errorf("unknown Footprint unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *FootprintMutation) ResetEdge(name string) error {
+	switch name {
+	case footprint.EdgeUser:
+		m.ResetUser()
+		return nil
+	}
+	return fmt.Errorf("unknown Footprint edge %s", name)
+}
+
 // HeldPostMutation represents an operation that mutates the HeldPost nodes in the graph.
 type HeldPostMutation struct {
 	config
@@ -32286,6 +33001,584 @@ func (m *ModLogMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown ModLog edge %s", name)
+}
+
+// ModNoteMutation represents an operation that mutates the ModNote nodes in the graph.
+type ModNoteMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	author_id     *int
+	addauthor_id  *int
+	body          *string
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	user          *int
+	cleareduser   bool
+	done          bool
+	oldValue      func(context.Context) (*ModNote, error)
+	predicates    []predicate.ModNote
+}
+
+var _ ent.Mutation = (*ModNoteMutation)(nil)
+
+// modnoteOption allows management of the mutation configuration using functional options.
+type modnoteOption func(*ModNoteMutation)
+
+// newModNoteMutation creates new mutation for the ModNote entity.
+func newModNoteMutation(c config, op Op, opts ...modnoteOption) *ModNoteMutation {
+	m := &ModNoteMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeModNote,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withModNoteID sets the ID field of the mutation.
+func withModNoteID(id int) modnoteOption {
+	return func(m *ModNoteMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *ModNote
+		)
+		m.oldValue = func(ctx context.Context) (*ModNote, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().ModNote.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withModNote sets the old ModNote of the mutation.
+func withModNote(node *ModNote) modnoteOption {
+	return func(m *ModNoteMutation) {
+		m.oldValue = func(context.Context) (*ModNote, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m ModNoteMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m ModNoteMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *ModNoteMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *ModNoteMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().ModNote.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *ModNoteMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *ModNoteMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the ModNote entity.
+// If the ModNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ModNoteMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *ModNoteMutation) ResetUserID() {
+	m.user = nil
+}
+
+// SetAuthorID sets the "author_id" field.
+func (m *ModNoteMutation) SetAuthorID(i int) {
+	m.author_id = &i
+	m.addauthor_id = nil
+}
+
+// AuthorID returns the value of the "author_id" field in the mutation.
+func (m *ModNoteMutation) AuthorID() (r int, exists bool) {
+	v := m.author_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAuthorID returns the old "author_id" field's value of the ModNote entity.
+// If the ModNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ModNoteMutation) OldAuthorID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAuthorID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAuthorID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAuthorID: %w", err)
+	}
+	return oldValue.AuthorID, nil
+}
+
+// AddAuthorID adds i to the "author_id" field.
+func (m *ModNoteMutation) AddAuthorID(i int) {
+	if m.addauthor_id != nil {
+		*m.addauthor_id += i
+	} else {
+		m.addauthor_id = &i
+	}
+}
+
+// AddedAuthorID returns the value that was added to the "author_id" field in this mutation.
+func (m *ModNoteMutation) AddedAuthorID() (r int, exists bool) {
+	v := m.addauthor_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAuthorID resets all changes to the "author_id" field.
+func (m *ModNoteMutation) ResetAuthorID() {
+	m.author_id = nil
+	m.addauthor_id = nil
+}
+
+// SetBody sets the "body" field.
+func (m *ModNoteMutation) SetBody(s string) {
+	m.body = &s
+}
+
+// Body returns the value of the "body" field in the mutation.
+func (m *ModNoteMutation) Body() (r string, exists bool) {
+	v := m.body
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBody returns the old "body" field's value of the ModNote entity.
+// If the ModNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ModNoteMutation) OldBody(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBody is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBody requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBody: %w", err)
+	}
+	return oldValue.Body, nil
+}
+
+// ResetBody resets all changes to the "body" field.
+func (m *ModNoteMutation) ResetBody() {
+	m.body = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *ModNoteMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *ModNoteMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the ModNote entity.
+// If the ModNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ModNoteMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *ModNoteMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *ModNoteMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[modnote.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *ModNoteMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *ModNoteMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *ModNoteMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// Where appends a list predicates to the ModNoteMutation builder.
+func (m *ModNoteMutation) Where(ps ...predicate.ModNote) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the ModNoteMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *ModNoteMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.ModNote, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *ModNoteMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *ModNoteMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (ModNote).
+func (m *ModNoteMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *ModNoteMutation) Fields() []string {
+	fields := make([]string, 0, 4)
+	if m.user != nil {
+		fields = append(fields, modnote.FieldUserID)
+	}
+	if m.author_id != nil {
+		fields = append(fields, modnote.FieldAuthorID)
+	}
+	if m.body != nil {
+		fields = append(fields, modnote.FieldBody)
+	}
+	if m.created_at != nil {
+		fields = append(fields, modnote.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *ModNoteMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case modnote.FieldUserID:
+		return m.UserID()
+	case modnote.FieldAuthorID:
+		return m.AuthorID()
+	case modnote.FieldBody:
+		return m.Body()
+	case modnote.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *ModNoteMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case modnote.FieldUserID:
+		return m.OldUserID(ctx)
+	case modnote.FieldAuthorID:
+		return m.OldAuthorID(ctx)
+	case modnote.FieldBody:
+		return m.OldBody(ctx)
+	case modnote.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown ModNote field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ModNoteMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case modnote.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case modnote.FieldAuthorID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAuthorID(v)
+		return nil
+	case modnote.FieldBody:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBody(v)
+		return nil
+	case modnote.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ModNote field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *ModNoteMutation) AddedFields() []string {
+	var fields []string
+	if m.addauthor_id != nil {
+		fields = append(fields, modnote.FieldAuthorID)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *ModNoteMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case modnote.FieldAuthorID:
+		return m.AddedAuthorID()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ModNoteMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case modnote.FieldAuthorID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAuthorID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ModNote numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *ModNoteMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *ModNoteMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *ModNoteMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown ModNote nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *ModNoteMutation) ResetField(name string) error {
+	switch name {
+	case modnote.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case modnote.FieldAuthorID:
+		m.ResetAuthorID()
+		return nil
+	case modnote.FieldBody:
+		m.ResetBody()
+		return nil
+	case modnote.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown ModNote field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *ModNoteMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.user != nil {
+		edges = append(edges, modnote.EdgeUser)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *ModNoteMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case modnote.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *ModNoteMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *ModNoteMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *ModNoteMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.cleareduser {
+		edges = append(edges, modnote.EdgeUser)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *ModNoteMutation) EdgeCleared(name string) bool {
+	switch name {
+	case modnote.EdgeUser:
+		return m.cleareduser
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *ModNoteMutation) ClearEdge(name string) error {
+	switch name {
+	case modnote.EdgeUser:
+		m.ClearUser()
+		return nil
+	}
+	return fmt.Errorf("unknown ModNote unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *ModNoteMutation) ResetEdge(name string) error {
+	switch name {
+	case modnote.EdgeUser:
+		m.ResetUser()
+		return nil
+	}
+	return fmt.Errorf("unknown ModNote edge %s", name)
 }
 
 // NotificationMutation represents an operation that mutates the Notification nodes in the graph.
@@ -45406,6 +46699,1309 @@ func (m *SalvageMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown Salvage edge %s", name)
+}
+
+// SameCheckMutation represents an operation that mutates the SameCheck nodes in the graph.
+type SameCheckMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	day           *string
+	what          *string
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	user          *int
+	cleareduser   bool
+	done          bool
+	oldValue      func(context.Context) (*SameCheck, error)
+	predicates    []predicate.SameCheck
+}
+
+var _ ent.Mutation = (*SameCheckMutation)(nil)
+
+// samecheckOption allows management of the mutation configuration using functional options.
+type samecheckOption func(*SameCheckMutation)
+
+// newSameCheckMutation creates new mutation for the SameCheck entity.
+func newSameCheckMutation(c config, op Op, opts ...samecheckOption) *SameCheckMutation {
+	m := &SameCheckMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeSameCheck,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withSameCheckID sets the ID field of the mutation.
+func withSameCheckID(id int) samecheckOption {
+	return func(m *SameCheckMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *SameCheck
+		)
+		m.oldValue = func(ctx context.Context) (*SameCheck, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().SameCheck.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withSameCheck sets the old SameCheck of the mutation.
+func withSameCheck(node *SameCheck) samecheckOption {
+	return func(m *SameCheckMutation) {
+		m.oldValue = func(context.Context) (*SameCheck, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m SameCheckMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m SameCheckMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *SameCheckMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *SameCheckMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().SameCheck.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *SameCheckMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *SameCheckMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the SameCheck entity.
+// If the SameCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SameCheckMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *SameCheckMutation) ResetUserID() {
+	m.user = nil
+}
+
+// SetDay sets the "day" field.
+func (m *SameCheckMutation) SetDay(s string) {
+	m.day = &s
+}
+
+// Day returns the value of the "day" field in the mutation.
+func (m *SameCheckMutation) Day() (r string, exists bool) {
+	v := m.day
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDay returns the old "day" field's value of the SameCheck entity.
+// If the SameCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SameCheckMutation) OldDay(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDay is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDay requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDay: %w", err)
+	}
+	return oldValue.Day, nil
+}
+
+// ResetDay resets all changes to the "day" field.
+func (m *SameCheckMutation) ResetDay() {
+	m.day = nil
+}
+
+// SetWhat sets the "what" field.
+func (m *SameCheckMutation) SetWhat(s string) {
+	m.what = &s
+}
+
+// What returns the value of the "what" field in the mutation.
+func (m *SameCheckMutation) What() (r string, exists bool) {
+	v := m.what
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWhat returns the old "what" field's value of the SameCheck entity.
+// If the SameCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SameCheckMutation) OldWhat(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWhat is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWhat requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWhat: %w", err)
+	}
+	return oldValue.What, nil
+}
+
+// ResetWhat resets all changes to the "what" field.
+func (m *SameCheckMutation) ResetWhat() {
+	m.what = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *SameCheckMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *SameCheckMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the SameCheck entity.
+// If the SameCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SameCheckMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *SameCheckMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *SameCheckMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[samecheck.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *SameCheckMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *SameCheckMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *SameCheckMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// Where appends a list predicates to the SameCheckMutation builder.
+func (m *SameCheckMutation) Where(ps ...predicate.SameCheck) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the SameCheckMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *SameCheckMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.SameCheck, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *SameCheckMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *SameCheckMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (SameCheck).
+func (m *SameCheckMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *SameCheckMutation) Fields() []string {
+	fields := make([]string, 0, 4)
+	if m.user != nil {
+		fields = append(fields, samecheck.FieldUserID)
+	}
+	if m.day != nil {
+		fields = append(fields, samecheck.FieldDay)
+	}
+	if m.what != nil {
+		fields = append(fields, samecheck.FieldWhat)
+	}
+	if m.created_at != nil {
+		fields = append(fields, samecheck.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *SameCheckMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case samecheck.FieldUserID:
+		return m.UserID()
+	case samecheck.FieldDay:
+		return m.Day()
+	case samecheck.FieldWhat:
+		return m.What()
+	case samecheck.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *SameCheckMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case samecheck.FieldUserID:
+		return m.OldUserID(ctx)
+	case samecheck.FieldDay:
+		return m.OldDay(ctx)
+	case samecheck.FieldWhat:
+		return m.OldWhat(ctx)
+	case samecheck.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown SameCheck field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SameCheckMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case samecheck.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case samecheck.FieldDay:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDay(v)
+		return nil
+	case samecheck.FieldWhat:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWhat(v)
+		return nil
+	case samecheck.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SameCheck field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *SameCheckMutation) AddedFields() []string {
+	var fields []string
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *SameCheckMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SameCheckMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown SameCheck numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *SameCheckMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *SameCheckMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *SameCheckMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown SameCheck nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *SameCheckMutation) ResetField(name string) error {
+	switch name {
+	case samecheck.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case samecheck.FieldDay:
+		m.ResetDay()
+		return nil
+	case samecheck.FieldWhat:
+		m.ResetWhat()
+		return nil
+	case samecheck.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown SameCheck field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *SameCheckMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.user != nil {
+		edges = append(edges, samecheck.EdgeUser)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *SameCheckMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case samecheck.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *SameCheckMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *SameCheckMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *SameCheckMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.cleareduser {
+		edges = append(edges, samecheck.EdgeUser)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *SameCheckMutation) EdgeCleared(name string) bool {
+	switch name {
+	case samecheck.EdgeUser:
+		return m.cleareduser
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *SameCheckMutation) ClearEdge(name string) error {
+	switch name {
+	case samecheck.EdgeUser:
+		m.ClearUser()
+		return nil
+	}
+	return fmt.Errorf("unknown SameCheck unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *SameCheckMutation) ResetEdge(name string) error {
+	switch name {
+	case samecheck.EdgeUser:
+		m.ResetUser()
+		return nil
+	}
+	return fmt.Errorf("unknown SameCheck edge %s", name)
+}
+
+// SamePairMutation represents an operation that mutates the SamePair nodes in the graph.
+type SamePairMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	same          *bool
+	shown         *bool
+	decided_by    *int
+	adddecided_by *int
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	a             *int
+	cleareda      bool
+	b             *int
+	clearedb      bool
+	done          bool
+	oldValue      func(context.Context) (*SamePair, error)
+	predicates    []predicate.SamePair
+}
+
+var _ ent.Mutation = (*SamePairMutation)(nil)
+
+// samepairOption allows management of the mutation configuration using functional options.
+type samepairOption func(*SamePairMutation)
+
+// newSamePairMutation creates new mutation for the SamePair entity.
+func newSamePairMutation(c config, op Op, opts ...samepairOption) *SamePairMutation {
+	m := &SamePairMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeSamePair,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withSamePairID sets the ID field of the mutation.
+func withSamePairID(id int) samepairOption {
+	return func(m *SamePairMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *SamePair
+		)
+		m.oldValue = func(ctx context.Context) (*SamePair, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().SamePair.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withSamePair sets the old SamePair of the mutation.
+func withSamePair(node *SamePair) samepairOption {
+	return func(m *SamePairMutation) {
+		m.oldValue = func(context.Context) (*SamePair, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m SamePairMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m SamePairMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *SamePairMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *SamePairMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().SamePair.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserA sets the "user_a" field.
+func (m *SamePairMutation) SetUserA(i int) {
+	m.a = &i
+}
+
+// UserA returns the value of the "user_a" field in the mutation.
+func (m *SamePairMutation) UserA() (r int, exists bool) {
+	v := m.a
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserA returns the old "user_a" field's value of the SamePair entity.
+// If the SamePair object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SamePairMutation) OldUserA(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserA is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserA requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserA: %w", err)
+	}
+	return oldValue.UserA, nil
+}
+
+// ResetUserA resets all changes to the "user_a" field.
+func (m *SamePairMutation) ResetUserA() {
+	m.a = nil
+}
+
+// SetUserB sets the "user_b" field.
+func (m *SamePairMutation) SetUserB(i int) {
+	m.b = &i
+}
+
+// UserB returns the value of the "user_b" field in the mutation.
+func (m *SamePairMutation) UserB() (r int, exists bool) {
+	v := m.b
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserB returns the old "user_b" field's value of the SamePair entity.
+// If the SamePair object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SamePairMutation) OldUserB(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserB is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserB requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserB: %w", err)
+	}
+	return oldValue.UserB, nil
+}
+
+// ResetUserB resets all changes to the "user_b" field.
+func (m *SamePairMutation) ResetUserB() {
+	m.b = nil
+}
+
+// SetSame sets the "same" field.
+func (m *SamePairMutation) SetSame(b bool) {
+	m.same = &b
+}
+
+// Same returns the value of the "same" field in the mutation.
+func (m *SamePairMutation) Same() (r bool, exists bool) {
+	v := m.same
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSame returns the old "same" field's value of the SamePair entity.
+// If the SamePair object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SamePairMutation) OldSame(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSame is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSame requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSame: %w", err)
+	}
+	return oldValue.Same, nil
+}
+
+// ResetSame resets all changes to the "same" field.
+func (m *SamePairMutation) ResetSame() {
+	m.same = nil
+}
+
+// SetShown sets the "shown" field.
+func (m *SamePairMutation) SetShown(b bool) {
+	m.shown = &b
+}
+
+// Shown returns the value of the "shown" field in the mutation.
+func (m *SamePairMutation) Shown() (r bool, exists bool) {
+	v := m.shown
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldShown returns the old "shown" field's value of the SamePair entity.
+// If the SamePair object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SamePairMutation) OldShown(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldShown is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldShown requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldShown: %w", err)
+	}
+	return oldValue.Shown, nil
+}
+
+// ResetShown resets all changes to the "shown" field.
+func (m *SamePairMutation) ResetShown() {
+	m.shown = nil
+}
+
+// SetDecidedBy sets the "decided_by" field.
+func (m *SamePairMutation) SetDecidedBy(i int) {
+	m.decided_by = &i
+	m.adddecided_by = nil
+}
+
+// DecidedBy returns the value of the "decided_by" field in the mutation.
+func (m *SamePairMutation) DecidedBy() (r int, exists bool) {
+	v := m.decided_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDecidedBy returns the old "decided_by" field's value of the SamePair entity.
+// If the SamePair object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SamePairMutation) OldDecidedBy(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDecidedBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDecidedBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDecidedBy: %w", err)
+	}
+	return oldValue.DecidedBy, nil
+}
+
+// AddDecidedBy adds i to the "decided_by" field.
+func (m *SamePairMutation) AddDecidedBy(i int) {
+	if m.adddecided_by != nil {
+		*m.adddecided_by += i
+	} else {
+		m.adddecided_by = &i
+	}
+}
+
+// AddedDecidedBy returns the value that was added to the "decided_by" field in this mutation.
+func (m *SamePairMutation) AddedDecidedBy() (r int, exists bool) {
+	v := m.adddecided_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetDecidedBy resets all changes to the "decided_by" field.
+func (m *SamePairMutation) ResetDecidedBy() {
+	m.decided_by = nil
+	m.adddecided_by = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *SamePairMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *SamePairMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the SamePair entity.
+// If the SamePair object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SamePairMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *SamePairMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetAID sets the "a" edge to the User entity by id.
+func (m *SamePairMutation) SetAID(id int) {
+	m.a = &id
+}
+
+// ClearA clears the "a" edge to the User entity.
+func (m *SamePairMutation) ClearA() {
+	m.cleareda = true
+	m.clearedFields[samepair.FieldUserA] = struct{}{}
+}
+
+// ACleared reports if the "a" edge to the User entity was cleared.
+func (m *SamePairMutation) ACleared() bool {
+	return m.cleareda
+}
+
+// AID returns the "a" edge ID in the mutation.
+func (m *SamePairMutation) AID() (id int, exists bool) {
+	if m.a != nil {
+		return *m.a, true
+	}
+	return
+}
+
+// AIDs returns the "a" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AID instead. It exists only for internal usage by the builders.
+func (m *SamePairMutation) AIDs() (ids []int) {
+	if id := m.a; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetA resets all changes to the "a" edge.
+func (m *SamePairMutation) ResetA() {
+	m.a = nil
+	m.cleareda = false
+}
+
+// SetBID sets the "b" edge to the User entity by id.
+func (m *SamePairMutation) SetBID(id int) {
+	m.b = &id
+}
+
+// ClearB clears the "b" edge to the User entity.
+func (m *SamePairMutation) ClearB() {
+	m.clearedb = true
+	m.clearedFields[samepair.FieldUserB] = struct{}{}
+}
+
+// BCleared reports if the "b" edge to the User entity was cleared.
+func (m *SamePairMutation) BCleared() bool {
+	return m.clearedb
+}
+
+// BID returns the "b" edge ID in the mutation.
+func (m *SamePairMutation) BID() (id int, exists bool) {
+	if m.b != nil {
+		return *m.b, true
+	}
+	return
+}
+
+// BIDs returns the "b" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// BID instead. It exists only for internal usage by the builders.
+func (m *SamePairMutation) BIDs() (ids []int) {
+	if id := m.b; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetB resets all changes to the "b" edge.
+func (m *SamePairMutation) ResetB() {
+	m.b = nil
+	m.clearedb = false
+}
+
+// Where appends a list predicates to the SamePairMutation builder.
+func (m *SamePairMutation) Where(ps ...predicate.SamePair) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the SamePairMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *SamePairMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.SamePair, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *SamePairMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *SamePairMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (SamePair).
+func (m *SamePairMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *SamePairMutation) Fields() []string {
+	fields := make([]string, 0, 6)
+	if m.a != nil {
+		fields = append(fields, samepair.FieldUserA)
+	}
+	if m.b != nil {
+		fields = append(fields, samepair.FieldUserB)
+	}
+	if m.same != nil {
+		fields = append(fields, samepair.FieldSame)
+	}
+	if m.shown != nil {
+		fields = append(fields, samepair.FieldShown)
+	}
+	if m.decided_by != nil {
+		fields = append(fields, samepair.FieldDecidedBy)
+	}
+	if m.created_at != nil {
+		fields = append(fields, samepair.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *SamePairMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case samepair.FieldUserA:
+		return m.UserA()
+	case samepair.FieldUserB:
+		return m.UserB()
+	case samepair.FieldSame:
+		return m.Same()
+	case samepair.FieldShown:
+		return m.Shown()
+	case samepair.FieldDecidedBy:
+		return m.DecidedBy()
+	case samepair.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *SamePairMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case samepair.FieldUserA:
+		return m.OldUserA(ctx)
+	case samepair.FieldUserB:
+		return m.OldUserB(ctx)
+	case samepair.FieldSame:
+		return m.OldSame(ctx)
+	case samepair.FieldShown:
+		return m.OldShown(ctx)
+	case samepair.FieldDecidedBy:
+		return m.OldDecidedBy(ctx)
+	case samepair.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown SamePair field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SamePairMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case samepair.FieldUserA:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserA(v)
+		return nil
+	case samepair.FieldUserB:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserB(v)
+		return nil
+	case samepair.FieldSame:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSame(v)
+		return nil
+	case samepair.FieldShown:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetShown(v)
+		return nil
+	case samepair.FieldDecidedBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDecidedBy(v)
+		return nil
+	case samepair.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SamePair field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *SamePairMutation) AddedFields() []string {
+	var fields []string
+	if m.adddecided_by != nil {
+		fields = append(fields, samepair.FieldDecidedBy)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *SamePairMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case samepair.FieldDecidedBy:
+		return m.AddedDecidedBy()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SamePairMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case samepair.FieldDecidedBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddDecidedBy(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SamePair numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *SamePairMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *SamePairMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *SamePairMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown SamePair nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *SamePairMutation) ResetField(name string) error {
+	switch name {
+	case samepair.FieldUserA:
+		m.ResetUserA()
+		return nil
+	case samepair.FieldUserB:
+		m.ResetUserB()
+		return nil
+	case samepair.FieldSame:
+		m.ResetSame()
+		return nil
+	case samepair.FieldShown:
+		m.ResetShown()
+		return nil
+	case samepair.FieldDecidedBy:
+		m.ResetDecidedBy()
+		return nil
+	case samepair.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown SamePair field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *SamePairMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.a != nil {
+		edges = append(edges, samepair.EdgeA)
+	}
+	if m.b != nil {
+		edges = append(edges, samepair.EdgeB)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *SamePairMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case samepair.EdgeA:
+		if id := m.a; id != nil {
+			return []ent.Value{*id}
+		}
+	case samepair.EdgeB:
+		if id := m.b; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *SamePairMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *SamePairMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *SamePairMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.cleareda {
+		edges = append(edges, samepair.EdgeA)
+	}
+	if m.clearedb {
+		edges = append(edges, samepair.EdgeB)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *SamePairMutation) EdgeCleared(name string) bool {
+	switch name {
+	case samepair.EdgeA:
+		return m.cleareda
+	case samepair.EdgeB:
+		return m.clearedb
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *SamePairMutation) ClearEdge(name string) error {
+	switch name {
+	case samepair.EdgeA:
+		m.ClearA()
+		return nil
+	case samepair.EdgeB:
+		m.ClearB()
+		return nil
+	}
+	return fmt.Errorf("unknown SamePair unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *SamePairMutation) ResetEdge(name string) error {
+	switch name {
+	case samepair.EdgeA:
+		m.ResetA()
+		return nil
+	case samepair.EdgeB:
+		m.ResetB()
+		return nil
+	}
+	return fmt.Errorf("unknown SamePair edge %s", name)
 }
 
 // SectionMutation represents an operation that mutates the Section nodes in the graph.
@@ -63844,6 +66440,7 @@ type UserMutation struct {
 	digest_mail                *bool
 	webauthn_id                *string
 	mod_boards                 *string
+	see_boards                 *string
 	invite_id                  *int
 	addinvite_id               *int
 	bot                        *bool
@@ -64021,6 +66618,21 @@ type UserMutation struct {
 	shop_orders                map[int]struct{}
 	removedshop_orders         map[int]struct{}
 	clearedshop_orders         bool
+	staff_notes                map[int]struct{}
+	removedstaff_notes         map[int]struct{}
+	clearedstaff_notes         bool
+	footprints                 map[int]struct{}
+	removedfootprints          map[int]struct{}
+	clearedfootprints          bool
+	same_a                     map[int]struct{}
+	removedsame_a              map[int]struct{}
+	clearedsame_a              bool
+	same_b                     map[int]struct{}
+	removedsame_b              map[int]struct{}
+	clearedsame_b              bool
+	same_checks                map[int]struct{}
+	removedsame_checks         map[int]struct{}
+	clearedsame_checks         bool
 	done                       bool
 	oldValue                   func(context.Context) (*User, error)
 	predicates                 []predicate.User
@@ -65555,6 +68167,42 @@ func (m *UserMutation) OldModBoards(ctx context.Context) (v string, err error) {
 // ResetModBoards resets all changes to the "mod_boards" field.
 func (m *UserMutation) ResetModBoards() {
 	m.mod_boards = nil
+}
+
+// SetSeeBoards sets the "see_boards" field.
+func (m *UserMutation) SetSeeBoards(s string) {
+	m.see_boards = &s
+}
+
+// SeeBoards returns the value of the "see_boards" field in the mutation.
+func (m *UserMutation) SeeBoards() (r string, exists bool) {
+	v := m.see_boards
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSeeBoards returns the old "see_boards" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldSeeBoards(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSeeBoards is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSeeBoards requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSeeBoards: %w", err)
+	}
+	return oldValue.SeeBoards, nil
+}
+
+// ResetSeeBoards resets all changes to the "see_boards" field.
+func (m *UserMutation) ResetSeeBoards() {
+	m.see_boards = nil
 }
 
 // SetInviteID sets the "invite_id" field.
@@ -68848,6 +71496,276 @@ func (m *UserMutation) ResetShopOrders() {
 	m.removedshop_orders = nil
 }
 
+// AddStaffNoteIDs adds the "staff_notes" edge to the ModNote entity by ids.
+func (m *UserMutation) AddStaffNoteIDs(ids ...int) {
+	if m.staff_notes == nil {
+		m.staff_notes = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.staff_notes[ids[i]] = struct{}{}
+	}
+}
+
+// ClearStaffNotes clears the "staff_notes" edge to the ModNote entity.
+func (m *UserMutation) ClearStaffNotes() {
+	m.clearedstaff_notes = true
+}
+
+// StaffNotesCleared reports if the "staff_notes" edge to the ModNote entity was cleared.
+func (m *UserMutation) StaffNotesCleared() bool {
+	return m.clearedstaff_notes
+}
+
+// RemoveStaffNoteIDs removes the "staff_notes" edge to the ModNote entity by IDs.
+func (m *UserMutation) RemoveStaffNoteIDs(ids ...int) {
+	if m.removedstaff_notes == nil {
+		m.removedstaff_notes = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.staff_notes, ids[i])
+		m.removedstaff_notes[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedStaffNotes returns the removed IDs of the "staff_notes" edge to the ModNote entity.
+func (m *UserMutation) RemovedStaffNotesIDs() (ids []int) {
+	for id := range m.removedstaff_notes {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// StaffNotesIDs returns the "staff_notes" edge IDs in the mutation.
+func (m *UserMutation) StaffNotesIDs() (ids []int) {
+	for id := range m.staff_notes {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetStaffNotes resets all changes to the "staff_notes" edge.
+func (m *UserMutation) ResetStaffNotes() {
+	m.staff_notes = nil
+	m.clearedstaff_notes = false
+	m.removedstaff_notes = nil
+}
+
+// AddFootprintIDs adds the "footprints" edge to the Footprint entity by ids.
+func (m *UserMutation) AddFootprintIDs(ids ...int) {
+	if m.footprints == nil {
+		m.footprints = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.footprints[ids[i]] = struct{}{}
+	}
+}
+
+// ClearFootprints clears the "footprints" edge to the Footprint entity.
+func (m *UserMutation) ClearFootprints() {
+	m.clearedfootprints = true
+}
+
+// FootprintsCleared reports if the "footprints" edge to the Footprint entity was cleared.
+func (m *UserMutation) FootprintsCleared() bool {
+	return m.clearedfootprints
+}
+
+// RemoveFootprintIDs removes the "footprints" edge to the Footprint entity by IDs.
+func (m *UserMutation) RemoveFootprintIDs(ids ...int) {
+	if m.removedfootprints == nil {
+		m.removedfootprints = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.footprints, ids[i])
+		m.removedfootprints[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedFootprints returns the removed IDs of the "footprints" edge to the Footprint entity.
+func (m *UserMutation) RemovedFootprintsIDs() (ids []int) {
+	for id := range m.removedfootprints {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// FootprintsIDs returns the "footprints" edge IDs in the mutation.
+func (m *UserMutation) FootprintsIDs() (ids []int) {
+	for id := range m.footprints {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetFootprints resets all changes to the "footprints" edge.
+func (m *UserMutation) ResetFootprints() {
+	m.footprints = nil
+	m.clearedfootprints = false
+	m.removedfootprints = nil
+}
+
+// AddSameAIDs adds the "same_a" edge to the SamePair entity by ids.
+func (m *UserMutation) AddSameAIDs(ids ...int) {
+	if m.same_a == nil {
+		m.same_a = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.same_a[ids[i]] = struct{}{}
+	}
+}
+
+// ClearSameA clears the "same_a" edge to the SamePair entity.
+func (m *UserMutation) ClearSameA() {
+	m.clearedsame_a = true
+}
+
+// SameACleared reports if the "same_a" edge to the SamePair entity was cleared.
+func (m *UserMutation) SameACleared() bool {
+	return m.clearedsame_a
+}
+
+// RemoveSameAIDs removes the "same_a" edge to the SamePair entity by IDs.
+func (m *UserMutation) RemoveSameAIDs(ids ...int) {
+	if m.removedsame_a == nil {
+		m.removedsame_a = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.same_a, ids[i])
+		m.removedsame_a[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedSameA returns the removed IDs of the "same_a" edge to the SamePair entity.
+func (m *UserMutation) RemovedSameAIDs() (ids []int) {
+	for id := range m.removedsame_a {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// SameAIDs returns the "same_a" edge IDs in the mutation.
+func (m *UserMutation) SameAIDs() (ids []int) {
+	for id := range m.same_a {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetSameA resets all changes to the "same_a" edge.
+func (m *UserMutation) ResetSameA() {
+	m.same_a = nil
+	m.clearedsame_a = false
+	m.removedsame_a = nil
+}
+
+// AddSameBIDs adds the "same_b" edge to the SamePair entity by ids.
+func (m *UserMutation) AddSameBIDs(ids ...int) {
+	if m.same_b == nil {
+		m.same_b = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.same_b[ids[i]] = struct{}{}
+	}
+}
+
+// ClearSameB clears the "same_b" edge to the SamePair entity.
+func (m *UserMutation) ClearSameB() {
+	m.clearedsame_b = true
+}
+
+// SameBCleared reports if the "same_b" edge to the SamePair entity was cleared.
+func (m *UserMutation) SameBCleared() bool {
+	return m.clearedsame_b
+}
+
+// RemoveSameBIDs removes the "same_b" edge to the SamePair entity by IDs.
+func (m *UserMutation) RemoveSameBIDs(ids ...int) {
+	if m.removedsame_b == nil {
+		m.removedsame_b = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.same_b, ids[i])
+		m.removedsame_b[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedSameB returns the removed IDs of the "same_b" edge to the SamePair entity.
+func (m *UserMutation) RemovedSameBIDs() (ids []int) {
+	for id := range m.removedsame_b {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// SameBIDs returns the "same_b" edge IDs in the mutation.
+func (m *UserMutation) SameBIDs() (ids []int) {
+	for id := range m.same_b {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetSameB resets all changes to the "same_b" edge.
+func (m *UserMutation) ResetSameB() {
+	m.same_b = nil
+	m.clearedsame_b = false
+	m.removedsame_b = nil
+}
+
+// AddSameCheckIDs adds the "same_checks" edge to the SameCheck entity by ids.
+func (m *UserMutation) AddSameCheckIDs(ids ...int) {
+	if m.same_checks == nil {
+		m.same_checks = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.same_checks[ids[i]] = struct{}{}
+	}
+}
+
+// ClearSameChecks clears the "same_checks" edge to the SameCheck entity.
+func (m *UserMutation) ClearSameChecks() {
+	m.clearedsame_checks = true
+}
+
+// SameChecksCleared reports if the "same_checks" edge to the SameCheck entity was cleared.
+func (m *UserMutation) SameChecksCleared() bool {
+	return m.clearedsame_checks
+}
+
+// RemoveSameCheckIDs removes the "same_checks" edge to the SameCheck entity by IDs.
+func (m *UserMutation) RemoveSameCheckIDs(ids ...int) {
+	if m.removedsame_checks == nil {
+		m.removedsame_checks = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.same_checks, ids[i])
+		m.removedsame_checks[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedSameChecks returns the removed IDs of the "same_checks" edge to the SameCheck entity.
+func (m *UserMutation) RemovedSameChecksIDs() (ids []int) {
+	for id := range m.removedsame_checks {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// SameChecksIDs returns the "same_checks" edge IDs in the mutation.
+func (m *UserMutation) SameChecksIDs() (ids []int) {
+	for id := range m.same_checks {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetSameChecks resets all changes to the "same_checks" edge.
+func (m *UserMutation) ResetSameChecks() {
+	m.same_checks = nil
+	m.clearedsame_checks = false
+	m.removedsame_checks = nil
+}
+
 // Where appends a list predicates to the UserMutation builder.
 func (m *UserMutation) Where(ps ...predicate.User) {
 	m.predicates = append(m.predicates, ps...)
@@ -68882,7 +71800,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 37)
+	fields := make([]string, 0, 38)
 	if m.created_at != nil {
 		fields = append(fields, user.FieldCreatedAt)
 	}
@@ -68982,6 +71900,9 @@ func (m *UserMutation) Fields() []string {
 	if m.mod_boards != nil {
 		fields = append(fields, user.FieldModBoards)
 	}
+	if m.see_boards != nil {
+		fields = append(fields, user.FieldSeeBoards)
+	}
 	if m.invite_id != nil {
 		fields = append(fields, user.FieldInviteID)
 	}
@@ -69068,6 +71989,8 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.WebauthnID()
 	case user.FieldModBoards:
 		return m.ModBoards()
+	case user.FieldSeeBoards:
+		return m.SeeBoards()
 	case user.FieldInviteID:
 		return m.InviteID()
 	case user.FieldBot:
@@ -69151,6 +72074,8 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldWebauthnID(ctx)
 	case user.FieldModBoards:
 		return m.OldModBoards(ctx)
+	case user.FieldSeeBoards:
+		return m.OldSeeBoards(ctx)
 	case user.FieldInviteID:
 		return m.OldInviteID(ctx)
 	case user.FieldBot:
@@ -69398,6 +72323,13 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetModBoards(v)
+		return nil
+	case user.FieldSeeBoards:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSeeBoards(v)
 		return nil
 	case user.FieldInviteID:
 		v, ok := value.(int)
@@ -69743,6 +72675,9 @@ func (m *UserMutation) ResetField(name string) error {
 	case user.FieldModBoards:
 		m.ResetModBoards()
 		return nil
+	case user.FieldSeeBoards:
+		m.ResetSeeBoards()
+		return nil
 	case user.FieldInviteID:
 		m.ResetInviteID()
 		return nil
@@ -69761,7 +72696,7 @@ func (m *UserMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *UserMutation) AddedEdges() []string {
-	edges := make([]string, 0, 58)
+	edges := make([]string, 0, 63)
 	if m.sessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -69935,6 +72870,21 @@ func (m *UserMutation) AddedEdges() []string {
 	}
 	if m.shop_orders != nil {
 		edges = append(edges, user.EdgeShopOrders)
+	}
+	if m.staff_notes != nil {
+		edges = append(edges, user.EdgeStaffNotes)
+	}
+	if m.footprints != nil {
+		edges = append(edges, user.EdgeFootprints)
+	}
+	if m.same_a != nil {
+		edges = append(edges, user.EdgeSameA)
+	}
+	if m.same_b != nil {
+		edges = append(edges, user.EdgeSameB)
+	}
+	if m.same_checks != nil {
+		edges = append(edges, user.EdgeSameChecks)
 	}
 	return edges
 }
@@ -70285,13 +73235,43 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeStaffNotes:
+		ids := make([]ent.Value, 0, len(m.staff_notes))
+		for id := range m.staff_notes {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeFootprints:
+		ids := make([]ent.Value, 0, len(m.footprints))
+		for id := range m.footprints {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeSameA:
+		ids := make([]ent.Value, 0, len(m.same_a))
+		for id := range m.same_a {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeSameB:
+		ids := make([]ent.Value, 0, len(m.same_b))
+		for id := range m.same_b {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeSameChecks:
+		ids := make([]ent.Value, 0, len(m.same_checks))
+		for id := range m.same_checks {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *UserMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 58)
+	edges := make([]string, 0, 63)
 	if m.removedsessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -70456,6 +73436,21 @@ func (m *UserMutation) RemovedEdges() []string {
 	}
 	if m.removedshop_orders != nil {
 		edges = append(edges, user.EdgeShopOrders)
+	}
+	if m.removedstaff_notes != nil {
+		edges = append(edges, user.EdgeStaffNotes)
+	}
+	if m.removedfootprints != nil {
+		edges = append(edges, user.EdgeFootprints)
+	}
+	if m.removedsame_a != nil {
+		edges = append(edges, user.EdgeSameA)
+	}
+	if m.removedsame_b != nil {
+		edges = append(edges, user.EdgeSameB)
+	}
+	if m.removedsame_checks != nil {
+		edges = append(edges, user.EdgeSameChecks)
 	}
 	return edges
 }
@@ -70794,13 +73789,43 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeStaffNotes:
+		ids := make([]ent.Value, 0, len(m.removedstaff_notes))
+		for id := range m.removedstaff_notes {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeFootprints:
+		ids := make([]ent.Value, 0, len(m.removedfootprints))
+		for id := range m.removedfootprints {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeSameA:
+		ids := make([]ent.Value, 0, len(m.removedsame_a))
+		for id := range m.removedsame_a {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeSameB:
+		ids := make([]ent.Value, 0, len(m.removedsame_b))
+		for id := range m.removedsame_b {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeSameChecks:
+		ids := make([]ent.Value, 0, len(m.removedsame_checks))
+		for id := range m.removedsame_checks {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *UserMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 58)
+	edges := make([]string, 0, 63)
 	if m.clearedsessions {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -70975,6 +74000,21 @@ func (m *UserMutation) ClearedEdges() []string {
 	if m.clearedshop_orders {
 		edges = append(edges, user.EdgeShopOrders)
 	}
+	if m.clearedstaff_notes {
+		edges = append(edges, user.EdgeStaffNotes)
+	}
+	if m.clearedfootprints {
+		edges = append(edges, user.EdgeFootprints)
+	}
+	if m.clearedsame_a {
+		edges = append(edges, user.EdgeSameA)
+	}
+	if m.clearedsame_b {
+		edges = append(edges, user.EdgeSameB)
+	}
+	if m.clearedsame_checks {
+		edges = append(edges, user.EdgeSameChecks)
+	}
 	return edges
 }
 
@@ -71098,6 +74138,16 @@ func (m *UserMutation) EdgeCleared(name string) bool {
 		return m.clearedapp_hides
 	case user.EdgeShopOrders:
 		return m.clearedshop_orders
+	case user.EdgeStaffNotes:
+		return m.clearedstaff_notes
+	case user.EdgeFootprints:
+		return m.clearedfootprints
+	case user.EdgeSameA:
+		return m.clearedsame_a
+	case user.EdgeSameB:
+		return m.clearedsame_b
+	case user.EdgeSameChecks:
+		return m.clearedsame_checks
 	}
 	return false
 }
@@ -71296,6 +74346,21 @@ func (m *UserMutation) ResetEdge(name string) error {
 		return nil
 	case user.EdgeShopOrders:
 		m.ResetShopOrders()
+		return nil
+	case user.EdgeStaffNotes:
+		m.ResetStaffNotes()
+		return nil
+	case user.EdgeFootprints:
+		m.ResetFootprints()
+		return nil
+	case user.EdgeSameA:
+		m.ResetSameA()
+		return nil
+	case user.EdgeSameB:
+		m.ResetSameB()
+		return nil
+	case user.EdgeSameChecks:
+		m.ResetSameChecks()
 		return nil
 	}
 	return fmt.Errorf("unknown User edge %s", name)

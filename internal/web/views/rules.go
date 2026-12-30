@@ -73,6 +73,14 @@ var (
 // Num 是填进数字框里的写法。
 func Num(n int) string { return strconv.Itoa(n) }
 
+// OnOff 是开关在 Values 里的写法，和表单交上来的一样。
+func OnOff(on bool) string {
+	if on {
+		return "1"
+	}
+	return ""
+}
+
 // pointHint 写着默认是多少，签到那几样再说明一句怎么算。
 func pointHint(ctx context.Context, name string) string {
 	p := forum.DefaultPoints

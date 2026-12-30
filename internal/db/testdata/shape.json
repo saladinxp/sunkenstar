@@ -311,6 +311,7 @@
    "tags": "string default",
    "thread_access": "string default",
    "thread_count": "int default",
+   "trade": "bool default",
    "updated_at": "time.Time",
    "view_access": "string default"
   },
@@ -638,6 +639,27 @@
    "follower_id": "users"
   }
  },
+ "footprints": {
+  "Columns": {
+   "browser": "string",
+   "created_at": "time.Time",
+   "day": "string",
+   "id": "int",
+   "ip": "string default",
+   "last_at": "time.Time",
+   "user_id": "int"
+  },
+  "Unique": {},
+  "Indexes": {
+   "footprint_browser": "browser",
+   "footprint_day": "day",
+   "footprint_ip": "ip",
+   "footprint_user_id": "user_id"
+  },
+  "Foreign": {
+   "user_id": "users"
+  }
+ },
  "held_posts": {
   "Columns": {
    "author_id": "int",
@@ -795,10 +817,27 @@
    "modlog_action": "action",
    "modlog_actor_id": "actor_id",
    "modlog_created_at": "created_at",
+   "modlog_target_user_id": "target_user_id",
    "modlog_thread_id": "thread_id"
   },
   "Foreign": {
    "actor_id": "users"
+  }
+ },
+ "mod_notes": {
+  "Columns": {
+   "author_id": "int",
+   "body": "string",
+   "created_at": "time.Time",
+   "id": "int",
+   "user_id": "int"
+  },
+  "Unique": {},
+  "Indexes": {
+   "modnote_user_id": "user_id"
+  },
+  "Foreign": {
+   "user_id": "users"
   }
  },
  "notifications": {
@@ -1113,6 +1152,45 @@
   },
   "Foreign": {
    "thread_id": "threads"
+  }
+ },
+ "same_checks": {
+  "Columns": {
+   "created_at": "time.Time",
+   "day": "string",
+   "id": "int",
+   "user_id": "int",
+   "what": "string"
+  },
+  "Unique": {
+   "samecheck_user_id_day_what": "user_id, day, what"
+  },
+  "Indexes": {
+   "samecheck_day": "day"
+  },
+  "Foreign": {
+   "user_id": "users"
+  }
+ },
+ "same_pairs": {
+  "Columns": {
+   "created_at": "time.Time",
+   "decided_by": "int",
+   "id": "int",
+   "same": "bool",
+   "shown": "bool default",
+   "user_a": "int",
+   "user_b": "int"
+  },
+  "Unique": {
+   "samepair_user_a_user_b": "user_a, user_b"
+  },
+  "Indexes": {
+   "samepair_user_b": "user_b"
+  },
+  "Foreign": {
+   "user_a": "users",
+   "user_b": "users"
   }
  },
  "sections": {
@@ -1611,6 +1689,7 @@
    "pics_hidden": "bool default",
    "renamed_at": "time.Time null",
    "role": "string default",
+   "see_boards": "string default",
    "title": "string default",
    "title_locked": "bool default",
    "updated_at": "time.Time",
@@ -1630,6 +1709,7 @@
    "user_created_at": "created_at",
    "user_invite_id": "invite_id",
    "user_mod_boards": "mod_boards",
+   "user_see_boards": "see_boards",
    "user_vip_until": "vip_until"
   },
   "Foreign": {}

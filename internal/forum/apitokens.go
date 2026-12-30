@@ -158,7 +158,7 @@ func TokenPoster(x *ent.APIToken) *ent.User {
 		return owner
 	}
 	as := *bot
-	as.Role, as.ModBoards = owner.Role, owner.ModBoards
+	as.Role, as.ModBoards, as.SeeBoards = owner.Role, owner.ModBoards, owner.SeeBoards
 	return &as
 }
 

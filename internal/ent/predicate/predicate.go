@@ -93,6 +93,9 @@ type ExpLog func(*sql.Selector)
 // Follow is the predicate function for follow builders.
 type Follow func(*sql.Selector)
 
+// Footprint is the predicate function for footprint builders.
+type Footprint func(*sql.Selector)
+
 // HeldPost is the predicate function for heldpost builders.
 type HeldPost func(*sql.Selector)
 
@@ -116,6 +119,9 @@ type Message func(*sql.Selector)
 
 // ModLog is the predicate function for modlog builders.
 type ModLog func(*sql.Selector)
+
+// ModNote is the predicate function for modnote builders.
+type ModNote func(*sql.Selector)
 
 // Notification is the predicate function for notification builders.
 type Notification func(*sql.Selector)
@@ -158,6 +164,12 @@ type Report func(*sql.Selector)
 
 // Salvage is the predicate function for salvage builders.
 type Salvage func(*sql.Selector)
+
+// SameCheck is the predicate function for samecheck builders.
+type SameCheck func(*sql.Selector)
+
+// SamePair is the predicate function for samepair builders.
+type SamePair func(*sql.Selector)
 
 // Section is the predicate function for section builders.
 type Section func(*sql.Selector)

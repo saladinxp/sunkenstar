@@ -356,6 +356,18 @@ func (f FollowFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, erro
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.FollowMutation", m)
 }
 
+// The FootprintFunc type is an adapter to allow the use of ordinary
+// function as Footprint mutator.
+type FootprintFunc func(context.Context, *ent.FootprintMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f FootprintFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.FootprintMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.FootprintMutation", m)
+}
+
 // The HeldPostFunc type is an adapter to allow the use of ordinary
 // function as HeldPost mutator.
 type HeldPostFunc func(context.Context, *ent.HeldPostMutation) (ent.Value, error)
@@ -450,6 +462,18 @@ func (f ModLogFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, erro
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ModLogMutation", m)
+}
+
+// The ModNoteFunc type is an adapter to allow the use of ordinary
+// function as ModNote mutator.
+type ModNoteFunc func(context.Context, *ent.ModNoteMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ModNoteFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ModNoteMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ModNoteMutation", m)
 }
 
 // The NotificationFunc type is an adapter to allow the use of ordinary
@@ -618,6 +642,30 @@ func (f SalvageFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, err
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SalvageMutation", m)
+}
+
+// The SameCheckFunc type is an adapter to allow the use of ordinary
+// function as SameCheck mutator.
+type SameCheckFunc func(context.Context, *ent.SameCheckMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SameCheckFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SameCheckMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SameCheckMutation", m)
+}
+
+// The SamePairFunc type is an adapter to allow the use of ordinary
+// function as SamePair mutator.
+type SamePairFunc func(context.Context, *ent.SamePairMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SamePairFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SamePairMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SamePairMutation", m)
 }
 
 // The SectionFunc type is an adapter to allow the use of ordinary

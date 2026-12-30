@@ -86,6 +86,8 @@ type User struct {
 	WebauthnID *string `json:"webauthn_id,omitempty"`
 	// ModBoards holds the value of the "mod_boards" field.
 	ModBoards string `json:"mod_boards,omitempty"`
+	// SeeBoards holds the value of the "see_boards" field.
+	SeeBoards string `json:"see_boards,omitempty"`
 	// InviteID holds the value of the "invite_id" field.
 	InviteID *int `json:"invite_id,omitempty"`
 	// Bot holds the value of the "bot" field.
@@ -218,9 +220,19 @@ type UserEdges struct {
 	AppHides []*AppHide `json:"app_hides,omitempty"`
 	// ShopOrders holds the value of the shop_orders edge.
 	ShopOrders []*ShopOrder `json:"shop_orders,omitempty"`
+	// StaffNotes holds the value of the staff_notes edge.
+	StaffNotes []*ModNote `json:"staff_notes,omitempty"`
+	// Footprints holds the value of the footprints edge.
+	Footprints []*Footprint `json:"footprints,omitempty"`
+	// SameA holds the value of the same_a edge.
+	SameA []*SamePair `json:"same_a,omitempty"`
+	// SameB holds the value of the same_b edge.
+	SameB []*SamePair `json:"same_b,omitempty"`
+	// SameChecks holds the value of the same_checks edge.
+	SameChecks []*SameCheck `json:"same_checks,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [58]bool
+	loadedTypes [63]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -751,6 +763,51 @@ func (e UserEdges) ShopOrdersOrErr() ([]*ShopOrder, error) {
 	return nil, &NotLoadedError{edge: "shop_orders"}
 }
 
+// StaffNotesOrErr returns the StaffNotes value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) StaffNotesOrErr() ([]*ModNote, error) {
+	if e.loadedTypes[58] {
+		return e.StaffNotes, nil
+	}
+	return nil, &NotLoadedError{edge: "staff_notes"}
+}
+
+// FootprintsOrErr returns the Footprints value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) FootprintsOrErr() ([]*Footprint, error) {
+	if e.loadedTypes[59] {
+		return e.Footprints, nil
+	}
+	return nil, &NotLoadedError{edge: "footprints"}
+}
+
+// SameAOrErr returns the SameA value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) SameAOrErr() ([]*SamePair, error) {
+	if e.loadedTypes[60] {
+		return e.SameA, nil
+	}
+	return nil, &NotLoadedError{edge: "same_a"}
+}
+
+// SameBOrErr returns the SameB value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) SameBOrErr() ([]*SamePair, error) {
+	if e.loadedTypes[61] {
+		return e.SameB, nil
+	}
+	return nil, &NotLoadedError{edge: "same_b"}
+}
+
+// SameChecksOrErr returns the SameChecks value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) SameChecksOrErr() ([]*SameCheck, error) {
+	if e.loadedTypes[62] {
+		return e.SameChecks, nil
+	}
+	return nil, &NotLoadedError{edge: "same_checks"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*User) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
@@ -760,7 +817,7 @@ func (*User) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case user.FieldID, user.FieldBanBy, user.FieldExp, user.FieldCheckinStreak, user.FieldCheckinTotal, user.FieldCoins, user.FieldCoinLevel, user.FieldVipStage, user.FieldInviteID:
 			values[i] = new(sql.NullInt64)
-		case user.FieldUsername, user.FieldUsernameKey, user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldBio, user.FieldBanKind, user.FieldBanReason, user.FieldTitle, user.FieldCheckinDay, user.FieldFrame, user.FieldAvatar, user.FieldVipNote, user.FieldWebauthnID, user.FieldModBoards:
+		case user.FieldUsername, user.FieldUsernameKey, user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldBio, user.FieldBanKind, user.FieldBanReason, user.FieldTitle, user.FieldCheckinDay, user.FieldFrame, user.FieldAvatar, user.FieldVipNote, user.FieldWebauthnID, user.FieldModBoards, user.FieldSeeBoards:
 			values[i] = new(sql.NullString)
 		case user.FieldCreatedAt, user.FieldUpdatedAt, user.FieldBanUntil, user.FieldBanAt, user.FieldVipUntil, user.FieldRenamedAt, user.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
@@ -990,6 +1047,12 @@ func (_m *User) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field mod_boards", values[i])
 			} else if value.Valid {
 				_m.ModBoards = value.String
+			}
+		case user.FieldSeeBoards:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field see_boards", values[i])
+			} else if value.Valid {
+				_m.SeeBoards = value.String
 			}
 		case user.FieldInviteID:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -1321,6 +1384,31 @@ func (_m *User) QueryShopOrders() *ShopOrderQuery {
 	return NewUserClient(_m.config).QueryShopOrders(_m)
 }
 
+// QueryStaffNotes queries the "staff_notes" edge of the User entity.
+func (_m *User) QueryStaffNotes() *ModNoteQuery {
+	return NewUserClient(_m.config).QueryStaffNotes(_m)
+}
+
+// QueryFootprints queries the "footprints" edge of the User entity.
+func (_m *User) QueryFootprints() *FootprintQuery {
+	return NewUserClient(_m.config).QueryFootprints(_m)
+}
+
+// QuerySameA queries the "same_a" edge of the User entity.
+func (_m *User) QuerySameA() *SamePairQuery {
+	return NewUserClient(_m.config).QuerySameA(_m)
+}
+
+// QuerySameB queries the "same_b" edge of the User entity.
+func (_m *User) QuerySameB() *SamePairQuery {
+	return NewUserClient(_m.config).QuerySameB(_m)
+}
+
+// QuerySameChecks queries the "same_checks" edge of the User entity.
+func (_m *User) QuerySameChecks() *SameCheckQuery {
+	return NewUserClient(_m.config).QuerySameChecks(_m)
+}
+
 // Update returns a builder for updating this User.
 // Note that you need to call User.Unwrap() before calling this method if this User
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -1457,6 +1545,9 @@ func (_m *User) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("mod_boards=")
 	builder.WriteString(_m.ModBoards)
+	builder.WriteString(", ")
+	builder.WriteString("see_boards=")
+	builder.WriteString(_m.SeeBoards)
 	builder.WriteString(", ")
 	if v := _m.InviteID; v != nil {
 		builder.WriteString("invite_id=")

@@ -50,11 +50,19 @@ func IsModerator(u *ent.User) bool {
 
 // ModBoardIDs 是 u 当版块版主的版块，从小到大。
 func ModBoardIDs(u *ent.User) []int {
-	if u == nil || u.ModBoards == "" {
+	if u == nil {
+		return nil
+	}
+	return splitBoards(u.ModBoards)
+}
+
+// splitBoards 读 ",3,7,"。
+func splitBoards(s string) []int {
+	if s == "" {
 		return nil
 	}
 	var ids []int
-	for f := range strings.SplitSeq(strings.Trim(u.ModBoards, ","), ",") {
+	for f := range strings.SplitSeq(strings.Trim(s, ","), ",") {
 		if id, err := strconv.Atoi(f); err == nil && id > 0 {
 			ids = append(ids, id)
 		}

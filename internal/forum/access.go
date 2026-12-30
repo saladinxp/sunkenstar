@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"sunkenstar/internal/ent"
@@ -15,8 +16,8 @@ import (
 
 // 版块权限：每个版块能单独设谁能看、谁能发主题、谁能回帖（楼中楼跟着回帖走）。默认都是所有人。
 //
-//   - 谁能看：所有人、登录的人、会员、只有版主。看不到的版块当作不存在（404），登录就能看的让游客先登录，
-//     会员版块列得出标题，点进去说"会员才能看"（见 vip.go）；
+//   - 谁能看：所有人、登录的人、会员、指定的人（见 boardguests.go）、只有版主。看不到的版块当作不存在（404），
+//     登录就能看的让游客先登录，会员版块列得出标题，点进去说"会员才能看"（见 vip.go）；
 //   - 谁能发主题、谁能回帖：所有人、达到门槛的人（等级、注册天数）、只有版主。公告版就是"主题只有版主能发"；
 //   - 版主指管理员、全站版主和这个版块的版块版主，他们在这个版块里什么限制都没有；
 //   - 不是所有人都能看的版块不进订阅、站点地图、排行榜、今日看点和沉星（这些对谁都是同一份），
@@ -33,7 +34,7 @@ var ErrLogin = errors.New("forum: login required")
 
 // 版块权限的选项，后台表单按这个顺序列。
 var (
-	ViewAccesses   = []board.ViewAccess{board.ViewAccessAll, board.ViewAccessMembers, board.ViewAccessVip, board.ViewAccessStaff}
+	ViewAccesses   = []board.ViewAccess{board.ViewAccessAll, board.ViewAccessMembers, board.ViewAccessVip, board.ViewAccessGuests, board.ViewAccessStaff}
 	ThreadAccesses = []board.ThreadAccess{board.ThreadAccessAll, board.ThreadAccessTrusted, board.ThreadAccessStaff}
 	ReplyAccesses  = []board.ReplyAccess{board.ReplyAccessAll, board.ReplyAccessTrusted, board.ReplyAccessStaff}
 )
@@ -81,6 +82,10 @@ func CanViewBoard(u *ent.User, b *ent.Board, now time.Time) bool {
 		return u != nil
 	case board.ViewAccessVip:
 		if IsVIP(u, now) {
+			return true
+		}
+	case board.ViewAccessGuests:
+		if u != nil && strings.Contains(u.SeeBoards, boardKey(b.ID)) {
 			return true
 		}
 	}
@@ -180,7 +185,7 @@ func (s *Service) BoardFor(ctx context.Context, slug string, u *ent.User) (*ent.
 }
 
 // BoardsFor 是导航里给 u 列出来的版块：看得到的，加上登录以后就能看的（游客点了会让他登录）和会员版块。
-// 只有版主能看的版块，别人连名字都看不到。
+// 只有版主、指定的人能看的版块，别人连名字都看不到。
 func (s *Service) BoardsFor(ctx context.Context, u *ent.User) ([]*ent.Board, error) {
 	bs, err := s.Boards(ctx)
 	if err != nil {
@@ -225,7 +230,7 @@ func (s *Service) hiddenBoards(ctx context.Context, viewer int) ([]*ent.Board, e
 }
 
 // viewerFields 是看一个人看得到哪些版块要用的几列。
-var viewerFields = []string{user.FieldID, user.FieldRole, user.FieldModBoards, user.FieldVipUntil, user.FieldDeletedAt}
+var viewerFields = []string{user.FieldID, user.FieldRole, user.FieldModBoards, user.FieldSeeBoards, user.FieldVipUntil, user.FieldDeletedAt}
 
 // ownScope 是 viewer 看自己发过的东西时的条件：看得到的版块里的，加上自己在会员版块里开的主题（到期了也打得开，见 threadErr）。
 func (s *Service) ownScope(ctx context.Context, viewer int) ([]predicate.Thread, error) {

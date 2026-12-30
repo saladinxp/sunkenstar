@@ -273,6 +273,7 @@ type boardFacts struct {
 	Anonymous   bool     `json:"anonymous"`
 	Help        bool     `json:"help"`
 	ReplyToView bool     `json:"reply_to_view"`
+	Trade       bool     `json:"trade"`
 	View        string   `json:"view" log:"word:access.opt_"`
 	Thread      string   `json:"thread" log:"word:access.opt_"`
 	Reply       string   `json:"reply" log:"word:access.opt_"`
@@ -286,7 +287,7 @@ type boardFacts struct {
 func boardFactsOf(b *ent.Board, section string) boardFacts {
 	f := boardFacts{
 		Name: b.Name, Description: b.Description, Color: b.Color, Icon: b.Icon, Position: b.Position, Section: section,
-		Anonymous: b.Anonymous, Help: b.Help, ReplyToView: b.ReplyToView,
+		Anonymous: b.Anonymous, Help: b.Help, ReplyToView: b.ReplyToView, Trade: b.Trade,
 		View: string(b.ViewAccess), Thread: string(b.ThreadAccess), Reply: string(b.ReplyAccess),
 		MinLevel: b.MinLevel, MinDays: b.MinDays, Hours: b.Hours,
 	}

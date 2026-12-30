@@ -190,6 +190,20 @@ func (_u *BoardUpdate) SetNillableReplyToView(v *bool) *BoardUpdate {
 	return _u
 }
 
+// SetTrade sets the "trade" field.
+func (_u *BoardUpdate) SetTrade(v bool) *BoardUpdate {
+	_u.mutation.SetTrade(v)
+	return _u
+}
+
+// SetNillableTrade sets the "trade" field if the given value is not nil.
+func (_u *BoardUpdate) SetNillableTrade(v *bool) *BoardUpdate {
+	if v != nil {
+		_u.SetTrade(*v)
+	}
+	return _u
+}
+
 // SetViewAccess sets the "view_access" field.
 func (_u *BoardUpdate) SetViewAccess(v board.ViewAccess) *BoardUpdate {
 	_u.mutation.SetViewAccess(v)
@@ -527,6 +541,9 @@ func (_u *BoardUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.ReplyToView(); ok {
 		_spec.SetField(board.FieldReplyToView, field.TypeBool, value)
 	}
+	if value, ok := _u.mutation.Trade(); ok {
+		_spec.SetField(board.FieldTrade, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.ViewAccess(); ok {
 		_spec.SetField(board.FieldViewAccess, field.TypeEnum, value)
 	}
@@ -783,6 +800,20 @@ func (_u *BoardUpdateOne) SetReplyToView(v bool) *BoardUpdateOne {
 func (_u *BoardUpdateOne) SetNillableReplyToView(v *bool) *BoardUpdateOne {
 	if v != nil {
 		_u.SetReplyToView(*v)
+	}
+	return _u
+}
+
+// SetTrade sets the "trade" field.
+func (_u *BoardUpdateOne) SetTrade(v bool) *BoardUpdateOne {
+	_u.mutation.SetTrade(v)
+	return _u
+}
+
+// SetNillableTrade sets the "trade" field if the given value is not nil.
+func (_u *BoardUpdateOne) SetNillableTrade(v *bool) *BoardUpdateOne {
+	if v != nil {
+		_u.SetTrade(*v)
 	}
 	return _u
 }
@@ -1153,6 +1184,9 @@ func (_u *BoardUpdateOne) sqlSave(ctx context.Context) (_node *Board, err error)
 	}
 	if value, ok := _u.mutation.ReplyToView(); ok {
 		_spec.SetField(board.FieldReplyToView, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.Trade(); ok {
+		_spec.SetField(board.FieldTrade, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.ViewAccess(); ok {
 		_spec.SetField(board.FieldViewAccess, field.TypeEnum, value)

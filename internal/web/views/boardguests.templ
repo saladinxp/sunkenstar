@@ -1,0 +1,65 @@
+package views
+
+import (
+	"sunkenstar/internal/i18n"
+)
+
+func boardGuestsURL(id int) string { return boardEditURL(id) + "/guests" }
+
+// boardGuestsPanel 是修改版块页的"谁能看这个版块"：选了"指定的人"才有。一次能加好几个，每个人后面一个叉移出去。
+templ boardGuestsPanel(d BoardEditData) {
+	<section class="card board-mods board-guests" id="guests">
+		<header class="board-mods-head">
+			<h2>
+				<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M9 12a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM3 19.500c.5-3.600 2.900-5.500 6-5.500s5.500 1.900 6 5.500M16 5.300a3.400 3.400 0 0 1 0 6.400M18 14.500c1.700.8 2.700 2.500 3 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+				{ i18n.T(ctx, "guest.heading") }
+				<span class="board-mods-count num">{ i18n.T(ctx, "log.people", len(d.Guests)) }</span>
+			</h2>
+			<p class="hint">{ i18n.T(ctx, "guest.hint") }</p>
+		</header>
+		<form method="post" action={ templ.SafeURL(boardGuestsURL(d.Board.ID) + "#guests") } class="gu-add">
+			<label class="sr-only" for="guest-names">{ i18n.T(ctx, "guest.names") }</label>
+			<input id="guest-names" name="guests" type="text" value={ d.GuestText } required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder={ i18n.T(ctx, "guest.names") }/>
+			<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "guest.add") }</button>
+		</form>
+		for _, m := range d.GuestMsgs {
+			<p class="field-err" role="alert">{ m }</p>
+		}
+		if len(d.Guests) == 0 {
+			<p class="muted board-mods-empty">{ i18n.T(ctx, "guest.empty") }</p>
+		} else {
+			<ul class="gu-list">
+				for _, u := range d.Guests {
+					<li>
+						<a href={ templ.SafeURL(userURL(u.Username)) }>
+							<span class={ userAv(u) + " av-sm" } aria-hidden="true">
+								@face(u)
+							</span>
+							<b>{ u.Username }</b>
+						</a>
+						<form method="post" action={ templ.SafeURL(boardGuestsURL(d.Board.ID) + "/" + itoa(u.ID) + "/delete") } class="inline">
+							<button type="submit" title={ i18n.T(ctx, "guest.drop") } aria-label={ i18n.T(ctx, "guest.drop_who", u.Username) }>
+								@lineIcon("M6.500 6.500l11 11M17.500 6.500l-11 11", 15)
+							</button>
+						</form>
+					</li>
+				}
+			</ul>
+		}
+	</section>
+}
+
+// boardTradeField 是"交易版块"的勾选框和说明（新建、修改版块共用）。
+templ boardTradeField(on bool, errs map[string]string) {
+	<div class={ "field span-2 board-anon-field", templ.KV("has-err", errs["trade"] != "") }>
+		<label class="check">
+			<input type="checkbox" name="trade" value="1" checked?={ on }/>
+			@lineIcon("M4 9h15M15.500 5.500L19 9l-3.500 3.500M20 15H5M8.500 11.500L5 15l3.500 3.500", 15)
+			{ i18n.T(ctx, "trade.label") }
+		</label>
+		<p class="hint">{ i18n.T(ctx, "trade.hint") }</p>
+		if msg := errText(ctx, errs, "trade"); msg != "" {
+			<p class="field-err">{ msg }</p>
+		}
+	</div>
+}

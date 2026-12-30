@@ -51,6 +51,9 @@ func TestSearchIndexSame(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if err := s.DB().Thread.UpdateOneID(th.ID).SetTag(rng.IntN(3)).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
 			var last int
 			for range rng.IntN(5) {
 				if rng.IntN(3) > 0 { // 有的和上一层同一个时间，这时按编号排
@@ -98,6 +101,7 @@ func TestSearchIndexSame(t *testing.T) {
 			o := forum.SearchOptions{Query: strings.Join(terms, " "), TitleOnly: rng.IntN(4) == 0, Page: 1 + rng.IntN(3)}
 			if rng.IntN(3) == 0 {
 				o.BoardID = boards[rng.IntN(3)].ID
+				o.Tag = rng.IntN(3)
 			}
 			moment := func() time.Time { return start.Add(time.Duration(rng.Int64N(int64(at.Sub(start))))) }
 			if rng.IntN(4) == 0 {

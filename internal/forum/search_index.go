@@ -234,7 +234,8 @@ const recentTitles = 100000
 // searchIDs 用索引找匹配的楼层：最新的在前，最多 n 个 ID。
 // 用不上索引时 indexed 是 false，由调用的人从头扫：没建好索引，或者关键词都只有一个字、最近的楼层里又不够。
 func (s *Service) searchIDs(ctx context.Context, terms []string, o SearchOptions, hidden []int, n int) (ids []int, indexed bool, err error) {
-	if !s.SearchIndexed() {
+	// 只要一个人发的：先按作者找出他的再看内容，用不着拆字的索引，一个人发得再多也不过几万条。
+	if !s.SearchIndexed() || o.Author > 0 {
 		return nil, false, nil
 	}
 	q := searchSQL{o: o, hidden: hidden, terms: terms}
@@ -438,6 +439,9 @@ func (s searchSQL) inThread(q *sqlArgs, likes []string) {
 	if s.o.BoardID > 0 {
 		q.text.WriteString(" AND t.board_id = " + strconv.Itoa(s.o.BoardID))
 	}
+	if s.o.Tag > 0 {
+		q.text.WriteString(" AND t.tag = " + strconv.Itoa(s.o.Tag))
+	}
 	if len(s.hidden) > 0 {
 		q.text.WriteString(" AND t.board_id NOT IN (" + q.ids(s.hidden) + ")")
 	}
@@ -470,7 +474,7 @@ func (s searchSQL) recent(look, n int) sqlArgs {
 	var q sqlArgs
 	likes := s.likes(&q)
 	if s.o.TitleOnly {
-		q.text.WriteString("SELECT p.id FROM (SELECT id, created_at, title, board_id, deleted_at FROM threads" + s.during(&q, " WHERE ", "created_at") + " ORDER BY created_at DESC, id DESC LIMIT " +
+		q.text.WriteString("SELECT p.id FROM (SELECT id, created_at, title, board_id, tag, deleted_at FROM threads" + s.during(&q, " WHERE ", "created_at") + " ORDER BY created_at DESC, id DESC LIMIT " +
 			strconv.Itoa(look) + ") t" + firstFloor + " WHERE ")
 		s.inThread(&q, likes)
 		q.text.WriteString(newestThread + strconv.Itoa(n))
@@ -543,7 +547,7 @@ func (s searchSQL) indexed(n, look int) (sqlArgs, bool) {
 	q.text.WriteString(first + "threads t JOIN posts p ON p.thread_id = t.id AND p.floor = 1 WHERE " + has("t.title", sep) + " AND ")
 	s.match(&q, likes)
 	if look > 0 {
-		q.text.WriteString(first + "(SELECT id, title, board_id, deleted_at FROM threads" + s.during(&q, " WHERE ", "created_at") + " ORDER BY created_at DESC, id DESC LIMIT " +
+		q.text.WriteString(first + "(SELECT id, title, board_id, tag, deleted_at FROM threads" + s.during(&q, " WHERE ", "created_at") + " ORDER BY created_at DESC, id DESC LIMIT " +
 			strconv.Itoa(look) + ") t JOIN posts p ON p.thread_id = t.id AND p.floor = 1 WHERE (t.title ILIKE " + strings.Join(likes, " OR t.title ILIKE ") + ") AND ")
 		s.match(&q, likes)
 	}

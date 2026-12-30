@@ -2380,6 +2380,53 @@ a.lg-w:hover { color: var(--accent); }
 .pt-two { margin-bottom: 14px; }
 .pt-two .dk-num { padding: 11px 18px; }
 
+/* 前科和内部备注：版务卡最上面，举报队列里也用那个小标 */
+.rec-counts { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); }
+.rec-counts div { padding: 13px 20px 12px; }
+.rec-counts div + div { border-left: 1px solid var(--line); }
+.rec-counts b { display: block; font-size: 22px; font-weight: 300; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.rec-counts b small { margin-left: 3px; font-size: 12.5px; color: var(--ink-3); }
+.rec-counts span { color: var(--ink-3); font-size: 12.5px; }
+.rec-counts .bad b { color: color-mix(in srgb, var(--p-red) 78%, var(--ink)); font-weight: 500; }
+.rec-counts .nil b { color: var(--ink-3); }
+.rec { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); border-top: 1px solid var(--line); }
+.rec > section { min-width: 0; padding: 16px 20px 18px; }
+.rec > section + section { border-left: 1px solid var(--line); background: color-mix(in srgb, var(--p-gold) 5%, var(--card)); }
+.rec-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.rec-h h3 { margin: 0; } .rec-h a, .rec-h span { margin-left: auto; font-size: 12.5px; color: var(--ink-3); }
+.rec-h a { color: var(--accent); }
+.rec-list { margin: 0; padding: 0; list-style: none; }
+.rec-list li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 10px 0; }
+.rec-list li + li { border-top: 1px solid var(--line); }
+.rec-i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: min(var(--r), 10px); }
+.rec-i svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.rec-i.red { background: color-mix(in srgb, var(--p-red) 13%, var(--card)); color: color-mix(in srgb, var(--p-red) 80%, var(--ink)); }
+.rec-i.gold { background: color-mix(in srgb, var(--p-gold) 17%, var(--card)); color: color-mix(in srgb, var(--p-gold) 72%, var(--ink)); }
+.rec-i.green { background: color-mix(in srgb, var(--p-teal) 14%, var(--card)); color: color-mix(in srgb, var(--p-teal) 80%, var(--ink)); }
+.rec-i.blue { background: color-mix(in srgb, var(--accent) 12%, var(--card)); color: var(--accent); }
+.rec-list b { font-size: 14px; font-weight: 650; } .rec-list b em { font-style: normal; font-weight: 400; color: var(--ink-2); }
+.rec-list p { margin: 1px 0 0; font-size: 12.5px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-list time { font-size: 12.5px; color: var(--ink-3); }
+.rec-note { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 9px; }
+.rec-note li { position: relative; padding: 11px 13px 10px; border: 1px solid color-mix(in srgb, var(--p-gold) 30%, var(--line)); border-radius: min(var(--r), 11px); background: var(--card); }
+.rec-note p { margin: 0; overflow-wrap: anywhere; font-size: 14px; line-height: 1.65; }
+.rec-by { display: flex; gap: 7px; align-items: center; margin-top: 6px; font-size: 12px; color: var(--ink-3); }
+.rec-by form { margin-left: auto; }
+.rec-by button { padding: 2px 0; border: 0; background: none; color: var(--ink-3); font: inherit; cursor: pointer; }
+.rec-by button:hover { color: var(--danger, var(--p-red)); }
+.rec-add { display: flex; gap: 8px; margin-top: 10px; }
+.rec-add input { flex: 1; min-width: 0; padding: 8px 12px; font-size: 14px; background: var(--card); }
+.rec .hint { margin: 9px 0 0; font-size: 12.5px; }
+.rec-tag { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 99px; font-size: 12.5px; background: color-mix(in srgb, var(--p-gold) 17%, var(--card)); color: color-mix(in srgb, var(--p-gold) 62%, var(--ink)); }
+.rec-tag.red { background: color-mix(in srgb, var(--p-red) 12%, var(--card)); color: color-mix(in srgb, var(--p-red) 78%, var(--ink)); }
+@media (max-width: 700px) { .rec { grid-template-columns: minmax(0, 1fr); } .rec > section { padding: 14px 16px 16px; } .rec > section + section { border-left: 0; border-top: 1px solid var(--line); } .rec-counts div { padding: 11px 10px 10px; text-align: center; } .rec-counts b { font-size: 19px; } }
+.rec-list b { overflow-wrap: anywhere; }
+.rec-list p a { color: inherit; } .rec-list p a:hover { color: var(--accent); }
+.rec-none { margin: 10px 0 0; color: var(--ink-3); font-size: 13.5px; }
+a.rec-tag:hover { text-decoration: none; filter: brightness(.97); }
+.lg-of { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 14px; color: var(--ink-2); }
+.lg-of a { margin-left: 4px; }
+
 /* 个人主页上的处罚面板 */
 .ban-box { margin-top: 14px; scroll-margin-top: calc(var(--head-h) + 16px); }
 .ban-sum { display: flex; align-items: center; gap: 10px; padding: 12px 18px; list-style: none; cursor: pointer; user-select: none; }
@@ -3783,9 +3830,17 @@ label.dk-num { margin: 0; cursor: pointer; }
 .search-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 18px; padding: 16px; }
 .search-row { display: flex; gap: 10px; }
 .search-row input { flex: 1; width: auto; min-width: 0; }
-.search-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 13.5px; }
-.search-in { display: flex; flex-wrap: wrap; gap: 8px 10px; } /* 两个单选放一起换行 */
-.search-opts select { width: auto; max-width: 100%; padding-top: 5px; padding-bottom: 5px; font-size: 13.5px; }
+.search-in { display: flex; flex-wrap: wrap; gap: 8px 10px; font-size: 13.5px; } /* 两个单选放一起换行 */
+/* 搜索条件：版块、标签、作者、时间，填了的变色 */
+.sx { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.sx label { display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-3); min-width: 0; }
+.sx :is(select, input) { width: 100%; padding: 7px 11px; font-size: 14px; color: var(--ink); height: 38px; }
+.sx .on :is(select, input) { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, var(--card)); font-weight: 600; }
+.sx-who { position: relative; } .sx-who .av { position: absolute; left: 9px; bottom: 8px; } .sx-who input { padding-left: 38px; }
+.sx-sum { display: flex; align-items: center; gap: 10px; margin: 0 2px 12px; font-size: 13.5px; color: var(--ink-2); } .sx-sum b { color: var(--ink); } .sx-sum a { margin-left: auto; font-size: 13px; }
+@media (max-width: 700px) { .sx { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sx:not(:has([name="tag"])) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 700px) { .sx:not(:has([name="tag"])) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* 搜索结果：一个帖子一张卡片，命中的楼层排在下面，左边是楼层号 */
 .search-tabs { margin-bottom: 12px; }
 /* 搜帖子时上面顺带列的几个人 */
@@ -6291,6 +6346,14 @@ form.follow-form { display: inline-flex; flex-wrap: wrap; align-items: center; g
 form.board-mods-add { display: flex; gap: 8px; margin: 14px 0 0; }
 form.board-mods-add input[type=text] { flex: 1 1 auto; min-width: 0; max-width: 260px; }
 .board-mods .field-err { margin-top: 8px; }
+/* 指定的人才能看的版块：名单 */
+.gu-add { display: flex; gap: 10px; margin-top: 14px; } .gu-add input { flex: 1; min-width: 0; }
+.gu-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 9px; margin: 14px 0 0; padding: 0; list-style: none; }
+.gu-list li { display: flex; align-items: center; gap: 9px; padding: 8px 8px 8px 10px; border: 1px solid var(--line); border-radius: min(var(--r), 11px); background: var(--card); min-width: 0; }
+.gu-list a { display: flex; flex: 1; align-items: center; gap: 9px; min-width: 0; color: var(--ink); }
+.gu-list b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+.gu-list button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink-3); cursor: pointer; }
+.gu-list button:hover { background: var(--soft); color: var(--p-red); }
 /* 修改版块页的标签：一行一个，顺序、名字、多少主题 */
 .board-tags form { margin-top: 14px; }
 .tag-rows { display: grid; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }

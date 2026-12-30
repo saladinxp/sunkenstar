@@ -3,6 +3,8 @@ package forum
 import (
 	"context"
 	"encoding/json"
+	"slices"
+	"time"
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/aicheck"
@@ -16,6 +18,7 @@ import (
 // 规则：
 //   - 一层楼上还没处理的举报，来自 People 个不同的人时就藏。系统自动的（敏感词、AI）不算人数；
 //     注册不满 Days 天的、现在被禁言或封禁的、已经注销的人不算，免得有人注册一堆小号来藏别人的帖子；
+//     老是报错的也不算（开着 SkipWrong 时，见 WrongReporters）；
 //   - 版主看过、点过忽略或者放回去的不再藏，除非作者后来又改了；
 //   - 管理员、全站版主、这个版块的版主发的不藏；置顶的、精华的主题不藏（版主看过才会置顶）；
 //     挂着悬赏的求助、采纳了的答案不藏，和 AI 审查一样；
@@ -31,16 +34,23 @@ const (
 	MinReportHide     = 2
 	MaxReportHide     = 100
 	MaxReportHideDays = 365
+
+	// 半年里有 WrongMin 次以上举报版主处理过、其中八成看了没问题，就是老是报错的。
+	WrongMin     = 5
+	wrongPercent = 80
+	wrongWindow  = 180 * 24 * time.Hour
 )
 
 // ReportHide 是后台"多人举报"的设置。
 type ReportHide struct {
 	People int `json:"people"` // 几个不同的人举报就先藏起来，0 表示不藏
 	Days   int `json:"days"`   // 注册不满这么多天的人举报不算，0 表示都算
+
+	SkipWrong bool `json:"skip_wrong"` // 老是报错的人举报不算
 }
 
-// ReportHideDefault 是没设置过时用的：不藏。
-var ReportHideDefault = ReportHide{Days: 3}
+// ReportHideDefault 是没设置过时用的：不藏。以前存过的没有 skip_wrong，照这里的算开着。
+var ReportHideDefault = ReportHide{Days: 3, SkipWrong: true}
 
 // ReportHide 返回现在的设置。
 func (s *Service) ReportHide(ctx context.Context) (ReportHide, error) {
@@ -105,6 +115,16 @@ func (s *Service) hideReported(ctx context.Context, tx *ent.Tx, t *ent.Thread, p
 	if len(who) < set.People {
 		return nil
 	}
+	if set.SkipWrong {
+		wrong, err := wrongReporters(ctx, tx.Report, who, s.Now())
+		if err != nil {
+			return err
+		}
+		who = slices.DeleteFunc(who, func(id int) bool { return wrong[id].Bad() })
+		if len(who) < set.People {
+			return nil
+		}
+	}
 	author, err := tx.User.Get(ctx, p.AuthorID)
 	if err != nil || CanModerateBoard(author, t.BoardID) {
 		return err
@@ -132,6 +152,50 @@ func (s *Service) hideReported(ctx context.Context, tx *ent.Tx, t *ent.Thread, p
 		_, err = s.softDeleteThread(ctx, tx, nil, t)
 	}
 	return err
+}
+
+// ReportRecord 是一个人半年里举报得准不准：版主处理过几次，其中几次看了没问题。
+type ReportRecord struct{ All, Wrong int }
+
+// Bad 表示老是报错。
+func (r ReportRecord) Bad() bool {
+	return r.All >= WrongMin && r.Wrong*100 >= r.All*wrongPercent
+}
+
+// WrongReporters 是这些人里老是报错的，不是的不在里面。
+func (s *Service) WrongReporters(ctx context.Context, ids []int) (map[int]ReportRecord, error) {
+	m, err := wrongReporters(ctx, s.db.Report, ids, s.Now())
+	for id, r := range m {
+		if !r.Bad() {
+			delete(m, id)
+		}
+	}
+	return m, err
+}
+
+// wrongReporters 数这些人半年里被处理过的举报。
+func wrongReporters(ctx context.Context, c *ent.ReportClient, ids []int, now time.Time) (map[int]ReportRecord, error) {
+	out := map[int]ReportRecord{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	var rows []struct {
+		User   int           `json:"reporter_id"`
+		Status report.Status `json:"status"`
+		Count  int           `json:"count"`
+	}
+	err := c.Query().
+		Where(report.ReporterIDIn(ids...), report.StatusNEQ(report.StatusOpen), report.HandledAtGTE(now.Add(-wrongWindow))).
+		GroupBy(report.FieldReporterID, report.FieldStatus).Aggregate(ent.Count()).Scan(ctx, &rows)
+	for _, r := range rows {
+		x := out[r.User]
+		x.All += r.Count
+		if r.Status == report.StatusDismissed {
+			x.Wrong += r.Count
+		}
+		out[r.User] = x
+	}
+	return out, err
 }
 
 // reviewedFine 说明版主看过楼层 p 现在的内容、觉得没问题：忽略过它的举报，或者放回去过，后来作者没再改。

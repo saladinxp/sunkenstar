@@ -41,8 +41,12 @@ type SearchOptions struct {
 	Query     string
 	BoardID   int  // 0 表示所有版块
 	TitleOnly bool // 只搜主题标题（结果是各主题的 1 楼）
-	Page      int
-	Viewer    int // 谁在搜（游客是 0）：他看不到的版块不搜
+	Tag       int  // 只要这个标签的主题，标签是 BoardID 那个版块的，0 是不限
+	// Author 是只要谁发的，0 是不限。有它时可以没有关键词，列的是他发过的。
+	// 匿名主题里的一律不算，连他自己也搜不出来：不然挨个名字试，就知道匿名的是谁了。
+	Author int
+	Page   int
+	Viewer int // 谁在搜（游客是 0）：他看不到的版块不搜
 	// 只要这段时间里发的（含 After，不含 Before），零值是不限。只搜标题时看主题是什么时候发的。
 	After, Before time.Time
 }
@@ -122,7 +126,7 @@ func (s *Service) searchTurn(ctx context.Context) (done func(), err error) {
 // Search 返回匹配的楼层（带主题、版块和作者）和拆出来的关键词。第三个值表示后面还有没有。
 func (s *Service) Search(ctx context.Context, o SearchOptions) ([]*ent.Post, []string, bool, error) {
 	terms := SearchTerms(o.Query)
-	if len(terms) == 0 {
+	if len(terms) == 0 && o.Author == 0 {
 		return nil, nil, false, nil
 	}
 	done, err := s.searchTurn(ctx)
@@ -203,8 +207,18 @@ func searchWhere(terms []string, o SearchOptions, hidden []int) []predicate.Post
 	if o.BoardID > 0 {
 		live = append(live, thread.BoardID(o.BoardID))
 	}
+	if o.Tag > 0 {
+		live = append(live, thread.Tag(o.Tag))
+	}
+	if o.Author > 0 {
+		where = append(where, post.AuthorID(o.Author))
+		live = append(live, thread.Anonymous(false))
+	}
 	if o.TitleOnly {
 		where = append(where, post.Floor(1))
+		if o.Author > 0 {
+			live = append(live, thread.AuthorID(o.Author)) // 1 楼的作者就是主题的作者，多写一句好用上索引
+		}
 		if !o.After.IsZero() {
 			live = append(live, thread.CreatedAtGTE(o.After))
 		}

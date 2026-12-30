@@ -1,0 +1,114 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/modlog"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// pastTags 是版务卡收起来时标题行上的几个字：以前罚过几次、有几条备注。
+templ pastTags(d UserData) {
+	if d.Past != nil {
+		if t := punishedText(ctx, d.Past.Mutes, d.Past.Bans); t != "" {
+			<span class="rec-tag red">{ t }</span>
+		}
+		if n := len(d.Past.Notes); n > 0 {
+			<span class="rec-tag">{ i18n.T(ctx, "past.notes_n", n) }</span>
+		}
+	}
+}
+
+// pastBox 是版务卡最上面的一块：四个数，左边以前的记录，右边内部备注。
+templ pastBox(p Page, d UserData) {
+	{{ past := d.Past }}
+	<div class="rec-counts">
+		for _, n := range pastNums(past) {
+			<div class={ n.class() }>
+				<b>{ fmtNum(ctx, n.N) }<small>{ i18n.T(ctx, n.Unit) }</small></b>
+				<span>{ i18n.T(ctx, n.Key) }</span>
+			</div>
+		}
+	</div>
+	<div class="rec">
+		<section>
+			<div class="rec-h">
+				<h3>{ i18n.T(ctx, "past.title") }</h3>
+				if past.All > 0 {
+					<a href={ templ.SafeURL(logsOfURL(d.Profile)) }>{ i18n.T(ctx, "past.all", past.All) }</a>
+				}
+			</div>
+			if len(past.Logs) == 0 {
+				<p class="rec-none">{ i18n.T(ctx, "past.none") }</p>
+			} else {
+				<ul class="rec-list">
+					for _, l := range past.Logs {
+						@pastRow(l)
+					}
+				</ul>
+			}
+		</section>
+		<section>
+			<div class="rec-h">
+				<h3>{ i18n.T(ctx, "past.notes") }</h3>
+				<span>{ i18n.T(ctx, "past.notes_who") }</span>
+			</div>
+			if len(past.Notes) > 0 {
+				<ul class="rec-note">
+					for _, n := range past.Notes {
+						<li>
+							<p>{ n.Body }</p>
+							<div class="rec-by">
+								<span>{ authorName(past.NoteBy[n.AuthorID]) } · <time datetime={ isoTime(n.CreatedAt) } title={ fullTime(n.CreatedAt) }>{ dmDayLabel(ctx, n.CreatedAt, vipLook(ctx).Zone) }</time></span>
+								if forum.CanDropNote(p.User, n) {
+									<form method="post" action={ templ.SafeURL("/admin/notes/" + itoa(n.ID) + "/delete") } class="inline">
+										<button type="submit">{ i18n.T(ctx, "past.note_del") }</button>
+									</form>
+								}
+							</div>
+						</li>
+					}
+				</ul>
+			}
+			<form method="post" action={ templ.SafeURL(userURL(d.Profile.Username) + "/note") } class="rec-add">
+				<input type="text" name="note" value={ d.NoteValue } maxlength={ itoa(forum.MaxModNote) } required autocomplete="off" placeholder={ i18n.T(ctx, "past.note_ph") } aria-label={ i18n.T(ctx, "past.notes") }/>
+				<button class="btn btn-ghost" type="submit">{ i18n.T(ctx, "past.note_add") }</button>
+			</form>
+			if d.NoteErr != "" {
+				<p class="field-err" role="alert">{ i18n.T(ctx, d.NoteErr) }</p>
+			}
+		</section>
+	</div>
+}
+
+// pastRow 是以前的一条记录：做了什么、为什么、谁做的、在哪个帖子里、哪天。
+templ pastRow(l *ent.ModLog) {
+	{{ r := logRow{l} }}
+	{{ text, href := logTarget(l, nil) }}
+	<li>
+		<span class={ "rec-i", pastColor(l.Action) }>
+			@lineIcon(pastIcon(l.Action), 17)
+		</span>
+		<div>
+			<b>
+				{ r.title(ctx) }
+				if w := pastWhy(ctx, l); w != "" {
+					<em>· { w }</em>
+				}
+			</b>
+			<p>
+				if forum.IsDeleted(l.Edges.Actor) {
+					{ i18n.T(ctx, "user.gone") }
+				} else {
+					{ authorName(l.Edges.Actor) }
+				}
+				if l.ThreadID != nil && text != "" {
+					· <a href={ templ.SafeURL(href) }>{ text }</a>
+				} else if l.Action == modlog.ActionReviewReject && text != "" {
+					· { text }
+				}
+			</p>
+		</div>
+		<time datetime={ isoTime(l.CreatedAt) } title={ fullTime(l.CreatedAt) }>{ dmDayLabel(ctx, l.CreatedAt, vipLook(ctx).Zone) }</time>
+	</li>
+}
