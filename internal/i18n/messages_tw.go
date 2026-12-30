@@ -3485,7 +3485,6 @@ var tw = map[string]string{
 	"upd.failed_hard":                     "新版本 %s 啟動失敗，舊版本也沒能自動換回來，請檢視伺服器日誌",
 	"upd.done":                            "已升級：%s → %s",
 	"upd.backup_at":                       "升級前的資料庫備份：%s",
-	"upd.reload":                          "重新整理頁面",
 	"upd.rolled_back":                     "新版本 %s 啟動失敗，已自動換回 %s",
 	"upd.went_back":                       "已經從 %s 換回 %s。",
 	"upd.image":                           "映像檔還是 %s",

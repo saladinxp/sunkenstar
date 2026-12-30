@@ -2017,7 +2017,6 @@ type UpdateData struct {
 	DB     string
 	Commit string
 	Built  string
-	Live   bool // 是轮询拿到的区块（升级刚结束时显示"刷新页面"）
 
 	Locked string // 在线升级的方式是用环境变量设的
 	// BackupLocked：升级前备不备份是用环境变量设的

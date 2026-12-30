@@ -422,7 +422,7 @@ templ topicsPanel(d TopicsForm) {
 }
 
 // UpdatePanel 是"系统与升级"区块。升级进行中时每秒用 HTMX 刷新一次自己；
-// 重启那几秒请求会失败，htmx 会接着轮询，新版本起来以后就显示结果并停止轮询。
+// 重启那几秒请求会失败，htmx 会接着轮询，新版本起来以后让页面整页重开（样式也换成新版的），显示结果。
 templ UpdatePanel(d UpdateData) {
 	if d.polling() {
 		<section id="update" class="upd" hx-get="/admin/update" hx-trigger="every 1s" hx-swap="outerHTML">
@@ -496,11 +496,7 @@ templ updateMessages(d UpdateData) {
 		@updMsg("warn", "red", i18n.T(ctx, "upd.failed", d.Progress.Target), d.Progress.Err, i18n.T(ctx, "upd.failed_hint"))
 	}
 	if d.justUpgraded() {
-		@updMsg("ok", "ok", i18n.T(ctx, "upd.done", d.Last.From, d.Last.To), "", d.backupAt(ctx)) {
-			if d.Live {
-				<a class="btn btn-primary btn-sm" href="/admin/update">{ i18n.T(ctx, "upd.reload") }</a>
-			}
-		}
+		@updMsg("ok", "ok", i18n.T(ctx, "upd.done", d.Last.From, d.Last.To), "", d.backupAt(ctx))
 	}
 	if d.rolledBack() {
 		@updMsg("back", "red", i18n.T(ctx, "upd.rolled_back", d.Last.To, d.Last.From), d.Last.Error, "")

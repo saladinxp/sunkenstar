@@ -583,6 +583,18 @@ func TestConfLocaleAndUpdate(t *testing.T) {
 	}
 }
 
+// 升完以后，还开着的页面来问进度：让它整页重开，不能只给它一块新版的内容（样式还是旧版的）。
+func TestUpdatePanelRefresh(t *testing.T) {
+	e, admin := confEnv(t)
+	res, html := e.do(admin, "GET", "/admin/update", nil, map[string]string{"HX-Request": "true"})
+	if res.Header.Get("HX-Refresh") != "true" || strings.TrimSpace(html) != "" {
+		t.Errorf("没在升级时该整页重开：%q\n%s", res.Header.Get("HX-Refresh"), html)
+	}
+	if res, html = e.do(admin, "GET", "/admin/update", nil, nil); res.Header.Get("HX-Refresh") != "" || !strings.Contains(html, `id="update"`) {
+		t.Error("直接打开的不该再重开")
+	}
+}
+
 // 一样用环境变量或参数设的，另一样还能在后台改。
 func TestUpdateModeLocked(t *testing.T) {
 	e, admin := confEnv(t, "--update", "notify")

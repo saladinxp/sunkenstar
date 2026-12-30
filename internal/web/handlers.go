@@ -1987,7 +1987,12 @@ func (s *Server) updatePanel(w http.ResponseWriter, r *http.Request) {
 		s.render(w, r, http.StatusOK, views.UpdatePage(s.page(r, i18n.T(r.Context(), "admin.update_page")), d))
 		return
 	}
-	d.Live = true
+	w.Header().Set("Vary", "HX-Request")
+	if !d.Progress.Running() {
+		// 升完了（或者没升成）：整页重开。只换这一块的话，刚升级完是新版的内容配着旧版的样式，看着是散的
+		w.Header().Set("HX-Refresh", "true")
+		return
+	}
 	s.render(w, r, http.StatusOK, views.UpdatePanel(d))
 }
 
