@@ -535,6 +535,8 @@ sudo systemctl restart postgresql
 docker compose up -d
 ```
 
+数据库那台重启、断网的时候论坛打不开，它回来以后论坛几秒内自己恢复，不用管。先开论坛、后开数据库也行。
+
 **第三步：用几天，没问题再收拾旧的。** 这几天想退回去，把连接串改回原来的、重启就行，只是搬完以后新发的帖子不在旧数据库里。
 
 - Docker Compose：从 `docker-compose.yml` 里删掉 `depends_on` 那三行、整个 `db` 服务，还有最下面的 `pgdata:`，再运行 `docker compose up -d --remove-orphans`。旧数据还在名字以 `_pgdata` 结尾的数据卷里（`docker volume ls` 看），确定不要了再 `docker volume rm`。

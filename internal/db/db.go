@@ -26,7 +26,7 @@ import (
 
 // Open 打开数据库并返回 Ent 客户端。driver 是 "sqlite" 或 "postgres"。
 func Open(driver, dsn string) (*ent.Client, error) {
-	sdb, err := OpenSQL(driver, dsn)
+	sdb, err := openSQL(driver, dsn, siteQuiet)
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +101,10 @@ func jitOff(ctx context.Context, c *pgx.Conn) error {
 }
 
 // OpenSQL 打开数据库连接池并确认能连上，连接参数和 Open 一样。备份和恢复直接用它读写各表。
-func OpenSQL(driver, dsn string) (*sql.DB, error) {
+func OpenSQL(driver, dsn string) (*sql.DB, error) { return openSQL(driver, dsn, bulkQuiet) }
+
+// openSQL 的 quiet 是对面多久没动静就断开，见 dial.go。
+func openSQL(driver, dsn string, quiet time.Duration) (*sql.DB, error) {
 	var sdb *sql.DB
 	switch driver {
 	case "sqlite":
@@ -123,6 +126,7 @@ func OpenSQL(driver, dsn string) (*sql.DB, error) {
 		if err != nil {
 			return nil, err
 		}
+		cfg.DialFunc = dialPostgres(cfg.ConnectTimeout, quiet)
 		sdb = stdlib.OpenDB(*cfg, stdlib.OptionAfterConnect(pgConnected))
 		sdb.SetMaxOpenConns(PostgresConns)
 		sdb.SetMaxIdleConns(PostgresConns / 2)
