@@ -92,8 +92,16 @@ func TestHoursAdmin(t *testing.T) {
 	expect(t, res, http.StatusSeeOther)
 	_, html = e.do(admin, "GET", edit, nil, nil)
 	contains(t, "修改版块", html, `value="own" selected`, `name="day_1_to" value="02:00"`, `<span class="hours-next">第二天</span>`)
-	_, html = e.do(admin, "GET", "/admin/hours", nil, nil)
-	contains(t, "列出来", html, "周一到周二 18:00 到第二天 02:00", `href="`+edit+`"`, `width="25.00%"`)
+	// 画的是今天这一天，所以把今天定下来：周一是 18:00 到半夜，周三只有周二夜里剩下的两个小时。
+	real := e.svc.Now
+	noon := time.Now().UTC().Truncate(24 * time.Hour).Add(4 * time.Hour) // 北京时间的中午
+	for day, width := range map[time.Weekday]string{time.Monday: `width="25.00%"`, time.Wednesday: `width="8.33%"`} {
+		at := noon.AddDate(0, 0, int(day-noon.Weekday()+7)%7)
+		e.svc.Now = func() time.Time { return at }
+		_, html = e.do(admin, "GET", "/admin/hours", nil, nil)
+		contains(t, "列出来", html, "周一到周二 18:00 到第二天 02:00", `href="`+edit+`"`, width)
+	}
+	e.svc.Now = real
 	_, html = e.do(admin, "GET", "/admin/boards", nil, nil)
 	contains(t, "版块表的标签", html, "单独的发言时段")
 
