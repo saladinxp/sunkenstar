@@ -255,6 +255,34 @@ func BackupSQLite(ctx context.Context, dsn, dest string) error {
 	return err
 }
 
+// EmptyWAL 把 SQLite 的 WAL（最近的改动先写在这个文件里）并进数据库文件，再清空：改之前的字也在里面，
+// 平常要等它写满一轮才会被盖掉。有人正在读，一秒内等不到的返回 false，过一会儿再来。别的数据库什么都不做。
+func EmptyWAL(ctx context.Context, c *ent.Client) (bool, error) {
+	d := driverOf(c)
+	if d == nil || d.Dialect() != dialect.SQLite {
+		return true, nil
+	}
+	conn, err := d.DB().Conn(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer conn.Close()
+	// 等的时候谁都写不了，所以比平常的 5 秒短
+	var wait int
+	if err := conn.QueryRowContext(ctx, "PRAGMA busy_timeout").Scan(&wait); err != nil {
+		return false, err
+	}
+	if _, err := conn.ExecContext(ctx, "PRAGMA busy_timeout = 1000"); err != nil {
+		return false, err
+	}
+	defer func() {
+		_, _ = conn.ExecContext(context.WithoutCancel(ctx), fmt.Sprintf("PRAGMA busy_timeout = %d", wait))
+	}()
+	var busy, pages, moved int
+	err = conn.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &pages, &moved)
+	return err == nil && busy == 0, err
+}
+
 // sqliteDSN 把文件路径转换成带推荐参数的 modernc 连接串。
 // 已经是 file: 开头的连接串原样使用，方便高级用户自己调参数。
 func sqliteDSN(dsn string) (string, error) {
@@ -267,7 +295,8 @@ func sqliteDSN(dsn string) (string, error) {
 		}
 	}
 	q := url.Values{}
-	for _, p := range []string{"foreign_keys(1)", "journal_mode(WAL)", "synchronous(NORMAL)", "busy_timeout(5000)"} {
+	for _, p := range []string{"foreign_keys(1)", "journal_mode(WAL)", "synchronous(NORMAL)", "busy_timeout(5000)",
+		"secure_delete(1)"} { // 删掉、改掉的字当场涂掉。不开的话只是标成空的，帖子彻底删除了，从文件里还搜得到
 		q.Add("_pragma", p)
 	}
 	q.Set("_txlock", "immediate")

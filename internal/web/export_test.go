@@ -7,6 +7,8 @@ import (
 	"slices"
 	"time"
 
+	"golang.org/x/time/rate"
+
 	"sunkenstar/internal/dbmove"
 	"sunkenstar/internal/linkcard"
 )
@@ -192,3 +194,12 @@ func (s *Server) StartPurge(ctx context.Context, now bool) <-chan struct{} {
 
 // Mover 是后台换数据库的那一套。
 func (s *Server) Mover() *dbmove.Mover { return s.mover }
+
+// LastMentions 让每个人写 @ 时只能再问 n 次，一小时才回来一次：照平常的限流一直问，机器慢的时候边问边恢复，问不完。
+func (s *Server) LastMentions(n int) { s.mentionLimit = newUserLimiter(rate.Every(time.Hour), n) }
+
+// LastAPI 和 LastMentions 一样，限的是每个 API 令牌。
+func (s *Server) LastAPI(n int) { s.apiLimit = newLimiter(rate.Every(time.Hour), n) }
+
+// FreeSearch 不限搜索的次数。
+func (s *Server) FreeSearch() { s.searchLimit = newUserLimiter(rate.Inf, 1) }

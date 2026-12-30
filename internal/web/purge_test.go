@@ -1,6 +1,8 @@
 package web_test
 
 import (
+	"bytes"
+	"context"
 	"fmt"
 	"image/color"
 	"net/http"
@@ -207,5 +209,59 @@ func TestPurgeRemote(t *testing.T) {
 	}
 	if _, ok := spare.Object(old); ok {
 		t.Error("异地备份里还有")
+	}
+}
+
+// 彻底删除以后，数据库的文件里也找不到原来的字：WAL、空出来的地方都算。
+func TestPurgeFile(t *testing.T) {
+	e := newEnv(t)
+	if e.cfg.DBDriver != "sqlite" {
+		t.Skip("只有 SQLite 的文件归论坛管")
+	}
+	ctx := context.Background()
+	c := regUser(t, e, "阿猫")
+	boss := mustUser(t, e, "阿猫")
+	bd := mustBoard(t, e)
+	var ids []string
+	for i := range 6 { // 长短不一，占一页的、占好几页的都有
+		th, err := e.svc.CreateThread(ctx, boss, bd, "机密标题", strings.Repeat("机密正文。", 1+i*400))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.svc.Reply(ctx, boss, th.ID, "机密回复", 0); err != nil {
+			t.Fatal(err)
+		}
+		if i%2 == 0 {
+			p, err := e.svc.PostAt(ctx, th.ID, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := e.svc.EditPost(ctx, boss, p.ID, "机密新标题", strings.Repeat("机密新正文。", 900)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := e.svc.DeleteThread(ctx, boss, th.ID, ""); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, strconv.Itoa(th.ID))
+	}
+	left := func() (n int) {
+		t.Helper()
+		for _, f := range []string{e.cfg.DBDSN, e.cfg.DBDSN + "-wal"} {
+			b, err := os.ReadFile(f)
+			if err != nil && !os.IsNotExist(err) {
+				t.Fatal(err)
+			}
+			n += bytes.Count(b, []byte("机密"))
+		}
+		return n
+	}
+	if left() == 0 {
+		t.Fatal("删以前就没有，测不出来")
+	}
+	res, _ := e.do(c, "POST", "/admin/posts/purge", url.Values{"tab": {"bin"}, "id": ids}, nil)
+	expect(t, res, http.StatusSeeOther)
+	if n := left(); n != 0 {
+		t.Errorf("文件里还有 %d 处", n)
 	}
 }

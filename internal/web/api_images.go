@@ -86,6 +86,15 @@ type ticketJSON struct {
 	How     string `json:"how"`
 }
 
+// shellQuote 给写进命令里的网址加引号。没设对外网址时，里面的域名是请求自己带来的，可以有 $( ) 和单引号；
+// 平常的网址用双引号（Windows 的命令行只认它），有这些字的才换成单引号。
+func shellQuote(v string) string {
+	if !strings.ContainsAny(v, "$`\\\"!") {
+		return `"` + v + `"`
+	}
+	return `'` + strings.ReplaceAll(v, `'`, `'\''`) + `'`
+}
+
 func apiUploadImage(s *Server, c *apiCall) (any, error) {
 	switch {
 	case !s.uploadEnabled():
@@ -102,7 +111,7 @@ func apiUploadImage(s *Server, c *apiCall) (any, error) {
 			return nil, err
 		}
 		return ticketJSON{
-			Command: `curl "` + s.absURL(c.r, apiBase+"/images") + `" -H "Authorization: Bearer ` + key + `" -F "file=@photo.jpg"`,
+			Command: `curl ` + shellQuote(s.absURL(c.r, apiBase+"/images")) + ` -H "Authorization: Bearer ` + key + `" -F "file=@photo.jpg"`,
 			Expires: int(ticketFor / time.Second), How: i18n.T(c.ctx, "api.upload_how"),
 		}, nil
 	}

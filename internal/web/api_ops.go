@@ -15,6 +15,7 @@ import (
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/markdown"
 	"sunkenstar/internal/web/views"
 )
 
@@ -177,7 +178,7 @@ var apiOps = []apiOp{
 	},
 	{
 		name: "list_member_posts", method: http.MethodGet, path: "/members/{member}/posts",
-		doc: bi{"看一个人发过的主题和回帖，新的在前，一页 20 条，total 是一共几条。写法和 search 一样，每条带着它在哪个主题里；正文只给前 500 个字，全文用 get_thread 看。看得到的和令牌的主人一样多；匿名发的、删掉的、楼中楼不算。", "List the threads and replies a member has posted, newest first, 20 per page; total counts them all. Same shape as search: each one comes with its thread, and bodies are cut to 500 characters (use get_thread for the full text). Covers what the token's owner can see, without anonymous posts, deleted posts and comments."},
+		doc: bi{"看一个人发过的主题和回帖，新的在前，一页 20 条，total 是一共几条。写法和 search 一样，每条带着它在哪个主题里；正文只给前 500 个字，全文用 get_thread 看。匿名发的、删掉的、楼中楼不算。", "List the threads and replies a member has posted, newest first, 20 per page; total counts them all. Same shape as search: each one comes with its thread, and bodies are cut to 500 characters (use get_thread for the full text). Leaves out anonymous posts, deleted posts and comments."},
 		params: []apiParam{
 			{name: "member", kind: kindString, required: true, doc: bi{"哪个人：用户编号（别的接口里的 author_id），或者完整的名字，不分大小写。名字全是数字的，前面加 @，比如 @2026", "Which member: ID (author_id in other results) or full name, case-insensitive. If the name is all digits, put @ in front, like @2026"}},
 			{name: "only", kind: kindString, enum: []string{forum.OnlyThreads, forum.OnlyReplies}, doc: bi{"threads 只要主题，replies 只要回帖；不填是两样都要", "threads or replies only; both by default"}},
@@ -668,8 +669,14 @@ func (s *Server) postOf(c *apiCall, t *ent.Thread, p *ent.Post) postJSON {
 	if p.Floor == 1 {
 		out.Title = t.Title
 	}
-	if p.PurgedAt != nil {
+	switch {
+	case p.PurgedAt != nil:
 		out.Body, out.Purged = "", true
+	case !c.guest():
+	case p.DeletedAt != nil: // 和网页上一样，只说这层删了
+		out.Body = ""
+	case markdown.HasReplyOnly(p.BodyHTML) && forum.ReplyOnlyOn(t) && p.AuthorID != c.viewerID() && t.AuthorID != c.viewerID():
+		out.Body = markdown.MaskReplyOnly(p.Body)
 	}
 	if p.ReplyToFloor != nil {
 		out.ReplyTo = *p.ReplyToFloor
@@ -788,8 +795,9 @@ func (s *Server) apiPost(c *apiCall, id int) (any, error) {
 }
 
 // apiLivePost 是 post_id 参数说的那层楼和它的主题，删掉的当作没有：楼中楼和表情跟着楼层，楼层删了就都看不到了。
-func (s *Server) apiLivePost(c *apiCall) (*ent.Post, *ent.Thread, error) {
-	p, t, err := s.svc.PostFor(c.ctx, c.num("post_id", 0), c.me)
+// who 是按谁来看：只看的用 c.viewer()，发楼中楼、点表情用 c.me。
+func (s *Server) apiLivePost(c *apiCall, who *ent.User) (*ent.Post, *ent.Thread, error) {
+	p, t, err := s.svc.PostFor(c.ctx, c.num("post_id", 0), who)
 	if err == nil && (p.DeletedAt != nil || t.DeletedAt != nil) {
 		err = forum.ErrNotFound
 	}
@@ -813,6 +821,15 @@ func (s *Server) boardArg(c *apiCall, name string) (*ent.Board, error) {
 		if b, err = s.svc.GoneBoard(c.ctx, strings.ToLower(v), c.me); err == nil && b == nil {
 			return nil, forum.FormError{name: "api.err.board"}
 		}
+	}
+	return b, err
+}
+
+// boardSeen 和 boardArg 一样，只看的接口用：看不到的版块和没有这个版块一样说。
+func (s *Server) boardSeen(c *apiCall, name string) (*ent.Board, error) {
+	b, err := s.boardArg(c, name)
+	if err == nil && b != nil && c.guest() && !s.svc.CanView(c.viewer(), b) {
+		return nil, forum.FormError{name: "api.err.board"}
 	}
 	return b, err
 }
@@ -888,6 +905,14 @@ func apiListBoards(s *Server, c *apiCall) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if c.guest() { // 看不到的版块不列，只剩这种版块的分区也不列
+		all := bs
+		bs = slices.DeleteFunc(slices.Clone(bs), func(b *ent.Board) bool { return !s.svc.CanView(c.viewer(), b) })
+		in := func(bs []*ent.Board, id int) bool {
+			return slices.ContainsFunc(bs, func(b *ent.Board) bool { return b.SectionID == id })
+		}
+		secs = slices.DeleteFunc(secs, func(x *ent.Section) bool { return in(all, x.ID) && !in(bs, x.ID) })
+	}
 	out := boardsJSON{Sections: []sectionJSON{}, Boards: []boardJSON{}}
 	for _, x := range secs {
 		out.Sections = append(out.Sections, sectionOf(x))
@@ -959,11 +984,11 @@ func apiUpdateBoard(s *Server, c *apiCall) (any, error) {
 }
 
 func apiListThreads(s *Server, c *apiCall) (any, error) {
-	b, err := s.boardArg(c, "board")
+	b, err := s.boardSeen(c, "board")
 	if err != nil {
 		return nil, err
 	}
-	o := forum.ListOptions{Sort: forum.SortActive, Page: max(1, c.num("page", 1)), Viewer: c.me.ID}
+	o := forum.ListOptions{Sort: forum.SortActive, Page: max(1, c.num("page", 1)), Viewer: c.viewerID()}
 	if b != nil {
 		o.BoardID = b.ID
 	}
@@ -985,14 +1010,14 @@ func apiListThreads(s *Server, c *apiCall) (any, error) {
 }
 
 func apiSearch(s *Server, c *apiCall) (any, error) {
-	b, err := s.boardArg(c, "board")
+	b, err := s.boardSeen(c, "board")
 	if err != nil {
 		return nil, err
 	}
 	if !s.allowMe(s.searchLimit, c.r) {
 		return nil, rateError()
 	}
-	o := forum.SearchOptions{Query: c.str("q"), TitleOnly: c.on("title_only", false), Page: max(1, c.num("page", 1)), Viewer: c.me.ID}
+	o := forum.SearchOptions{Query: c.str("q"), TitleOnly: c.on("title_only", false), Page: max(1, c.num("page", 1)), Viewer: c.viewerID()}
 	if b != nil {
 		o.BoardID = b.ID
 	}
@@ -1020,7 +1045,7 @@ func apiMemberPosts(s *Server, c *apiCall) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	o := forum.UserPostsOptions{UserID: u.ID, Viewer: c.me.ID, Page: max(1, c.num("page", 1)), Only: c.str("only")}
+	o := forum.UserPostsOptions{UserID: u.ID, Viewer: c.viewerID(), Page: max(1, c.num("page", 1)), Only: c.str("only")}
 	ps, total, err := s.svc.UserPosts(c.ctx, o)
 	if err != nil {
 		return nil, err
@@ -1041,7 +1066,7 @@ func clip(v string, n int) string {
 }
 
 func apiGetThread(s *Server, c *apiCall) (any, error) {
-	t, err := s.svc.ThreadFor(c.ctx, c.num("thread_id", 0), c.me)
+	t, err := s.svc.ThreadFor(c.ctx, c.num("thread_id", 0), c.viewer())
 	if err != nil {
 		return nil, err
 	}
@@ -1118,7 +1143,7 @@ func apiReply(s *Server, c *apiCall) (any, error) {
 }
 
 func apiListComments(s *Server, c *apiCall) (any, error) {
-	p, t, err := s.apiLivePost(c)
+	p, t, err := s.apiLivePost(c, c.viewer())
 	if err != nil {
 		return nil, err
 	}
@@ -1138,7 +1163,7 @@ func apiListComments(s *Server, c *apiCall) (any, error) {
 }
 
 func apiCreateComment(s *Server, c *apiCall) (any, error) {
-	p, t, err := s.apiLivePost(c)
+	p, t, err := s.apiLivePost(c, c.me)
 	if err != nil {
 		return nil, err
 	}

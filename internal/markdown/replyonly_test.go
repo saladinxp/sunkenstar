@@ -1,6 +1,8 @@
 package markdown
 
 import (
+	"fmt"
+	"math/rand/v2"
 	"strings"
 	"testing"
 )
@@ -56,5 +58,66 @@ func TestReplyOnly(t *testing.T) {
 	}
 	if ps := SplitReplyOnly("甲<section class=\"reply-only\"><header></header>暗号"); len(ps) != 3 || ps[2].HTML != "" {
 		t.Errorf("没有结束标签时后面的都不要：%+v", ps)
+	}
+}
+
+// 接口给的是原文：回复可见的内容要从原文里拿掉，外面的一个字不少。
+func TestMaskReplyOnly(t *testing.T) {
+	for _, c := range []struct{ name, in, want string }{
+		{"没有", "一\n\n二", "一\n\n二"},
+		{"一段", "前\n\n:::hide 下载\n密码 1234\n:::\n\n后", "前\n\n下载 ███\n\n后"},
+		{"没标题、没结束", "前\n:::回复可见\n密码\n\n还有", "前\n███\n"},
+		{"折叠块不动", ":::spoiler 剧透\n凶手\n:::\n", ":::spoiler 剧透\n凶手\n:::\n"},
+		{"折叠块里的", ":::spoiler 甲\n外\n::::hide 乙\n密码\n::::\n外二\n:::\n", ":::spoiler 甲\n外\n乙 ███\n外二\n:::\n"},
+		{"里面套着的一起", "::::hide 甲\n一\n:::hide 乙\n二\n:::\n三\n::::\n后", "甲 ███\n后"},
+		{"代码里的结束行不算", "::::hide\n```\n:::\n密码\n```\n::::\n后", "███\n后"},
+		{"代码里写着的不是", "```\n:::hide\n不是密码\n:::\n```\n", "```\n:::hide\n不是密码\n:::\n```\n"},
+		{"引用里省了 >", "> :::hide\n> 密码一\n密码二\n\n后", "> ███\n\n后"},
+		{"里面的链接地址", ":::hide\n[x]: https://example.com/密码\n:::\n后", "███\n后"},
+		{"清单里", "- :::hide\n  密码\n  :::\n- 后", "- ███\n- 后"},
+		{"两段", ":::hide 甲\n一\n:::\n中\n:::hide 乙\n二\n:::", "甲 ███\n中\n乙 ███\n"},
+	} {
+		if got := MaskReplyOnly(c.in); got != c.want {
+			t.Errorf("%s：\n%q\n应该是\n%q", c.name, got, c.want)
+		}
+	}
+}
+
+// 随便拼：网页上没回过帖的人看不到的字，盖过的原文里也不能有；看得到的都还在。
+func TestMaskReplyOnlyRandom(t *testing.T) {
+	r := rand.New(rand.NewPCG(1, 2))
+	marks := []string{":::hide", "::::hide 标题", ":::", "::::", ":::spoiler", ":::center", "```", "~~~", "", "", "> ", "> > ", "- ", "  ", "    ", "1. ", "# ", "> :::hide", "> :::", "- :::hide", "  :::", "> - ::::hide", "---", "| a | b |"}
+	hid := 0
+	for range 20000 {
+		var b strings.Builder
+		var words []string
+		for i := range 3 + r.IntN(12) {
+			m := marks[r.IntN(len(marks))]
+			if strings.HasSuffix(m, " ") || m == "" && r.IntN(3) > 0 {
+				w := fmt.Sprintf("w%dq", i)
+				words, m = append(words, w), m+w
+			}
+			b.WriteString(m + "\n")
+		}
+		src := b.String()
+		h, err := Render(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, seen := MaskReplyOnly(src), replyOnlyMasked(h)
+		for _, w := range words {
+			shown, kept := strings.Contains(seen, w), strings.Contains(out, w)
+			if in := strings.Contains(h, w); in && !shown {
+				if hid++; kept {
+					t.Fatalf("%s 露出来了：\n%s\n盖过以后：\n%s", w, src, out)
+				}
+			}
+			if shown && !kept {
+				t.Fatalf("%s 多盖了：\n%s\n盖过以后：\n%s", w, src, out)
+			}
+		}
+	}
+	if hid < 5000 {
+		t.Errorf("只盖住了 %d 个字，拼出来的不够像", hid)
 	}
 }

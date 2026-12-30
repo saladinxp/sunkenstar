@@ -114,19 +114,28 @@ func writeBlocks(sb *strings.Builder, blocks []dzBlock, depth int) {
 }
 
 // locked 表示这一块不是谁都能看。要付积分的这边没有，也当成回复可见，免得变成谁都看得到。
+// 两样分开看：一样的写法认不出（PHP 会把空的写成 []），不能连累另一样变成谁都看得到。
 func (b dzBlock) locked() bool {
-	var t struct {
-		Hide struct {
-			On any `json:"hide"`
-		} `json:"hideTune"`
-		Pay struct {
-			On any `json:"pay"`
-		} `json:"payTune"`
+	var t map[string]json.RawMessage
+	if json.Unmarshal(b.Tunes, &t) != nil {
+		return false // 一样都没设：没有这一项，或者是 []
 	}
-	if len(b.Tunes) == 0 || b.Tunes[0] != '{' || json.Unmarshal(b.Tunes, &t) != nil {
+	return dzTune(t["hideTune"], "hide") || dzTune(t["payTune"], "pay")
+}
+
+// dzTune 看一样设置 raw 里的 key 开着没有。不是 {"key":…} 的：空的算没开，别的算开着，宁可多藏。
+func dzTune(raw json.RawMessage, key string) bool {
+	var v any
+	if len(raw) == 0 || json.Unmarshal(raw, &v) != nil {
 		return false
 	}
-	return dzOn(t.Hide.On) || dzOn(t.Pay.On)
+	switch x := v.(type) {
+	case map[string]any:
+		return dzOn(x[key])
+	case []any:
+		return len(x) > 0
+	}
+	return dzOn(v)
 }
 
 // dzOn 看一个开关开着没有：有的写 true，有的写 1、"1"。

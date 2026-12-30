@@ -237,6 +237,30 @@ func (c *apiCall) object(name string) json.RawMessage {
 // may 说明令牌有没有勾 scope。
 func (c *apiCall) may(scope string) bool { return slices.Contains(forum.TokenScopes(c.tok), scope) }
 
+// guest 表示来的是外接应用，又没勾"处理别人的帖子"：它是别人写的程序，看得到的不能和站长一样多。
+// API 令牌是站长给自己用的，看得到的和站长一样（README 里写着）。
+func (c *apiCall) guest() bool { return c.app != nil && !c.may(forum.ScopeModerate) }
+
+// viewer 是看帖子、看版块时按谁来算，nil 是没登录的人。外接应用勾了发帖的按它自己的机器人账号算（普通成员），没勾的按没登录算。
+// 不能用 c.as：那是拿站长的身份、用机器人的名字发帖。
+func (c *apiCall) viewer() *ent.User {
+	switch {
+	case !c.guest():
+		return c.me
+	case c.may(forum.ScopePost):
+		return c.app.Edges.Poster
+	}
+	return nil
+}
+
+// viewerID 和 viewer 一样，没登录的是 0。
+func (c *apiCall) viewerID() int {
+	if u := c.viewer(); u != nil {
+		return u.ID
+	}
+	return 0
+}
+
 // need 要求令牌勾了 scope。
 func (c *apiCall) need(scope string) error {
 	if c.may(scope) {

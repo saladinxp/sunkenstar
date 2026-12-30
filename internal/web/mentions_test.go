@@ -57,8 +57,10 @@ func TestMentionPicks(t *testing.T) {
 			t.Errorf("%s：回了 %d：%s", name, res.StatusCode, body)
 		}
 	}
-	for range 60 {
+	// 问得太快的不给
+	e.web.LastMentions(2)
+	for _, want := range []int{http.StatusOK, http.StatusOK, http.StatusNoContent} {
 		res, _ = ask(me, "t=0&q=moc")
+		expect(t, res, want)
 	}
-	expect(t, res, http.StatusNoContent)
 }

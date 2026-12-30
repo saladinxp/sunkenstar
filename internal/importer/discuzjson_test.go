@@ -28,6 +28,10 @@ func TestDiscuzBlocks(t *testing.T) {
 		{"样子不对的", `{"type":"paragraph","data":{"text":"留下","level":"二"}}`, "留下"},
 		{"没藏", `{"type":"paragraph","data":{"text":"字"},"tunes":{"hideTune":{"hide":false},"payTune":{"pay":false,"credits":0}}}`, "字"},
 		{"写成数字的", `{"type":"paragraph","data":{"text":"字"},"tunes":{"hideTune":{"hide":1}}}`, ":::hide\n字\n:::"},
+		{"一样是空的，另一样开着", `{"type":"paragraph","data":{"text":"字"},"tunes":{"hideTune":[],"payTune":{"pay":true,"credits":5}}}`, ":::hide\n字\n:::"},
+		{"直接写成 true", `{"type":"paragraph","data":{"text":"字"},"tunes":{"hideTune":true}}`, ":::hide\n字\n:::"},
+		{"都是空的", `{"type":"paragraph","data":{"text":"字"},"tunes":{"hideTune":[],"payTune":null}}`, "字"},
+		{"整个是空的", `{"type":"paragraph","data":{"text":"字"},"tunes":[]}`, "字"},
 	} {
 		in, _ := json.Marshal(`{"blocks":[` + c.block + `]}`)
 		src, ok := dzBlocksBBCode(`{"type":"json","editor":"jsonEditor","extend":[],"content":` + string(in) + `}`)

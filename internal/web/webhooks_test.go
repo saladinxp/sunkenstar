@@ -276,10 +276,15 @@ func TestWebhooks(t *testing.T) {
 	}
 	res, _ = e.do(admin, "POST", th+"/reply", url.Values{"body": {"还挂着"}}, nil)
 	expect(t, res, 303)
+	tries, done := 1, map[any]int{}
+	for tries < 2 { // 来了新的就马上再试第一条。等它真的试过了，对方才好起来
+		if g := k.next(t, "还挂着的时候再试"); g.v["id"] == first.v["id"] {
+			tries++
+		}
+	}
 	k.status.Store(200)
 	res, _ = e.do(admin, "POST", th+"/reply", url.Values{"body": {"好了"}}, nil)
 	expect(t, res, 303)
-	tries, done := 1, map[any]int{}
 	for len(done) < 3 { // 正好在它拿后面的去试的时候好了，后面的会先到，这里不管先后（见 TestWebhookDown）
 		g := k.next(t, "再试")
 		if g.v["id"] == first.v["id"] {

@@ -49,6 +49,7 @@ type SpoilerBlock struct {
 	Center    bool
 	fence     int // 开头那行有几个冒号，结束那行至少要这么多
 	done      bool
+	from, to  int // 从开头那行到结束那行，在原文里是哪一段（盖住原文用，见 MaskReplyOnly）
 }
 
 // closedBy 表示 n 个冒号的一行结束的是不是这一层。套着写时优先结束里面那层：
@@ -131,7 +132,7 @@ type spoilerBlockParser struct{}
 func (spoilerBlockParser) Trigger() []byte { return []byte{':'} }
 
 func (spoilerBlockParser) Open(parent ast.Node, reader text.Reader, pc parser.Context) (ast.Node, parser.State) {
-	line, _ := reader.PeekLine()
+	line, seg := reader.PeekLine()
 	pos := pc.BlockOffset()
 	if pos < 0 || pos >= len(line) {
 		return nil, parser.NoChildren
@@ -150,11 +151,12 @@ func (spoilerBlockParser) Open(parent ast.Node, reader text.Reader, pc parser.Co
 		return nil, parser.NoChildren
 	}
 	reader.AdvanceToEOL()
-	return &SpoilerBlock{Title: strings.TrimSpace(string(m[4])), ReplyOnly: m[2] == nil && m[3] == nil, Center: m[3] != nil, fence: len(m[1])}, parser.HasChildren
+	return &SpoilerBlock{Title: strings.TrimSpace(string(m[4])), ReplyOnly: m[2] == nil && m[3] == nil, Center: m[3] != nil, fence: len(m[1]), from: seg.Start, to: seg.Stop}, parser.HasChildren
 }
 
 func (spoilerBlockParser) Continue(node ast.Node, reader text.Reader, _ parser.Context) parser.State {
-	line, _ := reader.PeekLine()
+	line, seg := reader.PeekLine()
+	node.(*SpoilerBlock).to = seg.Stop
 	if w, pos := util.IndentWidth(line, reader.LineOffset()); w < 4 {
 		s := strings.TrimSpace(string(line[pos:]))
 		if s != "" && strings.Trim(s, ":") == "" && node.(*SpoilerBlock).closedBy(len(s)) {

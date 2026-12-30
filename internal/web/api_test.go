@@ -1011,17 +1011,12 @@ func TestAPIRateLimit(t *testing.T) {
 	regUser(t, e, "阿猫")
 	a := newToken(t, e, "阿猫", forum.ScopePost)
 	b := newToken(t, e, "阿猫")
-	slow := 0
-	for range 80 {
-		if res, _ := a.raw("GET", "/api/v1/me", ""); res.StatusCode == http.StatusTooManyRequests {
-			if res.Header.Get("Retry-After") == "" {
-				t.Fatal("429 没说多久以后再试")
-			}
-			slow++
+	e.web.LastAPI(3)
+	for i := range 5 {
+		res, _ := a.raw("GET", "/api/v1/me", "")
+		if slow := res.StatusCode == http.StatusTooManyRequests; slow != (i >= 3) || slow != (res.Header.Get("Retry-After") != "") {
+			t.Fatalf("第 %d 次：%d，Retry-After %q", i+1, res.StatusCode, res.Header.Get("Retry-After"))
 		}
-	}
-	if slow == 0 {
-		t.Error("连着 80 次也没拦")
 	}
 	b.call(200, "GET", "/me", nil) // 别的令牌不受影响
 }

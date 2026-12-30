@@ -14,6 +14,7 @@ import (
 	"golang.org/x/oauth2"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/forum"
 )
 
@@ -517,4 +518,132 @@ func TestAppVIPAPI(t *testing.T) {
 		t.Fatal(got)
 	}
 	newToken(t, e, "阿猫", forum.ScopeModerate).call(403, "POST", m+"/vip", buy)
+}
+
+// 外接应用是别人写的程序：没勾"处理别人的帖子"的，看不到内部版块、会员版块、删掉的楼和回复可见的内容。
+func TestAppSees(t *testing.T) {
+	e := newEnv(t)
+	e.web.FreeSearch()
+	ctx := context.Background()
+	regUser(t, e, "阿猫")
+	regUser(t, e, "bob")
+	boss, bob := mustUser(t, e, "阿猫"), mustUser(t, e, "bob")
+	chat := boardBySlug(t, e, "chat")
+	hideBoard(t, e, chat, true)
+	if err := e.svc.SetPlugin(ctx, boss, forum.PluginVIP, true); err != nil {
+		t.Fatal(err)
+	}
+	sec, err := e.svc.CreateSection(forum.By(ctx, boss), "后院", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]int{} // 版块 → 里面那篇主题
+	for slug, view := range map[string]board.ViewAccess{"inner": board.ViewAccessStaff, "gold": board.ViewAccessVip, "club": board.ViewAccessMembers} {
+		b, err := e.svc.CreateBoardIn(forum.By(ctx, boss), forum.BoardInput{Slug: slug, Name: slug, View: view, Section: map[bool]int{true: sec.ID}[slug == "inner"]})
+		if err != nil {
+			t.Fatal(err)
+		}
+		th, err := e.svc.CreateThread(ctx, boss, b.ID, "密室 "+slug, "暗号在此")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids[slug] = th.ID
+	}
+	th, err := e.svc.CreateThread(ctx, bob, chat.ID, "资源帖", "都来看\n\n:::hide 地址\n暗号甲\n:::\n\n完")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := e.svc.Reply(ctx, bob, th.ID, "暗号乙", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := e.svc.DeletePost(ctx, boss, p.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	first, err := e.svc.PostAt(ctx, th.ID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	coins, _ := newWebApp(t, e, "阿猫", 20, forum.ScopeCoins)
+	post, _, err := e.svc.CreateApp(ctx, boss, forum.AppInput{Name: "搬运工", HomeURL: "https://a.example", Scopes: []string{forum.ScopePost}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mod, _, err := e.svc.CreateApp(ctx, boss, forum.AppInput{Name: "巡查", HomeURL: "https://b.example", Scopes: []string{forum.ScopePost, forum.ScopeModerate}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name string
+		a    apiClient
+		sees map[string]bool
+	}{
+		{"只能加减星砂", apiClient{e, coins}, nil},
+		{"能发帖", apiClient{e, post}, map[string]bool{"club": true}},
+		{"能处理别人的帖子", apiClient{e, mod}, map[string]bool{"club": true, "gold": true, "inner": true}},
+		{"API 令牌", newToken(t, e, "阿猫"), map[string]bool{"club": true, "gold": true, "inner": true}},
+	} {
+		all := c.sees["inner"]
+		_, list := c.a.raw("GET", "/api/v1/boards", "")
+		if strings.Contains(list, "后院") != all {
+			t.Errorf("%s：分区 %s", c.name, list)
+		}
+		for slug, id := range ids {
+			ok, tid := c.sees[slug], strconv.Itoa(id)
+			if strings.Contains(list, `"`+slug+`"`) != ok {
+				t.Errorf("%s 列版块 %s：%s", c.name, slug, list)
+			}
+			f, err := e.svc.PostAt(ctx, id, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for path, no := range map[string]int{
+				"/threads/" + tid: 404,
+				"/posts/" + strconv.Itoa(f.ID) + "/comments":            404,
+				"/threads?board=" + slug:                                422,
+				"/search?q=" + url.QueryEscape("密室") + "&board=" + slug: 422,
+			} {
+				if ok {
+					no = 200
+				}
+				if res, got := c.a.raw("GET", "/api/v1"+path, ""); res.StatusCode != no {
+					t.Errorf("%s %s：%d，应为 %d\n%s", c.name, path, res.StatusCode, no, got)
+				}
+			}
+			for _, path := range []string{"/threads", "/search?q=" + url.QueryEscape("密室"), "/members/" + strconv.Itoa(boss.ID) + "/posts"} {
+				res, got := c.a.raw("GET", "/api/v1"+path, "")
+				if res.StatusCode != 200 || strings.Contains(got, "密室 "+slug) != ok {
+					t.Errorf("%s %s 里的 %s：%d %s", c.name, path, slug, res.StatusCode, got)
+				}
+			}
+		}
+		got := c.a.call(200, "GET", "/threads/"+strconv.Itoa(th.ID), nil)
+		want := "都来看\n\n地址 ███\n\n完"
+		if all {
+			want = first.Body
+		}
+		if b := at(got, "posts", "0", "body"); b != want {
+			t.Errorf("%s 看回复可见：%q", c.name, b)
+		}
+		if b := at(got, "posts", "1", "body"); (b == "暗号乙") != all || at(got, "posts", "1", "deleted") != true {
+			t.Errorf("%s 看删掉的楼：%v", c.name, got)
+		}
+		for _, path := range []string{"/threads/" + strconv.Itoa(th.ID), "/members/" + strconv.Itoa(bob.ID) + "/posts", "/search?q=" + url.QueryEscape("暗号"), "/search?q=" + url.QueryEscape("资源")} {
+			if _, got := c.a.raw("GET", "/api/v1"+path, ""); !all && (strings.Contains(got, "暗号甲") || strings.Contains(got, "暗号乙")) {
+				t.Errorf("%s %s 露出来了：%s", c.name, path, got)
+			}
+		}
+	}
+
+	// 能发帖的：看自己写的不用盖，往看不到的版块发也照旧（接的时候站长答应的），发完不报错。
+	a := apiClient{e, post}
+	got := a.call(201, "POST", "/threads", obj{"board": "inner", "title": "同步来的", "body": "正文在这"})
+	if at(got, "thread", "board") != "inner" {
+		t.Fatal(got)
+	}
+	got = a.call(201, "POST", "/threads/"+strconv.Itoa(th.ID)+"/replies", obj{"body": "收到"})
+	if at(got, "body") != "收到" {
+		t.Fatal(got)
+	}
 }

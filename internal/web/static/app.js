@@ -630,10 +630,12 @@
       at.box.addEventListener("click", function (e) { var li = e.target.closest(".at-one"); if (li) atPick(li); });
     }
     at.box.innerHTML = html;
+    var say = at.box.querySelector("[data-say]");
+    if (!say) { at.box.innerHTML = ""; at.box.hidden = true; return; } // 不是名单：前面的网关插了别的页面
     at.box.hidden = false;
     atPoint(atItems()[0]);
     atPlace(now);
-    var say = at.box.querySelector("[data-say]").getAttribute("data-say");
+    say = say.getAttribute("data-say");
     if (at.say.textContent !== say) at.say.textContent = say;
   }
 
@@ -2613,11 +2615,12 @@
       clearTimeout(timer);
       timer = 0;
       if (known <= sent) return;
-      var before = sent, body = new URLSearchParams({ to: known });
-      sent = known;
+      var before = sent, to = known, body = new URLSearchParams({ to: to });
+      sent = to;
+      function lost() { if (sent === to) sent = before; } // 后面又发过的就不退回去
       // keepalive：页面关掉了也会发完。没发成的下次一起发。
       fetch(site("/t/" + id + "/read"), { method: "POST", credentials: "same-origin", keepalive: true, body: body })
-        .then(function (r) { if (!r.ok) sent = before; }, function () { sent = before; });
+        .then(function (r) { if (!r.ok) lost(); }, lost);
     }
     function look() {
       if (document.hidden) return;

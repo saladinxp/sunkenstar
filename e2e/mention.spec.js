@@ -56,4 +56,13 @@ test('写 @ 时提示名字', async ({ open }) => {
   await expect.poll(() => names(page)).toEqual(['阿猫']);
   await k.press('Enter');
   await expect(box).toHaveValue('@阿猫 ');
+
+  // 前面的网关插进来别的页面（要验证是不是真人）：当没有名单，不出错，接着能打字
+  await page.route(/\/mentions\?/, r => r.fulfill({ contentType: 'text/html', body: '<h1>请先验证</h1>' }));
+  const got = page.waitForResponse(/\/mentions\?/);
+  await k.type('@m');
+  await got;
+  await expect(page.locator('.at-pop')).toBeHidden();
+  await expect(page.locator('.at-pop h1')).toHaveCount(0);
+  await expect(box).toHaveValue('@阿猫 @m');
 });

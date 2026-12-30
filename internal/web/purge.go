@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"sunkenstar/internal/db"
@@ -32,6 +33,7 @@ type purgeSweep struct {
 	done  chan struct{} // 正在跑，跑完关掉；没在跑时是 nil
 	again bool          // 跑着的时候又删了帖子，跑完再来一遍
 	pics  keyLocks      // 一张图正在存、正在删时锁着，别把刚存进来的删了
+	wal   atomic.Bool   // SQLite 的 WAL 清过了，里面没有刚彻底删掉的字。刚启动时是 false：上次也许没来得及
 	stray time.Time     // 什么时候再找一遍删掉了又冒出来的，只有正在跑的那一遍用
 }
 
@@ -49,6 +51,15 @@ func (s *Server) startPurge(ctx context.Context, now bool) <-chan struct{} {
 	go func() {
 		defer close(done)
 		for {
+			if !s.purge.wal.Swap(true) {
+				ok, err := db.EmptyWAL(ctx, s.svc.DB())
+				if err != nil && ctx.Err() == nil {
+					s.log.Warn("彻底删除以后清 WAL 失败，过一会儿再试", "err", err)
+				}
+				if !ok {
+					s.purge.wal.Store(false)
+				}
+			}
 			err := s.svc.SweepPurged(ctx, now, s.removePurged)
 			if err != nil && ctx.Err() == nil && !errors.Is(err, db.ErrFrozen) {
 				s.log.Error("彻底删除的图没删完", "err", err)
@@ -268,6 +279,7 @@ func (s *Server) purgePosts(w http.ResponseWriter, r *http.Request) {
 	back := purgeBack(r.PostFormValue("back"), replies)
 	done, skipped, err := s.svc.Purge(ctx, me, replies, ids, r.PostForm["also"])
 	if done > 0 {
+		s.purge.wal.Store(false)
 		s.log.Info("彻底删除了帖子", "by", me.Username, "replies", replies, "ids", ids, "done", done)
 		if !replies {
 			s.dropThreads(ids...)

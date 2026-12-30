@@ -40,9 +40,14 @@ func NewStarting(cfg *config.Config, log *slog.Logger) (*Starting, error) {
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		// 503：搜索引擎知道过会儿再来，不会把这一页收进去。
 		w.Header().Set("Retry-After", "10")
+		ctx := i18n.WithLang(r.Context(), i18n.Detect(r, cfg.Lang))
+		if isAPI(r) { // 外接应用、脚本等着的是 JSON
+			e := &apiError{status: http.StatusServiceUnavailable, code: "starting", key: "api.err.starting"}
+			apiJSON(w, e.status, e.body(ctx))
+			return
+		}
 		w.Header().Set("Refresh", "5") // 不靠脚本，隔几秒自己再打开一次
 		w.Header().Set("Cache-Control", "no-store")
-		ctx := i18n.WithLang(r.Context(), i18n.Detect(r, cfg.Lang))
 		path := "/"
 		if r.Method == http.MethodGet {
 			path = cfg.BasePath() + r.URL.RequestURI()

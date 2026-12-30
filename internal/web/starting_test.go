@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
@@ -49,6 +50,17 @@ func TestStarting(t *testing.T) {
 	}
 	if res, body := do("POST", "/bbs/t/12/reply"); res.StatusCode != http.StatusServiceUnavailable || !strings.Contains(body, `href="/`) {
 		t.Fatalf("提交：%d", res.StatusCode)
+	}
+	// 外接应用、脚本等着的是 JSON，和论坛平时的错误一个样子
+	for _, path := range []string{"/bbs/api/v1/me", "/bbs/api/mcp"} {
+		res, body := do("GET", path)
+		var got struct {
+			Error struct{ Code, Message string }
+		}
+		if err := json.Unmarshal([]byte(body), &got); err != nil || got.Error.Code != "starting" || !strings.Contains(got.Error.Message, "正在升级") ||
+			res.StatusCode != http.StatusServiceUnavailable || res.Header.Get("Retry-After") == "" || res.Header.Get("Refresh") != "" {
+			t.Errorf("%s：%d %v %s", path, res.StatusCode, res.Header, body)
+		}
 	}
 	s.Handoff(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) }))
 	if res, _ := do("GET", "/healthz"); res.StatusCode != http.StatusTeapot {
