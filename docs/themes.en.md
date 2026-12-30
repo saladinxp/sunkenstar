@@ -69,7 +69,7 @@ Change these first and most pages follow. Each has a light value, `--l-name`, an
 | Name | Used for |
 |---|---|
 | `bg` | The page background |
-| `card` | Cards and pop-up menus |
+| `card` | Inputs, buttons and pop-up menus; the surface of cards is worked out from it too, see “Edges and depth” below |
 | `soft` | Gray areas inside cards: quotes, code, tags |
 | `line` | Dividers and borders, usually a bit transparent |
 | `ink` `ink-2` `ink-3` | Text: body, secondary, faintest |
@@ -92,6 +92,25 @@ For a lighter shade, mix one:
 ```css
 background: color-mix(in srgb, var(--accent) 10%, var(--card));
 ```
+
+## Edges and depth
+
+Cards look like panels with a little thickness: a thin edge, a faint bright line along the top, a slightly heavier bottom edge, and a shadow outside. All of it is worked out from the colors above, so it follows your palette without any extra work. To change it, use these. Like colors, each has a light value (`--l-`) and a dark one (`--d-`):
+
+| Name | Used for |
+|---|---|
+| `face` | The surface of a card. In light mode it is a touch darker than `card`; inputs, buttons and menus are the ones as bright as `card` |
+| `dip` | Sunken areas inside a card, such as quotes and the bar under a form |
+| `rim` | The edge of a card, and the color of its heavier bottom edge |
+| `lit` | The bright line along the top. Lighter makes the relief stronger, darker makes it softer |
+| `under` | The shadow outside a card, written as a `box-shadow` value |
+
+```css
+/* No depth or shadow, just the edge */
+:root { --lift: none; }
+```
+
+Give your own cards the same treatment with `border: 1px solid var(--rim); background: var(--face); box-shadow: var(--lift);`. For a sunken groove, use `box-shadow: var(--well)`.
 
 ## Corners and fonts
 

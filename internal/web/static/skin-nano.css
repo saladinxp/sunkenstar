@@ -1,5 +1,5 @@
 /* 沉星 · 纳米风格
-   星落在海面上：顶上一条夜海横幅，主题是一排两张的圆角卡片，浮在淡淡的影子上，不描边。
+   星落在海面上：顶上一条夜海横幅，主题是一排两张的圆角卡片，浮在软软的影子上。
    有视频的亮出封面，没有的配一颗版块颜色的星球，扫一眼颜色就知道是哪个版块。
    英文小标签、等宽小字和 Sora 数字是从探针主题（NanoMuse）留下来的。 */
 
@@ -10,7 +10,9 @@
   --num: Sora, "Inter Tight", var(--sans);
   --num-weight: 300;
   --card-r: 12px;
-  --lift: 0 5px 20px -10px color-mix(in srgb, var(--accent) 24%, transparent);
+  /* 浮在海面上：边轻一点，影子软一点 */
+  --l-rim: color-mix(in srgb, var(--l-shade) 13%, var(--l-bg));
+  --l-under: 0 1px 1px color-mix(in srgb, var(--l-shade) 5%, transparent), 0 8px 16px -6px color-mix(in srgb, var(--l-shade) 12%, transparent), 0 22px 34px -18px color-mix(in srgb, var(--l-shade) 26%, transparent);
   --mute: color-mix(in srgb, var(--ink-2) 90%, var(--ink-3)); /* 小字，比 --ink-3 深一点，白卡片上看得清 */
   --accent-ink: color-mix(in srgb, var(--accent) 66%, var(--ink)); /* 当文字用的强调色 */
 }
@@ -38,7 +40,7 @@ body::after, .hud::after { display: none; }
 .nav-main a.on { color: var(--ink); font-weight: 500; }
 .nav-main a.on::after { content: ""; position: absolute; right: 16px; bottom: -1px; left: 16px; height: 2px; border-radius: 2px; background: var(--accent); }
 .nav { justify-self: end; }
-.icon-btn { width: 38px; height: 38px; border-radius: 50%; background: color-mix(in srgb, var(--card) 70%, transparent); }
+.icon-btn { width: 38px; height: 38px; border-radius: 50%; border-color: var(--rim); background: var(--face); box-shadow: inset 0 1px 0 var(--lit), 0 1.5px 0 var(--rim); }
 
 /* ---------- 共用组件 ---------- */
 
@@ -63,9 +65,11 @@ body::after, .hud::after { display: none; }
   padding: 22px 40px;
   border-radius: 18px;
   background: #0b1d44 url("nano-sea.webp") center 55% / cover no-repeat;
-  box-shadow: 0 10px 34px -19px rgb(7 25 64 / .5);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--shade) 36%, transparent), 0 1px 0 1px var(--lit);
   color: #fff;
 }
+/* 像从舷窗里看出去，海陷在页面里：上沿压一道暗，下沿反一点光 */
+.n-top::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 2px 3px rgb(0 6 24 / .6), inset 0 10px 22px -6px rgb(0 6 24 / .5), inset 0 0 0 1px rgb(0 8 28 / .3), inset 0 -1px 0 rgb(190 215 250 / .25); pointer-events: none; }
 .main:has(> .n-top) { padding-top: 20px; }
 .n-brand { max-width: 54%; overflow-wrap: anywhere; }
 .n-brand .chip-mono { gap: 9px; margin: 0; padding: 0; border: 0; background: none; color: #bcdfff; font: 500 10.5px var(--mono); letter-spacing: .18em; }
@@ -104,15 +108,13 @@ body::after, .hud::after { display: none; }
 .n-credit a, .n-credit b { overflow: hidden; color: #e6f3ff; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .n-credit a:hover { color: #fff; text-decoration: underline; }
 
-/* 帖子页的几块也和卡片一样，不描边，浮着 */
-.posts, .side-card { border-color: transparent; box-shadow: var(--lift); }
 /* 账号设置左栏：选中的那项左边有一道线，左边两个角不能圆，不然线会弯出小钩 */
 .set-wrap .side-links a.on { border-radius: 0 var(--r-sm) var(--r-sm) 0; }
 
 /* ---------- 今日看点：横幅下面一排，压得矮，帖子才能早点露出来 ---------- */
 
 .today { gap: 14px; margin-bottom: 24px; }
-.today-card { padding: 14px 20px 15px; border: 0; border-radius: var(--card-r); box-shadow: var(--lift); }
+.today-card { padding: 14px 20px 15px; border-radius: var(--card-r); }
 .today-kicker { color: var(--ink); font-weight: 650; }
 .today-ico { background: none; }
 .today-ico svg { width: 17px; height: 17px; }
@@ -157,15 +159,15 @@ body::after, .hud::after { display: none; }
 .n-dir .seg { gap: 4px; padding: 0; border: 0; background: none; }
 .n-dir .seg a { padding: 6px 11px; border-radius: 18px; box-shadow: none; font-size: 13.5px; }
 .n-dir .seg a:hover { background: var(--accent-soft); color: var(--accent-ink); }
-.n-dir .seg-sort .on { background: var(--card); color: var(--accent-ink); box-shadow: var(--lift); }
-.n-dir .n-boards { order: 1; flex-wrap: wrap; align-items: center; width: 100%; padding: 0 0 10px; border-bottom: 1px solid var(--line); border-radius: 0; }
+.n-dir .seg-sort .on { background: var(--face); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--rim), inset 0 -2.5px 0 var(--rim), inset 0 2px 0 var(--lit); } /* 这一排能左右滑，外面的影子会被裁掉，都画在里面 */
+.n-dir .n-boards { order: 1; flex-wrap: wrap; align-items: center; width: 100%; padding: 0 0 10px; border-bottom: 1px solid var(--groove); border-radius: 0; box-shadow: 0 1px 0 var(--glint); }
 .n-dir .n-boards .on { background: var(--accent); color: var(--on-accent); }
 .n-boards .nav-sec { margin-left: 4px; padding: 0 4px 0 16px; border-left: 1px solid var(--line); color: var(--mute); font-weight: 400; }
 .n-dir .btn { gap: 6px; padding: 7px 17px; border-radius: 20px; }
 .n-dir .btn::before { content: "+"; font: 19px/1 var(--sans); }
 /* 版块页没有标题那一行，版块和排序放得下就排成一行 */
-.n-dir-board { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-.n-dir-board .n-boards { order: 0; flex: 1 1 auto; width: auto; padding: 0; border: 0; }
+.n-dir-board { padding-bottom: 10px; border-bottom: 1px solid var(--groove); box-shadow: 0 1px 0 var(--glint); }
+.n-dir-board .n-boards { order: 0; flex: 1 1 auto; width: auto; padding: 0; border: 0; box-shadow: none; }
 
 /* ---------- 主题卡片 ---------- */
 
@@ -180,7 +182,9 @@ body::after, .hud::after { display: none; }
   gap: 6px 12px;
   min-width: 0;
   min-height: 114px;
+  --card: var(--face);
   padding: 14px 20px 14px 15px;
+  border: 1px solid var(--rim);
   border-radius: var(--card-r);
   background: radial-gradient(ellipse 150px 120% at 7% 45%, color-mix(in srgb, var(--bc) 12%, var(--card)), transparent), var(--card);
   box-shadow: var(--lift);
@@ -225,7 +229,7 @@ a.n-who:hover { color: var(--accent-ink); }
 .n-card-foot::before { content: "↳" / ""; color: var(--accent); }
 
 @media (hover: hover) {
-  .n-card:hover { box-shadow: 0 8px 26px -13px var(--accent-line), inset 0 0 0 1px var(--accent-line); }
+  .n-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--rim)); box-shadow: var(--relief), 0 8px 26px -13px var(--accent-line); }
   .n-card:not(.pinned):hover { transform: translateY(-2px); }
   .n-card:hover .n-card-title a { color: var(--accent-ink); }
 }
@@ -238,8 +242,8 @@ a.n-who:hover { color: var(--accent-ink); }
 .n-card.pinned .n-card-sub { grid-area: 1 / 4; }
 .n-card.pinned .n-nums { grid-area: 1 / 5; justify-content: flex-end; }
 .n-card.pinned .n-card-foot { display: none; }
-.n-card.pinned:has(+ .pinned) { border-bottom-right-radius: 0; border-bottom-left-radius: 0; }
-.n-card.pinned + .pinned { margin-top: calc(-1 * var(--row-gap)); border-top: 1px solid var(--line); border-top-left-radius: 0; border-top-right-radius: 0; }
+.n-card.pinned:has(+ .pinned) { border-bottom: 0; border-bottom-right-radius: 0; border-bottom-left-radius: 0; box-shadow: inset 0 1px 0 var(--lit); }
+.n-card.pinned + .pinned { margin-top: calc(-1 * var(--row-gap)); border-top: 1px solid var(--groove); border-top-left-radius: 0; border-top-right-radius: 0; }
 .n-card.pinned:not(:has(.n-board)) { grid-template-columns: 20px auto minmax(0, 1fr) auto 150px; } /* 版块页不写版块名，标题往前靠 */
 .n-pin { color: var(--accent-ink); font-weight: 600; white-space: nowrap; }
 
@@ -273,7 +277,7 @@ a.n-who:hover { color: var(--accent-ink); }
 /* ---------- 版块页和帖子页的头 ---------- */
 
 /* 顶上那道粗色边在圆角上会弯出两个尖，换成一层淡淡的版块色 */
-.board-hero, .topic-hero { border: 0; box-shadow: var(--lift); }
+.board-hero, .topic-hero { border-top: 1px solid var(--rim); }
 .topic-hero { background: radial-gradient(ellipse 60% 120% at 50% -30%, color-mix(in srgb, var(--bc) 14%, transparent), transparent), var(--card); }
 .board-hero { position: relative; padding-left: 158px; background: radial-gradient(ellipse 230px 130% at 7% 45%, color-mix(in srgb, var(--bc) 15%, var(--card)), transparent), var(--card); }
 .board-hero::before, .board-hero::after { content: ""; position: absolute; top: 50%; }
@@ -425,7 +429,7 @@ a.n-who:hover { color: var(--accent-ink); }
     .tri .today-sunk .sunk-stats { display: flex; }
     .tri .today-sunk .sunk-go { display: inline-flex; }
     /* 左边的版块：每个版块一颗自己颜色的小星球 */
-    .tri .n-side { display: block; padding: 18px 12px 14px; border-radius: var(--card-r); background: var(--card); box-shadow: var(--lift); }
+    .tri .n-side { display: block; padding: 18px 12px 14px; border: 1px solid var(--rim); border-radius: var(--card-r); background: var(--face); box-shadow: var(--lift); }
     .n-side h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px 9px; font: 700 17px/1.4 var(--sans); letter-spacing: .04em; }
     .n-side h2::before { content: ""; width: 15px; height: 19px; background: var(--accent); clip-path: polygon(50% 0, 61% 36%, 100% 50%, 61% 62%, 50% 100%, 39% 62%, 0 50%, 39% 36%); }
     .n-side nav { display: grid; gap: 3px; }

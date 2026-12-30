@@ -10,7 +10,6 @@
   --head-h: 64px;
   --accent-ink: color-mix(in srgb, var(--accent) 78%, var(--ink));
   --mute: color-mix(in srgb, var(--ink-2) 78%, var(--ink-3));
-  --lift: 0 6px 24px -18px color-mix(in srgb, #03304e 38%, transparent);
   --star: polygon(50% 0, 61% 31%, 76% 24%, 69% 40%, 100% 50%, 69% 60%, 76% 76%, 61% 69%, 50% 100%, 39% 69%, 24% 76%, 31% 60%, 0 50%, 31% 40%, 24% 24%, 39% 31%);
   /* 夜海：原来是蓝的，别的配色用自己的主题色染一遍 */
   --sea: color-mix(in srgb, #0a1420 80%, var(--accent));
@@ -50,7 +49,7 @@ body::after { display: none; }
 
 /* ---------- 页头 ---------- */
 
-.top { background: color-mix(in srgb, var(--card) 91%, transparent); }
+.top { border-bottom-color: color-mix(in srgb, var(--shade) 13%, transparent); background: color-mix(in srgb, var(--card) 91%, transparent); box-shadow: 0 1px 2px color-mix(in srgb, var(--shade) 6%, transparent), 0 8px 20px -8px color-mix(in srgb, var(--shade) 18%, transparent); }
 .top .icon-btn { border: 0; border-radius: 50%; background: none; }
 .top .icon-btn:hover { background: var(--soft); }
 .top .btn-primary { border-radius: 999px; }
@@ -72,6 +71,7 @@ body::after { display: none; }
   color: var(--ink-3);
   transition: box-shadow .15s, background-color .15s;
 }
+.top-search:not(:focus-within) { box-shadow: var(--well); }
 .top-search:focus-within { background: var(--card); box-shadow: 0 0 0 1px var(--accent); }
 .top-search input[type="search"] { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; font-size: 14px; }
 .top-search input[type="search"]:focus { outline: none; background: none; }
@@ -85,15 +85,14 @@ body::after { display: none; }
 .chip-mono, .label .en, dt .en { display: none; }
 .form-title { font-size: 22px; font-weight: 700; letter-spacing: 0; }
 
-/* 输入框：白底、细边，聚焦时一圈主题色 */
-input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="password"], input[type="number"], input[type="tel"], select, textarea, .ve {
+/* 输入框：比卡片亮一点的底、细边，聚焦时一圈主题色 */
+input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="password"], input[type="number"], input[type="tel"], input[type="datetime-local"], input[type="date"], input[type="time"], select, textarea, .ve {
   border-color: color-mix(in srgb, var(--ink) 14%, transparent);
-  background: var(--card);
+  background: var(--field);
 }
 input:focus, select:focus, textarea:focus { outline: 3px solid var(--accent-soft); border-color: var(--accent); }
 .field label, .field-label { font-weight: 500; }
 
-.card { box-shadow: var(--lift); }
 .tag, .board-tag, .t-meta .tag { border-color: transparent; }
 .tag-pin { background: var(--accent-soft); color: var(--accent-ink); }
 a.tag-b { background: color-mix(in srgb, var(--ink) 6%, transparent); }
@@ -101,14 +100,15 @@ a.tag-b { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 
 /* 头像用淡底色、深一点的字 */
 .av { font-weight: 700; }
-.av-0 { background: color-mix(in srgb, #5b7cfa 15%, var(--card)); color: color-mix(in srgb, #5b7cfa 82%, var(--ink)); }
-.av-1 { background: color-mix(in srgb, #2fa59a 15%, var(--card)); color: color-mix(in srgb, #2fa59a 82%, var(--ink)); }
-.av-2 { background: color-mix(in srgb, #e0716b 15%, var(--card)); color: color-mix(in srgb, #e0716b 82%, var(--ink)); }
-.av-3 { background: color-mix(in srgb, #9b6ad6 15%, var(--card)); color: color-mix(in srgb, #9b6ad6 82%, var(--ink)); }
-.av-4 { background: color-mix(in srgb, #d99a2b 15%, var(--card)); color: color-mix(in srgb, #d99a2b 82%, var(--ink)); }
-.av-5 { background: color-mix(in srgb, #3d9bd6 15%, var(--card)); color: color-mix(in srgb, #3d9bd6 82%, var(--ink)); }
-.av-6 { background: color-mix(in srgb, #c45c9a 15%, var(--card)); color: color-mix(in srgb, #c45c9a 82%, var(--ink)); }
-.av-7 { background: color-mix(in srgb, #5f9a4f 15%, var(--card)); color: color-mix(in srgb, #5f9a4f 82%, var(--ink)); }
+.av-0 { background: color-mix(in srgb, #5b7cfa 14%, var(--card)); color: color-mix(in srgb, #5b7cfa 74%, var(--ink)); }
+.av-1 { background: color-mix(in srgb, #2fa59a 14%, var(--card)); color: color-mix(in srgb, #2fa59a 74%, var(--ink)); }
+.av-2 { background: color-mix(in srgb, #e0716b 14%, var(--card)); color: color-mix(in srgb, #e0716b 74%, var(--ink)); }
+.av-3 { background: color-mix(in srgb, #9b6ad6 14%, var(--card)); color: color-mix(in srgb, #9b6ad6 74%, var(--ink)); }
+.av-4 { background: color-mix(in srgb, #d99a2b 14%, var(--card)); color: color-mix(in srgb, #d99a2b 74%, var(--ink)); }
+.av-5 { background: color-mix(in srgb, #3d9bd6 14%, var(--card)); color: color-mix(in srgb, #3d9bd6 74%, var(--ink)); }
+.av-6 { background: color-mix(in srgb, #c45c9a 14%, var(--card)); color: color-mix(in srgb, #c45c9a 74%, var(--ink)); }
+.av-7 { background: color-mix(in srgb, #5f9a4f 14%, var(--card)); color: color-mix(in srgb, #5f9a4f 74%, var(--ink)); }
+:is(.tide-row, .post, .reply) .av { box-shadow: 0 1px 2px color-mix(in srgb, var(--shade) 16%, transparent), 0 4px 8px -2px color-mix(in srgb, var(--shade) 18%, transparent); }
 a.av:hover { color: var(--accent); }
 
 /* ---------- 首页和版块页 ---------- */
@@ -122,7 +122,8 @@ a.av:hover { color: var(--accent); }
 .with-checkin > .tide-main { grid-column: 1; grid-row: 1 / span 2; }
 .with-checkin > .tide-side { grid-column: 2; grid-row: 2; }
 .tide-main { min-width: 0; }
-.tide-panel { border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: var(--r); background: var(--card); box-shadow: var(--lift); }
+/* 这几块也是卡片（道理见 app.css 的 .card）。relative 是让后面的卡片盖住前面那张的影子 */
+.tide-panel, .tide-op, .replies { --card: var(--face); --soft: var(--dip); position: relative; border: 1px solid var(--rim); border-radius: var(--r); background: var(--card); box-shadow: var(--lift); }
 .tide-list > .tide-panel { overflow: hidden; }
 
 .tide-board { display: flex; align-items: center; gap: 14px; padding: 22px 24px 8px; }
@@ -132,7 +133,7 @@ a.av:hover { color: var(--accent); }
 .tide-board h1 { margin: 0; font-size: 22px; font-weight: 700; }
 .tide-board p { margin: 2px 0 0; color: var(--ink-2); font-size: 13.5px; }
 
-.tide-head { display: flex; align-items: stretch; justify-content: space-between; gap: 10px; min-height: 57px; padding: 0 23px; border-bottom: 1px solid var(--line); }
+.tide-head { display: flex; align-items: stretch; justify-content: space-between; gap: 10px; min-height: 57px; padding: 0 23px; border-bottom: 1px solid var(--groove); box-shadow: 0 1px 0 var(--glint); }
 .tide-tabs { display: flex; gap: clamp(15px, 1.85vw, 29px); min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .tide-tabs::-webkit-scrollbar { display: none; }
 .tide-tabs a { position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 16px 1px 14px; color: var(--ink-2); font-size: 14px; font-weight: 500; white-space: nowrap; }
@@ -155,7 +156,7 @@ a.av:hover { color: var(--accent); }
 .tide-row .av { width: var(--av); height: var(--av); }
 .tide-row.has-cover { grid-template-columns: 15px var(--av) minmax(0, 1fr) auto 56px 96px; }
 .tide-row .v-thumb { width: 115px; border-radius: var(--r-sm); }
-.tide-row + .tide-row { border-top: 1px solid var(--line); }
+.tide-row + .tide-row { border-top: 1px solid var(--groove); box-shadow: inset 0 1px 0 var(--glint); } /* 刻出来的一道：上面暗，下面亮 */
 .tr-main { min-width: 0; }
 .tide-row .t-title { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.48; text-wrap: pretty; }
 .tide-row .t-title a:hover { color: var(--accent-ink); }
@@ -194,7 +195,7 @@ a.av:hover { color: var(--accent); }
 .tide-boards { display: grid; gap: 2px; }
 .tide-boards a { display: flex; align-items: center; gap: 11px; padding: 7px 12px; border-radius: 9px; color: var(--ink-2); font-size: 14px; }
 .tide-boards a:hover { background: var(--hover); color: var(--ink); }
-.tide-boards a.on { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.tide-boards a.on { background: var(--accent-soft); box-shadow: var(--well); color: var(--accent-ink); font-weight: 600; }
 .tide-boards a.on .b-ico { stroke: currentColor; }
 .tide-boards .nav-sec { margin: 6px 8px 2px; padding: 6px 2px 2px; border-top: 1px solid var(--line); font-weight: 500; letter-spacing: .08em; }
 .tide-boards .nav-sec:first-child { margin-top: 0; border-top: 0; }
@@ -222,8 +223,8 @@ a.av:hover { color: var(--accent); }
 [data-density="compact"] .replies .post-body { font-size: 14.5px; line-height: 1.7; }
 
 /* 签到卡：等级、经验进度、签到按钮 */
-.tide-checkin { position: relative; isolation: isolate; overflow: hidden; padding: 19px 20px 18px; background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 11%, var(--card)), var(--card) 82%); }
-.tide-checkin::after { content: ""; position: absolute; top: -84px; right: -48px; z-index: -1; width: 178px; height: 178px; border: 1px solid var(--accent-line); border-radius: 50%; box-shadow: 0 0 0 14px var(--card), 0 0 0 15px var(--accent-line), 0 0 0 34px var(--card), 0 0 0 35px var(--accent-line); opacity: .46; pointer-events: none; }
+.tide-checkin { position: relative; isolation: isolate; overflow: hidden; padding: 19px 20px 18px; background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 6%, var(--card)), var(--card) 80%); }
+.tide-checkin::after { --ring: color-mix(in srgb, var(--accent) 20%, var(--card)); content: ""; position: absolute; top: -84px; right: -48px; z-index: -1; width: 178px; height: 178px; border: 1px solid var(--ring); border-radius: 50%; box-shadow: 0 0 0 14px color-mix(in srgb, var(--field) 55%, var(--card)), 0 0 0 15px var(--ring), 0 0 0 34px color-mix(in srgb, var(--field) 33%, var(--card)), 0 0 0 35px var(--ring); opacity: .46; pointer-events: none; }
 .tide-checkin h2 { margin: 0 0 12px; }
 .tc-me { display: flex; align-items: center; gap: 12px; }
 .tc-me .lv-big { display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center; width: 45px; height: 50px; padding: 0; border: 0; border-radius: 0; clip-path: polygon(50% 0, 95% 20%, 95% 70%, 50% 100%, 5% 70%, 5% 20%); font-size: 18px; line-height: 1; }
@@ -233,7 +234,7 @@ a.av:hover { color: var(--accent); }
 .tc-line { display: grid; gap: 3px; min-width: 0; margin: 0; }
 .tc-line b { font-size: 16px; }
 .tc-exp { color: var(--mute); font: 12px var(--mono); font-variant-numeric: tabular-nums; }
-.tide-checkin .lv-bar { width: 100%; height: 5px; margin: 12px 0 5px; }
+.tide-checkin .lv-bar { width: 100%; height: 7px; margin: 12px 0 5px; }
 .tc-next { margin: 0 0 12px; color: var(--mute); font-size: 12.5px; }
 .tc-done { padding: 8px 6px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-ink); font-size: 13.5px; font-weight: 600; text-align: center; }
 .tc-done::before { content: "✓ "; }
@@ -268,8 +269,7 @@ a.av:hover { color: var(--accent); }
 .topic-layout { grid-template-columns: minmax(0, 1fr) 280px; margin-top: 0; }
 
 /* 标题和 1 楼合成一张卡片 */
-.tide-op { border: 1px solid var(--line); border-radius: var(--r); background: var(--card); box-shadow: var(--lift); }
-.tide-op .topic-hero { padding: 26px 30px 0; border: 0; border-radius: var(--r) var(--r) 0 0; background: none; text-align: left; }
+.tide-op .topic-hero { padding: 26px 30px 0; border: 0; border-radius: var(--r) var(--r) 0 0; background: none; box-shadow: none; text-align: left; }
 .tide-op .topic-kicker { display: none; }
 .tide-op .topic-title { max-width: none; margin: 0; font-size: 26px; font-weight: 700; line-height: 1.44; letter-spacing: 0; text-wrap: pretty; }
 .tide-op .topic-hero:has(.mod-bar) .topic-title { padding-right: 88px; }
@@ -279,16 +279,16 @@ a.av:hover { color: var(--accent); }
 .tide-op:has(.posts-op) .topic-meta { display: none; }
 .tide-op:not(:has(.posts-op)) .topic-hero { padding-bottom: 22px; }
 .tide-op .video-hero { margin: 18px 30px 0; }
-.tide-op .posts-op { border: 0; border-radius: 0 0 var(--r) var(--r); background: none; }
+.tide-op .posts-op { border: 0; border-radius: 0 0 var(--r) var(--r); background: none; box-shadow: none; }
 .tide-op .posts-op .post { padding: 16px 30px 20px; border-top: 0; }
 .tide-op .post-body { font-size: 16px; line-height: 1.9; }
 .tide-op .posts-op .post-foot { padding-top: 12px; border-top: 1px solid var(--line); }
 
 /* 回复区整块一张卡片，标题在卡片里 */
-.replies { margin-top: 18px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); box-shadow: var(--lift); }
-.replies-bar { margin: 0; padding: 12px 24px 11px; border-bottom: 1px solid var(--line); }
+.replies { margin-top: 18px; }
+.replies-bar { margin: 0; padding: 12px 24px 11px; border-bottom: 1px solid var(--groove); box-shadow: 0 1px 0 var(--glint); }
 .replies-head { font-size: 15.5px; font-weight: 700; }
-.replies .posts { border: 0; border-radius: 0 0 var(--r) var(--r); background: none; }
+.replies .posts { border: 0; border-radius: 0 0 var(--r) var(--r); background: none; box-shadow: none; }
 .replies .post:first-child { border-top: 0; }
 .replies-empty { border: 0; }
 .replies > .sm-res { margin: 0; padding: 16px 24px; border-width: 0 0 1px; border-color: var(--line); border-radius: 0; }
@@ -306,7 +306,7 @@ a.av:hover { color: var(--accent); }
 
 /* 右栏 */
 .topic-side-in { gap: 16px; }
-.topic-side .side-card { gap: 14px; padding: 18px; box-shadow: var(--lift); }
+.topic-side .side-card { gap: 14px; padding: 18px; }
 .ts-head { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15.5px; font-weight: 700; }
 .ts-head svg { color: var(--accent); }
 .ts-n { color: var(--ink-3); font-size: 13px; font-weight: 400; }
@@ -372,8 +372,6 @@ a.av:hover { color: var(--accent); }
   }
 }
 
-/* 外接应用的卡片 */
-.today-card.xa.xa { border-color: color-mix(in srgb, var(--line) 70%, transparent); box-shadow: var(--lift); }
 
 /* ---------- 窄屏 ---------- */
 
@@ -399,7 +397,7 @@ a.av:hover { color: var(--accent); }
   .tc-line { overflow: hidden; }
   .tc-line b, .tc-exp { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tc-act { grid-column: 2; grid-row: 1; }
-  .tide-checkin .lv-bar { grid-column: 1 / -1; grid-row: 2; height: 4px; margin: 9px 0 0; }
+  .tide-checkin .lv-bar { grid-column: 1 / -1; grid-row: 2; height: 6px; margin: 9px 0 0; }
   .tc-next { display: none; }
   /* 按钮和"已签到"拆成两行（"签到 / 经验 +N""今天已签到 / 连续 N 天"），和等级方块差不多高，320px 也能排在一排 */
   .tide-checkin .btn-block { display: block; width: auto; padding: 5px 16px; line-height: 1.35; white-space: nowrap; }
@@ -487,7 +485,11 @@ a.av:hover { color: var(--accent); }
 
 /* 今日看点：和列表一样的白卡片，今日话题卡顶上一道主题色 */
 .today { gap: 16px; margin-bottom: 18px; }
-.today-card { padding: 18px 22px; border-color: color-mix(in srgb, var(--line) 70%, transparent); box-shadow: var(--lift); }
+.today-card { padding: 18px 22px; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .today > .today-card { transition: transform .22s cubic-bezier(.2, .7, .3, 1); }
+  .today > .today-card:hover { transform: translateY(-3px); }
+}
 .today-kicker { font-size: 14px; }
 .today-ico { border-radius: 50%; }
 .today-q { font-size: 20px; line-height: 1.5; }
@@ -505,8 +507,17 @@ a.av:hover { color: var(--accent); }
   border: 0;
   background: linear-gradient(var(--sea-tint), var(--sea-tint)), url("tide-whale.webp") 63% 50% / cover no-repeat, var(--sea);
   background-blend-mode: color, normal, normal;
-  box-shadow: 0 10px 28px -18px #002344;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--shade) 30%, transparent), 0 1px 0 1px var(--lit);
   color: var(--ink);
+}
+/* 像从舷窗里看出去，海陷在页面里：上沿压一道暗，下沿反一点光 */
+.today > :is(.today-sunk, :where(article):only-of-type)::after, .tide-sea::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 2px 3px rgb(0 6 14 / .6), inset 0 10px 22px -6px rgb(0 6 14 / .6), inset 0 0 0 1px rgb(0 8 18 / .35), inset 0 -1px 0 rgb(190 225 240 / .22);
+  pointer-events: none;
 }
 .today > :is(.today-sunk, :where(article):only-of-type) { gap: 14px; justify-content: center; min-height: 184px; padding: 20px 46% 20px 27px; }
 .today > :where(article):only-of-type::before { display: none; }
@@ -526,7 +537,7 @@ a.av:hover { color: var(--accent); }
 .sunk-depth-n b { font-size: 26px; }
 .sunk-go { grid-column: 2; justify-self: start; border-radius: 999px; }
 .today-sunk .board-tag { --bc: #ffffff; }
-.tide-sea { display: grid; align-content: center; min-height: 128px; margin-bottom: 18px; padding: 18px 46% 18px 27px; border-radius: var(--r); background-position: 0 0, 60% 42%, 0 0; }
+.tide-sea { position: relative; display: grid; align-content: center; min-height: 128px; margin-bottom: 18px; padding: 18px 46% 18px 27px; border-radius: var(--r); background-position: 0 0, 60% 42%, 0 0; }
 .tide-sea h1 { margin: 0; font-size: 25px; font-weight: 700; line-height: 1.35; letter-spacing: .06em; overflow-wrap: anywhere; }
 .tide-sea p { margin: 3px 0 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.6; text-wrap: pretty; }
 

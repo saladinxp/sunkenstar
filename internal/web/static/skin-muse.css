@@ -14,7 +14,15 @@
   --cut-s: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
   --rule: color-mix(in srgb, var(--ink) 10%, transparent);
   --accent-ink: color-mix(in srgb, var(--accent) 69%, var(--ink));
-  --paper: color-mix(in srgb, var(--card) 94%, var(--bg));
+  --paper: var(--face);
+  /* 切角的金属板：分量都在边上，边深一点，底边厚一点，不要影子 */
+  --l-rim: color-mix(in srgb, var(--l-shade) 21%, var(--l-bg));
+  --d-rim: color-mix(in srgb, var(--d-accent) 13%, #03060c);
+  --l-under: 0 0 transparent;
+  --d-under: 0 0 transparent;
+  --chip: inset 0 1px 0 rgb(255 255 255 / .3), inset 0 -2px 0 rgb(0 0 0 / .2);
+  /* 切掉的两个角上，边和亮线用斜的渐变接起来 */
+  --corner: linear-gradient(225deg, var(--rim) 9.3px, var(--lit) 9.8px 10.4px, transparent 10.9px) 100% 0 / 18px 18px no-repeat, linear-gradient(45deg, var(--rim) 10.4px, transparent 10.9px) 0 100% / 18px 18px no-repeat;
   /* 星舰那张图是蓝的，别的配色用自己的主题色染一遍 */
   --space-tint: color-mix(in srgb, var(--d-accent) 52%, transparent);
 }
@@ -39,7 +47,7 @@ body::after {
 .top { border-bottom-color: var(--rule); background: color-mix(in srgb, var(--card) 90%, transparent); }
 .top :is(.icon-btn, .btn-ghost) { border-color: transparent; background: transparent; }
 .top :is(.icon-btn, .btn-ghost):is(:hover, :focus-visible) { background: var(--accent-soft); color: var(--accent-ink); }
-.top .btn-primary { background: var(--accent); clip-path: var(--cut-s); }
+.top .btn-primary { clip-path: var(--cut-s); }
 .brand { gap: 12px; }
 .brand-tag { display: none; }
 .brand-name { font: 700 17px/1 var(--sans); letter-spacing: .2em; text-transform: uppercase; }
@@ -71,21 +79,16 @@ body::after {
 
 /* ---------- 共用组件换成 HUD 的样子 ---------- */
 
-.card, .side-card { background: var(--glass); }
-.threads, .posts { background: var(--paper); }
-.posts { --post-bg: var(--paper); }
-.threads { border: 0; }
 .chip-mono { letter-spacing: .2em; }
 .seg { background: transparent; }
 .seg a.on { background: var(--accent); color: var(--on-accent); box-shadow: none; }
 .btn { letter-spacing: .06em; }
-.btn-primary { background: linear-gradient(100deg, var(--accent), color-mix(in srgb, var(--accent) 92%, var(--accent-2))); }
 
 .board-hero-ico { display: grid; flex: none; place-items: center; width: 58px; height: 58px; background: color-mix(in srgb, var(--bc) 13%, transparent); clip-path: var(--cut); }
 .board-hero-ico .b-ico { width: 30px; height: 30px; stroke-width: 1.5; }
-.board-hero { border-top-width: 1px; border-left: 3px solid var(--bc); background: var(--glass); }
+.board-hero { border-top-width: 1px; border-top-color: var(--rim); border-left: 3px solid var(--bc); background: var(--card); }
 .board-hero h1, .form-title, .profile h1 { font-weight: 700; letter-spacing: .14em; }
-.topic-hero { padding: 26px 34px 22px; border-color: var(--rule); border-top-width: 1px; background: var(--paper); text-align: left; }
+.topic-hero { padding: 26px 34px 22px; border-top: 1px solid var(--rim); background: var(--card); text-align: left; }
 .topic-hero::before { content: ""; position: absolute; top: -1px; left: 34px; width: 120px; height: 2px; background: var(--bc); box-shadow: 0 0 10px var(--bc); }
 .topic-kicker, .topic-meta-row { justify-content: flex-start; }
 .topic-id { font-family: var(--orb); font-size: 9.5px; letter-spacing: .24em; }
@@ -291,12 +294,13 @@ body::after {
 .sec-sub { flex: none; margin: 0; color: var(--ink-2); font: 11px/1.4 var(--mono); letter-spacing: .08em; }
 
 /* 版块筛选：全部 53 | 闲聊 12 …，右边是排序；和下面的列表连着 */
-.m-filterbar { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--rule); background: var(--paper); }
+.m-filterbar { display: flex; align-items: center; gap: 10px; position: relative; z-index: 1; padding: 9px 12px; border: 1px solid var(--rim); background: var(--paper); box-shadow: inset 0 1px 0 var(--lit), 0 1px 0 var(--glint); }
 .m-filterbar .seg { flex: none; padding: 0 0 0 10px; border: 0; border-left: 1px solid var(--line); }
 .m-filterbar .seg a { padding: 5px 10px; }
 /* 排序用下划线，和左边实心的版块筛选分开，不会两块实心挤在一起 */
 .m-filterbar .seg a.on { background: transparent; color: var(--accent-ink); box-shadow: inset 0 -2px 0 var(--accent); }
-.m-main > .tag-bar, .m-main > .help-switch { margin: 0; padding: 11px 14px 2px; background: var(--paper); }
+.m-main > .tag-bar, .m-main > .help-switch { margin: 0; padding: 11px 14px 2px; border-inline: 1px solid var(--rim); background: var(--paper); }
+.m-main > :is(.threads, .empty) { border: 1px solid var(--rim); border-top: 0; background: var(--paper); box-shadow: inset 0 -1.5px 0 var(--rim); }
 .m-filter {
   display: flex;
   flex: 1;
@@ -314,7 +318,8 @@ body::after {
 .m-filter a.on .num { color: inherit; }
 
 /* 主题行：鼠标移上去左边亮起一道版块色，右边一个 › */
-.thread { position: relative; padding: 13px 44px 13px 20px; border-color: var(--rule); transition: background-color .18s, box-shadow .18s; }
+.thread { position: relative; padding: 13px 44px 13px 20px; border-color: var(--groove); transition: background-color .18s, box-shadow .18s; }
+.thread + .thread:not(:hover, :focus-within) { box-shadow: inset 0 1px 0 var(--glint); }
 .thread.st-pinned { background: color-mix(in srgb, var(--accent) 4%, var(--paper)); }
 .thread:is(:hover, :focus-within) { background: color-mix(in srgb, var(--bc) 6%, var(--paper)); box-shadow: inset 30px 0 32px -30px color-mix(in srgb, var(--bc) 18%, transparent); }
 .thread::before { content: ""; position: absolute; top: 19%; bottom: 19%; left: 0; width: 3px; background: var(--bc); box-shadow: 1px 0 11px var(--bc); opacity: 0; transition: opacity .15s; }
@@ -332,11 +337,12 @@ body::after {
 
 /* 右边挂件 */
 .m-side { position: sticky; top: calc(var(--head-h) + 24px); display: flex; flex-direction: column; gap: 18px; }
-.widget { position: relative; padding: 16px 18px 18px; }
+.widget { --card: var(--face); --soft: var(--dip); position: relative; padding: 16px 18px 18px; }
 /* 摘要、挂件、榜单用同一组切角，左上角一道短亮线 */
-.widget, .today-card, .rk-card { border: 0; background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 6%, transparent), transparent 52%), var(--paper); clip-path: var(--cut); }
+.widget, .today-card, .rk-card { border: 0; background: var(--corner), linear-gradient(110deg, color-mix(in srgb, var(--accent) 7%, transparent), transparent 52%), var(--card); box-shadow: inset 0 0 0 1px var(--rim), inset 0 -2.5px 0 var(--rim), inset 0 2px 0 var(--lit); clip-path: var(--cut); }
+.today-card.xa { background: var(--corner), var(--card); }
 .widget::before, .today-card::before, .rk-card::before { content: ""; position: absolute; top: 0; left: 0; width: 48px; height: 2px; background: var(--accent); pointer-events: none; }
-.widget-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.widget-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; padding-bottom: 12px; border-bottom: 1px solid var(--groove); box-shadow: 0 1px 0 var(--glint); }
 .widget-ico { display: grid; flex: none; place-items: center; width: 26px; height: 26px; background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 50%, var(--accent-2))); color: var(--on-accent); clip-path: var(--cut-s); }
 .widget-head h3 { flex: 1; margin: 0; font-size: 16px; font-weight: 700; letter-spacing: .1em; }
 .chip-live { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border: 1px solid color-mix(in srgb, var(--p-green) 40%, transparent); background: color-mix(in srgb, var(--p-green) 9%, transparent); color: var(--p-green); font-size: 11px; }

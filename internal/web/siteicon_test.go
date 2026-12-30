@@ -28,19 +28,19 @@ func TestSiteIcon(t *testing.T) {
 		contains(t, what, svg, colors...)
 		return m[1]
 	}
-	ice := icon("默认冰蓝", `fill="#3679aa"`, `fill="#6a9cc0"`, `fill="#ffffff"`)
+	ice := icon("默认冰蓝", `fill="#3473a2"`, `fill="#6997ba"`, `fill="#ffffff"`)
 	e.do(guest, "GET", "/theme/teal", nil, nil)
-	if icon("访客自己换了配色", `fill="#3679aa"`) != ice {
+	if icon("访客自己换了配色", `fill="#3473a2"`) != ice {
 		t.Error("不该跟着访客选的变")
 	}
 
 	res, _ := e.do(admin, "POST", "/admin/site", siteForm("", "", "tide", "rose"), nil)
 	expect(t, res, http.StatusSeeOther)
-	if icon("站点换成玫瑰金", `fill="#9a4e58"`, `fill="#fffaf8"`) == ice {
+	if icon("站点换成玫瑰金", `fill="#944a54"`, `fill="#fffaf8"`) == ice {
 		t.Error("颜色变了，地址也要变")
 	}
 	// 旧地址拿到的是新的，不能让人一直存着
-	if res, svg := e.do(guest, "GET", ice, nil, nil); !strings.Contains(svg, "#9a4e58") || res.Header.Get("Cache-Control") != "no-cache" {
+	if res, svg := e.do(guest, "GET", ice, nil, nil); !strings.Contains(svg, "#944a54") || res.Header.Get("Cache-Control") != "no-cache" {
 		t.Errorf("旧地址：%s", res.Header.Get("Cache-Control"))
 	}
 	if res, _ := e.do(guest, "GET", "/favicon.ico", nil, nil); !strings.HasPrefix(res.Header.Get("Location"), "/site/icon.svg?v=") {
