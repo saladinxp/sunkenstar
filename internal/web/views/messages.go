@@ -27,6 +27,7 @@ type InboxData struct {
 type DMData struct {
 	Me       *ent.User
 	Peer     *ent.User
+	CanSame  bool              // 能去查他和别人是不是同一个人
 	Conv     *ent.Conversation // 还没有对话时为 nil
 	Messages []*ent.Message    // 从旧到新
 	More     bool              // 前面还有更早的

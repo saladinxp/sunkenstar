@@ -410,6 +410,8 @@ func logLook(a modlog.Action) (color, icon string) {
 		return "gold", "gear"
 	case modlog.ActionNoticeSend, modlog.ActionNoticeRecall:
 		return "gold", "bell"
+	case modlog.ActionUserSame, modlog.ActionUserSameNo, modlog.ActionUserSameUndo:
+		return "gold", "same"
 	case modlog.ActionUserMute:
 		return "red", "mute"
 	case modlog.ActionUserBan:
@@ -454,6 +456,7 @@ func logLook(a modlog.Action) (color, icon string) {
 var logIcons = map[string]string{
 	"gear":  "M4 7h9M17 7h3M4 17h3M11 17h9M13 4.8v4.4M11 14.8v4.4",
 	"bell":  "M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5L19 18H5zM10.3 20.5h3.4",
+	"same":  "M9 17.500a5.500 5.500 0 1 0 0-11 5.500 5.500 0 0 0 0 11zM15 17.500a5.500 5.500 0 1 0 0-11 5.500 5.500 0 0 0 0 11z",
 	"mute":  "M5 5l14 14M9 9v3a3 3 0 0 0 4.6 2.5M15 11V7a3 3 0 0 0-5.6-1.5M6.5 11.5a5.5 5.5 0 0 0 8.6 4.6M12 17v3",
 	"ban":   "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM6.5 6.5l11 11",
 	"bin":   "M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7M10.4 10.6v5M13.6 10.6v5",

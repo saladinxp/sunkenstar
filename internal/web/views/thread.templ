@@ -65,7 +65,7 @@ templ ThreadPage(p Page, d ThreadData) {
 						@videoHero(d)
 						@opPost(d)
 					}
-					<section class="replies">
+					<section class="replies" id="replies">
 						@repliesHead(d)
 						<ol
 							class="posts"
@@ -171,6 +171,7 @@ templ repliesHead(d ThreadData) {
 			if d.Thread.ReplyCount > 0 {
 				<span class="replies-acts">
 					@readJump(d)
+					@shillLink(d)
 					<a class="only-link" href={ threadByURL(d.Thread.ID, 1, 1) } rel="nofollow">
 						@onlyIcon()
 						{ i18n.T(ctx, "only.op") }
@@ -179,6 +180,7 @@ templ repliesHead(d ThreadData) {
 			}
 		}
 	</div>
+	@shillResult(d)
 }
 
 // onlyIcon 是"只看楼主"前面的图标：几行里只有一行是实的。
@@ -652,6 +654,7 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 				if a := post.Edges.Author; a != nil && boardRoleKey(a, t.BoardID) != "" && !w.Anon {
 					<span class={ "badge", templ.KV("badge-bmod", boardModOnly(a)) }>{ i18n.T(ctx, boardRoleKey(a, t.BoardID)) }</span>
 				}
+				@sameTags(t, post, v)
 				@whoReal(w)
 				@answerBadge(t, post)
 				@drawnBadge(t, post, v)
@@ -666,6 +669,9 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 				}
 			</header>
 			<a class={ floorClass(post.Floor) } href={ v.floorHref(t, post.Floor) }>{ floorLabel(ctx, post.Floor) }</a>
+			if post.Floor == 1 && post.DeletedAt == nil {
+				@tradeWarn(t, v)
+			}
 			if post.DeletedAt != nil {
 				<p class="post-gone">{ i18n.T(ctx, deletedKey(post)) }</p>
 				if v.modIn(t) && post.PurgedAt != nil {

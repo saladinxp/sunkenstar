@@ -400,6 +400,11 @@ func (s *Server) StartBackground(ctx context.Context) {
 				}
 				if s.svc.Gate().Frozen() {
 					// 正在切换服务器：不删东西
+				} else if _, err := s.svc.CleanupSame(ctx); err != nil {
+					s.log.Error("清理登录过的浏览器的旧记录失败", "err", err)
+				}
+				if s.svc.Gate().Frozen() {
+					// 正在切换服务器：不删东西
 				} else if n, err := s.cleanupFiles(ctx); err != nil {
 					s.log.Error("清理没人用的附件失败", "err", err)
 				} else if n > 0 {

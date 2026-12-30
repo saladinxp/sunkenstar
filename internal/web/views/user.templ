@@ -38,6 +38,14 @@ templ UserPage(p Page, d UserData) {
 									<span class="badge">{ i18n.T(ctx, roleKey(d.Profile)) }</span>
 								}
 							</h1>
+							for _, u := range d.Same {
+								<p class="sm-was">
+									<a class="duo-tag" href={ templ.SafeURL(userURL(u.Username)) }>
+										@sameGlyph(13)
+										{ i18n.T(ctx, "same.tag", u.Username) }
+									</a>
+								</p>
+							}
 							if d.Former != "" {
 								<p class="nm-was">{ i18n.T(ctx, "rename.was", d.Former) }</p>
 							}
@@ -70,6 +78,7 @@ templ UserPage(p Page, d UserData) {
 									@blockMenu(d)
 								}
 							</div>
+							@profileSame(p, d)
 						}
 					</div>
 					if d.Blocking {
@@ -209,12 +218,16 @@ templ modBox(p Page, d UserData) {
 				<span class="ban-sum-text">{ i18n.T(ctx, "user.role") } · { i18n.T(ctx, roleLabel(d.Profile.Role)) }</span>
 			}
 			@pastTags(d)
+			if len(d.Mates) > 0 {
+				<span class="rec-tag red">{ i18n.T(ctx, "same.mates_tag") }</span>
+			}
 			<span class="ban-sum-caret" aria-hidden="true"></span>
 		</summary>
 		<div class="mb">
 			if d.Past != nil {
 				@pastBox(p, d)
 			}
+			@matesBox(d)
 			if d.showBan() {
 				@banSection(d)
 			}

@@ -165,6 +165,8 @@
     var note = sel.form.querySelector("[data-anon-note]");
     var opt = sel.options[sel.selectedIndex];
     if (note) note.hidden = !(opt && opt.hasAttribute("data-anon"));
+    var trade = sel.form.querySelector("[data-trade-note]");
+    if (trade) trade.hidden = !(opt && opt.hasAttribute("data-trade"));
     var help = sel.form.querySelector("[data-help-compose]");
     if (help) help.toggleAttribute("data-forced", !!(opt && opt.hasAttribute("data-help")));
     var hide = sel.form.querySelector("[data-hide-tool]");

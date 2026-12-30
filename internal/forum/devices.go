@@ -50,22 +50,23 @@ func (s *Service) SessionOf(ctx context.Context, token string) (*ent.Session, er
 	return sess, nil
 }
 
-// TouchSession 记下这个登录刚刚用过，顺便更新 IP 和浏览器。离上次记不到十分钟的不写。
-func (s *Service) TouchSession(ctx context.Context, x *ent.Session, ip, userAgent string) error {
+// TouchSession 记下这个登录刚刚用过，顺便更新 IP 和浏览器。离上次记不到十分钟的不写；写了的返回 true。
+func (s *Service) TouchSession(ctx context.Context, x *ent.Session, ip, userAgent string) (bool, error) {
 	now := s.Now()
 	if x.LastSeenAt != nil && now.Sub(*x.LastSeenAt) < seenEvery {
-		return nil
+		return false, nil
 	}
 	// 一个页面会同时发好几个请求：带上条件，只有第一个真的写。
-	if err := s.db.Session.Update().
+	n, err := s.db.Session.Update().
 		Where(session.ID(x.ID), session.Or(session.LastSeenAtIsNil(), session.LastSeenAtLTE(now.Add(-seenEvery)))).
 		SetLastSeenAt(now).
 		SetIP(truncate(ip, 64)).
 		SetUserAgent(truncate(userAgent, 512)).
-		Exec(ctx); err != nil {
-		return err
+		Save(ctx)
+	if err != nil {
+		return false, err
 	}
-	return s.digestVisit(ctx, x.UserID)
+	return n > 0, s.digestVisit(ctx, x.UserID)
 }
 
 // Devices 是这个人还没过期的登录，最近用过的在前，最多 MaxDevices 个；more 是没列出来的有几个。

@@ -21,6 +21,7 @@ import (
 	"sunkenstar/internal/ent/draft"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/footprint"
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/message"
@@ -48,7 +49,7 @@ var ExportFiles = []string{
 	"account.json", "threads.json", "posts.json", "comments.json", "held.json", "messages.json",
 	"reactions.json", "votes.json", "bets.json", "bookmarks.json", "watches.json", "reads.json", "drafts.json", "following.json", "blocking.json",
 	"checkins.json", "exp.json", "coins.json", "orders.json", "badges.json",
-	"logins.json", "sessions.json", "uploads.json", "files.json",
+	"logins.json", "sessions.json", "footprints.json", "uploads.json", "files.json",
 }
 
 // OpenUpload 按上传记录的 key 打开本地存的图片和附件。图片不在本地（存在对象存储、图床）时返回 fs.ErrNotExist，
@@ -190,6 +191,15 @@ type exportSession struct {
 	CreatedAt time.Time `json:"created_at"`
 	LastSeen  time.Time `json:"last_seen_at"`
 	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// exportFootprint 是哪天、在哪个浏览器和网络上登录过（见 same.go）。编号都打乱过，只能比一不一样。
+type exportFootprint struct {
+	Day       string    `json:"day"`
+	Browser   string    `json:"browser"`
+	Network   string    `json:"network,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	LastAt    time.Time `json:"last_at"`
 }
 
 type exportUpload struct {
@@ -637,6 +647,17 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 		sessions = append(sessions, exportSession{IP: x.IP, UserAgent: x.UserAgent, CreatedAt: x.CreatedAt, LastSeen: LastSeen(x), ExpiresAt: x.ExpiresAt})
 	}
 	if err := put("sessions.json", sessions); err != nil {
+		return err
+	}
+	fs, err := db.Footprint.Query().Where(footprint.UserID(u.ID)).Order(ent.Asc(footprint.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	feet := make([]exportFootprint, 0, len(fs))
+	for _, x := range fs {
+		feet = append(feet, exportFootprint{Day: x.Day, Browser: x.Browser, Network: x.IP, CreatedAt: x.CreatedAt, LastAt: x.LastAt})
+	}
+	if err := put("footprints.json", feet); err != nil {
 		return err
 	}
 

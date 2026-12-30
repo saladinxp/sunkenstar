@@ -76,6 +76,13 @@ templ NewThreadPage(p Page, d NewThreadData) {
 							{ i18n.T(ctx, "anon.compose") }
 						</p>
 					}
+					if d.anyTrade() {
+						// 选的是交易版块时显示，同上
+						<p class="anon-note trade-note" data-trade-note hidden?={ !d.tradeSelected() }>
+							@lineIcon("M12 4L21 19.500H3zM12 10v4.500M12 17v.1", 15)
+							{ i18n.T(ctx, "trade.compose") }
+						</p>
+					}
 					@field("body", i18n.T(ctx, "new.body"), "", errText(ctx, d.Errors, "body")) {
 						@editorBar("#body", 0)
 						<textarea id="body" name="body" data-at="0" rows="10" maxlength="20000" required placeholder={ i18n.T(ctx, "new.body_placeholder") }>{ d.Body }</textarea>
@@ -615,5 +622,5 @@ templ EditPostPage(p Page, d EditData) {
 func (d NewThreadData) boardOption(b *ent.Board) templ.Component { return newThreadOption(d, b) }
 
 templ newThreadOption(d NewThreadData, b *ent.Board) {
-	<option value={ itoa(b.ID) } selected?={ b == d.chosen() } disabled?={ !d.canPick(b) } data-anon?={ b.Anonymous } data-help?={ b.Help } data-hide?={ b.ReplyToView } { d.restAttrs(ctx, b)... }>{ d.option(ctx, b) }</option>
+	<option value={ itoa(b.ID) } selected?={ b == d.chosen() } disabled?={ !d.canPick(b) } data-anon?={ b.Anonymous } data-help?={ b.Help } data-hide?={ b.ReplyToView } data-trade?={ b.Trade } { d.restAttrs(ctx, b)... }>{ d.option(ctx, b) }</option>
 }

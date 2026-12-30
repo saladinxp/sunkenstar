@@ -83,6 +83,9 @@ func TestExportData(t *testing.T) {
 		if _, err := s.AddPasskey(ctx, alice, "secret-credential-id", "我的手机", []byte(`{"pub":"key-material"}`)); err != nil {
 			t.Fatal(err)
 		}
+		if err := s.Step(ctx, alice.ID, "browser-of-alice", "203.0.113.7"); err != nil {
+			t.Fatal(err)
+		}
 		token, _, err := s.CreateSession(ctx, alice.ID, "203.0.113.7", "TestBrowser/1.0")
 		if err != nil {
 			t.Fatal(err)
@@ -204,6 +207,7 @@ func TestExportData(t *testing.T) {
 		has("logins.json", "我的手机", "passkey", "two_factor")
 		lacks("logins.json", tfSecret)
 		has("sessions.json", "203.0.113.7", "TestBrowser/1.0", `"last_seen_at"`)
+		has("footprints.json", `"day"`, `"browser"`, `"network"`)
 		has("uploads.json", "uploads/"+local, "/uploads/"+remote)
 		if got := string(files["uploads/"+local]); got != "webpimg" {
 			t.Fatalf("local image = %q", got)

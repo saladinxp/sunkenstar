@@ -122,6 +122,12 @@ templ DMPage(p Page, d DMData) {
 				} else {
 					@dmPeerCard(d)
 				}
+				if d.CanSame {
+					<a class="btn btn-ghost btn-sm dm-same" href={ templ.SafeURL(sameAskURL(d.Me, d.Peer.Username)) } title={ i18n.T(ctx, "same.ask") }>
+						@sameGlyph(15)
+						<span>{ i18n.T(ctx, "same.ask_dm") }</span>
+					</a>
+				}
 				if d.Conv != nil && len(d.Messages) > 0 {
 					<details class="act-menu dm-clear">
 						<summary class="btn btn-ghost btn-sm">{ i18n.T(ctx, "dm.clear") }</summary>

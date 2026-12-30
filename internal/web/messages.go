@@ -118,6 +118,7 @@ func (s *Server) renderDM(w http.ResponseWriter, r *http.Request, peer *ent.User
 		return
 	}
 	d.Send = s.svc.CanMessage(me, peer, c, rel)
+	d.CanSame = s.svc.CanAskAbout(ctx, me, peer)
 	p := s.page(r, i18n.T(ctx, "dm.title", views.UserName(ctx, peer)))
 	p.NoIndex = true
 	w.Header().Set("Cache-Control", "no-store")

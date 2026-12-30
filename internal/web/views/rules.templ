@@ -91,7 +91,7 @@ templ ReportHidePage(p Page, d NumbersData) {
 			<form method="post" action="/admin/report-hide">
 				@deskNum("people", "blue", "n-people", "people", d.Values["people"], i18n.T(ctx, "rephide.people"), i18n.T(ctx, "rephide.people_hint"), i18n.T(ctx, "rephide.people_unit"), errText(ctx, d.Errors, "people"), forum.MaxReportHide, false)
 				@deskNum("clock", "plum", "n-days", "days", d.Values["days"], i18n.T(ctx, "rephide.days"), i18n.T(ctx, "rephide.days_hint"), i18n.T(ctx, "rephide.days_unit"), errText(ctx, d.Errors, "days"), forum.MaxReportHideDays, false)
-				@deskRow("flagoff", "gold", "skip", "1", d.Values["skip"] == "1", i18n.T(ctx, "rephide.skip"), i18n.T(ctx, "rephide.skip_hint", forum.WrongMin), false)
+				@deskRow("flagoff", "warn", "skip", "1", d.Values["skip"] == "1", i18n.T(ctx, "rephide.skip"), i18n.T(ctx, "rephide.skip_hint", forum.WrongMin), false)
 				@deskSave("")
 			</form>
 		</section>

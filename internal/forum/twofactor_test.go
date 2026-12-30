@@ -321,13 +321,13 @@ func TestDevices(t *testing.T) {
 
 		// 上次活动：隔了十分钟才写，写的时候更新 IP 和浏览器；用得最近的排前面。
 		now = now.Add(9 * time.Minute)
-		if err := s.TouchSession(ctx, of(laptop), "203.0.113.9", "laptop-new"); err != nil {
+		if _, err := s.TouchSession(ctx, of(laptop), "203.0.113.9", "laptop-new"); err != nil {
 			t.Fatal(err)
 		}
 		if x := of(laptop); x.IP != "203.0.113.2" || !forum.LastSeen(x).Equal(now.Add(-9*time.Minute)) {
 			t.Fatalf("不到十分钟不该写：%+v", x)
 		}
-		if err := s.TouchSession(ctx, of(phone), "2001:db8::1", "phone-new"); err != nil {
+		if _, err := s.TouchSession(ctx, of(phone), "2001:db8::1", "phone-new"); err != nil {
 			t.Fatal(err)
 		}
 		if x := of(phone); x.IP != "2001:db8::1" || x.UserAgent != "phone-new" || !forum.LastSeen(x).Equal(now) {
@@ -343,7 +343,7 @@ func TestDevices(t *testing.T) {
 		if x := of(laptop); !forum.LastSeen(x).Equal(x.CreatedAt) {
 			t.Fatal("没有上次活动时用登录时间")
 		}
-		if err := s.TouchSession(ctx, of(laptop), "203.0.113.2", "laptop"); err != nil {
+		if _, err := s.TouchSession(ctx, of(laptop), "203.0.113.2", "laptop"); err != nil {
 			t.Fatal(err)
 		}
 		if x := of(laptop); x.LastSeenAt == nil || !x.LastSeenAt.Equal(now) {

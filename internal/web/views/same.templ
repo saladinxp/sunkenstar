@@ -1,0 +1,423 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// sameGlyph 是两个叠在一起的圈：是不是同一个人。
+templ sameGlyph(size int) {
+	<svg viewBox="0 0 24 24" width={ itoa(size) } height={ itoa(size) } aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="12" r="5.5"></circle><circle cx="15" cy="12" r="5.5"></circle></g></svg>
+}
+
+// warnGlyph 是三角形的感叹号。
+templ warnGlyph() {
+	<span class="sm-i" aria-hidden="true">
+		@lineIcon("M12 4L21 19.500H3zM12 10v4.500M12 17v.1", 21)
+	</span>
+}
+
+// SamePage 是用户自己查：填两个名字，看是不是同一个人。
+templ SamePage(p Page, d SameData) {
+	@Layout(p) {
+		<div class="narrow sm-page">
+			<h1 class="form-title">{ i18n.T(ctx, "same.title") }</h1>
+			<p class="muted sm-intro">{ i18n.T(ctx, "same.intro") }</p>
+			<section class="card sm-card">
+				@samePick(d, "/same")
+				if a := d.Answer; a != nil {
+					{{ say := answerSay(ctx, a) }}
+					<div class={ "duo-say", "sm-say", say.Class } role="status">
+						@twoFaces(a.A, a.B)
+						<div>
+							<h2>{ say.Title }</h2>
+							<p>{ say.Text }</p>
+						</div>
+					</div>
+				}
+				<div class="sm-foot">
+					<span>{ i18n.T(ctx, "same.left", d.Left) }</span>
+					if a := d.Answer; a != nil && !a.No && a.Level == forum.SameLikely {
+						<span class="sm-go">
+							{ i18n.T(ctx, "same.report") }
+							<a href={ templ.SafeURL(userURL(a.A.Username)) }>{ a.A.Username }</a>
+							<a href={ templ.SafeURL(userURL(a.B.Username)) }>{ a.B.Username }</a>
+						</span>
+					}
+				</div>
+			</section>
+			<section class="card sm-how">
+				<h2>{ i18n.T(ctx, "same.how") }</h2>
+				<ul>
+					<li>{ i18n.T(ctx, "same.how_who") }</li>
+					<li>{ i18n.T(ctx, "same.how_limit", forum.SameChecks) }</li>
+					<li>{ i18n.T(ctx, "same.how_not") }</li>
+				</ul>
+			</section>
+		</div>
+	}
+}
+
+// samePick 是填两个名字的一行。
+templ samePick(d SameData, action string) {
+	<form method="get" action={ templ.SafeURL(action) } class="duo-pick">
+		@sameInput("a", d.A, d.UserA, d.err(ctx, "a"))
+		<span class="duo-and">{ i18n.T(ctx, "same.and") }</span>
+		@sameInput("b", d.B, d.UserB, d.err(ctx, "b"))
+		<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "same.go") }</button>
+	</form>
+	if msg := d.err(ctx, "form"); msg != "" {
+		<p class="field-err sm-err" role="alert">{ msg }</p>
+	}
+}
+
+templ sameInput(name, value string, u *ent.User, msg string) {
+	<div class={ "duo-in", templ.KV("has-err", msg != "") }>
+		if u != nil {
+			<span class={ userAv(u) + " av-sm" } aria-hidden="true">
+				@face(u)
+			</span>
+		} else {
+			<span class="av av-sm duo-blank" aria-hidden="true">?</span>
+		}
+		<input type="text" name={ name } value={ value } required maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder={ i18n.T(ctx, "same.name_ph") } aria-label={ i18n.T(ctx, "same.name_"+name) }/>
+		if msg != "" {
+			<p class="field-err">{ msg }</p>
+		}
+	</div>
+}
+
+templ twoFaces(a, b *ent.User) {
+	<div class="duo-face" aria-hidden="true">
+		<span class={ userAv(a) }>
+			@face(a)
+		</span>
+		<span class={ userAv(b) }>
+			@face(b)
+		</span>
+	</div>
+}
+
+// SameAdminPage 是版主查两个号：把握多大、凭什么、下结论。站长在最下面能关掉。
+templ SameAdminPage(p Page, d SameData) {
+	@modFrame(p, TabSame) {
+		<p class="muted sm-intro">{ i18n.T(ctx, "same.admin_intro") }</p>
+		if !d.Set.On {
+			<p class="callout">{ i18n.T(ctx, "same.is_off") }</p>
+		} else {
+			<section class="card sm-card">
+				@samePick(d, "/admin/same")
+				if e := d.Proof; e != nil {
+					@sameProof(e)
+				} else if d.Alone {
+					@sameAlone(d)
+				}
+			</section>
+			<p class="duo-warn">{ i18n.T(ctx, "same.admin_note", forum.SameDays) }</p>
+		}
+		if p.IsAdmin() {
+			@sameSettings(d)
+		}
+	}
+}
+
+templ sameProof(e *forum.SameEvidence) {
+	{{ say, bars := proofSay(ctx, e), proofBars(e) }}
+	<div class={ "duo-say", say.Class } role="status">
+		@twoFaces(e.A, e.B)
+		<div>
+			<h2>{ say.Title }</h2>
+			<p>{ say.Text }</p>
+		</div>
+		if e.Pair == nil {
+			<div class="duo-sure">
+				<div class="duo-bar" aria-hidden="true">
+					for i := range 3 {
+						<i class={ templ.KV("on", i < bars) }></i>
+					}
+				</div>
+				<small>{ i18n.T(ctx, "same.bars_"+itoa(bars)) }</small>
+			</div>
+		}
+	</div>
+	<ul class="duo-ev">
+		if e.Browsers > 0 {
+			@sameFact("red", samePC, i18n.T(ctx, "same.ev_browser"), browserText(ctx, e), "red", i18n.T(ctx, "same.tag_top"))
+		} else if e.Public {
+			@sameFact("", samePC, i18n.T(ctx, "same.ev_browser"), browserText(ctx, e), "", i18n.T(ctx, "same.tag_void"))
+		} else {
+			@sameFact("", samePC, i18n.T(ctx, "same.ev_browser_no"), i18n.T(ctx, "same.ev_browser_no_hint"), "", "")
+		}
+		<li>
+			<span class={ "rec-i", templ.KV("gold", e.Talks > 0) }>
+				@lineIcon("M5 6h9v6H9l-3 2.500V12H5zM11 15h4l3 2.500V15h1V9h-2", 17)
+			</span>
+			<div>
+				if e.Talks == 0 {
+					<b>{ i18n.T(ctx, "same.ev_talk_no") }</b>
+				} else {
+					<b>{ i18n.T(ctx, "same.ev_talk", e.Talks) }</b>
+					<p>
+						for i, t := range e.Threads {
+							if i > 0 {
+								<span aria-hidden="true">·</span>
+							}
+							<a href={ threadURL(t.ID) }>{ t.Title }</a>
+						}
+						if n := e.Talks - len(e.Threads); n > 0 {
+							{ i18n.T(ctx, "same.ev_talk_more", n) }
+						}
+					</p>
+				}
+			</div>
+			if e.Talks > 0 {
+				<span class="rec-tag">{ i18n.T(ctx, "same.tag_odd") }</span>
+			}
+		</li>
+		if e.NetDays > 0 {
+			@sameFact("blue", "M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 1 0 0-17zM3.500 12h17M12 3.500c2.500 2.500 3.500 5.300 3.500 8.500s-1 6-3.500 8.500c-2.500-2.500-3.500-5.300-3.500-8.500s1-6 3.500-8.500z", i18n.T(ctx, "same.ev_net", forum.NetDays, e.NetDays), i18n.T(ctx, "same.ev_net_hint"), "", i18n.T(ctx, "same.tag_ref"))
+		} else {
+			@sameFact("", "M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 1 0 0-17zM3.500 12h17", i18n.T(ctx, "same.ev_net_no", forum.NetDays), i18n.T(ctx, "same.ev_net_no_hint", forum.NetMax), "", "")
+		}
+	</ul>
+	<form method="post" action="/admin/same" class="duo-foot">
+		<input type="hidden" name="a" value={ e.A.Username }/>
+		<input type="hidden" name="b" value={ e.B.Username }/>
+		<label class="check">
+			<input type="checkbox" name="shown" value="1" checked?={ e.Pair == nil || !e.Pair.Same || e.Pair.Shown }/>
+			<span>{ i18n.T(ctx, "same.show") }</span>
+		</label>
+		<span class="duo-acts">
+			if e.Pair != nil {
+				<button class="btn btn-ghost" type="submit" name="say" value={ string(forum.SameUndo) }>{ i18n.T(ctx, "same.say_undo") }</button>
+			}
+			if e.Pair == nil || e.Pair.Same {
+				<button class="btn btn-ghost" type="submit" name="say" value={ string(forum.SameNo) }>{ i18n.T(ctx, "same.say_no") }</button>
+			}
+			<button class="btn btn-primary" type="submit" name="say" value={ string(forum.SameYes) }>
+				if e.Pair != nil && e.Pair.Same {
+					{ i18n.T(ctx, "same.say_save") }
+				} else {
+					{ i18n.T(ctx, "same.say_yes") }
+				}
+			</button>
+		</span>
+	</form>
+}
+
+// sameFact 是一条证据：图标、说的什么、细说，右边是说明多大问题。
+templ sameFact(tone, icon, title, text, tagTone, tag string) {
+	<li>
+		<span class={ "rec-i", tone }>
+			@lineIcon(icon, 17)
+		</span>
+		<div>
+			<b>{ title }</b>
+			<p>{ text }</p>
+		</div>
+		if tag != "" && tagTone != "" {
+			<span class={ "rec-tag", tagTone }>{ tag }</span>
+		} else if tag != "" {
+			<span class="muted duo-weak">{ tag }</span>
+		}
+	</li>
+}
+
+// sameAlone 是只填了一个名字：很像他的号有哪些，点进去看证据。
+templ sameAlone(d SameData) {
+	<div class="duo-list">
+		if len(d.Mates) == 0 {
+			<p class="muted">{ i18n.T(ctx, "same.alone_none", d.UserA.Username) }</p>
+		} else {
+			<p>{ i18n.T(ctx, "same.alone", d.UserA.Username) }</p>
+			<ul class="gu-list">
+				for _, m := range d.Mates {
+					<li>
+						<a href={ templ.SafeURL(sameModURL(d.UserA.Username, m.User.Username)) }>
+							<span class={ userAv(m.User) + " av-sm" } aria-hidden="true">
+								@face(m.User)
+							</span>
+							<b>{ m.User.Username }</b>
+						</a>
+						if m.Pair != nil {
+							<span class="muted duo-weak">{ i18n.T(ctx, "same.confirmed") }</span>
+						}
+					</li>
+				}
+			</ul>
+		}
+	</div>
+}
+
+// sameSettings 是站长的两个开关。
+templ sameSettings(d SameData) {
+	<section class="card dk-card sm-set" id="same-set">
+		<header>
+			<h2>{ i18n.T(ctx, "same.set") }</h2>
+			if d.Saved {
+				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "rules.saved") }</p>
+			}
+		</header>
+		<form method="post" action="/admin/same/settings">
+			@deskRow("people", "plum", "on", "1", d.Set.On, i18n.T(ctx, "setlog.same.on"), i18n.T(ctx, "same.on_hint", forum.SameDays), false)
+			@deskRow("eye", "blue", "users", "1", d.Set.Users, i18n.T(ctx, "setlog.same.users"), i18n.T(ctx, "same.users_hint", forum.SameChecks), false)
+			@deskSave("")
+		</form>
+	</section>
+}
+
+// ---- 帖子里 ----
+
+// shillLink 是回复栏上的"有没有托"，查过了变成实的，再点就收起来。
+templ shillLink(d ThreadData) {
+	if d.Shills != nil || d.ShillErr != "" {
+		<a class="only-link on" href={ templ.SafeURL(threadURL(d.Thread.ID) + "#replies") } rel="nofollow" aria-current="true">
+			@sameGlyph(15)
+			{ i18n.T(ctx, "shill.link") }
+		</a>
+	} else if d.CanShill {
+		<a class="only-link" href={ templ.SafeURL(shillURL(d.Thread.ID)) } rel="nofollow" title={ i18n.T(ctx, "shill.tip") }>
+			@sameGlyph(15)
+			{ i18n.T(ctx, "shill.link") }
+		</a>
+	}
+}
+
+// shillResult 是查出来的结果，在回复栏下面，只有查的人自己看得到。
+templ shillResult(d ThreadData) {
+	if d.ShillErr != "" {
+		@shillStrip("is-none", i18n.T(ctx, "shill.cannot"), i18n.T(ctx, d.ShillErr), "", 0)
+	} else if d.Shills != nil {
+		for i, x := range d.Shills.List {
+			if i < maxShillStrips {
+				if x.Level == forum.SameLikely {
+					@shillStrip("", i18n.T(ctx, "shill.likely", x.User.Username), i18n.T(ctx, "shill.likely_text", x.Times), floorURL(d.Thread.ID, x.Floor), x.Floor)
+				} else {
+					@shillStrip("is-mid", i18n.T(ctx, "shill.maybe", x.User.Username), i18n.T(ctx, "shill.maybe_text", x.Times), floorURL(d.Thread.ID, x.Floor), x.Floor)
+				}
+			}
+		}
+		if len(d.Shills.List) == 0 {
+			@shillStrip("is-none", i18n.T(ctx, "shill.none"), i18n.T(ctx, "shill.none_text"), "", 0)
+		}
+		<p class="sm-left">{ i18n.T(ctx, "same.left", d.Shills.Left) } · <a href={ templ.SafeURL(sameURL(authorName(d.Thread.Edges.Author), "")) }>{ i18n.T(ctx, "shill.more") }</a></p>
+	}
+}
+
+templ shillStrip(class, title, text, href string, floor int) {
+	<div class={ "sm-res", class } role="status">
+		@warnGlyph()
+		<div>
+			<b>{ title }</b>
+			<p>
+				{ text }
+				if href != "" {
+					<a href={ templ.SafeURL(href) }>{ i18n.T(ctx, "shill.where", floor) }</a>
+				}
+			</p>
+		</div>
+	</div>
+}
+
+// sameTags 是一层楼的名字后面的标：版主确认过和谁是同一个人；查过有没有托时，像楼主自己的号；交易版块里注册不久的楼主。
+templ sameTags(t *ent.Thread, post *ent.Post, v Viewer) {
+	if !t.Anonymous && post.DeletedAt == nil {
+		for _, u := range v.Same[post.AuthorID] {
+			<a class="duo-tag" href={ templ.SafeURL(userURL(u.Username)) }>
+				@sameGlyph(13)
+				{ i18n.T(ctx, "same.tag", u.Username) }
+			</a>
+		}
+		switch v.Shills[post.AuthorID] {
+			case forum.SameLikely:
+				<span class="duo-tag red">
+					@sameGlyph(13)
+					{ i18n.T(ctx, "shill.tag") }
+				</span>
+			case forum.SameMaybe:
+				<span class="duo-tag">
+					@sameGlyph(13)
+					{ i18n.T(ctx, "shill.tag_maybe") }
+				</span>
+		}
+		if v.Trade != nil && v.Trade.New && post.AuthorID == t.AuthorID {
+			<span class="tr-new">{ tradeNew(ctx, v.Trade) }</span>
+		}
+	}
+}
+
+// tradeWarn 是交易版块的帖子上面的提醒：楼主很像还有别的号，那个号在交易版块说过什么。谁都看得到，版主能点去处理。
+templ tradeWarn(t *ent.Thread, v Viewer) {
+	if v.Trade != nil && len(v.Trade.Others) > 0 {
+		<aside class="tr-warn" aria-label={ i18n.T(ctx, "trade.warn_label") }>
+			<div class="tr-top">
+				@warnGlyph()
+				<div>
+					if tradeSure(v.Trade) {
+						<b>{ i18n.T(ctx, "trade.warn_sure") }</b>
+					} else {
+						<b>{ i18n.T(ctx, "trade.warn") }</b>
+					}
+					<p>{ i18n.T(ctx, "trade.warn_text") }</p>
+				</div>
+			</div>
+			for _, o := range v.Trade.Others {
+				<a class="tr-other" href={ templ.SafeURL(tradeHref(t, o)) }>
+					<span class={ userAv(o.User) } aria-hidden="true">
+						@face(o.User)
+					</span>
+					<span class="tr-what">
+						<b>
+							if o.Here > 0 {
+								{ i18n.T(ctx, "trade.here") }
+							} else {
+								{ o.Thread.Title }
+							}
+						</b>
+						<small>{ tradeWhere(ctx, t, o) }</small>
+					</span>
+					<em>{ i18n.T(ctx, "trade.look") }</em>
+				</a>
+			}
+			if forum.CanModerate(v.User) && !tradeSure(v.Trade) {
+				<p class="tr-mod"><a href={ templ.SafeURL(sameModURL(authorName(t.Edges.Author), v.Trade.Others[0].User.Username)) }>{ i18n.T(ctx, "trade.mod") }</a></p>
+			}
+		</aside>
+	}
+}
+
+// ---- 个人主页 ----
+
+// profileSame 是个人主页上：版主确认过是同一个人的别的号，和"查查和别人是不是同一个人"。
+templ profileSame(p Page, d UserData) {
+	if d.CanSame {
+		<a class="sm-ask" href={ templ.SafeURL(sameAskURL(p.User, d.Profile.Username)) }>
+			@sameGlyph(15)
+			{ i18n.T(ctx, "same.ask") }
+		</a>
+	}
+}
+
+// matesBox 是版务卡里的一行：很像还有别的号。
+templ matesBox(d UserData) {
+	if len(d.Mates) > 0 {
+		<div class="duo-mates">
+			@sameGlyph(17)
+			<span>{ i18n.T(ctx, "same.mates") }</span>
+			for i, m := range d.Mates {
+				if i < 5 {
+					<a href={ templ.SafeURL(sameModURL(d.Profile.Username, m.User.Username)) }>
+						{ m.User.Username }
+						if m.Pair != nil {
+							<small>{ i18n.T(ctx, "same.confirmed") }</small>
+						}
+					</a>
+				}
+			}
+			if len(d.Mates) > 5 {
+				<a href={ templ.SafeURL(sameModURL(d.Profile.Username, "")) }>{ i18n.T(ctx, "same.mates_more", len(d.Mates)) }</a>
+			}
+		</div>
+	}
+}

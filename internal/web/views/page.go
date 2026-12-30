@@ -334,6 +334,10 @@ type ThreadData struct {
 	ReadAt      int                  // 看的人上次读到了第几层，没打开过、没登录时是 0（见 reads.go）
 	More        []*ent.Thread        // 底下"接着看"推荐的帖子（最后一页才挑）
 	Props       PropsData            // 楼主自己能用的道具，别人的是空的
+
+	CanShill bool              // 能查有没有托
+	Shills   *forum.ShillCheck // 查出来的，没查时为 nil
+	ShillErr string            // 没查成的文案键
 }
 
 // OnlyView 是帖子页"只看某人"（?by=楼层号，1 是楼主）：Posts、Page、Pages 都只算他写的楼层。
@@ -830,6 +834,10 @@ type Viewer struct {
 	Pace       forum.Pace // 慢速模式和定时锁定（见 slowmode.go）
 	Pics       bool       // 星图开着：楼层菜单里能选放不放（见 pics.go）
 	CanCard    bool       // 是楼主，1 楼后面还能放一张外接应用的卡片
+
+	Same   map[int][]*ent.User     // 楼层作者 ID → 版主确认过、公开了的同一个人的别的号
+	Shills map[int]forum.SameLevel // 查过有没有托：像楼主自己的号
+	Trade  *forum.TradeWatch       // 交易版块里要提醒的
 }
 
 // canOnly 表示楼层上放"只看 TA"：有回复、没在只看某人、没删也没折起来。注销了的人不放（见 forum.FloorAuthor）。
@@ -1005,6 +1013,7 @@ const (
 	TabBans    ModTab = "bans"
 	TabLog     ModTab = "log"
 	TabPosts   ModTab = "posts"
+	TabSame    ModTab = "same"
 )
 
 // ReportsData 是举报队列页。
@@ -1766,10 +1775,13 @@ type UserData struct {
 	CanBan        bool // 版主看普通成员（管理员还能看版主）：可以禁言、封禁
 	ShowBan       bool // 显示处罚状态：版主和管理员看别人的主页
 	Ban           *forum.Restriction
-	BanBy         *ent.User   // 处理人
-	Past          *forum.Past // 以前的记录和内部备注（只对版主和管理员有值）
-	NoteErr       string      // 记备注出错时的文案键
-	NoteValue     string      // 出错时填的备注
+	BanBy         *ent.User    // 处理人
+	Past          *forum.Past  // 以前的记录和内部备注（只对版主和管理员有值）
+	Mates         []forum.Mate // 很像他的别的号（同上）
+	Same          []*ent.User  // 版主确认过、公开了的，和他是同一个人的别的号
+	CanSame       bool         // 看的人能去查他和别人是不是同一个人
+	NoteErr       string       // 记备注出错时的文案键
+	NoteValue     string       // 出错时填的备注
 	Stats         forum.UserStats
 
 	Unverified bool // 这个人还没验证邮箱（只对版主和管理员有值）

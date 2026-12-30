@@ -385,6 +385,10 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/captcha", s.requireAdmin(s.captchaSave))
 	mux.HandleFunc("POST /admin/captcha/turnstile", s.requireAdmin(s.confirm("confirm.conf", s.turnstileSave)))
 	mux.HandleFunc("POST /admin/captcha/turnstile/off", s.requireAdmin(s.confirm("confirm.conf", s.turnstileOff)))
+	mux.HandleFunc("GET /same", s.requireUser(s.same))
+	mux.HandleFunc("GET /admin/same", s.requireMod(s.sameAdmin))
+	mux.HandleFunc("POST /admin/same", s.requireMod(s.sameDecide))
+	mux.HandleFunc("POST /admin/same/settings", s.requireAdmin(s.sameSave))
 	mux.HandleFunc("GET /admin/report-hide", s.requireAdmin(s.reportHideAdmin))
 	mux.HandleFunc("POST /admin/report-hide", s.requireAdmin(s.reportHideSave))
 	mux.HandleFunc("GET /admin/hours", s.requireAdmin(s.hoursAdmin))
@@ -639,6 +643,7 @@ func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
 	o.open, o.cpage = atoi(q.Get("open"), 0), atoi(q.Get("cpage"), 1)
 	o.cmForm, o.cmReplyTo = atoi(q.Get("sub"), 0), atoi(q.Get("rc"), 0)
 	o.by, o.used = atoi(q.Get("by"), 0), q.Get("used")
+	o.shills = q.Get("shill") == "1"
 	// ?c= 是通知里的评论链接：翻到那一楼所在的页，把楼中楼展开到那条评论所在的页。
 	if cid := atoi(q.Get("c"), 0); cid > 0 {
 		if c, err := s.svc.Comment(r.Context(), cid); err == nil && c.Edges.Post.ThreadID == t.ID {
@@ -668,6 +673,8 @@ type threadOpts struct {
 	cmReplyTo     int    // 评论框回复哪条评论
 
 	by int // 只看写这一层楼的人（1 是楼主），0 表示看全部
+
+	shills bool // 查有没有托
 
 	used                string // 刚用好的道具
 	prop, propErr, tint string // 没用成的道具、为什么、选的颜色
@@ -737,6 +744,15 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		return
 	}
 	v.Page = page
+	shills, shillErr, err := s.askShills(ctx, t, &v, draft.shills && only == nil)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if v.Trade, err = s.svc.TradeWatch(ctx, t, v.User); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	if only != nil {
 		v.By, v.Page = only.By, 1 // 没开 JS 时点收藏、关注，回到 1 楼那一页
 	}
@@ -765,6 +781,7 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		Page: page, Pages: pages,
 		ReplyBody: draft.body, ReplyError: draft.err, ReplySolve: draft.solve, ReplyNoPics: draft.noPics,
 		Viewer: v, Draws: draws, Only: only,
+		CanShill: s.svc.CanAskShills(ctx, v.User, t), Shills: shills, ShillErr: shillErr,
 	}
 	if draft.to > 0 && v.User != nil && !v.Muted {
 		// 楼层不存在或者已经删除时当作没有回复对象。
@@ -1374,6 +1391,12 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 	if me != nil {
 		viewer = me.ID
 	}
+	d.CanSame = s.svc.CanAskAbout(ctx, me, u)
+	if tags, err := s.svc.SameTags(ctx, []int{u.ID}); err != nil {
+		return d, err
+	} else if !forum.IsDeleted(u) {
+		d.Same = tags[u.ID]
+	}
 	tab := r.URL.Query().Get("tab")
 	if (tab == "bookmarks" || tab == "drafts") && !self {
 		tab = "" // 收藏、草稿只有本人看得到，别人打开这个地址看到的是主题标签
@@ -1505,6 +1528,9 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 		}
 		if forum.CanSeePast(me, u) {
 			if d.Past, err = s.svc.PastOf(ctx, me, u); err != nil {
+				return d, err
+			}
+			if d.Mates, err = s.svc.MatesOf(ctx, me, u); err != nil {
 				return d, err
 			}
 		}
@@ -1704,6 +1730,7 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u *ent.Use
 		SameSite: http.SameSiteLaxMode,
 	})
 	s.rememberBrowser(w, r, u)
+	s.step(w, r, u.ID)
 	return nil
 }
 

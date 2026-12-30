@@ -289,7 +289,8 @@ func TestDigestSwitch(t *testing.T) {
 		r.pass(2 * time.Hour)
 		x, err := s.SessionOf(ctx, tok)
 		must(t, err)
-		must(t, s.TouchSession(ctx, x, "", ""))
+		_, err = s.TouchSession(ctx, x, "", "")
+		must(t, err)
 		if row := s.DB().Digest.Query().Where(digest.UserID(r.dog.ID)).OnlyX(ctx); !row.SeenAt.Equal(r.now) {
 			t.Fatal("翻页时要更新")
 		}
@@ -338,7 +339,10 @@ func TestDigestVisitTogether(t *testing.T) {
 		r.now = r.now.Add(2 * time.Hour)
 		errs := make(chan error, len(list))
 		for _, x := range list {
-			go func() { errs <- s.TouchSession(ctx, x, "1.2.3.4", "x") }()
+			go func() {
+				_, err := s.TouchSession(ctx, x, "1.2.3.4", "x")
+				errs <- err
+			}()
 		}
 		for range list {
 			must(t, <-errs)

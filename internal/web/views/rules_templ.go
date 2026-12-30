@@ -482,7 +482,7 @@ func ReportHidePage(p Page, d NumbersData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = deskRow("flagoff", "gold", "skip", "1", d.Values["skip"] == "1", i18n.T(ctx, "rephide.skip"), i18n.T(ctx, "rephide.skip_hint", forum.WrongMin), false).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = deskRow("flagoff", "warn", "skip", "1", d.Values["skip"] == "1", i18n.T(ctx, "rephide.skip"), i18n.T(ctx, "rephide.skip_hint", forum.WrongMin), false).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -243,9 +243,11 @@ func (s *Server) withUser(next http.Handler) http.Handler {
 				u := x.Edges.User
 				ctx := context.WithValue(r.Context(), keyUser, u)
 				r = r.WithContext(context.WithValue(ctx, keySession, x))
-				if err := s.svc.TouchSession(ctx, x, client(ctx).ip, r.UserAgent()); err != nil && ctx.Err() == nil {
+				touched, err := s.svc.TouchSession(ctx, x, client(ctx).ip, r.UserAgent())
+				if err != nil && ctx.Err() == nil {
 					s.log.Warn("记录登录设备的上次活动失败", "err", err) // 不影响打开页面
 				}
+				s.stepNow(w, r, x, touched)
 				if forum.IsModerator(u) && r.Method != http.MethodGet && r.Method != http.MethodHead {
 					// 删帖、置顶、改版块和设置：没登录的人也马上看到。
 					defer s.forgetGuest()

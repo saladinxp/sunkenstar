@@ -30,11 +30,11 @@ const (
 	pastScan = 2000
 )
 
-// pastActions 是算前科的几种操作，列在版务卡里。
+// pastActions 是算前科的几种操作，列在版务卡里。“是同一个人”的结论不算：能收回，现在的写在下面一行（matesBox）。
 var pastActions = []modlog.Action{
 	modlog.ActionUserMute, modlog.ActionUserBan, modlog.ActionUserUnban, modlog.ActionUserPurge,
 	modlog.ActionThreadDelete, modlog.ActionPostDelete, modlog.ActionCommentDelete, modlog.ActionReviewReject,
-	modlog.ActionUserAvatarOff, modlog.ActionUserSame,
+	modlog.ActionUserAvatarOff,
 }
 
 // CanSeePast 表示 actor 看得到 u 以前的记录和备注：版主看普通成员的，管理员看别人的。自己的看不到，版主之间也看不到。
