@@ -39,14 +39,15 @@ func CustomCSS(color string) string {
 	at := func(l, c float64) lch { return lch{l, c * tint, base.h} }
 
 	lBg, lCard, lSoft := at(.958, .012).rgb(), at(.992, .004).rgb(), at(.968, .009).rgb()
-	lAccent := readable(lch{math.Min(base.l, .62), base.c, base.h}, 4.6, false, lCard, lBg)
+	// 卡片的面比 l-card 深一点（app.css 的 --face），强调色还会写在带颜色的标签上，所以留点余量，不卡着 4.5。
+	lAccent := readable(lch{math.Min(base.l, .62), base.c, base.h}, 5.2, false, lCard, lBg)
 	lAccent2 := lch{math.Min(lAccent.oklch().l+.16, .8), base.c * .8, base.h + 22}.rgb()
 	lInk3 := readable(at(.58, .035), 4.6, false, lCard, lBg)
 
 	dBg, dCard, dSoft := at(.155, .018).rgb(), at(.215, .024).rgb(), at(.262, .028).rgb()
 	dAccent := readable(lch{math.Max(base.l, .74), math.Min(base.c, .15), base.h}, 6, true, dCard, dSoft)
 	dAccent2 := lch{.83, math.Min(base.c, .15) * .75, base.h + 22}.rgb()
-	dInk3 := readable(at(.64, .032), 4.6, true, dCard)
+	dInk3 := readable(at(.64, .032), 5.7, true, dCard)
 
 	var b strings.Builder
 	line := func(name string, v string) { fmt.Fprintf(&b, "  --%s: %s;\n", name, v) }
