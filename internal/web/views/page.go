@@ -2051,6 +2051,25 @@ type UpdateData struct {
 	BackupLocked string
 	ModeErr      string // 没存成的原因
 	ModeOK       bool   // 刚存好升级的方式
+
+	Clicked string // 刚点了升级到这个版本，但是没有开始装
+}
+
+// held 是点了升级、又查了一次以后没有装的原因：最新的跨了大版本，或者点的那个撤下来了。别的原因页面上另外有写，返回空的。
+func (d UpdateData) held(ctx context.Context) (title, hint string) {
+	if d.Clicked == "" || d.Latest == nil || !d.Enabled {
+		return "", ""
+	}
+	latest := update.Canon(d.Latest.Version)
+	switch {
+	case update.Newer(d.Clicked, latest) && d.Available:
+		return i18n.T(ctx, "upd.pulled", d.Clicked), i18n.T(ctx, "upd.pulled_other", latest)
+	case update.Newer(d.Clicked, latest):
+		return i18n.T(ctx, "upd.pulled", d.Clicked), ""
+	case d.Available && d.CanApply && !update.SameMajor(d.Clicked, latest):
+		return i18n.T(ctx, "upd.major", latest), i18n.T(ctx, "upd.major_hint", d.Clicked)
+	}
+	return "", ""
 }
 
 // polling：升级进行中，区块每秒刷新一次。

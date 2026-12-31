@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -23,6 +24,14 @@ import (
 
 // newFeed 起一个更新源，发布 v0.2.0。返回清单地址和公钥。
 func newFeed(t *testing.T) (feed, pub string) {
+	t.Helper()
+	feed, pub, publish := newFeeds(t)
+	publish("v0.2.0")
+	return feed, pub
+}
+
+// newFeeds 起一个空的更新源，publish 往上面发一版。
+func newFeeds(t *testing.T) (feed, pub string, publish func(version string)) {
 	t.Helper()
 	pub, priv, err := update.GenerateKey()
 	if err != nil {
@@ -38,25 +47,34 @@ func newFeed(t *testing.T) (feed, pub string) {
 	_ = gz.Close()
 	pkg := buf.Bytes()
 	sum, bin := sha256.Sum256(pkg), sha256.Sum256(body)
-	m, _ := json.Marshal(update.Manifest{
-		Product: update.Product, Version: "v0.2.0", Date: time.Now().UTC(), Notes: "- 加了**在线升级**",
-		URL:    "https://example.com/releases/v0.2.0",
-		Assets: map[string]update.Asset{update.Platform(): {URL: "pkg.tar.gz", SHA256: hex.EncodeToString(sum[:]), Size: int64(len(pkg)), BinSHA256: hex.EncodeToString(bin[:])}},
-	})
-	sig, err := update.Sign(priv, m)
-	if err != nil {
-		t.Fatal(err)
+	var mu sync.Mutex
+	files := map[string][]byte{"/pkg.tar.gz": pkg}
+	publish = func(version string) {
+		m, _ := json.Marshal(update.Manifest{
+			Product: update.Product, Version: version, Date: time.Now().UTC(), Notes: "- 加了**在线升级**",
+			URL:    "https://example.com/releases/" + version,
+			Assets: map[string]update.Asset{update.Platform(): {URL: "pkg.tar.gz", SHA256: hex.EncodeToString(sum[:]), Size: int64(len(pkg)), BinSHA256: hex.EncodeToString(bin[:])}},
+		})
+		sig, err := update.Sign(priv, m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		files["/latest.json"], files["/latest.json.sig"] = m, []byte(sig)
 	}
-	files := map[string][]byte{"/latest.json": m, "/latest.json.sig": []byte(sig), "/pkg.tar.gz": pkg}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if b, ok := files[r.URL.Path]; ok {
+		mu.Lock()
+		b, ok := files[r.URL.Path]
+		mu.Unlock()
+		if ok {
 			_, _ = w.Write(b)
 			return
 		}
 		http.NotFound(w, r)
 	}))
 	t.Cleanup(srv.Close)
-	return srv.URL + "/latest.json", pub
+	return srv.URL + "/latest.json", pub, publish
 }
 
 func TestAdminUpdate(t *testing.T) {
@@ -156,6 +174,89 @@ func TestAdminUpdate(t *testing.T) {
 	_, frag = e.do(admin, "GET", "/admin/update", nil, hx)
 	if !strings.Contains(frag, `hx-trigger="every 1s"`) || !strings.Contains(frag, "正在重启") {
 		t.Fatalf("重启前区块应该在轮询并显示正在重启：%.500s", frag)
+	}
+}
+
+// 页面开着的时候又出了新的：点升级先查一次，同一个大版本的直接装最新的，跨了大版本的先给他看。
+func TestAdminUpdateNewer(t *testing.T) {
+	feed, pub, publish := newFeeds(t)
+	exe := filepath.Join(t.TempDir(), "sunkenstar")
+	if err := os.WriteFile(exe, []byte("old-binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	restarted := make(chan string, 1)
+	e := newEnvWith(t, func(cfg *config.Config) *update.Updater {
+		return update.New(update.Options{
+			Feed: feed, PublicKey: pub, Current: "0.1.0", DataDir: cfg.DataDir, Exe: exe,
+			Container: func() bool { return false },
+			SelfTest:  func(context.Context, string, string) error { return nil },
+			OnRestart: func(exe string) { restarted <- exe },
+		})
+	})
+	hx := map[string]string{"HX-Request": "true"}
+	admin := e.client(true)
+	e.do(admin, "POST", "/register", url.Values{"username": {"站长"}, "email": {"a@example.com"}, "password": {"password-1"}}, nil)
+
+	publish("v0.2.0")
+	_, frag := e.do(admin, "POST", "/admin/update/check", url.Values{}, hx)
+	if !strings.Contains(frag, `name="version" value="v0.2.0"`) {
+		t.Fatalf("升级按钮要带上写的是哪个版本：%.1500s", frag)
+	}
+
+	// 跨了大版本：不装，写明原因，按钮换成新的那个。
+	publish("v1.0.0")
+	res, frag := e.do(admin, "POST", "/admin/update/apply", url.Values{"version": {"v0.2.0"}}, hx)
+	expect(t, res, 200)
+	for _, want := range []string{"刚刚查到了 v1.0.0，先没有装", "它和 v0.2.0 不是同一个大版本", `name="version" value="v1.0.0"`} {
+		if !strings.Contains(frag, want) {
+			t.Errorf("跨大版本时缺少 %q：%.1500s", want, frag)
+		}
+	}
+	if strings.Contains(frag, `hx-trigger="every 1s"`) {
+		t.Error("没有开始装就不该轮询")
+	}
+	// 没开脚本的跳回升级页，原因还在；再查一次就没有了。
+	noFollow := e.client(false)
+	noFollow.Jar = admin.Jar
+	res, _ = e.do(noFollow, "POST", "/admin/update/apply", url.Values{"version": {"v0.2.0"}}, nil)
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/admin/update?clicked=v0.2.0" {
+		t.Fatalf("应跳回升级页，得到 %d %s", res.StatusCode, res.Header.Get("Location"))
+	}
+	if _, html := e.do(admin, "GET", res.Header.Get("Location"), nil, nil); !strings.Contains(html, "刚刚查到了 v1.0.0，先没有装") {
+		t.Error("跳回来以后没写原因")
+	}
+	if _, frag := e.do(admin, "POST", "/admin/update/check", url.Values{}, hx); strings.Contains(frag, "先没有装") {
+		t.Error("又查了一次，不用再写")
+	}
+	// 地址里乱写的不理。
+	if _, html := e.do(admin, "GET", "/admin/update?clicked=%3Cb%3Ehi", nil, nil); strings.Contains(html, "没有装") {
+		t.Error("乱写的版本号不该显示")
+	}
+
+	// 点的撤下来了。
+	publish("v0.1.0")
+	if _, frag := e.do(admin, "POST", "/admin/update/apply", url.Values{"version": {"v1.0.0"}}, hx); !strings.Contains(frag, "v1.0.0 已经撤下来了，没有装") || !strings.Contains(frag, "已经是最新版本") {
+		t.Errorf("撤下来的要说：%.1500s", frag)
+	}
+	if b, _ := os.ReadFile(exe); string(b) != "old-binary" {
+		t.Fatalf("前面都不该动程序：%q", b)
+	}
+
+	// 同一个大版本：直接装最新的，日志里记的也是装的那个。
+	publish("v0.2.0")
+	e.do(admin, "POST", "/admin/update/check", url.Values{}, hx)
+	publish("v0.2.1")
+	_, frag = e.do(admin, "POST", "/admin/update/apply", url.Values{"version": {"v0.2.0"}}, hx)
+	if !strings.Contains(frag, "正在升级到 v0.2.1") || !strings.Contains(frag, `hx-trigger="every 1s"`) {
+		t.Fatalf("应该在装 v0.2.1：%.800s", frag)
+	}
+	select {
+	case <-restarted:
+	case <-time.After(5 * time.Second):
+		t.Fatal("没有请求重启")
+	}
+	if _, html := e.do(admin, "GET", "/admin/log", nil, nil); !strings.Contains(html, "v0.2.1") {
+		t.Error("管理日志里要写装的是 v0.2.1")
 	}
 }
 

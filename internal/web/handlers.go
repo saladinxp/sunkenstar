@@ -2024,6 +2024,7 @@ func (s *Server) updatePanel(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	d := s.updateData()
 	if !isHTMX(r) {
+		d.Clicked = update.Canon(r.URL.Query().Get("clicked"))
 		d.ModeOK = r.URL.Query().Get("saved") == "1"
 		s.render(w, r, http.StatusOK, views.UpdatePage(s.page(r, i18n.T(r.Context(), "admin.update_page")), d))
 		return
@@ -2044,33 +2045,39 @@ func (s *Server) updateCheck(w http.ResponseWriter, r *http.Request) {
 	if err := s.upd.Check(ctx); err != nil && !errors.Is(err, update.ErrDisabled) {
 		s.log.Warn("检查更新失败", "err", err)
 	}
-	s.updateDone(w, r)
+	s.updateDone(w, r, "")
 }
+
+// applyCheck 是点了升级以后，先查有没有更新的最多等多久。连不上更新源的，等完就照已经查到的装。
+const applyCheck = 15 * time.Second
 
 func (s *Server) updateApply(w http.ResponseWriter, r *http.Request) {
-	// 不能升级的原因（没有新版本、正在升级、部署方式不支持）区块里都会显示，这里不另外报错。
-	if err := s.upd.Start(); err == nil {
+	clicked := update.Canon(r.PostFormValue("version"))
+	// 等的时候关掉了这一页也接着做：他已经点了升级。
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), applyCheck)
+	defer cancel()
+	// 不能升级的原因（没有新版本、正在升级、部署方式不支持、查到的和点的不一样）区块里都会显示，这里不另外报错。
+	if err := s.upd.Upgrade(ctx, clicked); err == nil {
+		clicked = ""
 		s.log.Info("管理员开始在线升级", "user", currentUser(r.Context()).Username)
-		s.noted(r, "update", did("update.apply", updateTo(s.upd.Status().Latest)))
+		s.noted(r, "update", did("update.apply", s.upd.Status().Progress.Target))
 	}
-	s.updateDone(w, r)
+	s.updateDone(w, r, clicked)
 }
 
-// updateTo 是要升到哪个版本。
-func updateTo(m *update.Manifest) string {
-	if m == nil {
-		return ""
-	}
-	return m.Version
-}
-
-// updateDone 对 HTMX 请求返回新的区块，对普通表单提交跳回"升级"页。
-func (s *Server) updateDone(w http.ResponseWriter, r *http.Request) {
+// updateDone 对 HTMX 请求返回新的区块，对普通表单提交跳回"升级"页。clicked 是点了升级、没有开始装的版本。
+func (s *Server) updateDone(w http.ResponseWriter, r *http.Request, clicked string) {
 	if isHTMX(r) {
-		s.render(w, r, http.StatusOK, views.UpdatePanel(s.updateData()))
+		d := s.updateData()
+		d.Clicked = clicked
+		s.render(w, r, http.StatusOK, views.UpdatePanel(d))
 		return
 	}
-	http.Redirect(w, r, "/admin/update", http.StatusSeeOther)
+	to := "/admin/update"
+	if clicked != "" {
+		to += "?clicked=" + url.QueryEscape(clicked)
+	}
+	http.Redirect(w, r, to, http.StatusSeeOther)
 }
 
 // ---- 备份和迁移 ----

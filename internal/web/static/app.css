@@ -3671,6 +3671,9 @@ label.dk-num { margin: 0; cursor: pointer; }
 .upd-new .dk-l small { margin-left: 10px; font-family: var(--sans); }
 .upd-new .dk-l a { font-weight: 400; }
 .upd-new > form { margin: 14px 0 0; }
+/* 点了升级要先查一次，等的时候按钮里转一个圈 */
+.upd-new .btn > .upd-spin { display: none; border-color: color-mix(in srgb, currentColor 35%, transparent); border-top-color: currentColor; }
+.upd-new .htmx-request > .btn > .upd-spin { display: inline-block; }
 .upd-new > :is(.upd-block, .upd-cmd) { margin-top: 12px; }
 .dk-facts { display: grid; overflow: hidden; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin: 0; border-top: 1px solid var(--line); background: var(--soft); }
 .dk-facts > div { min-width: 0; padding: 12px 20px 13px; box-shadow: -1px -1px 0 var(--line); }

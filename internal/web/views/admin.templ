@@ -511,6 +511,9 @@ templ updateMessages(d UpdateData) {
 	if d.Enabled && d.CheckErr != "" {
 		@updMsg("warn", "warn", i18n.T(ctx, "upd.check_failed"), d.CheckErr, "")
 	}
+	if title, hint := d.held(ctx); title != "" {
+		@updMsg("warn", "warn", title, "", hint)
+	}
 }
 
 // updMsg 是一条结果：图标、一句话、原因（程序报的，用等宽字）、再补一句。
@@ -553,7 +556,8 @@ templ updateNew(d UpdateData) {
 		}
 		if d.CanApply {
 			<form method="post" action="/admin/update/apply" hx-post="/admin/update/apply" hx-target="#update" hx-swap="outerHTML" hx-confirm={ i18n.T(ctx, "upd.confirm", d.Latest.Version) } hx-disabled-elt="find button">
-				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "upd.apply", d.Latest.Version) }</button>
+				<input type="hidden" name="version" value={ d.Latest.Version }/>
+				<button class="btn btn-primary" type="submit"><i class="upd-spin" aria-hidden="true"></i>{ i18n.T(ctx, "upd.apply", d.Latest.Version) }</button>
 			</form>
 			<p class="hint">{ i18n.T(ctx, d.applyHint()) }</p>
 			if d.inContainer() {

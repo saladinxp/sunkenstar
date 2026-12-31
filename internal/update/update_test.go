@@ -160,6 +160,13 @@ func (f *fixture) publish(version, body string, edit func(*Manifest)) {
 	f.files["/feed/latest.json.sig"] = []byte(sig)
 }
 
+// unpublish 让更新源读不到清单，安装包还在。
+func (f *fixture) unpublish() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.files, "/feed/latest.json")
+}
+
 func (f *fixture) updater(edit func(*Options)) *Updater {
 	opt := Options{
 		Feed:      f.srv.URL + "/feed/latest.json",
@@ -634,6 +641,119 @@ func TestNoUpdateAndDowngrade(t *testing.T) {
 	_ = u.Check(context.Background())
 	if u.Status().Available {
 		t.Fatal("旧版本不算新版本")
+	}
+}
+
+// 点升级时先查一次：页面上写的那个版本可能是几个小时以前查到的。
+func TestUpgradeChecksFirst(t *testing.T) {
+	ctx := context.Background()
+	for _, c := range []struct {
+		name    string
+		found   string                 // 页面打开时查到的，空着是还没查过
+		clicked string                 // 点的
+		then    func(f *fixture)       // 点以前更新源又变了
+		edit    func(m *Manifest)      // 新的那个清单
+		want    string                 // 装的是哪个
+		err     error                  // 没装的原因
+		check   func(st Status) string // 没装的，页面上该是什么样
+	}{
+		{name: "没有更新的", found: "v0.2.0", clicked: "v0.2.0", want: "v0.2.0"},
+		{name: "又出了一版", found: "v0.2.0", clicked: "v0.2.0", then: func(f *fixture) { f.publish("v0.2.1", "new-binary v0.2.1", nil) }, want: "v0.2.1"},
+		{name: "又出了一版，旧页面没带版本号", found: "v0.2.0", then: func(f *fixture) { f.publish("v0.3.0", "new-binary v0.3.0", nil) }, want: "v0.3.0"},
+		{name: "连不上更新源", found: "v0.2.0", clicked: "v0.2.0", then: func(f *fixture) { f.unpublish() }, want: "v0.2.0"},
+		{name: "签名不对", found: "v0.2.0", clicked: "v0.2.0", then: func(f *fixture) {
+			f.publish("v0.2.1", "new-binary v0.2.1", nil)
+			f.mu.Lock()
+			f.files["/feed/latest.json.sig"] = []byte("bad")
+			f.mu.Unlock()
+		}, want: "v0.2.0"},
+		{name: "页面开着的时候重启过", clicked: "v0.2.0", want: "v0.2.0"},
+		{name: "重启过，又连不上", clicked: "v0.2.0", then: func(f *fixture) { f.unpublish() }, err: ErrNoUpdate, check: func(st Status) string {
+			if st.CheckErr == "" {
+				return "要写明为什么没查到"
+			}
+			return ""
+		}},
+		{name: "没查过也没点哪个", err: ErrNoUpdate},
+		{name: "新的跨了大版本", found: "v0.2.0", clicked: "v0.2.0", then: func(f *fixture) { f.publish("v1.0.0", "new-binary v1.0.0", nil) }, err: ErrChanged, check: func(st Status) string {
+			if !st.Available || !st.CanApply || st.Latest.Version != "v1.0.0" {
+				return "要换成新的那个，能再点"
+			}
+			return ""
+		}},
+		{name: "看过大版本再点", found: "v1.0.0", clicked: "v1.0.0", then: func(f *fixture) { f.publish("v1.0.1", "new-binary v1.0.1", nil) }, want: "v1.0.1"},
+		{name: "后台自己查到了大版本，页面还是旧的", found: "v1.0.0", clicked: "v0.2.0", then: func(f *fixture) { f.unpublish() }, err: ErrChanged},
+		{name: "点的撤下来了，换成旧一点的", found: "v0.2.1", clicked: "v0.2.1", then: func(f *fixture) { f.publish("v0.2.0", "new-binary v0.2.0", nil) }, err: ErrChanged, check: func(st Status) string {
+			if !st.Available || st.Latest.Version != "v0.2.0" {
+				return "要写现在最新的"
+			}
+			return ""
+		}},
+		{name: "点的撤下来了，没有新的了", found: "v0.2.0", clicked: "v0.2.0", then: func(f *fixture) { f.publish("v0.1.0", "new-binary v0.1.0", nil) }, err: ErrNoUpdate},
+		{name: "新的要先升到这一版", found: "v0.2.0", clicked: "v0.2.0", then: func(f *fixture) {
+			f.publish("v0.3.0", "new-binary v0.3.0", func(m *Manifest) { m.MinVersion = "v0.2.0" })
+		}, want: "v0.2.0"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t)
+			u := f.updater(nil)
+			f.publish("v0.2.0", "new-binary v0.2.0", nil)
+			if c.found != "" {
+				f.publish(c.found, "new-binary "+c.found, nil)
+				if err := u.Check(ctx); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.then != nil {
+				c.then(f)
+			}
+			if err := u.Upgrade(ctx, c.clicked); !errors.Is(err, c.err) {
+				t.Fatalf("得到 %v，应该是 %v", err, c.err)
+			}
+			if c.want != "" {
+				<-f.restart
+				if st := u.Status(); st.Progress.Target != c.want || readFile(t, f.exe) != "new-binary "+c.want {
+					t.Fatalf("装的是 %s（%s），应该是 %s", st.Progress.Target, readFile(t, f.exe), c.want)
+				}
+				return
+			}
+			st := u.Status()
+			if readFile(t, f.exe) != "old-binary" || st.Progress.Phase != PhaseIdle || u.busy.Load() {
+				t.Fatalf("不该动程序，也不该占着：%+v", st.Progress)
+			}
+			if c.check != nil {
+				if why := c.check(st); why != "" {
+					t.Fatalf("%s：%+v", why, st)
+				}
+			}
+		})
+	}
+}
+
+// 两个人同时点，只装一次。
+func TestUpgradeTwice(t *testing.T) {
+	f := newFixture(t)
+	f.publish("v0.2.0", "new-binary v0.2.0", nil)
+	hold := make(chan struct{})
+	u := f.updater(func(o *Options) {
+		o.Backup = func(_ context.Context, dest string) error { <-hold; return os.WriteFile(dest, []byte("db"), 0o600) }
+	})
+	got := make(chan error, 4)
+	for range cap(got) {
+		go func() { got <- u.Upgrade(context.Background(), "v0.2.0") }()
+	}
+	ok := 0
+	for range cap(got) {
+		if err := <-got; err == nil {
+			ok++
+		} else if !errors.Is(err, ErrBusy) {
+			t.Errorf("应该是 ErrBusy，得到 %v", err)
+		}
+	}
+	close(hold)
+	<-f.restart
+	if ok != 1 {
+		t.Fatalf("开始了 %d 次", ok)
 	}
 }
 

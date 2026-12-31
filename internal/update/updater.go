@@ -53,6 +53,8 @@ var (
 	ErrNoUpdate = say.New("已经是最新版本")
 	ErrBusy     = say.New("正在升级，请稍等")
 	ErrBlocked  = say.New("这种部署方式不能在线安装")
+	// ErrChanged 是点升级时又查了一次，查到的不能直接当成他点的那个装，要管理员看过再点。
+	ErrChanged = say.New("最新版本和刚才看到的不一样，请看过再升级")
 
 	errStalled = say.New("备份停在那里半个小时没动，已经放弃。看看硬盘是不是满了、数据库还连不连得上")
 )
@@ -334,6 +336,12 @@ func (u *Updater) Check(ctx context.Context) error {
 		return ErrDisabled
 	}
 	m, signed, err := u.fetch(ctx)
+	u.checked(m, signed, err)
+	return err
+}
+
+// checked 记下查到了什么，查不到就记下为什么。
+func (u *Updater) checked(m *Manifest, signed [2][]byte, err error) {
 	u.mu.Lock()
 	u.checkedAt = u.opt.Now()
 	if err != nil {
@@ -345,7 +353,6 @@ func (u *Updater) Check(ctx context.Context) error {
 	if err == nil && Newer(m.Version, u.opt.Current) {
 		u.opt.Log.Info("发现新版本", "current", u.opt.Current, "latest", m.Version)
 	}
-	return err
 }
 
 func (u *Updater) fetch(ctx context.Context) (m *Manifest, signed [2][]byte, err error) {
@@ -420,9 +427,51 @@ func (u *Updater) get(ctx context.Context, target *url.URL) (*http.Response, err
 	return resp, nil
 }
 
+// Upgrade 是管理员点了"升级到 seen"：先查一次，有更新的就直接装最新的，不用升完再升一次。
+//
+//   - 查不到（连不上更新源）：照已经查到的装，不因为网络慢就升不了。
+//   - 最新的这会儿装不了（比如要先升到中间某一版），而已经查到的装得了：装已经查到的。
+//   - 最新的和 seen 不是同一个大版本，或者比 seen 还旧（seen 撤下来了）：不装，返回 ErrChanged，让管理员看过再点。
+//
+// seen 是页面上写的版本，空着就当成已经查到的那个。
+func (u *Updater) Upgrade(ctx context.Context, seen string) error {
+	if u.disabledReason() != "" {
+		return ErrDisabled
+	}
+	if u.busy.Load() {
+		return ErrBusy
+	}
+	u.mu.Lock()
+	known := u.latest
+	u.mu.Unlock()
+	if seen = Canon(seen); seen == "" {
+		if known == nil {
+			return ErrNoUpdate
+		}
+		seen = known.Version
+	}
+	m, signed, err := u.fetch(ctx)
+	switch {
+	case err != nil && known != nil:
+		u.opt.Log.Warn("升级以前没查到有没有更新的，照已经查到的装", "to", known.Version, "err", err)
+	case err == nil && known != nil && Newer(m.Version, known.Version) && !u.installable(m) && u.installable(known):
+		u.opt.Log.Info("最新的版本现在还装不了，先装已经查到的", "latest", m.Version, "to", known.Version)
+	default:
+		u.checked(m, signed, err)
+	}
+	return u.start(seen)
+}
+
+func (u *Updater) installable(m *Manifest) bool {
+	why, _ := u.blockReason(m)
+	return why == ""
+}
+
 // Start 在后台开始升级到最近一次检查到的新版本。进度用 Status 查看。
-func (u *Updater) Start() error {
-	m, signed, err := u.claim()
+func (u *Updater) Start() error { return u.start("") }
+
+func (u *Updater) start(seen string) error {
+	m, signed, err := u.claim(seen)
 	if err != nil {
 		return err
 	}
@@ -432,7 +481,7 @@ func (u *Updater) Start() error {
 
 // Install 在当前协程里升级（命令行用）。
 func (u *Updater) Install(ctx context.Context) error {
-	m, signed, err := u.claim()
+	m, signed, err := u.claim("")
 	if err != nil {
 		return err
 	}
@@ -440,7 +489,8 @@ func (u *Updater) Install(ctx context.Context) error {
 }
 
 // claim 检查能不能升级，能的话占住"正在升级"的标记。signed 是清单的原文和签名。
-func (u *Updater) claim() (m *Manifest, signed [2][]byte, err error) {
+// seen 是管理员点的版本，要装的不能当成它就返回 ErrChanged；空着不管这个。
+func (u *Updater) claim(seen string) (m *Manifest, signed [2][]byte, err error) {
 	st := u.Status()
 	switch {
 	case !st.Enabled:
@@ -453,14 +503,18 @@ func (u *Updater) claim() (m *Manifest, signed [2][]byte, err error) {
 	if !u.busy.CompareAndSwap(false, true) {
 		return nil, signed, ErrBusy
 	}
-	// 在返回之前就把进度设好：后台页面拿到的第一份状态必须已经是"正在升级"，它才会开始轮询。
 	u.mu.Lock()
+	defer u.mu.Unlock()
 	if u.latest != st.Latest { // 刚好又检查了一次，拿的要是同一份
 		st.Latest = u.latest
 	}
+	if seen != "" && (Newer(seen, st.Latest.Version) || !SameMajor(seen, st.Latest.Version)) {
+		u.busy.Store(false)
+		return nil, signed, ErrChanged
+	}
+	// 在返回之前就把进度设好：后台页面拿到的第一份状态必须已经是"正在升级"，它才会开始轮询。
 	signed = u.signed
 	u.prog = Progress{Phase: PhaseDownloading, Target: st.Latest.Version, Total: st.Latest.Assets[Platform()].Size, Started: u.opt.Now()}
-	u.mu.Unlock()
 	return st.Latest, signed, nil
 }
 
