@@ -28,7 +28,7 @@ test('装一个新论坛', async ({ browser, fresh, problems }) => {
   };
   const password = 'browser-check-1';
   await fill({ code: 'AAAA-BBBB-CCCC', site_name: '星海茶馆', username: '站长', email: 'boss@example.com', password, password2: password });
-  await expect(page.locator('.setup .field-err').first(), '安装码不对').toBeVisible();
+  await expect(page.locator('.setup .field-err').first(), '安装码不正确').toBeVisible();
   problems.length = 0; // 填错时回的是 4xx
   await expect(page.locator('#site_name'), '填错了，别的不用重填').toHaveValue('星海茶馆');
 

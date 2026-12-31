@@ -53,7 +53,7 @@ func TestPurgePages(t *testing.T) {
 	expect(t, res, http.StatusSeeOther)
 	res, html := e.do(admin, "GET", "/admin/posts/purge?tab=bin&"+id.Encode(), nil, nil)
 	expect(t, res, 200)
-	contains(t, "没删的", html, "没有能彻底删除的", "只能彻底删除已经在回收站里的")
+	contains(t, "没删的", html, "没有可彻底删除的内容", "只能彻底删除已在回收站中的内容")
 	notContains(t, "没删的", html, "btn-danger")
 	res, _ = e.do(admin, "POST", "/admin/posts", url.Values{"id": id["id"], "action": {"delete"}}, nil)
 	expect(t, res, http.StatusSeeOther)
@@ -70,11 +70,11 @@ func TestPurgePages(t *testing.T) {
 	}
 
 	_, html = e.do(admin, "GET", "/admin/posts?tab=bin", nil, nil)
-	contains(t, "回收站", html, "2 张图", `formaction="/admin/posts/purge"`, "彻底删除只有管理员能用")
+	contains(t, "回收站", html, "2 张图", `formaction="/admin/posts/purge"`, "彻底删除仅管理员可用")
 	_, html = e.do(admin, "GET", fmt.Sprintf("/t/%d", bad), nil, nil)
 	res, html = e.do(admin, "GET", purgeURLOf(t, html), nil, nil)
 	expect(t, res, 200)
-	contains(t, "确认页", html, "彻底删除这个主题？", "身份证照片", "2 张，删 1 张、留 1 张", "还有 1 处在用", "《好好的帖子》", `name="also"`, "删了找不回来", mine, both)
+	contains(t, "确认页", html, "彻底删除这个主题？", "身份证照片", "2 张，删除 1 张、保留 1 张", "另有 1 处正在使用", "《好好的帖子》", `name="also"`, "删除后无法找回", mine, both)
 	also := regexp.MustCompile(`name="also" value="([0-9a-f]+)"`).FindStringSubmatch(html)
 	if also == nil || res.Header.Get("Cache-Control") != "no-store" {
 		t.Fatal("没有勾选框，或者让浏览器存着了", res.Header)
@@ -87,8 +87,8 @@ func TestPurgePages(t *testing.T) {
 	to := res.Header.Get("Location")
 	contains(t, "删完回去", to, "/admin/posts?", "author=bob", "done=1", "purged=1")
 	_, html = e.do(admin, "GET", to, nil, nil)
-	contains(t, "删完的回收站", html, "彻底删除了 1 个。", "回收站里没有这样的帖子")
-	notContains(t, "删完的回收站", html, "没删掉")
+	contains(t, "删完的回收站", html, "已彻底删除 1 个。", "回收站中没有符合条件的帖子")
+	notContains(t, "删完的回收站", html, "未能删除")
 	if e.stored(mine) || !e.stored(both) {
 		t.Fatalf("只有这里用的 %v，别处还用的 %v", e.stored(mine), e.stored(both))
 	}
@@ -132,7 +132,7 @@ func TestPurgePages(t *testing.T) {
 
 	// 楼层：勾上别处也在用的图；删完回到那一楼，原处写一句，别处的图换成占位的。
 	th := fmt.Sprintf("/t/%d", good)
-	other := e.postThread(bob, "另外一个帖子", "没有图")
+	other := e.postThread(bob, "另外一个帖子", "暂无图片")
 	res, _ = e.do(bob, "POST", fmt.Sprintf("/t/%d/reply", other), url.Values{"body": {"机密 ![](" + both + ")"}}, nil)
 	expect(t, res, http.StatusSeeOther)
 	to = fmt.Sprintf("/t/%d", other)
@@ -143,7 +143,7 @@ func TestPurgePages(t *testing.T) {
 	_, html = e.do(admin, "GET", to, nil, nil)
 	res, html = e.do(admin, "GET", purgeURLOf(t, html), nil, nil)
 	expect(t, res, 200)
-	contains(t, "楼层的确认页", html, "彻底删除这层楼？", "《另外一个帖子》2 楼", "1 张，别处都还在用，都留着", "别的楼层引用过的话", "楼层号和 TA 的名字")
+	contains(t, "楼层的确认页", html, "彻底删除这层楼？", "《另外一个帖子》2 楼", "1 张，其他位置仍在使用，全部保留", "其他楼层引用过的内容", "楼层号和作者的名字")
 	form = url.Values{"also": {also[1]}}
 	for _, m := range regexp.MustCompile(`type="hidden" name="(tab|back|id)" value="([^"]+)"`).FindAllStringSubmatch(html, -1) {
 		form.Set(m[1], m[2])
@@ -154,10 +154,10 @@ func TestPurgePages(t *testing.T) {
 		t.Fatal("应该回到那一楼：", got)
 	}
 	_, html = e.do(admin, "GET", to, nil, nil)
-	contains(t, "彻底删了的楼层", html, "这一楼的内容已经彻底删除。", "boss 彻底删除")
+	contains(t, "彻底删了的楼层", html, "本楼内容已彻底删除。", "boss 彻底删除")
 	notContains(t, "彻底删了的楼层", html, "机密", "原内容", "/admin/posts/purge", "/restore")
 	_, html = e.do(bob, "GET", to, nil, nil)
-	contains(t, "别人看彻底删了的楼层", html, "这一楼的内容已经彻底删除。")
+	contains(t, "别人看彻底删了的楼层", html, "本楼内容已彻底删除。")
 	notContains(t, "别人看彻底删了的楼层", html, "boss 彻底删除")
 	if _, html = e.do(bob, "GET", th, nil, nil); !strings.Contains(html, both) || e.stored(both) {
 		t.Fatal("别处的正文不动，图没了")
@@ -196,14 +196,14 @@ func TestPurgeRemote(t *testing.T) {
 	res, _ = e.do(admin, "POST", "/admin/posts/purge", url.Values{"tab": {"bin"}, "id": {th}}, nil)
 	expect(t, res, http.StatusSeeOther)
 	_, html := e.do(admin, "GET", res.Header.Get("Location"), nil, nil)
-	contains(t, "没删掉", html, "彻底删除了 1 个。", "还有 1 个文件没删掉")
+	contains(t, "没删掉", html, "已彻底删除 1 个。", "还有 1 个文件未能删除")
 	res, body := e.do(e.client(false), "GET", up.URL, nil, nil) // 桶里还在，也不给看了
 	expect(t, res, 200)
 	contains(t, "占位图", body, "<svg")
 	bucket.SetFail("DELETE", 0)
 	<-e.web.StartPurge(t.Context(), true)
 	_, html = e.do(admin, "GET", "/admin/posts?tab=bin", nil, nil)
-	notContains(t, "删掉了", html, "没删掉")
+	notContains(t, "删掉了", html, "未能删除")
 	if _, ok := bucket.Object(key); ok {
 		t.Error("桶里还有")
 	}

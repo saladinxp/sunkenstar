@@ -30,7 +30,7 @@ func TestAdminBackup(t *testing.T) {
 
 	res, html := e.do(admin, "GET", "/admin/backup", nil, nil)
 	expect(t, res, 200)
-	for _, want := range []string{`id="backup"`, "立即备份", "还没有备份过", "生成迁移令牌", " restore sunkenstar-backup-", "别的地方还没有", "在下面填一个对象存储", `id="bak-set"`} {
+	for _, want := range []string{`id="backup"`, "立即备份", "尚未备份过", "生成迁移令牌", " restore sunkenstar-backup-", "异地暂无备份", "在下方填写一个对象存储（如 R2、S3）", `id="bak-set"`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("备份页缺少 %q", want)
 		}
@@ -51,7 +51,7 @@ func TestAdminBackup(t *testing.T) {
 		t.Fatal("HTMX 请求应该只返回区块")
 	}
 	deadline := time.Now().Add(10 * time.Second)
-	for !strings.Contains(frag, "备份完成") {
+	for !strings.Contains(frag, "备份完成：") {
 		if time.Now().After(deadline) {
 			t.Fatalf("备份一直没完成：%.600s", frag)
 		}
@@ -89,7 +89,7 @@ func TestAdminBackup(t *testing.T) {
 	expect(t, res, http.StatusForbidden)
 	res, frag = e.do(admin, "POST", "/admin/backups/"+name+"/delete", url.Values{}, hx)
 	expect(t, res, 200)
-	if strings.Contains(frag, "/admin/backups/"+name) || strings.Contains(frag, "备份完成") {
+	if strings.Contains(frag, "/admin/backups/"+name) || strings.Contains(frag, "备份完成：") {
 		t.Fatal("删掉的备份还在列表里")
 	}
 	if _, err := os.Stat(filepath.Join(e.cfg.BackupDir(), name)); !os.IsNotExist(err) {
@@ -113,7 +113,7 @@ func TestAdminBackupRemote(t *testing.T) {
 	// 第一次打开：远端列表在后台读，区块轮询到读完。
 	_, frag := e.do(admin, "GET", "/admin/backup", nil, hx)
 	host := strings.TrimPrefix(srv.URL, "http://")
-	for _, want := range []string{"异地备份", "每次备份完传一份过去，那边留最近 2 份", "forum/backups/ @ " + host, "立即上传", " restore remote:latest"} {
+	for _, want := range []string{"异地备份", "每次备份完成后上传一份，远端保留最近 2 份", "forum/backups/ @ " + host, "立即上传", " restore remote:latest"} {
 		if !strings.Contains(frag, want) {
 			t.Errorf("区块里缺少 %q", want)
 		}
@@ -132,7 +132,7 @@ func TestAdminBackupRemote(t *testing.T) {
 			time.Sleep(30 * time.Millisecond)
 		}
 	}
-	waitFor("那边还没有备份")
+	waitFor("远端暂无备份")
 
 	// 普通用户不能点上传。
 	res, _ := e.do(member, "POST", "/admin/backup/sync", url.Values{}, hx)
@@ -142,7 +142,7 @@ func TestAdminBackupRemote(t *testing.T) {
 	e.do(admin, "POST", "/admin/backup", url.Values{}, hx)
 	frag = waitFor("已上传 1 份")
 	name := regexp.MustCompile(`sunkenstar-backup-[0-9-]+\.tar\.zst`).FindString(frag)
-	if !strings.Contains(frag, "看看那边的 1 份") || !strings.Contains(frag, "已上传</span>") {
+	if !strings.Contains(frag, "查看远端的 1 份备份") || !strings.Contains(frag, "已上传</span>") {
 		t.Fatalf("应该显示远端有 1 份，本地那份标上已上传：%.2000s", frag)
 	}
 	if _, ok := srv.Object("backups/" + name); !ok {
@@ -154,7 +154,7 @@ func TestAdminBackupRemote(t *testing.T) {
 	time.Sleep(1100 * time.Millisecond) // 备份文件名精确到秒
 	e.do(admin, "POST", "/admin/backup", url.Values{}, hx)
 	frag = waitFor("上传到对象存储失败")
-	for _, want := range []string{"还有 1 份没传", "HTTP 403", "本地的备份不受影响", "立即上传", "备份完成"} {
+	for _, want := range []string{"还有 1 份未上传", "HTTP 403", "本地的备份不受影响", "立即上传", "备份完成"} {
 		if !strings.Contains(frag, want) {
 			t.Errorf("失败时区块里缺少 %q：%.2500s", want, frag)
 		}
@@ -168,18 +168,18 @@ func TestAdminBackupRemote(t *testing.T) {
 	res, _ = e.do(admin, "POST", "/admin/backup/sync", url.Values{}, hx)
 	expect(t, res, 200)
 	frag = waitFor("已上传 1 份")
-	if strings.Contains(frag, "上传到对象存储失败") || !strings.Contains(frag, "看看那边的 2 份") {
+	if strings.Contains(frag, "上传到对象存储失败") || !strings.Contains(frag, "查看远端的 2 份备份") {
 		t.Fatalf("重试以后应该是两份：%.2000s", frag)
 	}
 	if !strings.Contains(e.logs.String(), "管理员开始上传备份到对象存储") {
 		t.Error("日志里应该记下谁点了上传")
 	}
 	// 再点一次：没有要传的。
-	if strings.Contains(frag, "图片和附件也会传过去") || strings.Contains(frag, "restore remote:images") {
+	if strings.Contains(frag, "图片和附件也会上传到远端") || strings.Contains(frag, "restore remote:images") {
 		t.Fatalf("还没有人传过图片，不该提图片：%.2500s", frag)
 	}
 	e.do(admin, "POST", "/admin/backup/sync", url.Values{}, hx)
-	waitFor("备份包都已经在远端")
+	waitFor("备份包均已在远端")
 
 	// 有人传了图片：说明会传过去，点一次就传上去，图片在远端的 uploads/ 里。
 	_, up := e.upload(admin, "a.png", testPNG(t, 40, 30, color.RGBA{200, 80, 40, 255}))
@@ -187,24 +187,24 @@ func TestAdminBackupRemote(t *testing.T) {
 		t.Fatalf("上传图片失败：%+v", up)
 	}
 	_, frag = e.do(admin, "GET", "/admin/backup", nil, hx)
-	for _, want := range []string{"图片和附件也会传过去", " restore remote:images"} {
+	for _, want := range []string{"图片和附件也会上传到远端", " restore remote:images"} {
 		if !strings.Contains(frag, want) {
 			t.Errorf("区块里缺少 %q：%.3000s", want, frag)
 		}
 	}
 	srv.SetFail("PUT /forum/backups/uploads/", http.StatusForbidden)
 	e.do(admin, "POST", "/admin/backup/sync", url.Values{}, hx)
-	frag = waitFor("图片和附件没传完，还有 1 个")
-	if !strings.Contains(frag, "HTTP 403") || !strings.Contains(frag, "已经传上去的不用重传") {
+	frag = waitFor("图片和附件未全部上传，还有 1 个")
+	if !strings.Contains(frag, "HTTP 403") || !strings.Contains(frag, "已上传的文件无需重新上传") {
 		t.Errorf("应该说清楚原因：%.3000s", frag)
 	}
 	_, home := e.do(admin, "GET", "/admin", nil, nil)
-	contains(t, "没传完时的概况", home, "图片备份", "上次没传完")
+	contains(t, "没传完时的概况", home, "图片备份", "上次上传未完成")
 	srv.SetFail("PUT /forum/backups/uploads/", 0)
 	e.do(admin, "POST", "/admin/backup/sync", url.Values{}, hx)
 	waitFor("图片和附件：1 个都在远端")
 	_, home = e.do(admin, "GET", "/admin", nil, nil)
-	contains(t, "传好以后的概况", home, "图片备份", "新图片每天传到异地")
+	contains(t, "传好以后的概况", home, "图片备份", "新图片每天上传到异地")
 	if _, ok := srv.Object("backups" + up.URL); !ok {
 		t.Fatalf("对象存储里没有图片 %s：%v", up.URL, srv.Keys())
 	}
@@ -258,7 +258,7 @@ func TestMigrate(t *testing.T) {
 	}
 	token := m[2]
 	// 安装向导里要填的两项单独列出来
-	if !strings.Contains(frag, "在新服务器的安装向导里填") || !strings.Contains(frag, "<dd><code>"+e.srv.URL+"</code></dd>") || !strings.Contains(frag, "<dd><code>"+token+"</code></dd>") {
+	if !strings.Contains(frag, "请在新服务器的安装向导中填写") || !strings.Contains(frag, "<dd><code>"+e.srv.URL+"</code></dd>") || !strings.Contains(frag, "<dd><code>"+token+"</code></dd>") {
 		t.Errorf("没有列出安装向导要填的地址和令牌：%.1200s", frag)
 	}
 	if !strings.Contains(frag, "docker compose run --rm sunkenstar restore") {
@@ -342,7 +342,7 @@ func TestMigrateNeedsHTTPS(t *testing.T) {
 	defer res.Body.Close()
 	b, _ := io.ReadAll(res.Body)
 	frag := string(b)
-	if strings.Contains(frag, "--token") || !strings.Contains(frag, "没有用 HTTPS") {
+	if strings.Contains(frag, "--token") || !strings.Contains(frag, "未使用 HTTPS") {
 		t.Fatalf("HTTP 站点不该生成令牌：%d %.600s", res.StatusCode, frag)
 	}
 }

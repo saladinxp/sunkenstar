@@ -52,18 +52,18 @@ func TestPropsPages(t *testing.T) {
 		expect(t, res, code)
 		return html
 	}
-	contains(t, "天数", add(url.Values{"kind": {"tint"}, "name": {"标题上颜色"}, "price": {"30"}, "days": {"31"}}, 422), "1 到 30")
+	contains(t, "天数", add(url.Values{"kind": {"tint"}, "name": {"标题颜色"}, "price": {"30"}, "days": {"31"}}, 422), "1 到 30")
 	add(url.Values{"kind": {"bump"}, "name": {"顶一下 <b>"}, "about": {"排到最前面"}, "price": {"20"}}, 303)
-	add(url.Values{"kind": {"tint"}, "name": {"标题上颜色"}, "price": {"30"}, "days": {"3"}}, 303)
-	contains(t, "只能有一件", add(url.Values{"kind": {"bump"}, "name": {"再来"}, "price": {"1"}}, 422), "这种只能有一件")
-	contains(t, "后台说一声", page(admin, "/admin/plugins/shop"), "已经有一件了", "一天一次", "亮 3 天")
+	add(url.Values{"kind": {"tint"}, "name": {"标题颜色"}, "price": {"30"}, "days": {"3"}}, 303)
+	contains(t, "只能有一件", add(url.Values{"kind": {"bump"}, "name": {"再来"}, "price": {"1"}}, 422), "此类商品只能有一件")
+	contains(t, "后台说一声", page(admin, "/admin/plugins/shop"), "已有一件", "每天一次", "持续 3 天")
 	html := page(cat, "/shop")
-	contains(t, "商城里", html, "顶一下 &lt;b&gt;", "去我的帖子里用", `href="/u/`+url.PathEscape("阿猫")+`"`)
-	notContains(t, "不在商城里换", html, "确定，花 20 星砂")
+	contains(t, "商城里", html, "顶一下 &lt;b&gt;", "前往我的帖子使用", `href="/u/`+url.PathEscape("阿猫")+`"`)
+	notContains(t, "不在商城里换", html, "确定，花费 20 星砂")
 
 	// 只有楼主有
 	html = page(cat, th)
-	contains(t, "楼主", html, `id="props"`, "顶一下 &lt;b&gt;", "排到最前面", "同一个帖子一天一次", "亮 3 天", "就用这个颜色", `value="plum"`)
+	contains(t, "楼主", html, `id="props"`, "顶一下 &lt;b&gt;", "排到最前面", "同一个帖子每天一次", "持续 3 天", "使用此颜色", `value="plum"`)
 	notContains(t, "没用过时收着", html, `id="props" open`)
 	key := shopKeyRe.FindStringSubmatch(html)[1]
 	for _, c := range []*http.Client{admin, dog, e.client(false)} {
@@ -96,7 +96,7 @@ func TestPropsPages(t *testing.T) {
 		res, _ = use(cat, th, url.Values{"kind": {"bump"}, "key": {key}})
 		expect(t, res, 303)
 	}
-	contains(t, "说一声", page(cat, res.Header.Get("Location")), "顶上去了，花了 20 星砂。", "今天顶过了，明天再来")
+	contains(t, "说一声", page(cat, res.Header.Get("Location")), "已顶帖，花费 20 星砂。", "今天已顶过，请明天再试")
 	if first() != "周末去哪爬山" {
 		t.Error("顶了该在前面")
 	}
@@ -111,7 +111,7 @@ func TestPropsPages(t *testing.T) {
 	// 上颜色
 	res, html = use(cat, th, url.Values{"kind": {"tint"}, "tint": {"pink"}, "key": {"c"}})
 	expect(t, res, 422)
-	contains(t, "没这种颜色", html, "选一个颜色", `id="props" open`)
+	contains(t, "没这种颜色", html, "请选择颜色", `id="props" open`)
 	res, _ = use(cat, th, url.Values{"kind": {"tint"}, "tint": {"plum"}, "key": {"d"}})
 	expect(t, res, 303)
 	contains(t, "说一声", page(cat, res.Header.Get("Location")), "“水母”", `class="tt tt-plum"`, "还差 20")
@@ -122,19 +122,19 @@ func TestPropsPages(t *testing.T) {
 	}
 	res, html = use(cat, th, url.Values{"kind": {"tint"}, "tint": {"red"}, "key": {"e"}})
 	expect(t, res, 422)
-	contains(t, "星砂不够，颜色留着", html, "星砂不够", `value="red" checked`)
+	contains(t, "星砂不够，颜色留着", html, "星砂不足", `value="red" checked`)
 
 	// 单子连着帖子；版主去掉颜色，记日志
-	contains(t, "我换过的", page(cat, "/shop/orders"), `href="`+th+`"`, "用在这个帖子")
+	contains(t, "我换过的", page(cat, "/shop/orders"), `href="`+th+`"`, "用于此帖")
 	contains(t, "后台的单子", page(admin, "/admin/plugins/shop/orders?all=1"), `href="`+th+`"`)
-	notContains(t, "楼主自己没有版务", page(cat, th), "去掉标题颜色")
+	notContains(t, "楼主自己没有版务", page(cat, th), "清除标题颜色")
 	res, _ = e.do(cat, "POST", th+"/mod", url.Values{"action": {"untint"}}, nil)
 	expect(t, res, 403)
-	contains(t, "版主有", page(admin, th), "去掉标题颜色")
+	contains(t, "版主有", page(admin, th), "清除标题颜色")
 	res, _ = e.do(admin, "POST", th+"/mod", url.Values{"action": {"untint"}}, nil)
 	expect(t, res, 303)
 	notContains(t, "去掉了", page(dog, "/"), "tt-plum")
-	contains(t, "记日志", page(admin, "/admin/log"), "去掉标题颜色")
+	contains(t, "记日志", page(admin, "/admin/log"), "清除标题颜色")
 
 	// 退掉那次顶：回到原来的地方，星砂还他
 	os, _, err := e.svc.ShopOrders(ctx, false, 1)
@@ -163,5 +163,5 @@ func TestPropsPages(t *testing.T) {
 	setCoins("阿狗", 50)
 	res, _ = e.do(admin, "POST", "/t/"+strconv.Itoa(other)+"/mod", url.Values{"action": {"pin"}}, nil)
 	expect(t, res, 303)
-	contains(t, "置顶不用顶", page(dog, "/t/"+strconv.Itoa(other)), "已经置顶了，不用顶")
+	contains(t, "置顶不用顶", page(dog, "/t/"+strconv.Itoa(other)), "已置顶，无需顶帖")
 }

@@ -167,13 +167,13 @@ func TestPush(t *testing.T) {
 			t.Fatalf("%q：%d %v", body, code, v)
 		}
 	}
-	if _, html := e.do(cat, "GET", "/notifications", nil, nil); !strings.Contains(html, "去开推送") {
+	if _, html := e.do(cat, "GET", "/notifications", nil, nil); !strings.Contains(html, "前往开启推送") {
 		t.Fatal("通知页该提一句能开推送")
 	}
 	if code, v := pushPost(e, cat, "on", phone.json()); code != 200 {
 		t.Fatalf("开：%d %v", code, v)
 	}
-	if _, html := e.do(cat, "GET", "/notifications", nil, nil); strings.Contains(html, "去开推送") {
+	if _, html := e.do(cat, "GET", "/notifications", nil, nil); strings.Contains(html, "前往开启推送") {
 		t.Fatal("开了就不用再提")
 	}
 	if code, v := pushPost(e, cat, "check", phone.json()); code != 200 || v["on"] != true {
@@ -210,7 +210,7 @@ func TestPush(t *testing.T) {
 	if code, v := pushPost(e, cat, "test", phone.json()); code != 200 {
 		t.Fatalf("%d %v", code, v)
 	}
-	if v = phone.next("试发"); v["t"] != "推送开好了" {
+	if v = phone.next("试发"); v["t"] != "推送已开启" {
 		t.Fatalf("%v", v)
 	}
 
@@ -235,12 +235,12 @@ func TestPush(t *testing.T) {
 	if res, _ := e.do(cat, "POST", "/admin/mail/push", url.Values{}, nil); res.StatusCode < 400 {
 		t.Fatalf("用户改了后台的开关：%d", res.StatusCode)
 	}
-	if res, html := e.do(boss, "POST", "/admin/mail/push", url.Values{}, nil); res.StatusCode != 200 || !strings.Contains(html, "存好了，已经生效") {
+	if res, html := e.do(boss, "POST", "/admin/mail/push", url.Values{}, nil); res.StatusCode != 200 || !strings.Contains(html, "已保存并生效") {
 		t.Fatalf("%d", res.StatusCode)
 	}
-	e.do(dog, "POST", path+"/reply", url.Values{"body": {"关掉以后"}}, nil)
+	e.do(dog, "POST", path+"/reply", url.Values{"body": {"关闭后"}}, nil)
 	phone.none("站长关掉以后")
-	if code, v := pushPost(e, cat, "on", phone.json()); code != 403 || v["error"] != "站长关掉了推送。" {
+	if code, v := pushPost(e, cat, "on", phone.json()); code != 403 || v["error"] != "站长已关闭推送。" {
 		t.Fatalf("%d %v", code, v)
 	}
 	if _, html := e.do(cat, "GET", "/settings/privacy", nil, nil); strings.Contains(html, `id="push"`) {

@@ -28,7 +28,7 @@ func TestBookmarkPages(t *testing.T) {
 
 	// 游客：按钮是去登录的链接，登录完回到这个帖子。
 	_, html := e.do(guest, "GET", path, nil, nil)
-	if !strings.Contains(html, `href="/login?next=%2Ft%2F`+id+`"`) || !strings.Contains(html, "登录以后才能收藏") {
+	if !strings.Contains(html, `href="/login?next=%2Ft%2F`+id+`"`) || !strings.Contains(html, "登录后才能收藏") {
 		t.Fatal("游客应该看到去登录的收藏按钮")
 	}
 	res, _ = e.do(guest, "POST", path+"/bookmark", url.Values{"on": {"1"}}, nil)
@@ -55,7 +55,7 @@ func TestBookmarkPages(t *testing.T) {
 
 	// 个人主页：自己有收藏标签，别人没有；别人直接打开地址看到的是主题标签。
 	_, html = e.do(bob, "GET", "/u/bob?tab=bookmarks", nil, nil)
-	if !strings.Contains(html, "值得收藏的帖子") || !strings.Contains(html, "只有你自己看得到") || !strings.Contains(html, `?tab=bookmarks" class="on"`) {
+	if !strings.Contains(html, "值得收藏的帖子") || !strings.Contains(html, "仅你自己可以查看收藏了哪些帖子") || !strings.Contains(html, `?tab=bookmarks" class="on"`) {
 		t.Fatal("本人的收藏标签应列出收藏的帖子")
 	}
 	_, html = e.do(alice, "GET", "/u/bob?tab=bookmarks", nil, nil)
@@ -67,7 +67,7 @@ func TestBookmarkPages(t *testing.T) {
 		t.Fatal("看自己的主页应有收藏标签")
 	}
 	_, html = e.do(alice, "GET", "/u/alice?tab=bookmarks", nil, nil)
-	if !strings.Contains(html, "还没有收藏帖子") {
+	if !strings.Contains(html, "暂无收藏的帖子") {
 		t.Fatal("没有收藏时应有提示")
 	}
 

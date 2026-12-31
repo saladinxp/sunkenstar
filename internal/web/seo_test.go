@@ -49,7 +49,7 @@ func newSEOEnv(t *testing.T) *seoEnv {
 	must(err)
 	_, err = e.svc.Reply(ctx, admin, t2.ID, "抱抱", 0)
 	must(err)
-	t3, err := e.svc.CreateThread(ctx, admin, b.ID, "删掉的主题", "看不见")
+	t3, err := e.svc.CreateThread(ctx, admin, b.ID, "已删除的主题", "看不见")
 	must(err)
 	e.db.Thread.UpdateOneID(t3.ID).SetDeletedAt(time.Now()).ExecX(ctx)
 	return &seoEnv{env: e, t1: t1.ID, t2: t2.ID, t3: t3.ID, slug: b.Slug, holeSlug: hole.Slug, deletedFloorText: "这一楼会被删掉"}
@@ -186,7 +186,7 @@ func TestFeeds(t *testing.T) {
 		t.Errorf("版块：%+v", f.Entries[1].Category)
 	}
 	contains(t, "1 楼正文", f.Entries[1].Content, `src="`+site+`/uploads/2026/12/abc.png"`, `href="`+site+`/t/1"`, `src="`+site+`/static/emoji/`)
-	notContains(t, "全站订阅", body, "删掉的主题", "看不见", "阿猫</name>")
+	notContains(t, "全站订阅", body, "已删除的主题", "看不见", "阿猫</name>")
 	if res.Header.Get("ETag") == "" || res.Header.Get("Last-Modified") == "" {
 		t.Errorf("缓存头：%v", res.Header)
 	}

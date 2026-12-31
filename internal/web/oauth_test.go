@@ -194,7 +194,7 @@ func TestOAuth(t *testing.T) {
 	}
 	_, page = e.do(octo, "GET", "/oauth/signup", nil, nil)
 	if !strings.Contains(page, `value="octocat"`) || !strings.Contains(page, "octo@example.com") || !strings.Contains(page, "来自 GitHub，已验证") ||
-		!strings.Contains(page, "你用 GitHub 账号 octo.cat 登录") || strings.Contains(page, `name="email"`) {
+		!strings.Contains(page, "你正在使用 GitHub 账号 octo.cat 登录") || strings.Contains(page, `name="email"`) {
 		t.Fatalf("注册页：推荐用户名、用验证过的主邮箱：%.1500s", page)
 	}
 	res, page = e.do(octo, "POST", "/oauth/signup", url.Values{"username": {"x"}}, at("198.51.101.3"))
@@ -230,11 +230,11 @@ func TestOAuth(t *testing.T) {
 	}
 	// 唯一的登录方式不能解绑。
 	res, page = e.do(octo2, "POST", "/settings/oauth/github/unlink", url.Values{}, nil)
-	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "这是你唯一的登录方式，解绑以后就登不进来了") {
+	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "这是你唯一的登录方式，解绑后将无法登录") {
 		t.Fatalf("解绑唯一的登录方式：%d", res.StatusCode)
 	}
 	// 用密码登录不行。
-	if _, page = e.do(e.client(false), "POST", "/login", url.Values{"login": {"octocat"}, "password": {""}}, at("198.51.101.5")); !strings.Contains(page, "用户名或密码不对") {
+	if _, page = e.do(e.client(false), "POST", "/login", url.Values{"login": {"octocat"}, "password": {""}}, at("198.51.101.5")); !strings.Contains(page, "用户名或密码不正确") {
 		t.Fatal("没设密码时不能用密码登录")
 	}
 	// 设一个密码：别的设备退出，这里重新登录；然后能用密码登录、能解绑 GitHub。
@@ -250,11 +250,11 @@ func TestOAuth(t *testing.T) {
 		t.Fatal("改了密码，别的设备上退出")
 	}
 	_, page = e.do(octo2, "GET", "/settings/login?password=set", nil, nil)
-	if !strings.Contains(page, "密码设好了") || !strings.Contains(page, `id="pw-current"`) || !strings.Contains(page, "修改密码") {
+	if !strings.Contains(page, "密码已设置") || !strings.Contains(page, `id="pw-current"`) || !strings.Contains(page, "修改密码") {
 		t.Fatal("设好密码以后还登录着，改密码要填当前密码")
 	}
 	res, page = e.do(octo2, "POST", "/settings/password", url.Values{"password": {"wrong"}, "new_password": {"octo-password-2"}}, at("198.51.101.4"))
-	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "密码不对") {
+	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "密码不正确") {
 		t.Fatalf("当前密码不对：%d", res.StatusCode)
 	}
 	if res, _ := e.do(e.client(false), "POST", "/login", url.Values{"login": {"octocat"}, "password": {"octo-password"}}, at("198.51.101.6")); res.StatusCode != http.StatusSeeOther {
@@ -271,7 +271,7 @@ func TestOAuth(t *testing.T) {
 		t.Fatal("没确认的邮箱要自己填（先填上对方给的）")
 	}
 	res, page = e.do(clyde, "POST", "/oauth/signup", url.Values{"username": {"clyde"}, "email": {"alice@example.com"}}, at("198.51.101.7"))
-	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "邮箱已经") {
+	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "该邮箱已注册") {
 		t.Fatalf("邮箱被占用：%d", res.StatusCode)
 	}
 	if res, _ = e.do(clyde, "POST", "/oauth/signup", url.Values{"username": {"clyde"}, "email": {"clyde@example.com"}}, at("198.51.101.7")); where(res) != "/" {
@@ -285,7 +285,7 @@ func TestOAuth(t *testing.T) {
 	if !strings.Contains(where(res), "e=email") {
 		t.Fatalf("邮箱注册过：%s", where(res))
 	}
-	if _, page = e.do(g, "GET", where(res), nil, nil); !strings.Contains(page, "这个邮箱已经注册过本站的账号了") {
+	if _, page = e.do(g, "GET", where(res), nil, nil); !strings.Contains(page, "该邮箱已注册过本站的账号") {
 		t.Fatal("登录页说明邮箱注册过")
 	}
 
@@ -305,7 +305,7 @@ func TestOAuth(t *testing.T) {
 
 	// ---- alice 绑定 Google，之后能用它登录 ----
 	_, page = e.do(alice, "GET", "/settings/login", nil, nil)
-	if !strings.Contains(page, `href="/oauth/google"`) || !strings.Contains(page, "还没绑定") {
+	if !strings.Contains(page, `href="/oauth/google"`) || !strings.Contains(page, "尚未绑定") {
 		t.Fatal("设置页能绑定")
 	}
 	cb = fake.authorize(start(alice, "/oauth/google", "198.51.101.2"), map[string]any{"sub": "g-1", "email": "alice@example.com", "email_verified": "true", "name": "Alice"}, nil)
@@ -313,7 +313,7 @@ func TestOAuth(t *testing.T) {
 	if where(res) != "/settings/login?linked=google#oauth" {
 		t.Fatalf("绑定：%s", where(res))
 	}
-	if _, page = e.do(alice, "GET", "/settings/login?linked=google", nil, nil); !strings.Contains(page, "绑定好了，以后可以用 Google 登录。") || !strings.Contains(page, "已绑定 alice@example.com") {
+	if _, page = e.do(alice, "GET", "/settings/login?linked=google", nil, nil); !strings.Contains(page, "已绑定，以后可以用 Google 登录。") || !strings.Contains(page, "已绑定 alice@example.com") {
 		t.Fatal("绑定好了")
 	}
 	a2 := e.client(false)
@@ -327,7 +327,7 @@ func TestOAuth(t *testing.T) {
 	if where(res) != "/settings/login?e=taken#oauth" {
 		t.Fatalf("绑别人的账号：%s", where(res))
 	}
-	if _, page = e.do(alice, "GET", "/settings/login?e=taken", nil, nil); !strings.Contains(page, "这个第三方账号已经绑定了本站的另一个用户。") {
+	if _, page = e.do(alice, "GET", "/settings/login?e=taken", nil, nil); !strings.Contains(page, "该第三方账号已绑定本站的另一个用户。") {
 		t.Fatal("说明已经被别人绑定")
 	}
 	// 出发时登录着，回来时已经退出：不能绑到别人身上。

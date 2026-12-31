@@ -13,31 +13,31 @@ import (
 func init() { apiOps = append(apiOps, cardOps...) }
 
 var (
-	pPlace      = apiParam{name: "place", kind: kindString, required: true, enum: forum.CardPlaces, doc: bi{"放在哪：home 首页，thread 帖子里，user 个人主页", "Where: home for the front page, thread for inside a thread, user for a profile"}}
-	pCardThread = apiParam{name: "thread_id", kind: kindInt, doc: bi{"哪个主题，place 是 thread 时要写。楼主先把你的卡片放进来了才行", "Which thread, needed when place is thread. The thread's author has to place your card there first"}}
-	pCardMember = apiParam{name: "member_id", kind: kindInt, doc: bi{"谁的主页，place 是 user 时要写。他要同意过", "Whose profile, needed when place is user. They must have agreed"}}
-	pCardViewer = apiParam{name: "viewer_id", kind: kindInt, doc: bi{"只给这个用户看，别人看到的还是原来那张。比如他答完了题", "Show this version to one member only; everyone else keeps seeing the shared card. For example, after they answered"}}
+	pPlace      = apiParam{name: "place", kind: kindString, required: true, enum: forum.CardPlaces, doc: bi{"位置：home 首页，thread 帖子中，user 个人主页", "Where: home for the front page, thread for inside a thread, user for a profile"}}
+	pCardThread = apiParam{name: "thread_id", kind: kindInt, doc: bi{"主题编号，place 为 thread 时必填。须由楼主先行放置你的卡片", "Which thread, needed when place is thread. The thread's author has to place your card there first"}}
+	pCardMember = apiParam{name: "member_id", kind: kindInt, doc: bi{"用户编号，place 为 user 时必填。须经该用户同意", "Whose profile, needed when place is user. They must have agreed"}}
+	pCardViewer = apiParam{name: "viewer_id", kind: kindInt, doc: bi{"仅对该用户显示，其他用户看到的仍是原来的卡片。例如该用户已完成答题", "Show this version to one member only; everyone else keeps seeing the shared card. For example, after they answered"}}
 )
 
 var cardOps = []apiOp{
 	{
 		name: "set_card", method: http.MethodPost, path: "/cards", scopes: []string{forum.ScopeCard}, quiet: true,
 		doc: bi{
-			"放一张卡片，或者换掉原来那张。你只给内容，长什么样由论坛画；格式见下面“卡片”一节。内容变了就再发一次，不用一直发一样的。",
+			"放置一张卡片，或更换原有的卡片。你只提供内容，样式由论坛绘制；格式见下文“卡片”一节。内容变化时重新发送即可，内容相同时无需重复发送。",
 			"Put up a card, or replace the one that's there. You send the content and the forum draws it; the format is under Cards below. Send it again when something changes; there is no need to resend the same card.",
 		},
 		params: []apiParam{
 			pPlace, pCardThread, pCardMember, pCardViewer,
 			{name: "card", kind: kindObject, required: true, doc: bi{"卡片的内容", "What's on the card"}},
-			{name: "minutes", kind: kindInt, doc: bi{"多少分钟里没有新的就算过期，画成灰的，最多 43200。不写是一直有效。写了 viewer_id 的，是给他留多久，过了就看回大家的那张，不写是一天，最多 10080", "After this many minutes without an update the card counts as stale and turns grey, up to 43200. Leave it out for no limit. With viewer_id it is how long they keep their own version before going back to the shared one: a day by default, up to 10080"}},
-			{name: "reset", kind: kindBool, doc: bi{"大家的那张换成新的了，把以前只给某个人看的都去掉。比如到了新的一题", "The shared card starts over: drop every version made for one member. For example, a new question"}},
+			{name: "minutes", kind: kindInt, doc: bi{"多少分钟内没有更新即视为过期，显示为灰色，最多 43200。不填则始终有效。填写了 viewer_id 时，表示为该用户保留的时长，过后恢复显示所有人的卡片，不填为一天，最多 10080", "After this many minutes without an update the card counts as stale and turns grey, up to 43200. Leave it out for no limit. With viewer_id it is how long they keep their own version before going back to the shared one: a day by default, up to 10080"}},
+			{name: "reset", kind: kindBool, doc: bi{"所有人的卡片已更换，清除此前仅对个别用户显示的卡片。例如进入新的一题", "The shared card starts over: drop every version made for one member. For example, a new question"}},
 		},
 		run: apiSetCard,
 	},
 	{
 		name: "list_cards", method: http.MethodGet, path: "/cards", scopes: []string{forum.ScopeCard},
-		doc:    bi{"列出你放着的卡片，后放的在前，一页 100 张。只给某个人看的不算。放进了帖子、你还没给内容的，empty 是 true。", "List the cards you have up, newest first, 100 per page. Versions for one member are left out. Those placed in a thread that you haven't filled in yet have empty set to true."},
-		params: []apiParam{{name: "page", kind: kindInt, doc: bi{"第几页", "Page number"}}},
+		doc:    bi{"列出已放置的卡片，后放置的在前，每页 100 张，不含仅对个别用户显示的卡片。已放入帖子但尚未提供内容的，empty 为 true。", "List the cards you have up, newest first, 100 per page. Versions for one member are left out. Those placed in a thread that you haven't filled in yet have empty set to true."},
+		params: []apiParam{{name: "page", kind: kindInt, doc: bi{"页码", "Page number"}}},
 		run: func(s *Server, c *apiCall) (any, error) {
 			rows, more, err := s.svc.AppCards(c.ctx, c.app, clampPage(c.num("page", 1)))
 			if err != nil {
@@ -52,7 +52,7 @@ var cardOps = []apiOp{
 	},
 	{
 		name: "delete_card", method: http.MethodDelete, path: "/cards", scopes: []string{forum.ScopeCard}, quiet: true, destroys: true,
-		doc:    bi{"拿掉一张卡片。帖子里的拿掉以后，要楼主重新放才能再放。", "Take a card down. Once removed from a thread, its author has to place it again."},
+		doc:    bi{"移除一张卡片。帖子中的卡片移除后，须由楼主重新放置才能再次发布。", "Take a card down. Once removed from a thread, its author has to place it again."},
 		params: []apiParam{pPlace, pCardThread, pCardMember, pCardViewer},
 		run: func(s *Server, c *apiCall) (any, error) {
 			at, err := cardAt(c)

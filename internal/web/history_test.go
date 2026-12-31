@@ -83,16 +83,16 @@ func TestEditHistory(t *testing.T) {
 	res, page = e.do(alice, "GET", histPath, nil, nil)
 	expect(t, res, http.StatusOK)
 	contains(t, "历史页", page, "编辑历史", "3 个版本", "版主修改", "现在", "最初",
-		"编辑历史只有作者和版主看得到",
+		"编辑历史仅作者和版主可见",
 		`<span class="hist-title-old"><del>原来</del>的标题</span>`, "<ins>版主改</ins>的标题",
 		`<div class="dl dl-del">`, `<div class="dl dl-add">`, "<del>二</del>", "<ins>三</ins>",
 		`action="`+opPath+`/history/`+strconv.Itoa(v1.RevID)+`/restore"`,
 		`action="`+opPath+`/history/`+strconv.Itoa(v2.RevID)+`/restore"`,
-		"恢复成这一版", "看这一版全文", `name="robots" content="noindex`)
+		"恢复到此版本", "查看此版本全文", `name="robots" content="noindex`)
 	if strings.Index(page, `id="v3"`) > strings.Index(page, `id="v1"`) {
 		t.Fatal("新的版本应该排在上面")
 	}
-	if n := strings.Count(page, "恢复成这一版"); n != 2 {
+	if n := strings.Count(page, "恢复到此版本"); n != 2 {
 		t.Fatalf("恢复按钮应该有 2 个，有 %d 个", n)
 	}
 
@@ -117,7 +117,7 @@ func TestEditHistory(t *testing.T) {
 	res, _ = e.do(admin, "POST", threadPath+"/mod", url.Values{"action": {"lock"}}, nil)
 	expect(t, res, http.StatusSeeOther)
 	_, page = e.do(alice, "GET", histPath, nil, nil)
-	if strings.Contains(page, "恢复成这一版") {
+	if strings.Contains(page, "恢复到此版本") {
 		t.Fatal("锁了以后作者不该有恢复按钮")
 	}
 	res, _ = e.do(alice, "POST", opPath+"/history/"+strconv.Itoa(v2.RevID)+"/restore", url.Values{}, nil)

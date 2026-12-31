@@ -86,7 +86,7 @@ func TestSpoilerNotLeaked(t *testing.T) {
 	// 帖子里确实盖着：文字在 .spoiler、.spoiler-box 里，按钮、速查和读屏文字都在。
 	_, page := e.do(alice, "GET", tp, nil, nil)
 	contains(t, "帖子页", page, `<span class="spoiler" tabindex="0">暗号管家</span>`, `<details class="spoiler-box"><summary>最后一集</summary>`,
-		`data-spoiler-insert="#reply-body"`, `data-spoiler-label="剧透，点开显示"`)
+		`data-spoiler-insert="#reply-body"`, `data-spoiler-label="剧透，点击显示"`)
 	_, page = e.do(alice, "GET", "/new", nil, nil)
 	contains(t, "发帖页", page, `data-spoiler-insert="#body"`, "||剧透||")
 }

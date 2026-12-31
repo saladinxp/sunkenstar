@@ -32,7 +32,7 @@ func TestWordsAdmin(t *testing.T) {
 	res, html := e.do(admin, "GET", "/admin/words", nil, nil)
 	expect(t, res, http.StatusOK)
 	contains(t, "空的词表页", html, "敏感词", `action="/admin/words"`, `name="block"`, `name="flag"`, `name="replace"`,
-		`name="sample"`, `hx-post="/admin/words/test"`, `formaction="/admin/words/test#try"`, "怎么算命中", ">空<",
+		`name="sample"`, `hx-post="/admin/words/test"`, `formaction="/admin/words/test#try"`, "命中规则", ">空<",
 		`href="/admin/words" class="on" aria-current="page"`)
 	res, html = e.do(admin, "GET", "/admin/pace", nil, nil)
 	contains(t, "同一类别的页上面的标签", html, `href="/admin/words"`)
@@ -58,12 +58,12 @@ func TestWordsAdmin(t *testing.T) {
 
 	// 出错：422，提示里有出错的词，三个框都留着刚才填的原样。
 	long := strings.Repeat("长", 41)
-	res, html = e.do(admin, "POST", "/admin/words", url.Values{"block": {"新词\n" + long}, "flag": {"新标记"}, "replace": {"x"}, "sample": {"留着"}}, nil)
+	res, html = e.do(admin, "POST", "/admin/words", url.Values{"block": {"新词\n" + long}, "flag": {"新标记"}, "replace": {"x"}, "sample": {"将保留"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "词太长", html, "“"+long+"”太长了", "新词\n"+long+"</textarea>", "新标记</textarea>", "留着</textarea>", `aria-invalid="true"`)
+	contains(t, "词太长", html, "“"+long+"”过长", "新词\n"+long+"</textarea>", "新标记</textarea>", "将保留</textarea>", `aria-invalid="true"`)
 	res, html = e.do(admin, "POST", "/admin/words", url.Values{"flag": {"！！"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "只有标点", html, "“！！”里只有标点和空格")
+	contains(t, "只有标点", html, "“！！”仅包含标点和空格")
 	if r2, _ := e.svc.WordRules(context.Background()); len(r2.Block) != 2 {
 		t.Fatalf("出错时词表被改了：%+v", r2)
 	}
@@ -73,24 +73,24 @@ func TestWordsAdmin(t *testing.T) {
 	try := url.Values{"block": {"傻逼"}, "flag": {"加微信"}, "replace": {"草泥马"}, "sample": {"草泥马，加 微 信，你是傻.逼"}}
 	res, html = e.do(admin, "POST", "/admin/words/test", try, hx)
 	expect(t, res, http.StatusOK)
-	contains(t, "试一试的结果", html, "words-v-block", "发不出去", "内容里有不允许出现的词：傻逼",
+	contains(t, "试一试的结果", html, "words-v-block", "无法发布", "内容包含不允许使用的词：傻逼",
 		`<mark class="wm wm-replace">＊＊＊</mark>`, `<mark class="wm wm-flag">加 微 信</mark>`, `<mark class="wm wm-block">傻.逼</mark>`,
 		"<dd>加微信</dd>", "<dd>草泥马</dd>")
 	notContains(t, "HTMX 只回片段", html, "<html", "admin-nav")
 
 	res, html = e.do(admin, "POST", "/admin/words/test", url.Values{"flag": {"加微信"}, "sample": {"加微信"}}, hx)
-	contains(t, "只有标记", html, "words-v-flag", "能发出去，同时进举报队列")
+	contains(t, "只有标记", html, "words-v-flag", "可以发布，同时进入举报队列")
 	res, html = e.do(admin, "POST", "/admin/words/test", url.Values{"replace": {"damn=darn"}, "sample": {"Damn it"}}, hx)
 	contains(t, "只有替换", html, "words-v-replace", `<mark class="wm wm-replace">darn</mark> it`)
 	res, html = e.do(admin, "POST", "/admin/words/test", url.Values{"block": {"spam"}, "sample": {"spammer & <b>"}}, hx)
-	contains(t, "没命中", html, "words-v-clean", "能直接发出去", "spammer &amp; &lt;b&gt;")
+	contains(t, "没命中", html, "words-v-clean", "可以直接发布", "spammer &amp; &lt;b&gt;")
 	res, html = e.do(admin, "POST", "/admin/words/test", url.Values{"sample": {""}}, hx)
-	contains(t, "没填文字", html, "先在上面贴一段文字")
+	contains(t, "没填文字", html, "请先在上方粘贴一段文字")
 
 	// 没有脚本：整页，填的内容都留着，结果在页面里。
 	res, html = e.do(admin, "POST", "/admin/words/test", try, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "整页的试一试", html, "page-nav", "傻逼</textarea>", "草泥马，加 微 信，你是傻.逼</textarea>", "发不出去", ">1 个<")
+	contains(t, "整页的试一试", html, "page-nav", "傻逼</textarea>", "草泥马，加 微 信，你是傻.逼</textarea>", "无法发布", ">1 个<")
 
 	// 试一试不改存着的词表。
 	if r3, _ := e.svc.WordRules(context.Background()); len(r3.Block) != 2 || r3.Block[0] != "代开发票" {
@@ -113,7 +113,7 @@ func TestWordsPosting(t *testing.T) {
 	// 发帖被拦：422，提示里写着命中的词，标题和正文留着。
 	res, html := e.do(alice, "POST", "/new", url.Values{"board": {board}, "title": {"出售"}, "body": {"可以代 开 发 票"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "发帖被拦", html, "内容里有不允许出现的词：代开发票", "可以代 开 发 票")
+	contains(t, "发帖被拦", html, "内容包含不允许使用的词：代开发票", "可以代 开 发 票")
 
 	// 替换：存下的是换过的。
 	res, _ = e.do(alice, "POST", "/new", url.Values{"board": {board}, "title": {"草泥马是羊驼"}, "body": {"真的，草泥马！"}}, nil)
@@ -129,7 +129,7 @@ func TestWordsPosting(t *testing.T) {
 	// 回帖被拦：整页是 422、回复框里留着；HTMX 是把提示换进回复框上面（HTMX 不换 4xx 的内容，所以是 200）。
 	res, html = e.do(alice, "POST", threadPath+"/reply", url.Values{"body": {"代开发票找我"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "回帖被拦", html, "内容里有不允许出现的词：代开发票", "代开发票找我</textarea>")
+	contains(t, "回帖被拦", html, "内容包含不允许使用的词：代开发票", "代开发票找我</textarea>")
 	res, html = e.do(alice, "POST", threadPath+"/reply", url.Values{"body": {"代开发票找我"}, "page": {"1"}}, map[string]string{"HX-Request": "true"})
 	expect(t, res, http.StatusOK)
 	if res.Header.Get("HX-Retarget") != "#reply-error" || !strings.Contains(html, "代开发票") {

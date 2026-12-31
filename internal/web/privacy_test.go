@@ -81,7 +81,7 @@ func TestExportWeb(t *testing.T) {
 	}
 	res, html = e.do(alice, "POST", "/settings/export", url.Values{}, map[string]string{"X-Forwarded-For": "192.0.2.99"})
 	expect(t, res, http.StatusTooManyRequests)
-	contains(t, "太频繁", html, "打包得太频繁了", `id="data"`)
+	contains(t, "太频繁", html, "打包过于频繁", `id="data"`)
 
 	// 临时文件都删掉了。
 	ents, err := os.ReadDir(e.cfg.DataDir)
@@ -118,11 +118,11 @@ func TestDeleteAccountWeb(t *testing.T) {
 	// 名字填错：422，留在设置页，确认框是展开的。
 	res, html = e.do(alice, "POST", "/settings/delete", url.Values{"confirm": {"bob"}, "password": {"password-alice"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "名字不对", html, "输入的用户名不对", `class="del-open" open`)
+	contains(t, "名字不对", html, "输入的用户名不正确", `class="del-open" open`)
 	// 唯一的管理员不能注销。
 	res, html = e.do(admin, "POST", "/settings/delete", url.Values{"confirm": {"站长"}, "password": {"password-站长"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "唯一管理员", html, "你是站里唯一的管理员")
+	contains(t, "唯一管理员", html, "你是本站唯一的管理员")
 
 	// 注销：跳到告别页，登录 Cookie 清掉。
 	res, _ = e.do(alice, "POST", "/settings/delete", url.Values{"confirm": {"Alice"}, "password": {"password-alice"}}, nil)
@@ -132,7 +132,7 @@ func TestDeleteAccountWeb(t *testing.T) {
 	}
 	res, html = e.do(alice, "GET", "/goodbye", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "告别页", html, "账号已注销", "谢谢你在这里待过的时间", `name="robots" content="noindex`)
+	contains(t, "告别页", html, "账号已注销", "感谢你在本站度过的时光", `name="robots" content="noindex`)
 	res, _ = e.do(alice, "GET", "/settings", nil, nil)
 	if res.StatusCode != http.StatusSeeOther {
 		t.Fatalf("still logged in after delete: %d", res.StatusCode)
@@ -152,7 +152,7 @@ func TestDeleteAccountWeb(t *testing.T) {
 	// 个人主页 410。
 	res, html = e.do(bob, "GET", "/u/"+gone, nil, nil)
 	expect(t, res, http.StatusGone)
-	contains(t, "注销了的主页", html, "这个账号已经注销了")
+	contains(t, "注销了的主页", html, "该账号已注销")
 	res, _ = e.do(bob, "GET", "/u/alice", nil, nil)
 	expect(t, res, http.StatusNotFound)
 	// 私信：列表里显示"已注销用户"，对话还能看，不能再发。
@@ -161,7 +161,7 @@ func TestDeleteAccountWeb(t *testing.T) {
 	contains(t, "私信列表", html, "已注销用户")
 	res, html = e.do(bob, "GET", "/messages/"+gone, nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "和注销了的人的对话", html, "有空一起吃饭", "已注销用户", "对方已经注销了账号，不能再发私信")
+	contains(t, "和注销了的人的对话", html, "有空一起吃饭", "已注销用户", "对方已注销账号，无法再发送私信")
 	if strings.Contains(html, `id="dm-body"`) {
 		t.Fatal("还显示了输入框")
 	}
@@ -188,7 +188,7 @@ func TestPoliciesWeb(t *testing.T) {
 
 	res, html := e.do(guest, "GET", "/privacy", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "默认隐私政策", html, "隐私政策", "我们存什么", "这是沉星自带的默认文本", `href="/terms"`, `rel="canonical"`)
+	contains(t, "默认隐私政策", html, "隐私政策", "我们存储的信息", "这是沉星自带的默认文本", `href="/terms"`, `rel="canonical"`)
 	if strings.Contains(html, `href="/admin/policies"`) {
 		t.Fatal("游客看到了后台链接")
 	}
@@ -207,8 +207,8 @@ func TestPoliciesWeb(t *testing.T) {
 	contains(t, "管理员看条款页", html, `href="/admin/policies"`)
 	res, html = e.do(admin, "GET", "/admin/policies", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "后台条款页", html, "隐私和条款", `action="/admin/policies/privacy"`, `action="/admin/policies/terms"`, "用的默认文本",
-		`data-fill="#policy-privacy"`, "用默认文本起稿", "我们存什么")
+	contains(t, "后台条款页", html, "隐私和条款", `action="/admin/policies/privacy"`, `action="/admin/policies/terms"`, "使用默认文本",
+		`data-fill="#policy-privacy"`, "基于默认文本编写", "我们存储的信息")
 
 	res, _ = e.do(admin, "POST", "/admin/policies/privacy", url.Values{"body": {"## 我们自己的规矩\n\n只存**必要**的东西。<script>alert(1)</script>"}}, nil)
 	expect(t, res, http.StatusSeeOther)
@@ -216,23 +216,23 @@ func TestPoliciesWeb(t *testing.T) {
 		t.Fatalf("Location = %q", loc)
 	}
 	res, html = e.do(admin, "GET", "/admin/policies?saved=privacy", nil, nil)
-	contains(t, "保存以后", html, "已保存。", "已改成自己写的", "我们自己的规矩")
+	contains(t, "保存以后", html, "已保存。", "已自定义", "我们自己的规矩")
 	res, html = e.do(guest, "GET", "/privacy", nil, nil)
 	expect(t, res, http.StatusOK)
 	contains(t, "自己写的隐私政策", html, "<h2", "我们自己的规矩", "<strong>必要</strong>")
-	if strings.Contains(html, "<script>alert") || strings.Contains(html, "我们存什么") || strings.Contains(html, "这是沉星自带的默认文本") {
+	if strings.Contains(html, "<script>alert") || strings.Contains(html, "我们存储的信息") || strings.Contains(html, "这是沉星自带的默认文本") {
 		t.Fatal("自己写的条款没换掉默认文本，或者原样输出了 HTML")
 	}
 
 	// 太长：422，填的内容留着。
 	res, html = e.do(admin, "POST", "/admin/policies/terms", url.Values{"body": {strings.Repeat("长", 20001)}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "太长", html, "太长了，最多 20000 字", "长长长长")
+	contains(t, "太长", html, "内容过长，最多 20000 字", "长长长长")
 	// 清空回到默认文本。
 	res, _ = e.do(admin, "POST", "/admin/policies/privacy", url.Values{"body": {""}}, nil)
 	expect(t, res, http.StatusSeeOther)
 	res, html = e.do(guest, "GET", "/privacy", nil, nil)
-	contains(t, "清空以后", html, "我们存什么")
+	contains(t, "清空以后", html, "我们存储的信息")
 
 	// 普通用户进不了后台，也改不了；不存在的页面 404。
 	res, _ = e.do(alice, "GET", "/admin/policies", nil, nil)

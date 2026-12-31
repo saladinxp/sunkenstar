@@ -34,7 +34,7 @@ test('密码不对说清楚，对了能登录，也能退出', async ({ open, pr
   await page.fill('input[name=login]', OWL);
   await page.fill('input[name=password]', '不是这个密码');
   await page.press('input[name=password]', 'Enter');
-  await expect(page.locator('main')).toContainText('密码不对');
+  await expect(page.locator('main')).toContainText('密码不正确');
   await page.waitForLoadState();
   problems.length = 0; // 密码不对时回的是 4xx，本来就该这样
 

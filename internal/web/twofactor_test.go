@@ -110,7 +110,7 @@ func TestTwoFactorFlow(t *testing.T) {
 
 	// 设置页：没打开。
 	_, page := e.do(alice, "GET", "/settings/security", nil, nil)
-	contains(t, "设置页", page, `id="twofactor"`, "打开两步验证", `action="/settings/2fa/setup"`, `id="tf-password"`)
+	contains(t, "设置页", page, `id="twofactor"`, "开启两步验证", `action="/settings/2fa/setup"`, `id="tf-password"`)
 	lacksText(t, "没打开的设置页", page, "/settings/2fa/off", `id="pk-code"`)
 
 	// 密码不对不给二维码。
@@ -134,7 +134,7 @@ func TestTwoFactorFlow(t *testing.T) {
 	contains(t, "填错了", page, secret, key, "验证码是 6 位数字")
 	res, page = e.do(admin, "POST", "/settings/2fa/enable", url.Values{"key": {key}, "code": {clk.code(t, secret)}}, nil)
 	expect(t, res, http.StatusBadRequest)
-	contains(t, "别人的 key", page, "要重新扫一次二维码")
+	contains(t, "别人的 key", page, "请重新扫描二维码")
 	if u := mustUser(t, e, "alice"); has2FA(t, e, u) || has2FA(t, e, mustUser(t, e, "阿猫")) {
 		t.Fatal("还不该打开")
 	}
@@ -147,12 +147,12 @@ func TestTwoFactorFlow(t *testing.T) {
 		t.Error("写着恢复码的页面不能缓存")
 	}
 	codes := recoveryIn(t, page)
-	contains(t, "恢复码页", page, "还差最后一步", `download="recovery-codes.txt"`, `href="data:text/plain;charset=utf-8,`, "data-copy-text=")
-	subject("打开了两步验证")
+	contains(t, "恢复码页", page, "还需完成最后一步", `download="recovery-codes.txt"`, `href="data:text/plain;charset=utf-8,`, "data-copy-text=")
+	subject(" 开启了两步验证")
 	// 在恢复码那页按刷新：说已经打开了，不说"等太久"。
 	res, page = e.do(alice, "POST", "/settings/2fa/enable", form, nil)
 	expect(t, res, http.StatusBadRequest)
-	contains(t, "刷新恢复码页", page, "两步验证已经打开了", "还剩 10 个恢复码")
+	contains(t, "刷新恢复码页", page, "两步验证已开启", "剩余 10 个恢复码")
 	lacksText(t, "设置页", page, codes[0], secret)
 	res, _ = e.do(alice, "POST", "/settings/2fa/setup", url.Values{"password": {"password-alice"}}, from("203.0.113.1"))
 	expect(t, res, http.StatusConflict)
@@ -190,7 +190,7 @@ func TestTwoFactorFlow(t *testing.T) {
 	passLogin(e, thief, "alice", "/", "203.0.113.4")
 	res, page = e.do(thief, "POST", "/login/2fa", url.Values{"code": {good}}, from("203.0.113.4"))
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "用过的验证码", page, "这个验证码用过了")
+	contains(t, "用过的验证码", page, "此验证码已使用")
 	// 错满 5 次要从头登录，那以后填对的也不认。
 	for i := range 4 {
 		res, _ = e.do(thief, "POST", "/login/2fa", url.Values{"code": {"zz"}}, from("203.0.113.5"))
@@ -200,7 +200,7 @@ func TestTwoFactorFlow(t *testing.T) {
 	}
 	goesTo(t, "错太多次", res, "/login?e=2fa_tries&next=%2F")
 	_, page = e.do(thief, "GET", "/login?e=2fa_tries&next=%2F", nil, nil)
-	contains(t, "登录页", page, "验证码错了太多次")
+	contains(t, "登录页", page, "验证码错误次数过多")
 	res, _ = e.do(thief, "POST", "/login/2fa", url.Values{"code": {clk.code(t, secret)}}, from("203.0.113.6"))
 	goesTo(t, "作废以后", res, "/login?e=2fa&next=%2F")
 	if loggedInAs(t, e, thief, "alice") {
@@ -212,7 +212,7 @@ func TestTwoFactorFlow(t *testing.T) {
 	passLogin(e, late, "alice", "/", "203.0.113.7")
 	res, _ = e.do(alice, "POST", "/settings/password", url.Values{"password": {"password-alice"}, "new_password": {"password-alice2"}}, from("203.0.113.8"))
 	expect(t, res, http.StatusSeeOther)
-	subject("密码已经改了")
+	subject(" 的密码已修改")
 	if !loggedInAs(t, e, alice, "alice") {
 		t.Fatal("改密码的这台不用再填验证码")
 	}
@@ -237,7 +237,7 @@ func TestTwoFactorRecovery(t *testing.T) {
 	}
 	regUser(t, e, "阿猫")
 	secret, codes := turnOn2FA(t, e, regUser(t, e, "alice"), clk, "password-alice", "203.0.113.1")
-	subject("打开了两步验证")
+	subject(" 开启了两步验证")
 
 	// ---- 恢复码 ----
 	login2 := func(ip string) *http.Client {
@@ -257,7 +257,7 @@ func TestTwoFactorRecovery(t *testing.T) {
 		t.Fatalf("提醒邮件：%s", txt)
 	}
 	_, page = e.do(lost, "GET", "/settings/security?2fa=recovery", nil, nil)
-	contains(t, "用完恢复码", page, "刚才用掉了一个恢复码", "还剩 9 个恢复码")
+	contains(t, "用完恢复码", page, "刚才使用了一个恢复码", "剩余 9 个恢复码")
 
 	// 换一组：验证码不对时那个小表单展开着，对了显示新的。
 	res, page = e.do(lost, "POST", "/settings/2fa/recovery", url.Values{"code": {codes[0]}}, nil)
@@ -270,7 +270,7 @@ func TestTwoFactorRecovery(t *testing.T) {
 	if fresh := recoveryIn(t, page); fresh[1] == codes[1] {
 		t.Fatal("要换成新的")
 	}
-	contains(t, "换一组", page, "原来的恢复码都作废了")
+	contains(t, "换一组", page, "原有恢复码均已失效")
 
 	// ---- 用邮件登录、找回密码 ----
 	byMail := e.client(false)
@@ -291,9 +291,9 @@ func TestTwoFactorRecovery(t *testing.T) {
 	reset := resetLinkRe.FindStringSubmatch(p.Text)[1]
 	res, _ = e.do(forgot, "POST", "/reset/"+reset, url.Values{"password": {"password-alice-2"}}, from("203.0.113.11"))
 	goesTo(t, "找回密码以后", res, "/login/2fa")
-	subject("密码已经改了")
+	subject(" 的密码已修改")
 	_, page = e.do(forgot, "GET", "/login/2fa", nil, nil)
-	contains(t, "找回密码以后填验证码", page, "新密码设好了")
+	contains(t, "找回密码以后填验证码", page, "新密码已设置")
 	res, _ = e.do(forgot, "POST", "/login/2fa", url.Values{"code": {clk.code(t, secret)}}, from("203.0.113.12"))
 	goesTo(t, "找回密码填完", res, "/reset/done")
 	if !loggedInAs(t, e, forgot, "alice") {
@@ -322,9 +322,9 @@ func TestTwoFactorRecovery(t *testing.T) {
 	contains(t, "关的时候填错", page, `<details class="tf-more" open>`)
 	res, _ = e.do(forgot, "POST", "/settings/2fa/off", url.Values{"code": {clk.code(t, secret)}}, nil)
 	goesTo(t, "关掉", res, "/settings/security?2fa=off#twofactor")
-	subject("两步验证关掉了")
+	subject("两步验证已关闭")
 	_, page = e.do(forgot, "GET", "/settings/security?2fa=off", nil, nil)
-	contains(t, "关掉以后", page, "两步验证关掉了。", `action="/settings/2fa/setup"`)
+	contains(t, "关掉以后", page, "两步验证已关闭。", `action="/settings/2fa/setup"`)
 	res, _ = e.do(e.client(false), "POST", "/login", alice2, from("203.0.113.14"))
 	goesTo(t, "关掉以后登录", res, "/")
 }
@@ -376,12 +376,12 @@ func TestTwoFactorAdminOff(t *testing.T) {
 	}
 	m := fs.Wait(t, 5*time.Second)
 	p, err := m.Parse()
-	if err != nil || m.To[0] != "alice@example.com" || !strings.Contains(p.Subject, "管理员关掉了") {
+	if err != nil || m.To[0] != "alice@example.com" || !strings.Contains(p.Subject, "管理员关闭了你在 ") {
 		t.Fatalf("提醒邮件：%v %s %v", m.To, p.Subject, err)
 	}
 	fs.None(t, 100*time.Millisecond)
 	_, page = e.do(admin, "GET", "/admin/log", nil, nil)
-	if n := strings.Count(page, "关掉两步验证"); n < 1 {
+	if n := strings.Count(page, "关闭两步验证"); n < 1 {
 		t.Fatalf("管理日志里没有：%.1500s", page)
 	}
 
@@ -516,7 +516,7 @@ func TestDevicesPage(t *testing.T) {
 
 	_, page := e.do(pc, "GET", "/settings/security", nil, ua(chrome))
 	contains(t, "登录设备", page, `id="devices"`, "Chrome · Windows", "Safari · iPhone", "203.0.113.1", "203.0.113.2", "退出其他所有设备")
-	if n := strings.Count(page, `<span class="tag tag-on">这台</span>`); n != 1 {
+	if n := strings.Count(page, `<span class="tag tag-on">当前设备</span>`); n != 1 {
 		t.Fatalf("标了 %d 台「这台」", n)
 	}
 	// 在电脑上退出手机。
@@ -542,7 +542,7 @@ func TestDevicesPage(t *testing.T) {
 		t.Fatal("应该只有手机退出了")
 	}
 	_, page = e.do(pc, "GET", "/settings/security?device=out", nil, ua(chrome))
-	contains(t, "退出以后", page, "那台设备已经退出了")
+	contains(t, "退出以后", page, "该设备已退出")
 	lacksText(t, "退出以后", page, "Safari · iPhone")
 
 	// 退出其他全部：只剩这台，按钮也不见了。

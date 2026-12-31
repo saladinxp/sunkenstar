@@ -42,7 +42,7 @@ func TestFiles(t *testing.T) {
 	lacksText(t, "没开附件", html, "data-exts", ">附件<")
 	res, out := put(alice, "a.zip", zip)
 	expect(t, res, http.StatusNotFound)
-	contains(t, "没开附件", out.Error, "没有开放附件")
+	contains(t, "没开附件", out.Error, "本站未开放附件功能")
 
 	e.cfg.FileMaxMB = 2
 	_, html = e.do(alice, "GET", "/new", nil, nil)
@@ -56,7 +56,7 @@ func TestFiles(t *testing.T) {
 	if strings.Count(html, "data-upload=") != 1 {
 		t.Fatal("只开附件时该有一个按钮")
 	}
-	contains(t, "只开附件", html, "data-exts=", `data-bad="只能传这些附件`)
+	contains(t, "只开附件", html, "data-exts=", `data-bad="只能上传以下类型的附件`)
 	lacksText(t, "只开附件", html, "data-max=", "WebP")
 	e.cfg.UploadMaxMB = 10
 	// 私信里不能放附件。
@@ -83,9 +83,9 @@ func TestFiles(t *testing.T) {
 		want   string
 	}{
 		"别的类型":  {"run.exe", []byte("MZ"), http.StatusUnsupportedMediaType, "ZIP RAR 7Z"},
-		"改了名字":  {"a.pdf", []byte("MZ\x90"), http.StatusUnsupportedMediaType, "对不上"},
-		"网页":    {"a.html", []byte("<script>"), http.StatusUnsupportedMediaType, "只能传"},
-		"空的":    {"a.txt", nil, http.StatusBadRequest, "是空的"},
+		"改了名字":  {"a.pdf", []byte("MZ\x90"), http.StatusUnsupportedMediaType, "不一致"},
+		"网页":    {"a.html", []byte("<script>"), http.StatusUnsupportedMediaType, "只能上传"},
+		"空的":    {"a.txt", nil, http.StatusBadRequest, "文件内容为空"},
 		"太大":    {"a.zip", append([]byte("PK\x03\x04"), make([]byte, 2<<20)...), http.StatusRequestEntityTooLarge, "2 MB"},
 		"大得多的多": {"a.zip", append([]byte("PK\x03\x04"), make([]byte, 5<<20)...), http.StatusRequestEntityTooLarge, "2 MB"},
 	} {
@@ -134,7 +134,7 @@ func TestFiles(t *testing.T) {
 	res, _ = e.do(guest, "GET", file.URL, nil, nil)
 	goesTo(t, "没登录", res, "/login?why=file&next="+url.QueryEscape(file.URL))
 	_, html = e.do(guest, "GET", location(res), nil, nil)
-	contains(t, "登录页", html, "登录以后就能下载这个附件", `value="`+file.URL+`"`)
+	contains(t, "登录页", html, "登录后即可下载这个附件", `value="`+file.URL+`"`)
 	res, _ = e.do(guest, "GET", "/files/00000000000000000000000000", nil, nil)
 	expect(t, res, http.StatusNotFound)
 	// 知道文件存在哪也不能绕过去：图片的地址不给附件。
@@ -192,7 +192,7 @@ func TestFileRate(t *testing.T) {
 	expect(t, res, http.StatusOK)
 	for range 40 {
 		if res, html := e.do(admin, "GET", out.URL, nil, nil); res.StatusCode == http.StatusTooManyRequests {
-			contains(t, "太快了", html, "下载得太快了")
+			contains(t, "太快了", html, "下载过于频繁")
 			return
 		}
 	}

@@ -44,7 +44,7 @@ func TestDatabaseMoveForm(t *testing.T) {
 	}
 	res, html = e.do(admin, "POST", "/admin/database/move", vals("pg_host", "127.0.0.1", "pg_port", "1", "pg_name", "x", "pg_user", "x", "pg_sslmode", "disable"), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "连不上", html, "连不上，检查地址", `class="setup-raw"`)
+	contains(t, "连不上", html, "无法连接，请检查地址、端口、用户名和密码", `class="setup-raw"`)
 	if st := e.web.Mover().Status(); st.Phase != dbmove.None {
 		t.Errorf("连不上也开始了：%+v", st)
 	}
@@ -83,7 +83,7 @@ func TestDatabaseMove(t *testing.T) {
 	}
 	waitMove(t, m, "可以换", func(st dbmove.Status) bool { return st.Ready })
 	html := page()
-	contains(t, "可以换了", html, `id="dbmove"`, `hx-trigger="every 10s"`, "新数据库跟上了，可以换过去", "SQLite · new.db", "启动参数里，程序改不了", "现在换过去", "停下不换了")
+	contains(t, "可以换了", html, `id="dbmove"`, `hx-trigger="every 10s"`, "新数据库已同步，可以切换", "SQLite · new.db", "数据库设置保存在环境变量或启动参数中，程序无法修改", "立即切换", "停止更换")
 	for _, no := range []string{"开始复制", `class="dbs-hero"`} {
 		if strings.Contains(html, no) {
 			t.Errorf("正在换的时候不该有 %s", no)
@@ -93,7 +93,7 @@ func TestDatabaseMove(t *testing.T) {
 		t.Errorf("局部刷新该只有那一块：%.200s", frag)
 	}
 	_, html = e.do(admin, "GET", "/admin", nil, nil)
-	contains(t, "概况", html, "新数据库跟上了，可以换过去")
+	contains(t, "概况", html, "新数据库已同步，可以切换")
 
 	// 只有管理员点得动。
 	for _, p := range []string{"stop", "back", "done"} {
@@ -106,18 +106,18 @@ func TestDatabaseMove(t *testing.T) {
 	expect(t, res, http.StatusSeeOther)
 	waitMove(t, m, "等站长改设置", func(st dbmove.Status) bool { return st.Phase == dbmove.Wait })
 	html = page()
-	contains(t, "等站长改设置", html, "两边一样了，等你改设置", "SUNKENSTAR_DB_DRIVER=sqlite", "SUNKENSTAR_DB_DSN="+to.DSN, "重启论坛", "先不换了", `class="ban-bar move-bar"`, "论坛正在换数据库")
-	res, html = e.do(alice, "POST", "/new", vals("board", "1", "title", "换的时候发帖", "body", "发不出去"), nil)
+	contains(t, "等站长改设置", html, "两边数据已一致，等待你修改设置", "SUNKENSTAR_DB_DRIVER=sqlite", "SUNKENSTAR_DB_DSN="+to.DSN, "重启论坛", "暂不切换", `class="ban-bar move-bar"`, "论坛正在更换数据库")
+	res, html = e.do(alice, "POST", "/new", vals("board", "1", "title", "换的时候发帖", "body", "无法发布"), nil)
 	expect(t, res, http.StatusServiceUnavailable)
-	contains(t, "换的时候发帖", html, "正在换数据库", "写的内容先别关")
-	res, _ = e.do(admin, "POST", "/admin/database/move/stop", nil, nil) // 这时候只有"先不换了"能点
+	contains(t, "换的时候发帖", html, "正在更换数据库", "在此之前请勿关闭正在编写的内容")
+	res, _ = e.do(admin, "POST", "/admin/database/move/stop", nil, nil) // 这时候只有"暂不切换"能点
 	expect(t, res, http.StatusServiceUnavailable)
 
 	// 先不换了：马上能发帖，新的也跟过去。
 	res, _ = e.do(admin, "POST", "/admin/database/move/back", nil, nil)
 	expect(t, res, http.StatusSeeOther)
 	waitMove(t, m, "恢复发帖", func(st dbmove.Status) bool { return st.Phase == dbmove.Follow && !m.Frozen() })
-	res, _ = e.do(alice, "POST", "/new", vals("board", "1", "title", "恢复以后发帖", "body", "发出去了"), nil)
+	res, _ = e.do(alice, "POST", "/new", vals("board", "1", "title", "恢复以后发帖", "body", "已发送"), nil)
 	expect(t, res, http.StatusSeeOther)
 
 	// 停下：表单回来了，新数据库清空，管理日志里记着。
@@ -126,9 +126,9 @@ func TestDatabaseMove(t *testing.T) {
 	if location(res) != "/admin/database" {
 		t.Errorf("没清掉新数据库：%s", location(res))
 	}
-	contains(t, "停下以后", page(), "开始复制", "现在这样就够用")
+	contains(t, "停下以后", page(), "开始复制", "当前配置足够使用")
 	_, html = e.do(admin, "GET", "/admin/log", nil, nil)
-	contains(t, "管理日志", html, "换到新数据库", "停下不换数据库了", "new.db")
+	contains(t, "管理日志", html, "切换到新数据库", "停止更换数据库", "new.db")
 }
 
 // 往新服务器搬和换数据库不能一起。
@@ -149,7 +149,7 @@ func TestDatabaseMoveOrSync(t *testing.T) {
 	startSync(t, e, token)
 	res, html := e.do(admin, "POST", "/admin/database/move", vals("pg_host", "127.0.0.1", "pg_port", "1", "pg_name", "x", "pg_user", "x", "pg_sslmode", "disable"), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "正在往新服务器搬", html, "论坛正在往新服务器搬")
+	contains(t, "正在往新服务器搬", html, "论坛正在迁移到新服务器")
 }
 
 // 有 PostgreSQL 的话，从网页上填好连接信息真的复制一遍，再停下。
@@ -161,7 +161,7 @@ func TestDatabaseMovePostgres(t *testing.T) {
 	expect(t, res, http.StatusSeeOther)
 	waitMove(t, m, "可以换", func(st dbmove.Status) bool { return st.Ready })
 	_, html := e.do(admin, "GET", "/admin/database", nil, nil)
-	contains(t, "可以换了", html, "PostgreSQL · ", "现在换过去")
+	contains(t, "可以换了", html, "PostgreSQL · ", "立即切换")
 	res, _ = e.do(admin, "POST", "/admin/database/move/switch", nil, nil)
 	expect(t, res, http.StatusSeeOther)
 	waitMove(t, m, "等站长改设置", func(st dbmove.Status) bool { return st.Phase == dbmove.Wait })

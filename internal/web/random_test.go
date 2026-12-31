@@ -28,7 +28,7 @@ func TestRandomThreadJump(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	open, err := e.svc.CreateThread(ctx, mustUser(t, e, "站长"), boards[0].ID, "谁都能看", "正文")
+	open, err := e.svc.CreateThread(ctx, mustUser(t, e, "站长"), boards[0].ID, "匿名帖、限制访问的版块、含回复可见内容的帖子、剧透中的图片", "正文")
 	if err != nil {
 		t.Fatal(err)
 	}

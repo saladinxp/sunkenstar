@@ -151,7 +151,7 @@ func TestCardPress(t *testing.T) {
 	// 第一次：先问，不去打扰应用
 	res, page = e.do(bobc, "POST", press, url.Values{"do": {"spin"}}, hx)
 	expect(t, res, http.StatusOK)
-	contains(t, "问一声", page, "第一次用“小卖部”", "它会知道你是谁", "能扣、能加你的星砂", `name="agree" value="1"`)
+	contains(t, "问一声", page, "首次使用“小卖部”", "获取你的身份", "扣除、增加你的星砂", `name="agree" value="1"`)
 	if _, n := f.last(); n != 0 || strings.Contains(page, "<html") {
 		t.Fatal("还没同意就去问了，或者回了整页", n)
 	}
@@ -173,19 +173,19 @@ func TestCardPress(t *testing.T) {
 		t.Fatal("没有的按钮也去问了")
 	}
 	// 留给他：刷新还在，别人看不到
-	f.reply(200, `{"card":{"title":"转盘","text":"明天再来"},"minutes":60}`)
+	f.reply(200, `{"card":{"title":"转盘","text":"请明天再试"},"minutes":60}`)
 	e.do(bobc, "POST", press, url.Values{"do": {"spin"}}, hx)
 	_, page = e.do(bobc, "GET", "/", nil, nil)
-	contains(t, "留着的", page, "明天再来")
+	contains(t, "留着的", page, "请明天再试")
 	_, page = e.do(guest, "GET", "/", nil, nil)
-	lacksText(t, "别人", page, "明天再来")
+	lacksText(t, "别人", page, "请明天再试")
 	api.call(200, "POST", "/cards", obj{"place": "home", "reset": true, "card": obj{"title": "转盘", "buttons": []obj{{"id": "spin", "text": "转一次"}}}})
 	_, page = e.do(bobc, "GET", "/", nil, nil)
-	lacksText(t, "重来了", page, "明天再来")
+	lacksText(t, "重来了", page, "请明天再试")
 	// 星砂不够
 	f.reply(200, `{"need":500}`)
 	_, page = e.do(bobc, "POST", press, url.Values{"do": {"spin"}}, hx)
-	contains(t, "不够", page, "要 500 星砂，你还有 "+strconv.Itoa(bob.Coins), `action="/checkin"`)
+	contains(t, "不够", page, "需要 500 星砂，你当前有 "+strconv.Itoa(bob.Coins), `action="/checkin"`)
 
 	// 应用扣了钱才出错：照账上的说；再试一次带着同一个编号
 	f.mu.Lock()
@@ -200,10 +200,10 @@ func TestCardPress(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, page = e.do(bobc, "POST", press, url.Values{"do": {"spin"}}, hx)
-	contains(t, "扣了没结果", page, "它现在没有回应", "它扣了 5 星砂", "再试一次")
+	contains(t, "扣了没结果", page, "应用当前没有响应", "应用已扣除 5 星砂", "再试一次")
 	first, _ := f.last()
 	_, front := e.do(guest, "GET", "/", nil, nil)
-	contains(t, "别人看到的灰了", front, "它现在没有回应，过一会儿再来", "today-card xa bc-", " off")
+	contains(t, "别人看到的灰了", front, "应用当前没有响应，请稍后再试", "today-card xa bc-", " off")
 	lacksText(t, "别人看到的灰了", front, press)
 	again := formOf(page)
 	f.reply(200, `{"card":{"title":"转盘","text":"补上了"}}`)
@@ -220,13 +220,13 @@ func TestCardPress(t *testing.T) {
 	}
 	// 答得不对：说没回应，后台写着为什么；一次没扣也说清楚
 	for body, why := range map[string]string{
-		`<html>`:                                "不是能读的 JSON",
-		`{"card":{"title":"x","color":"pink"}}`: "回的卡片不对，card.color：没有这个颜色",
-		`{"card":{"title":"x","image":"https://evil.example/a.png"}}`: "回的卡片不对，card.image",
+		`<html>`:                                "返回的内容不是有效的 JSON",
+		`{"card":{"title":"x","color":"pink"}}`: "返回的卡片有误，card.color：不存在此颜色",
+		`{"card":{"title":"x","image":"https://evil.example/a.png"}}`: "返回的卡片有误，card.image",
 	} {
 		f.reply(200, body)
 		_, page = e.do(bobc, "POST", press, url.Values{"do": {"spin"}}, hx)
-		contains(t, body, page, "它现在没有回应", "到现在星砂没有扣")
+		contains(t, body, page, "应用当前没有响应", "截至目前，星砂未扣除")
 		_, page = e.do(admin, "GET", "/admin/apps", nil, nil)
 		contains(t, "后台", page, why)
 	}
@@ -247,9 +247,9 @@ func TestCardPress(t *testing.T) {
 	// 应用关了：连不上，说的是人话
 	f.Close()
 	_, page = e.do(bobc, "POST", press, url.Values{"do": {"spin"}}, hx)
-	contains(t, "关了", page, "它现在没有回应", "没有扣")
+	contains(t, "关了", page, "应用当前没有响应", "星砂未扣除")
 	_, page = e.do(admin, "GET", "/admin/apps", nil, nil)
-	contains(t, "后台", page, "那个地址现在没有程序开着")
+	contains(t, "后台", page, "该地址当前没有运行中的程序")
 	lacksText(t, "后台", page, "card.why_")
 	if strings.Contains(e.logs.String(), api.tok) {
 		t.Error("日志里有密钥")
@@ -258,15 +258,15 @@ func TestCardPress(t *testing.T) {
 	// 不想看到它：就地能放回来，设置里也能
 	hide := "/apps/" + strconv.Itoa(a.ID) + "/hide"
 	_, page = e.do(bobc, "POST", hide, url.Values{"card": {id}}, hx)
-	contains(t, "收起来", page, "以后不再显示“小卖部”", "放回来")
+	contains(t, "收起来", page, "以后不再显示“小卖部”", "恢复显示")
 	_, page = e.do(bobc, "GET", "/", nil, nil)
 	lacksText(t, "收起来以后", page, "today-card xa")
 	_, page = e.do(bobc, "GET", "/settings/security", nil, nil)
-	contains(t, "设置", page, "收起来的应用", hide)
+	contains(t, "设置", page, "已隐藏的应用", hide)
 	res, _ = e.do(bobc, "POST", hide, url.Values{"show": {"1"}}, nil)
 	goesTo(t, "放回来", res, "/settings/security?app=shown#apps")
 	_, page = e.do(guest, "GET", "/apps/"+strconv.Itoa(a.ID), nil, nil)
-	contains(t, "它能做什么", page, "小卖部", "加减星砂", "你还没同意过")
+	contains(t, "它能做什么", page, "小卖部", "加减星砂", "你尚未同意该应用执行任何操作")
 
 	// 站长先收起来：马上不见，那个地址也打不开
 	res, _ = e.do(admin, "POST", "/admin/apps/"+strconv.Itoa(a.ID)+"/face", url.Values{"do": {"away"}}, nil)
@@ -299,13 +299,13 @@ func TestCardInThread(t *testing.T) {
 	res, page = e.do(bobc, "GET", link+"/card", nil, nil)
 	expect(t, res, http.StatusOK)
 	lacksText(t, "每一样都有图标", page, `stroke-linejoin="round"></svg>`)
-	contains(t, "选应用", page, "小卖部", "它会知道你是谁", "能在你的主页上写一行", "同意，放进来")
+	contains(t, "选应用", page, "小卖部", "获取你的身份", "在你的主页上显示一行内容", "同意并放置")
 
 	in := url.Values{"app": {strconv.Itoa(a.ID)}}
 	f.reply(500, "")
 	res, page = e.do(bobc, "POST", link+"/card", in, nil)
 	expect(t, res, http.StatusBadGateway)
-	contains(t, "没接住", page, "没放成")
+	contains(t, "没接住", page, "放置失败")
 	if n, _ := e.svc.DB().AppCard.Query().Count(ctx); n != 0 {
 		t.Fatal("留了一张空的")
 	}
@@ -333,12 +333,12 @@ func TestCardInThread(t *testing.T) {
 	}
 	api.call(200, "POST", "/cards", line)
 	_, page = e.do(bobc, "GET", "/u/eve", nil, nil)
-	contains(t, "主页", page, "在玩什么", "生存服", "213")
-	lacksText(t, "别人的主页", page, "选哪些露出来")
+	contains(t, "主页", page, "正在使用", "生存服", "213")
+	lacksText(t, "别人的主页", page, "选择显示的应用")
 	res, _ = e.do(evec, "POST", "/settings/apps/"+strconv.Itoa(a.ID)+"/card", url.Values{"show": {"0"}}, nil)
 	goesTo(t, "收掉", res, "/settings/security?app=card_off#apps")
 	_, page = e.do(bobc, "GET", "/u/eve", nil, nil)
-	lacksText(t, "收掉以后", page, "在玩什么")
+	lacksText(t, "收掉以后", page, "正在使用")
 
 	// 主题删了、挪到看不到的版块，卡片也碰不到
 	b, err := e.svc.DB().Thread.UpdateOneID(th).Save(ctx)
@@ -381,7 +381,7 @@ func TestCardWakes(t *testing.T) {
 		(apiClient{e, key}).call(200, "POST", "/cards", put)
 	}
 	_, page := e.do(guest, "GET", "/", nil, nil)
-	contains(t, "还灰着", page, "它现在没有回应，过一会儿再来")
+	contains(t, "还灰着", page, "应用当前没有响应，请稍后再试")
 	for range 100 {
 		if _, page = e.do(guest, "GET", "/", nil, nil); strings.Contains(page, "转一次") {
 			break
@@ -389,7 +389,7 @@ func TestCardWakes(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	contains(t, "自己亮了", page, "转一次")
-	lacksText(t, "自己亮了", page, "它现在没有回应")
+	lacksText(t, "自己亮了", page, "应用当前没有响应")
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if len(f.asked) != 2 {

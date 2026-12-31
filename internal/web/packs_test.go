@@ -56,7 +56,7 @@ func TestPacks(t *testing.T) {
 	for css, want := range map[string]string{
 		".a{}":                "这不是风格包",
 		"/* 名字: x\n基于: 没有 */": "只能是 muse、nano、clean、tide",
-		"/* 名字: x\n基于: tide */ .a{background:url(//evil.example/x)}": "它引用了别的网站的东西",
+		"/* 名字: x\n基于: tide */ .a{background:url(//evil.example/x)}": "该文件引用了其他网站的内容（图片、字体或样式）",
 	} {
 		res, html = e.sendPack(admin, css)
 		expect(t, res, 422)
@@ -64,16 +64,16 @@ func TestPacks(t *testing.T) {
 	}
 	res, html = e.sendPack(admin, "/* 名字: x\n基于: tide */"+strings.Repeat("a", theme.MaxPackCSS))
 	expect(t, res, 413)
-	contains(t, "太大", html, "最多 400 KB")
+	contains(t, "太大", html, "最大 400 KB")
 	res, html = e.sendPack(admin, "/* 名字: x\n基于: tide */"+strings.Repeat("a", 2*theme.MaxPackCSS))
 	expect(t, res, 413)
-	contains(t, "大得多", html, "最多 400 KB")
+	contains(t, "大得多", html, "最大 400 KB")
 
 	const v1 = "/* 名字: <深海>\n基于: tide\n作者: 小鱼\n版本: 1.0 */\nbody{display:none}"
 	res, _ = e.sendPack(admin, v1)
 	goesTo(t, "装上", res, "/admin/site/packs?done=new")
 	_, html = e.do(admin, "GET", "/admin/site/packs?done=new", nil, nil)
-	contains(t, "装好了", html, "装好了。", "&lt;深海&gt;", "基于潮汐 · 1.0 · 小鱼")
+	contains(t, "装好了", html, "已安装。", "&lt;深海&gt;", "基于潮汐 · 1.0 · 小鱼")
 	id := regexp.MustCompile(`id="pack-(x[0-9a-f]{10})"`).FindStringSubmatch(html)[1]
 
 	// 菜单里有，没选的人不加载

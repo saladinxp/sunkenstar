@@ -26,11 +26,11 @@ func TestReportHidePage(t *testing.T) {
 	res, html := e.do(admin, "GET", "/admin/report-hide", nil, nil)
 	expect(t, res, http.StatusOK)
 	contains(t, "设置页", html, "多人举报", `name="people" type="number" inputmode="numeric" min="0" max="100" value="0"`, `name="days" type="number" inputmode="numeric" min="0" max="365" value="3"`,
-		`href="/admin/report-hide" class="on" aria-current="page"`, "这些不会藏", `href="/admin/reports"`)
+		`href="/admin/report-hide" class="on" aria-current="page"`, "以下内容不会隐藏", `href="/admin/reports"`)
 	for _, bad := range []string{"1", "101", "abc"} {
 		res, html = e.do(admin, "POST", "/admin/report-hide", url.Values{"people": {bad}, "days": {"400"}}, nil)
 		expect(t, res, http.StatusUnprocessableEntity)
-		contains(t, "填得不对", html, "一个人说了不算", "天数要在 0 到 365 之间", `value="`+bad+`"`, `value="400"`)
+		contains(t, "填得不对", html, "仅一人举报不能触发隐藏", "天数须在 0 到 365 之间", `value="`+bad+`"`, `value="400"`)
 	}
 	if h, err := e.svc.ReportHide(context.Background()); err != nil || h.People != 0 {
 		t.Fatalf("没存成 %+v %v", h, err)
@@ -41,7 +41,7 @@ func TestReportHidePage(t *testing.T) {
 		t.Fatalf("Location = %q", loc)
 	}
 	_, html = e.do(admin, "GET", "/admin/report-hide?saved=1", nil, nil)
-	contains(t, "保存以后", html, "保存好了", `value="4"`, `value="7"`)
+	contains(t, "保存以后", html, "已保存", `value="4"`, `value="7"`)
 	if h, err := e.svc.ReportHide(context.Background()); err != nil || h != (forum.ReportHide{People: 4, Days: 7}) {
 		t.Fatalf("存下的设置 %+v %v", h, err)
 	}
@@ -95,17 +95,17 @@ func TestReportHideFlow(t *testing.T) {
 	}
 
 	_, html := e.do(alice, "GET", "/", nil, nil)
-	contains(t, "作者的首页", html, "你有 1 条帖子先藏起来了", `href="/pending"`)
+	contains(t, "作者的首页", html, "你有 1 条帖子已暂时隐藏", `href="/pending"`)
 	_, html = e.do(alice, "GET", "/pending", nil, nil)
-	contains(t, "我的待审核", html, "先藏起来了", "低价出号", "有人举报了它")
-	notContains(t, "我的待审核", html, "它被当成了广告", "u1", "u2", "3 个人")
+	contains(t, "我的待审核", html, "暂时隐藏", "低价出号", "该内容被举报")
+	notContains(t, "我的待审核", html, "该内容被判定为广告", "u1", "u2", "3 人")
 
 	_, html = e.do(admin, "GET", "/admin/reports", nil, nil)
-	contains(t, "举报队列", html, "低价出号", "已先藏起来", "×3", "放回去")
+	contains(t, "举报队列", html, "低价出号", "已暂时隐藏", "×3", "恢复显示")
 	res, html = e.do(admin, "GET", th, nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "版主看藏起来的主题", html, "有 3 个人举报了这个主题，先藏起来了", `name="action" value="restore"`)
-	notContains(t, "版主看藏起来的主题", html, "AI 觉得", "AI 的理由")
+	contains(t, "版主看藏起来的主题", html, "有 3 人举报此主题，已暂时隐藏", `name="action" value="restore"`)
+	notContains(t, "版主看藏起来的主题", html, "AI 判断", "AI 的理由")
 	_, html = e.do(admin, "GET", th, nil, map[string]string{"Accept-Language": "en"})
 	contains(t, "英文", html, "3 people reported this thread")
 	res, _ = e.do(admin, "POST", "/admin/reports/"+strconv.Itoa(op.ID)+"/dismiss", url.Values{}, nil)
@@ -113,7 +113,7 @@ func TestReportHideFlow(t *testing.T) {
 	res, _ = e.do(guest, "GET", th, nil, nil)
 	expect(t, res, http.StatusOK)
 	_, html = e.do(alice, "GET", "/notifications", nil, nil)
-	contains(t, "通知", html, "低价出号", "通过了")
+	contains(t, "通知", html, "低价出号", "已通过审核")
 	for _, c := range us {
 		expect(t, report(c, op.ID, nil), http.StatusSeeOther)
 	}
@@ -133,8 +133,8 @@ func TestReportHideFlow(t *testing.T) {
 		contains(t, "举报以后", html, "已举报")
 	}
 	_, html = e.do(guest, "GET", th, nil, nil)
-	contains(t, "游客看楼层", html, "这一楼先藏起来了")
-	notContains(t, "游客看楼层", html, "再发一次广告", "个人举报")
+	contains(t, "游客看楼层", html, "此楼层已暂时隐藏")
+	notContains(t, "游客看楼层", html, "再发一次广告", "触发隐藏的举报人数")
 	_, html = e.do(admin, "GET", th, nil, nil)
-	contains(t, "版主看楼层", html, "3 个人举报，先藏起来的", "再发一次广告", "放回去")
+	contains(t, "版主看楼层", html, "3 人举报，已暂时隐藏", "再发一次广告", "恢复显示")
 }

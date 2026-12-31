@@ -125,7 +125,7 @@ func TestPhoneLogin(t *testing.T) {
 	// 号码不对、没填图形验证码：不发。后台把人机验证全关了，这里照样要（smsEnv 里就是全关的）。
 	res, page := askCode(t, e, c, "/login/phone", "+852 9876 5432")
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "号码不对", page, "要填 11 位的中国大陆手机号", `value="+852 9876 5432"`)
+	contains(t, "号码不对", page, "须填写 11 位的中国大陆手机号", `value="+852 9876 5432"`)
 	res, page = e.do(c, "POST", "/login/phone", url.Values{"phone": {"13800000001"}}, from("203.0.113.250"))
 	expect(t, res, http.StatusUnprocessableEntity)
 	contains(t, "没填图", page, "captcha_token")
@@ -148,7 +148,7 @@ func TestPhoneLogin(t *testing.T) {
 	// 少一位的不算猜错，猜错的说一声。
 	res, page = e.do(c, "POST", "/login/phone/code", url.Values{"code": {code[:5]}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "少一位", page, "验证码不对")
+	contains(t, "少一位", page, "验证码不正确")
 	res, _ = e.do(c, "POST", "/login/phone/code", url.Values{"code": {wrong(code)}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
 	// 别的浏览器拿着正确的验证码也没用。
@@ -163,7 +163,7 @@ func TestPhoneLogin(t *testing.T) {
 		t.Fatalf("填对了：%d %s\n%s", res.StatusCode, location(res), e.logs.String())
 	}
 	_, page = e.do(c, "GET", "/oauth/signup", nil, nil)
-	contains(t, "注册页", page, "手机号 138****0001 第一次来", `name="email"`, "换了手机号，也能靠它登录", "再到账号设置里绑定手机号")
+	contains(t, "注册页", page, "手机号 138****0001 首次登录", `name="email"`, "更换手机号后，也可以用它登录", "再到账号设置里绑定手机号")
 	if strings.Contains(page, "_phone") || strings.Contains(page, "%!") {
 		t.Error("有没翻译的文案")
 	}
@@ -226,7 +226,7 @@ func TestPhoneGuess(t *testing.T) {
 		t.Errorf("作废了还能用：%s", location(res))
 	}
 	_, page := e.do(c, "GET", "/login/phone?e=tries", nil, nil)
-	contains(t, "从头来", page, "填错太多次")
+	contains(t, "从头来", page, "验证码错误次数过多")
 
 	e.web.AgeSMS(time.Minute)
 	askCode(t, e, c, "/login/phone", "13800000002")
@@ -272,10 +272,10 @@ func TestPhoneLimits(t *testing.T) {
 	// 换个浏览器也一样要等。
 	res, page := askCode(t, e, e.client(false), "/login/phone", phone)
 	expect(t, res, http.StatusTooManyRequests)
-	contains(t, "太快", page, "刚给这个号码发过一条，60 秒后才能再发")
+	contains(t, "太快", page, "刚刚已向该号码发送过一条，60 秒后才能再次发送")
 	res, page = e.do(c, "POST", "/login/phone/again", url.Values{}, nil)
 	expect(t, res, http.StatusTooManyRequests)
-	contains(t, "再发太快", page, "秒后才能再发", "138 0000 0003")
+	contains(t, "再发太快", page, " 秒后才能再次发送", "138 0000 0003")
 
 	// 过了一分钟：再发的和刚才一样。发到第三条以后要从头来。
 	for i := 2; i <= 3; i++ {
@@ -286,7 +286,7 @@ func TestPhoneLimits(t *testing.T) {
 		}
 	}
 	_, page = e.do(c, "GET", "/login/phone/code?sent=1", nil, nil)
-	contains(t, "再发以后", page, "又发了一条")
+	contains(t, "再发以后", page, "已重新发送")
 	e.web.AgeSMS(time.Minute)
 	res, _ = e.do(c, "POST", "/login/phone/again", url.Values{"next": {"/shop"}}, nil)
 	if location(res) != "/login/phone?e=again&next=%2Fshop" || f.count() != 3 {
@@ -300,7 +300,7 @@ func TestPhoneLimits(t *testing.T) {
 			expect(t, res, http.StatusSeeOther)
 		} else {
 			expect(t, res, http.StatusTooManyRequests)
-			contains(t, "一小时太多", page, "发的验证码太多了")
+			contains(t, "一小时太多", page, "向该号码发送的验证码过多")
 		}
 		e.web.AgeSMS(time.Minute)
 	}
@@ -322,13 +322,13 @@ func TestPhoneLimits(t *testing.T) {
 	for range 2 {
 		res, page = askCode(t, e, e.client(false), "/login/phone", other)
 		expect(t, res, http.StatusServiceUnavailable)
-		contains(t, "没发出去", page, "短信没发出去")
+		contains(t, "没发出去", page, "短信发送失败")
 	}
 	contains(t, "日志", e.logs.String(), "AMOUNT_NOT_ENOUGH: 余额不足", "139****0001")
 	f.set(`{"Code":"BUSINESS_LIMIT_CONTROL","Message":"触发天级流控"}`, false)
 	res, page = askCode(t, e, e.client(false), "/login/phone", other)
 	expect(t, res, http.StatusTooManyRequests)
-	contains(t, "对方嫌多", page, "发的验证码太多了")
+	contains(t, "对方嫌多", page, "向该号码发送的验证码过多")
 	if used() != 10 {
 		t.Errorf("没发的也算了：%d", used())
 	}
@@ -350,7 +350,7 @@ func TestPhoneLimits(t *testing.T) {
 	expect(t, res, http.StatusSeeOther)
 	res, page = askCode(t, e, e.client(false), "/login/phone", "13900000003")
 	expect(t, res, http.StatusServiceUnavailable)
-	contains(t, "全站发完了", page, "今天的短信发完了")
+	contains(t, "全站发完了", page, "本站今天的短信已发完")
 	if f.count() != 11 {
 		t.Errorf("过了上限还在发：%d", f.count())
 	}
@@ -409,13 +409,13 @@ func TestPhoneLink(t *testing.T) {
 		t.Errorf("没登录：%s", location(res))
 	}
 	_, page := e.do(alice, "GET", "/settings/login", nil, nil)
-	contains(t, "没绑的设置页", page, `id="phone"`, `href="/settings/phone"`, "还没绑定")
+	contains(t, "没绑的设置页", page, `id="phone"`, `href="/settings/phone"`, "尚未绑定")
 
 	if to := bind(alice, "13800000011"); to != "/settings/login?linked=phone#phone" {
 		t.Fatalf("绑定：%s", to)
 	}
 	_, page = e.do(alice, "GET", "/settings/login?linked=phone", nil, nil)
-	contains(t, "绑好了", page, "以后可以用手机号登录", "138****0011", "换一个")
+	contains(t, "绑好了", page, "以后可以用手机号登录", "138****0011", "更换")
 
 	// 别人不能再绑同一个；提示在"手机号"那一节。
 	if to := bind(bob, "13800000011"); to != "/settings/login?e=phone_taken#phone" {
@@ -423,11 +423,11 @@ func TestPhoneLink(t *testing.T) {
 	}
 	_, page = e.do(bob, "GET", "/settings/login?e=phone_taken", nil, nil)
 	sec := page[strings.Index(page, `id="phone"`):]
-	contains(t, "手机号那一节", sec[:strings.Index(sec, "</section>")], "已经绑定了本站的另一个用户")
+	contains(t, "手机号那一节", sec[:strings.Index(sec, "</section>")], "该手机号已绑定本站的另一个用户")
 
 	// 换号码：旧的没了，换成新的。
 	_, page = e.do(alice, "GET", "/settings/phone", nil, nil)
-	contains(t, "换号码", page, "现在绑定的是 138****0011")
+	contains(t, "换号码", page, "当前绑定的是 138****0011")
 	if to := bind(alice, "13800000012"); to != "/settings/login?linked=phone#phone" {
 		t.Fatalf("换号码：%s", to)
 	}
@@ -542,7 +542,7 @@ func TestPhoneBlocked(t *testing.T) {
 		t.Errorf("关了注册：%s", location(res))
 	}
 	_, page = e.do(c, "GET", location(res), nil, nil)
-	contains(t, "关了注册", page, "这个手机号还没在本站注册过")
+	contains(t, "关了注册", page, "该手机号尚未在本站注册过")
 }
 
 func TestPhoneAdmin(t *testing.T) {
@@ -569,7 +569,7 @@ func TestPhoneAdmin(t *testing.T) {
 	contains(t, "后台", page, `id="sms"`, "短信认证")
 	res, page := e.do(boss, "POST", "/admin/sms/test", url.Values{"phone": {"13800000000"}}, map[string]string{"HX-Request": "true"})
 	expect(t, res, http.StatusOK)
-	contains(t, "没配时发测试", page, "没有配置")
+	contains(t, "没配时发测试", page, "未配置")
 	_, page = e.do(e.client(false), "GET", "/privacy", nil, nil)
 	if strings.Contains(page, "手机号") {
 		t.Error("没配时隐私政策提到手机号")
@@ -581,24 +581,24 @@ func TestPhoneAdmin(t *testing.T) {
 	_, page = e.do(e.client(false), "GET", "/privacy", nil, nil)
 	contains(t, "隐私政策", page, "验证码短信由阿里云发送")
 	_, page = e.do(boss, "GET", "/admin/signin", nil, nil)
-	contains(t, "后台", page, "阿里云短信认证", "【沉星】", "100001", "今天发了 0 条，上限 100 条")
+	contains(t, "后台", page, "阿里云短信认证", "【沉星】", "100001", "今天已发送 0 条，上限 100 条")
 	if strings.Contains(page, "sms-key-secret") || strings.Contains(page, "sms-key-id") {
 		t.Error("后台页上有密钥")
 	}
 	_, page = e.do(boss, "GET", "/admin/captcha", nil, nil)
-	contains(t, "人机验证页", page, "发短信验证码总是要验证")
+	contains(t, "人机验证页", page, "发送短信验证码始终需要验证")
 
 	hx := map[string]string{"HX-Request": "true"}
 	_, page = e.do(boss, "POST", "/admin/sms/test", url.Values{"phone": {"13800000031"}}, hx)
-	contains(t, "发一条试试", page, "收下了")
+	contains(t, "发一条试试", page, "已接收请求")
 	f.code(t, "13800000031")
 	_, page = e.do(boss, "POST", "/admin/sms/test", url.Values{"phone": {"13800000031"}}, hx)
-	contains(t, "太快", page, "秒后才能再发")
+	contains(t, "太快", page, " 秒后才能再次发送")
 	_, page = e.do(boss, "POST", "/admin/sms/test", url.Values{"phone": {"123"}}, hx)
-	contains(t, "号码不对", page, "手机号不对")
+	contains(t, "号码不对", page, "手机号不正确")
 	f.set(`{"Code":"InvalidAccessKeyId.NotFound","Message":"Specified access key is not found."}`, false)
 	_, page = e.do(boss, "POST", "/admin/sms/test", url.Values{"phone": {"13800000032"}}, hx)
-	contains(t, "密钥不对", page, "没发出去：InvalidAccessKeyId.NotFound: Specified access key is not found.")
+	contains(t, "密钥不对", page, "发送失败：InvalidAccessKeyId.NotFound: Specified access key is not found.")
 	// 没开脚本：整页回来，结果和填的号码都在。
 	res, page = e.do(boss, "POST", "/admin/sms/test", url.Values{"phone": {"13800000032"}}, nil)
 	expect(t, res, http.StatusOK)
@@ -609,11 +609,11 @@ func TestPhoneAdmin(t *testing.T) {
 		t.Fatalf("改上限：%d %s", res.StatusCode, location(res))
 	}
 	_, page = e.do(boss, "GET", "/admin/signin?sms=saved", nil, nil)
-	contains(t, "改好了", page, "今天发了 1 条，上限 30 条", "保存好了")
+	contains(t, "改好了", page, "今天已发送 1 条，上限 30 条", "已保存")
 	for _, bad := range []string{"", "0", "-1", "abc", "100001"} {
 		res, page = e.do(boss, "POST", "/admin/sms", url.Values{"limit": {bad}}, nil)
 		expect(t, res, http.StatusUnprocessableEntity)
-		contains(t, "上限不对", page, "填 1 到 100000 的整数")
+		contains(t, "上限不对", page, "请填写 1 到 100000 的整数")
 	}
 	for _, p := range []string{"/admin/sms", "/admin/sms/test"} {
 		if res, _ := e.do(alice, "POST", p, url.Values{"limit": {"5"}, "phone": {"13800000033"}}, nil); res.StatusCode != http.StatusForbidden {

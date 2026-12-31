@@ -27,12 +27,12 @@ func TestBadgePages(t *testing.T) {
 	expect(t, res, http.StatusOK)
 	for _, s := range []string{
 		`<a href="/u/alice?tab=badges" class="on" aria-current="page">`,
-		"拿到 2 枚，一共 17 枚",
+		"已获得 2 枚，共 17 枚",
 		`<svg class="md md-gold" width="52"`,
-		"元老", "开荒", `href="` + threadPath + `#f1">看那层楼</a>`,
+		"元老", "开荒", `href="` + threadPath + `#f1">查看该楼层</a>`,
 		`<progress value="0" max="100">`, "回帖满 100 条",
-		"？？？", "隐藏勋章：碰巧做到了就会有。",
-		"2 人拿到", "还没人拿到",
+		"？？？", "隐藏勋章：达成隐藏条件后即可获得。",
+		"2 人获得", "暂无人获得",
 	} {
 		if !strings.Contains(html, s) {
 			t.Fatalf("勋章标签应该有 %q", s)

@@ -62,7 +62,7 @@ func TestVerifyEmailFlow(t *testing.T) {
 	firstToken := verifyLinkRe.FindStringSubmatch(p.Text)[1]
 
 	// 页头提示、不显示发帖入口；发帖页跳到验证页；帖子页的回复框换成提示；硬提交回复被拒。
-	if !strings.Contains(html, "verify-bar") || !strings.Contains(html, "邮箱还没验证，点一下验证邮件里的链接") ||
+	if !strings.Contains(html, "verify-bar") || !strings.Contains(html, "邮箱尚未验证，点击验证邮件中的链接") ||
 		!strings.Contains(html, `href="/verify"`) || strings.Contains(html, `class="fab"`) {
 		t.Fatal("没验证的人应该看到页头提示，看不到发帖按钮")
 	}
@@ -71,14 +71,14 @@ func TestVerifyEmailFlow(t *testing.T) {
 		t.Fatalf("没验证的人打开发帖页应该跳到验证页，实际 %s", res.Request.URL.Path)
 	}
 	_, html = e.do(alice, "GET", threadPath, nil, nil)
-	if !strings.Contains(html, "验证邮箱以后就能回复了") || strings.Contains(html, `name="reply_to"`) || strings.Contains(html, "rx-add") {
+	if !strings.Contains(html, "验证邮箱后即可回复") || strings.Contains(html, `name="reply_to"`) || strings.Contains(html, "rx-add") {
 		t.Fatal("帖子页应该提示先验证，不显示回复框和回应按钮")
 	}
 	res, _ = e.do(alice, "POST", threadPath+"/reply", url.Values{"body": {"偷偷回复一下"}}, nil)
 	expect(t, res, http.StatusForbidden)
 	res, html = e.do(alice, "POST", "/new", url.Values{"board": {"1"}, "title": {"偷偷发个帖"}, "body": {"偷偷发个帖子"}}, nil)
 	expect(t, res, http.StatusForbidden)
-	if !strings.Contains(html, "先验证邮箱才能发言") {
+	if !strings.Contains(html, "验证邮箱后才能发言") {
 		t.Fatal("硬提交发帖应该说明要先验证邮箱")
 	}
 
@@ -90,7 +90,7 @@ func TestVerifyEmailFlow(t *testing.T) {
 		t.Fatal("验证页不对")
 	}
 	res, html = e.do(alice, "POST", "/verify/resend", url.Values{}, from("203.0.113.3"))
-	if res.Request.URL.String() != e.srv.URL+"/verify?sent=1" || !strings.Contains(html, "又发了一封") {
+	if res.Request.URL.String() != e.srv.URL+"/verify?sent=1" || !strings.Contains(html, "已重新发送") {
 		t.Fatalf("重发以后应该回到验证页：%s", res.Request.URL)
 	}
 	secondToken := verifyMailTo(t, fs, "alice@example.com")
@@ -102,7 +102,7 @@ func TestVerifyEmailFlow(t *testing.T) {
 	verifyMailTo(t, fs, "alice@example.com")
 	res, html = e.do(alice, "POST", "/verify/resend", url.Values{}, from("203.0.113.5"))
 	expect(t, res, http.StatusTooManyRequests)
-	if !strings.Contains(html, "一小时内最多发 3 封") {
+	if !strings.Contains(html, "一小时内最多发送 3 封") {
 		t.Fatal("发得太多应该说明")
 	}
 	fs.None(t, 200*time.Millisecond)
@@ -123,12 +123,12 @@ func TestVerifyEmailFlow(t *testing.T) {
 	}
 	res, html = e.do(guest, "GET", "/verify/not-a-real-token", nil, nil)
 	expect(t, res, http.StatusNotFound)
-	if !strings.Contains(html, "这个链接无效或者已经过期了") || !strings.Contains(html, "登录后重新发一封") {
+	if !strings.Contains(html, "这个链接无效或已过期") || !strings.Contains(html, "登录后重新发送") {
 		t.Fatal("无效链接应该说明")
 	}
 	res, html = e.do(guest, "POST", path, url.Values{}, from("203.0.113.6"))
 	expect(t, res, http.StatusOK)
-	if res.Request.URL.Path != "/verify/done" || !strings.Contains(html, "邮箱验证好了") || !strings.Contains(html, "登录吧") {
+	if res.Request.URL.Path != "/verify/done" || !strings.Contains(html, "邮箱已验证") || !strings.Contains(html, "登录") {
 		t.Fatalf("验证好应该跳到完成页：%s", res.Request.URL.Path)
 	}
 	// 其他验证链接一起作废。
@@ -165,13 +165,13 @@ func TestVerifyChangeEmail(t *testing.T) {
 	// 密码不对、邮箱被占用：表单展开，显示错误。
 	res, html := e.do(bob, "POST", "/verify/email", url.Values{"email": {"bob@example.com"}, "password": {"wrong-password"}}, from("203.0.113.3"))
 	expect(t, res, http.StatusUnprocessableEntity)
-	if !strings.Contains(html, "密码不对") || !strings.Contains(html, `<details class="verify-change" open`) ||
+	if !strings.Contains(html, "密码不正确") || !strings.Contains(html, `<details class="verify-change" open`) ||
 		!strings.Contains(html, `value="bob@example.com"`) {
 		t.Fatal("密码不对应该提示，填过的邮箱留着")
 	}
 	res, html = e.do(bob, "POST", "/verify/email", url.Values{"email": {"cat@example.com"}, "password": {"password-2"}}, from("203.0.113.4"))
 	expect(t, res, http.StatusUnprocessableEntity)
-	if !strings.Contains(html, "这个邮箱已经注册过了") {
+	if !strings.Contains(html, "该邮箱已注册") {
 		t.Fatal("邮箱被占用应该提示")
 	}
 	fs.None(t, 100*time.Millisecond)

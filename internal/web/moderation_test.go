@@ -61,7 +61,7 @@ func TestEditDeleteModerate(t *testing.T) {
 	// 有别人的回复时，作者不能删整个主题。
 	res, html = e.do(alice, "POST", opPath+"/delete", url.Values{}, nil)
 	expect(t, res, http.StatusConflict)
-	if !strings.Contains(html, "已经有别人回复了") {
+	if !strings.Contains(html, "已有其他用户回复") {
 		t.Fatal("没有说明为什么不能删")
 	}
 
@@ -69,7 +69,7 @@ func TestEditDeleteModerate(t *testing.T) {
 	res, _ = e.do(bob, "POST", replyPath+"/delete", url.Values{}, nil)
 	expect(t, res, 200)
 	_, html = e.do(alice, "GET", threadPath, nil, nil)
-	if !strings.Contains(html, "这一楼已被作者删除") || strings.Contains(html, "bob 的回复") {
+	if !strings.Contains(html, "该楼层已被作者删除") || strings.Contains(html, "bob 的回复") {
 		t.Fatal("删除的楼层还显示着内容")
 	}
 	_, html = e.do(admin, "GET", threadPath, nil, nil)
@@ -145,7 +145,7 @@ func TestEditDeleteModerate(t *testing.T) {
 	}
 	res, html = e.do(bob, "GET", threadPath, nil, nil)
 	expect(t, res, 200)
-	if !strings.Contains(html, "这个主题已删除") || !strings.Contains(html, "恢复主题") {
+	if !strings.Contains(html, "该主题已删除") || !strings.Contains(html, "恢复主题") {
 		t.Fatal("版主看已删除的主题应该有提示和恢复按钮")
 	}
 	res, _ = e.do(bob, "POST", threadPath+"/mod", url.Values{"action": {"restore"}}, nil)
@@ -170,7 +170,7 @@ func TestAuthorDeletesThread(t *testing.T) {
 	alice := e.client(true)
 	e.do(alice, "POST", "/register", url.Values{"username": {"alice"}, "email": {"alice@example.com"}, "password": {"password-2"}}, nil)
 	boards, _ := e.svc.Boards(ctx)
-	res, _ := e.do(alice, "POST", "/new", url.Values{"board": {strconv.Itoa(boards[0].ID)}, "title": {"发错了"}, "body": {"没人回复"}}, nil)
+	res, _ := e.do(alice, "POST", "/new", url.Values{"board": {strconv.Itoa(boards[0].ID)}, "title": {"发错了"}, "body": {" 天无人回复的帖子中"}}, nil)
 	threadPath := res.Request.URL.Path
 	id, _ := strconv.Atoi(strings.TrimPrefix(threadPath, "/t/"))
 	th, _ := e.svc.Thread(ctx, id)
@@ -234,7 +234,7 @@ func TestReportsAndBans(t *testing.T) {
 	}
 	res, html = e.do(carol, "POST", spamReport, url.Values{"reason": {"other"}}, hx)
 	expect(t, res, 200)
-	if !strings.Contains(html, "选了“其他”") || !strings.Contains(html, "open") {
+	if !strings.Contains(html, "选择“其他”时") || !strings.Contains(html, "open") {
 		t.Fatalf("出错的片段不对：%s", html)
 	}
 	// 普通表单提交：回到那层楼。
@@ -268,7 +268,7 @@ func TestReportsAndBans(t *testing.T) {
 	// 在队列里删除：回到队列，举报清空。
 	res, html = e.do(admin, "POST", "/p/"+strconv.Itoa(spam.ID)+"/delete", url.Values{"reason": {"举报：广告或刷屏"}, "next": {"/admin/reports"}}, nil)
 	expect(t, res, 200)
-	if res.Request.URL.Path != "/admin/reports" || !strings.Contains(html, "没有待处理的举报") {
+	if res.Request.URL.Path != "/admin/reports" || !strings.Contains(html, "暂无待处理的举报") {
 		t.Fatalf("删除后应该回到空队列，实际 %s", res.Request.URL.Path)
 	}
 
@@ -280,7 +280,7 @@ func TestReportsAndBans(t *testing.T) {
 	e.do(alice, "POST", "/p/"+strconv.Itoa(fine.ID)+"/report", url.Values{"reason": {"abuse"}}, nil)
 	res, html = e.do(admin, "POST", "/admin/reports/"+strconv.Itoa(fine.ID)+"/dismiss", url.Values{}, nil)
 	expect(t, res, 200)
-	if !strings.Contains(html, "没有待处理的举报") {
+	if !strings.Contains(html, "暂无待处理的举报") {
 		t.Fatal("忽略后队列应该空了")
 	}
 	_, html = e.do(admin, "GET", "/admin/log", nil, nil)
@@ -292,7 +292,7 @@ func TestReportsAndBans(t *testing.T) {
 	res, _ = e.do(alice, "POST", "/u/bob/restrict", url.Values{"kind": {"mute"}, "duration": {"1d"}}, nil)
 	expect(t, res, http.StatusForbidden)
 	_, html = e.do(admin, "GET", "/u/bob", nil, nil)
-	if !strings.Contains(html, `action="/u/bob/restrict"`) || !strings.Contains(html, "没有处罚") {
+	if !strings.Contains(html, `action="/u/bob/restrict"`) || !strings.Contains(html, "暂无处罚") {
 		t.Fatal("管理员在 bob 的主页上应该有处罚面板")
 	}
 	res, html = e.do(admin, "POST", "/u/bob/restrict", url.Values{"kind": {"mute"}, "duration": {"1d"}, "reason": {"刷屏"}}, nil)
@@ -310,7 +310,7 @@ func TestReportsAndBans(t *testing.T) {
 	expect(t, res, http.StatusForbidden)
 	res, html = e.do(bob, "GET", "/new", nil, nil)
 	expect(t, res, http.StatusForbidden)
-	if !strings.Contains(html, "你被禁言了") {
+	if !strings.Contains(html, "你已被禁言") {
 		t.Fatal("发帖页应该说明被禁言了")
 	}
 
@@ -322,7 +322,7 @@ func TestReportsAndBans(t *testing.T) {
 	}
 	res, html = e.do(admin, "POST", "/u/bob/unrestrict", url.Values{"next": {"/admin/bans"}}, nil)
 	expect(t, res, 200)
-	if res.Request.URL.Path != "/admin/bans" || !strings.Contains(html, "没有被禁言或封禁的人") {
+	if res.Request.URL.Path != "/admin/bans" || !strings.Contains(html, "暂无被禁言或封禁的用户") {
 		t.Fatal("解除后名单应该空了")
 	}
 
@@ -343,7 +343,7 @@ func TestReportsAndBans(t *testing.T) {
 	}
 	res, html = e.do(bob, "POST", "/login", url.Values{"login": {"bob"}, "password": {"password-3"}}, nil)
 	expect(t, res, http.StatusForbidden)
-	if !strings.Contains(html, "这个账号已被封禁") || !strings.Contains(html, "屡教不改") {
+	if !strings.Contains(html, "该账号已被封禁") || !strings.Contains(html, "屡教不改") {
 		t.Fatal("登录页应该说明封禁原因")
 	}
 	_, html = e.do(carol, "GET", "/admin/log", nil, nil)
@@ -385,7 +385,7 @@ func TestReportsPager(t *testing.T) {
 		}
 	}
 	_, html := e.do(admin, "GET", "/admin/reports", nil, nil)
-	contains(t, "第 1 页", html, "第 1 / 2 页，一共 31 层楼等着处理", `href="/admin/reports?page=2"`, "第30条广告")
+	contains(t, "第 1 页", html, "第 1 / 2 页，共 31 层楼待处理", `href="/admin/reports?page=2"`, "第30条广告")
 	missing(t, "第 1 页", html, "第0条广告", `name="page"`)
 	_, html = e.do(admin, "GET", "/admin/reports?page=2", nil, nil)
 	contains(t, "第 2 页", html, "第0条广告", `<input type="hidden" name="page" value="2">`, `name="next" value="/admin/reports?page=2"`)

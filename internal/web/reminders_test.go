@@ -35,7 +35,7 @@ func TestRemindPages(t *testing.T) {
 	_, html := e.do(bob, "GET", path, nil, nil)
 	notContains(t, "提醒", html, "remind-menu")
 	_, html = e.do(bob, "POST", path+"/bookmark", url.Values{"on": {"1"}}, hx)
-	contains(t, "提醒", html, `class="bm-box"`, "remind-menu", "提醒我", "明早", "一个月后", "自己选时间、写备注")
+	contains(t, "提醒", html, `class="bm-box"`, "remind-menu", "提醒我", "明早", "一个月后", "自定义时间和备注")
 	notContains(t, "提醒", html, "取消提醒", "<html", `<details class="act-menu remind-menu" open`)
 
 	// 按钮上写的是哪个点，定的就是哪个点。
@@ -44,7 +44,7 @@ func TestRemindPages(t *testing.T) {
 		t.Fatalf("现成的时间：%v", picks)
 	}
 	html = post(url.Values{"pick": {picks[1][1]}}, hx)
-	contains(t, "提醒", html, "取消提醒", "换个时间", "bm-remind on", "取消收藏，定的提醒也一起取消")
+	contains(t, "提醒", html, "取消提醒", "更改时间", "bm-remind on", "取消收藏，并同时取消已设置的提醒")
 	notContains(t, "提醒", html, "<html", "form-error")
 	me, _ := e.svc.UserByName(ctx, "bob")
 	l, err := e.svc.UserReminders(ctx, me.ID)
@@ -58,12 +58,12 @@ func TestRemindPages(t *testing.T) {
 	contains(t, "提醒", html, "带 &lt;骰子&gt;", `value="`+at+`"`)
 	for _, bad := range []string{"2020-01-01T09:00", "明天", ""} {
 		html = post(url.Values{"at": {bad}, "note": {"没写完"}}, hx)
-		contains(t, "提醒", html, "选一个以后的时间", `value="没写完"`, `<details class="act-menu remind-menu" open`)
+		contains(t, "提醒", html, "请选择当前时间之后的时间", `value="没写完"`, `<details class="act-menu remind-menu" open`)
 	}
 	html = post(url.Values{"at": {at}, "note": {strings.Repeat("长", 101)}}, hx)
 	contains(t, "提醒", html, "备注最多 100 个字")
 	html = post(url.Values{"pick": {"2020-01-01T09:00"}}, hx)
-	contains(t, "提醒", html, "选一个以后的时间", `value="带 &lt;骰子&gt;"`)
+	contains(t, "提醒", html, "请选择当前时间之后的时间", `value="带 &lt;骰子&gt;"`)
 
 	// 没开 JS：定好了回到帖子，时间不对的是一页错误。
 	res, html = e.do(bob, "POST", path+"/remind", url.Values{"at": {at}, "note": {"带骰子"}, "page": {"1"}}, nil)
@@ -73,18 +73,18 @@ func TestRemindPages(t *testing.T) {
 	contains(t, "提醒", html, "带骰子", "取消提醒")
 	res, html = e.do(bob, "POST", path+"/remind", url.Values{"at": {"2020-01-01T09:00"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "提醒", html, "提醒没定上", "选一个以后的时间")
+	contains(t, "提醒", html, "提醒设置失败", "请选择当前时间之后的时间")
 
 	// 个人主页的收藏标签：最上面列着；别人看不到；在这里取消的回到这里。
 	_, html = e.do(bob, "GET", "/u/bob?tab=bookmarks", nil, nil)
-	contains(t, "提醒", html, "等着提醒你的", "周六桌游局报名", "带骰子")
+	contains(t, "提醒", html, "待提醒的帖子", "周六桌游局报名", "带骰子")
 	_, html = e.do(boss, "GET", "/u/bob?tab=bookmarks", nil, nil)
-	notContains(t, "提醒", html, "等着提醒你的", "带骰子")
+	notContains(t, "提醒", html, "待提醒的帖子", "带骰子")
 	res, html = e.do(bob, "POST", path+"/remind", url.Values{"act": {"clear"}, "from": {"list"}}, nil)
 	if res.Request.URL.RequestURI() != "/u/bob?tab=bookmarks" {
 		t.Fatalf("回到 %s", res.Request.URL)
 	}
-	notContains(t, "提醒", html, "等着提醒你的")
+	notContains(t, "提醒", html, "待提醒的帖子")
 	contains(t, "提醒", html, "周六桌游局报名")
 
 	// 到点了：通知页写着备注，点过去是这个帖子；打开以后就算看过了。
@@ -97,10 +97,10 @@ func TestRemindPages(t *testing.T) {
 		t.Fatal(n, err)
 	}
 	_, html = e.do(bob, "GET", "/notifications?filter=unread", nil, nil)
-	contains(t, "提醒", html, "收藏提醒", "到你定的时间了", "带骰子", "notif-remind", `href="`+path+`#f1"`)
+	contains(t, "提醒", html, "收藏提醒", "已到设定的提醒时间", "带骰子", "notif-remind", `href="`+path+`#f1"`)
 	_, html = e.do(bob, "GET", path, nil, nil)
 	contains(t, "提醒", html, "提醒我")
 	notContains(t, "提醒", html, "取消提醒")
 	_, html = e.do(bob, "GET", "/notifications?filter=unread", nil, nil)
-	notContains(t, "提醒", html, "到你定的时间了")
+	notContains(t, "提醒", html, "已到设定的提醒时间")
 }

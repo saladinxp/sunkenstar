@@ -38,14 +38,14 @@ func TestDigestFlow(t *testing.T) {
 		t.Fatalf("数量没填对时，选了的要留着：%d", resp.StatusCode)
 	}
 	e.do(admin, "POST", "/admin/mail/notes", set, nil)
-	if _, html := e.do(admin, "GET", "/admin/mail", nil, nil); !strings.Contains(html, `name="days" value="7" checked`) || !strings.Contains(html, "今天发了 0 封，最多 30 封") {
+	if _, html := e.do(admin, "GET", "/admin/mail", nil, nil); !strings.Contains(html, `name="days" value="7" checked`) || !strings.Contains(html, "今天已发送 0 封，最多 30 封") {
 		t.Fatal("后台该显示选了 7 天")
 	}
-	if _, html := e.do(e.client(true), "GET", "/privacy", nil, nil); !strings.Contains(html, "你 7 天没来的时候") || strings.Contains(html, "提醒邮件") {
+	if _, html := e.do(e.client(true), "GET", "/privacy", nil, nil); !strings.Contains(html, "你 7 天未访问时") || strings.Contains(html, "提醒邮件") {
 		t.Fatal("打开以后隐私政策要写明")
 	}
 	_, html := e.do(cat, "GET", "/settings/privacy", nil, nil)
-	if !strings.Contains(html, `name="digest_mail" value="1" checked`) || strings.Contains(html, `name="notice_mail"`) || !strings.Contains(html, "7 天没来才发") {
+	if !strings.Contains(html, `name="digest_mail" value="1" checked`) || strings.Contains(html, `name="notice_mail"`) || !strings.Contains(html, "7 天未访问才会发送") {
 		t.Fatal("账号设置里该只有热帖一项，默认开着")
 	}
 
@@ -82,7 +82,7 @@ func TestDigestFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(m.To) != 1 || !strings.Contains(m.To[0], "cat@example.com") || !strings.Contains(p.Subject, "你不在的时候") {
+	if len(m.To) != 1 || !strings.Contains(m.To[0], "cat@example.com") || !strings.Contains(p.Subject, "你离开期间的热门讨论") {
 		t.Fatalf("发给 %v：%s", m.To, p.Subject)
 	}
 	for _, body := range []string{p.Text, p.HTML} {
@@ -107,7 +107,7 @@ func TestDigestFlow(t *testing.T) {
 	if resp, html := e.do(guest, "GET", link[1], nil, nil); resp.StatusCode != 200 || !strings.Contains(html, "退订热帖邮件") || e.db.User.GetX(ctx, catU.ID).DigestMail != nil {
 		t.Fatalf("打开链接不该直接退订：%d", resp.StatusCode)
 	}
-	if resp, html := e.do(guest, "POST", link[1], url.Values{"List-Unsubscribe": {"One-Click"}}, nil); resp.StatusCode != 200 || !strings.Contains(html, "已经退订了") {
+	if resp, html := e.do(guest, "POST", link[1], url.Values{"List-Unsubscribe": {"One-Click"}}, nil); resp.StatusCode != 200 || !strings.Contains(html, "已退订") {
 		t.Fatalf("退订：%d", resp.StatusCode)
 	}
 	if u := e.db.User.GetX(ctx, catU.ID); u.DigestMail == nil || *u.DigestMail || !u.NoticeMail {

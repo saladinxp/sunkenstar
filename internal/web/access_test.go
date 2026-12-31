@@ -89,7 +89,7 @@ func TestBoardAccessPages(t *testing.T) {
 		t.Errorf("登录后该回到原来的地址：%s", got)
 	}
 	_, body := e.do(guest, "GET", res.Header.Get("Location"), nil, nil)
-	contains(t, "登录页", body, "这个版块登录以后才能看", `value="`+tp+`?page=1"`)
+	contains(t, "登录页", body, "此版块登录后才能查看", `value="`+tp+`?page=1"`)
 	res, _ = e.do(guest, "GET", tp+"/new?after=1", nil, map[string]string{"HX-Request": "true"})
 	if res.Header.Get("HX-Redirect") == "" && res.StatusCode == 200 {
 		t.Errorf("HTMX 请求：%d %v", res.StatusCode, res.Header)
@@ -114,7 +114,7 @@ func TestBoardAccessPages(t *testing.T) {
 	notContains(t, "没有订阅链接", body, tp+"/feed.xml")
 	res, body = e.do(bob, "GET", "/b/chat", nil, nil)
 	expect(t, res, 200)
-	contains(t, "用户看登录可见的版块", body, "暗号标题", "登录以后才能看")
+	contains(t, "用户看登录可见的版块", body, "暗号标题", "登录后才能查看")
 	notContains(t, "没有订阅链接", body, "/b/chat/feed.xml")
 	if l := e.live(guest, "/live?t="+strconv.Itoa(th.ID)); l.res.StatusCode != http.StatusForbidden {
 		t.Errorf("游客连实时推送：%d", l.res.StatusCode)
@@ -195,10 +195,10 @@ func TestBoardAccessPosting(t *testing.T) {
 	// 后台表单：修改页带着现在的值，填错了留在页面上说明，不改。
 	res, body := set(url.Values{"thread_access": {"trusted"}, "min_level": {"0"}})
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "没填门槛", body, "等级（2 级以上）和天数至少填一个", `value="trusted" selected`)
+	contains(t, "没填门槛", body, "等级（2 级以上）和天数须至少填写一项", `value="trusted" selected`)
 	res, body = set(url.Values{"view_access": {"everyone"}})
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "认不出的选项", body, "请从列表里选一个")
+	contains(t, "认不出的选项", body, "请从列表中选择一项")
 	res, _ = set(url.Values{"min_days": {"abc"}})
 	expect(t, res, http.StatusUnprocessableEntity)
 
@@ -210,17 +210,17 @@ func TestBoardAccessPosting(t *testing.T) {
 	contains(t, "后台版块表", body, "发主题受限")
 	for who, c := range map[string]*http.Client{"alice": alice, "游客": guest} {
 		_, body = e.do(c, "GET", "/b/"+b.Slug, nil, nil)
-		contains(t, who+"看公告版", body, "只有版主能发主题")
+		contains(t, who+"看公告版", body, "仅版主可以发主题")
 		notContains(t, who+"看公告版没有发帖按钮", body, "/new?board="+b.Slug)
 	}
 	_, body = e.do(admin, "GET", "/b/"+b.Slug, nil, nil)
 	contains(t, "管理员看公告版", body, "/new?board="+b.Slug)
 	res, body = e.do(alice, "GET", "/new?board="+b.Slug, nil, nil)
 	expect(t, res, 200)
-	contains(t, "发帖页", body, b.Name+"：这个版块只有版主能发主题。", b.Name+"（只有版主能发）", `value="`+id+`" disabled`)
+	contains(t, "发帖页", body, b.Name+"：此版块仅版主可以发主题。", b.Name+"（仅版主可发布）", `value="`+id+`" disabled`)
 	res, body = e.do(alice, "POST", "/new", url.Values{"board": {id}, "title": {"我也发公告"}, "body": {"写了好多字"}}, nil)
 	expect(t, res, http.StatusForbidden)
-	contains(t, "硬发公告", body, b.Name+"：这个版块只有版主能发主题。", "我也发公告", "写了好多字")
+	contains(t, "硬发公告", body, b.Name+"：此版块仅版主可以发主题。", "我也发公告", "写了好多字")
 	res, body = e.do(alice, "GET", tp, nil, nil)
 	expect(t, res, 200)
 	contains(t, "公告能回", body, `action="`+tp+`/reply"`)
@@ -241,9 +241,9 @@ func TestBoardAccessPosting(t *testing.T) {
 	// 门槛。
 	ok(set(url.Values{"thread_access": {"trusted"}, "reply_access": {"trusted"}, "min_level": {"3"}, "min_days": {"7"}}))
 	_, body = e.do(alice, "GET", "/b/"+b.Slug, nil, nil)
-	contains(t, "门槛说明", body, "达到 Lv.3、注册满 7 天才能发主题和回帖", "你现在 Lv.1，注册 0 天")
+	contains(t, "门槛说明", body, "达到 Lv.3、注册满 7 天才能发主题和回帖", "你当前为 Lv.1，已注册 0 天")
 	_, body = e.do(alice, "GET", tp, nil, nil)
-	contains(t, "回帖框换成说明", body, "在这个版块回帖要达到 Lv.3、注册满 7 天。你现在 Lv.1，注册 0 天。")
+	contains(t, "回帖框换成说明", body, "在此版块回帖须达到 Lv.3、注册满 7 天。你当前为 Lv.1，已注册 0 天。")
 	notContains(t, "没有回帖框，也没有去回复的按钮", body, `action="`+tp+`/reply"`, `href="#reply"`)
 	_, body = e.do(guest, "GET", tp, nil, nil)
 	contains(t, "游客先登录", body, "/login?next=", `href="#reply"`)
@@ -269,7 +269,7 @@ func TestBoardAccessPosting(t *testing.T) {
 	}
 	carol := regUser(t, e, "carol-c")
 	_, body = e.do(carol, "GET", "/new", nil, nil)
-	contains(t, "一个版块都不能发", body, "现在没有你能发主题的版块")
+	contains(t, "一个版块都不能发", body, "当前没有你可以发主题的版块")
 
 	// 英文界面。
 	ok(set(url.Values{"view_access": {"members"}, "thread_access": {"trusted"}, "min_level": {"2"}}))

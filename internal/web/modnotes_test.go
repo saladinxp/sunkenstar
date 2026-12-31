@@ -22,7 +22,7 @@ func TestModNotesPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, html := e.do(mod, "GET", "/u/bad", nil, nil)
-	contains(t, "没有前科", html, "没有被处罚过", `action="/u/bad/note"`)
+	contains(t, "没有前科", html, "没有处罚记录", `action="/u/bad/note"`)
 	if strings.Contains(html, "rec-tag") {
 		t.Error("没有前科也没有备注，标题行不该有小标")
 	}
@@ -30,18 +30,18 @@ func TestModNotesPage(t *testing.T) {
 	e.do(mod, "POST", "/u/bad/restrict", url.Values{"kind": {"mute"}, "duration": {"7d"}, "reason": {"又在骂人"}}, nil)
 	res, html := e.do(mod, "POST", "/u/bad/note", url.Values{"note": {"私信聊过<b>"}}, nil)
 	expect(t, res, 200)
-	contains(t, "版务卡", html, "以前禁言过 1 次", "1 条备注", "禁言 7 天", "又在骂人", "私信聊过&lt;b&gt;", "全部 1 条 →", `href="/admin/log?of=`+strconv.Itoa(b.ID)+`"`)
+	contains(t, "版务卡", html, "曾被禁言 1 次", "1 条备注", "禁言 7 天", "又在骂人", "私信聊过&lt;b&gt;", "全部 1 条 →", `href="/admin/log?of=`+strconv.Itoa(b.ID)+`"`)
 
 	res, html = e.do(mod, "POST", "/u/bad/note", url.Values{"note": {strings.Repeat("长", 301)}}, nil)
 	expect(t, res, 422)
-	contains(t, "太长", html, "太长了，最多 300 个字", strings.Repeat("长", 301))
+	contains(t, "太长", html, "内容过长，最多 300 个字", strings.Repeat("长", 301))
 
 	// 本人、普通人看不到，也写不了、删不了。
 	for _, c := range []struct {
 		who  string
 		html string
 	}{{"本人", second(e.do(bad, "GET", "/u/bad", nil, nil))}, {"别人", second(e.do(carol, "GET", "/u/bad", nil, nil))}} {
-		if strings.Contains(c.html, "私信聊过") || strings.Contains(c.html, "以前禁言过") || strings.Contains(c.html, "/note") {
+		if strings.Contains(c.html, "私信聊过") || strings.Contains(c.html, "曾被禁言 ") || strings.Contains(c.html, "/note") {
 			t.Errorf("%s看到了备注", c.who)
 		}
 	}
@@ -53,13 +53,13 @@ func TestModNotesPage(t *testing.T) {
 
 	// 日志：只看和他有关的。
 	_, html = e.do(mod, "GET", "/admin/log?of="+strconv.Itoa(b.ID), nil, nil)
-	contains(t, "只看一个人的日志", html, "只看和 bad 有关的", "又在骂人", `name="of"`)
+	contains(t, "只看一个人的日志", html, "仅显示与 bad 有关的记录", "又在骂人", `name="of"`)
 	if strings.Contains(html, `/u/carol"`) {
 		t.Error("别人的也列出来了")
 	}
 	res, html = e.do(mod, "GET", "/admin/log?of=99999", nil, nil)
 	expect(t, res, 200)
-	if strings.Contains(html, "只看和") {
+	if strings.Contains(html, "仅显示与") {
 		t.Error("没有这个人时应当不筛")
 	}
 
@@ -76,10 +76,10 @@ func TestModNotesPage(t *testing.T) {
 	e.do(admin, "POST", "/u/carol/unrestrict", url.Values{}, nil)
 	e.do(carol, "POST", "/p/"+strconv.Itoa(p.ID)+"/report", url.Values{"reason": {"spam"}}, nil)
 	_, html = e.do(mod, "GET", "/admin/reports", nil, nil)
-	contains(t, "举报队列", html, "以前禁言过 1 次")
+	contains(t, "举报队列", html, "曾被禁言 1 次")
 	res, html = e.do(admin, "POST", "/admin/report-hide", url.Values{"people": {"3"}, "days": {"3"}, "skip": {"1"}}, nil)
 	expect(t, res, 200)
-	contains(t, "多人举报", html, "老是报错的人")
+	contains(t, "多人举报", html, "经常误报的用户")
 	h, err := e.svc.ReportHide(ctx)
 	if err != nil || !h.SkipWrong || h.People != 3 {
 		t.Errorf("存成 %+v %v", h, err)

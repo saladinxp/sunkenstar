@@ -61,10 +61,10 @@ func TestLoginLinkFlow(t *testing.T) {
 	contains(t, "申请页", html, `action="/login/email"`, `name="login" type="text" value="alice"`, `name="next" value="/settings"`, "发送登录链接", `href="/login?next=%2Fsettings"`)
 
 	// 账号不存在：和存在时一样的话，不发信。空的要填。
-	sent := "如果这个账号存在，登录链接已经发到它的注册邮箱了"
+	sent := "如果这个账号存在，登录链接已发送到其注册邮箱"
 	res, html = e.do(guest, "POST", "/login/email", url.Values{"login": {"nobody"}}, from("203.0.113.31"))
 	expect(t, res, http.StatusOK)
-	contains(t, "不存在的账号", html, sent, "去邮箱看看")
+	contains(t, "不存在的账号", html, sent, "请查收邮件")
 	if strings.Contains(html, `action="/login/email"`) {
 		t.Error("发出去以后不该再有表单")
 	}
@@ -130,7 +130,7 @@ func TestLoginLinkFlow(t *testing.T) {
 	for _, m := range []string{"GET", "POST"} {
 		res, html = e.do(other, m, "/login/email/"+token, url.Values{}, from("203.0.113.34"))
 		expect(t, res, http.StatusNotFound)
-		contains(t, "用过的链接", html, "这个登录链接无效或者已经过期了", `href="/login/email"`)
+		contains(t, "用过的链接", html, "这个登录链接无效或已过期", `href="/login/email"`)
 	}
 	res, _ = e.do(other, "GET", "/login/email/not-a-real-token", nil, nil)
 	expect(t, res, http.StatusNotFound)
@@ -153,7 +153,7 @@ func TestLoginLinkFlow(t *testing.T) {
 	adminCookies := admin.Jar.Cookies(mustURL(t, e.srv.URL))
 	res, html = e.do(admin, "GET", path, nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "换账号", html, "这台设备上现在登录的是 阿猫", "<b>alice</b>")
+	contains(t, "换账号", html, "这台设备当前登录的是 阿猫", "<b>alice</b>")
 	res, _ = e.do(admin, "POST", path, url.Values{}, from("203.0.113.36"))
 	expect(t, res, http.StatusSeeOther)
 	if !loggedInAs(t, e, admin, "alice") {

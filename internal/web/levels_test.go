@@ -37,7 +37,7 @@ func TestCheckinAndTitles(t *testing.T) {
 	if res.StatusCode != http.StatusOK || !strings.Contains(body, "签到成功，经验 +5") || !strings.Contains(body, "连续 1 天") || strings.Contains(body, "<html") {
 		t.Fatalf("签到提示不对：%d %s", res.StatusCode, body)
 	}
-	if _, body = e.do(alice, "POST", "/checkin", url.Values{}, hx); !strings.Contains(body, "今天已经签过到了") {
+	if _, body = e.do(alice, "POST", "/checkin", url.Values{}, hx); !strings.Contains(body, "今天已经签到过了") {
 		t.Fatalf("重复签到：%s", body)
 	}
 	if _, page := e.do(alice, "GET", "/", nil, nil); strings.Contains(page, "checkin-slot") {
@@ -54,7 +54,7 @@ func TestCheckinAndTitles(t *testing.T) {
 		`<span class="lv lv-t1" title="Lv1 沉星 · 5 经验">Lv1</span>`,
 		`<progress class="lv-bar" value="5" max="20"`,
 		"经验 5 / 20", "距 Lv2 还差 15", "连续签到 1 天 · 累计 1 天", "今天已签到",
-		"到 Lv6 流星 就能给自己设一个头衔。",
+		"达到 Lv6 流星 后可自行设置头衔。",
 	} {
 		if !strings.Contains(page, s) {
 			t.Fatalf("主页应该有 %q", s)
@@ -62,7 +62,7 @@ func TestCheckinAndTitles(t *testing.T) {
 	}
 	// 别人看 bob 的主页：有等级和签到天数，没有签到按钮和头衔提示。
 	_, page = e.do(guest, "GET", "/u/bob", nil, nil)
-	if !strings.Contains(page, "连续签到 1 天") || strings.Contains(page, "今天已签到") || strings.Contains(page, "设一个头衔") {
+	if !strings.Contains(page, "连续签到 1 天") || strings.Contains(page, "今天已签到") || strings.Contains(page, " 后可自行设置头衔") {
 		t.Fatal("别人看主页不对")
 	}
 	// 1 级不能自己设头衔。
@@ -91,7 +91,7 @@ func TestCheckinAndTitles(t *testing.T) {
 	if _, page = e.do(guest, "GET", tp, nil, nil); !strings.Contains(page, `<span class="user-title">猫咪观察员</span>`) {
 		t.Fatal("帖子页应该显示头衔")
 	}
-	if _, page = e.do(alice, "GET", "/u/alice", nil, nil); !strings.Contains(page, "你的头衔是管理员设的") {
+	if _, page = e.do(alice, "GET", "/u/alice", nil, nil); !strings.Contains(page, "你的头衔由管理员设置") {
 		t.Fatal("锁定的头衔要告诉本人")
 	}
 	// 管理员看 alice 的主页：版务卡里有头衔表单，值是现在的头衔。
@@ -102,7 +102,7 @@ func TestCheckinAndTitles(t *testing.T) {
 	// 太长：422，重新显示，版务卡展开，错误和输入的值都在。
 	long := "这个头衔实在是太长了吧"
 	res, page = e.do(admin, "POST", "/u/alice/title", url.Values{"title": {long}}, nil)
-	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "头衔太长了") || !strings.Contains(page, `id="ban" open`) || !strings.Contains(page, `value="`+long+`"`) {
+	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "头衔过长") || !strings.Contains(page, `id="ban" open`) || !strings.Contains(page, `value="`+long+`"`) {
 		t.Fatalf("太长的头衔：%d", res.StatusCode)
 	}
 	// 管理日志里有一条。
@@ -154,18 +154,18 @@ func TestGiftFrame(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, page := e.do(alice, "GET", "/wallet", nil, nil)
-	if !strings.Contains(page, "到 Lv15 免费送") || !strings.Contains(page, "到 Lv20 免费送") {
+	if !strings.Contains(page, "达到 Lv15 免费赠送") || !strings.Contains(page, "达到 Lv20 免费赠送") {
 		t.Fatal("钱包里没到等级的写什么时候送")
 	}
 	if _, page = e.do(alice, "GET", "/u/alice?tab=levels", nil, nil); strings.Contains(page, `class="lv-gift"`) {
 		t.Fatal("没到等级不提醒")
 	}
-	for _, s := range []string{"能自己设头衔", "能买头像框“萤火”", "送头像框“超新星”", "送头像框“不落星”"} {
+	for _, s := range []string{"可自行设置头衔", "可购买头像框“萤火”", "赠送头像框“超新星”", "赠送头像框“不落星”"} {
 		if !strings.Contains(page, `<span class="lv-perk">`+s+`</span>`) {
 			t.Fatalf("等级表应该有 %q", s)
 		}
 	}
-	if _, body := e.do(alice, "POST", "/checkin", url.Values{}, hx); !strings.Contains(body, "升到了 Lv15 超新星") || !strings.Contains(body, "送你头像框“超新星”，去钱包领") {
+	if _, body := e.do(alice, "POST", "/checkin", url.Values{}, hx); !strings.Contains(body, "已升到 Lv15 超新星") || !strings.Contains(body, "赠送你头像框“超新星”，请前往钱包领取") {
 		t.Fatalf("升级提示：%s", body)
 	}
 	const link = `<a class="lv-gift" href="/wallet#fr-supernova">`
@@ -178,7 +178,7 @@ func TestGiftFrame(t *testing.T) {
 	if res, _ := e.do(alice, "POST", "/wallet/frame", url.Values{"do": {"buy"}, "frame": {"supernova"}}, nil); res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/wallet?ok=buy&frame=supernova#frames" {
 		t.Fatalf("领取：%d %s", res.StatusCode, res.Header.Get("Location"))
 	}
-	if _, page = e.do(alice, "GET", "/wallet?ok=buy&frame=supernova", nil, nil); !strings.Contains(page, "领到了“超新星”，已经戴上。") {
+	if _, page = e.do(alice, "GET", "/wallet?ok=buy&frame=supernova", nil, nil); !strings.Contains(page, "已领取“超新星”，并已佩戴。") {
 		t.Fatal("免费的说领到了，不说买下了")
 	}
 	if _, page = e.do(alice, "GET", "/u/alice", nil, nil); strings.Contains(page, `class="lv-gift"`) || !strings.Contains(page, "fr fr-supernova") {

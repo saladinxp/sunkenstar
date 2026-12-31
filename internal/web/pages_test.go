@@ -70,13 +70,13 @@ func TestAdminMenu(t *testing.T) {
 	}
 
 	// 首页写着运行状况：要去弄一下的在前面，带按钮。
-	contains(t, "概况", html, "要留意", "去设置", "还没有备份过", "没配置，大家没法自己找回密码", `href="/admin/ai"`)
+	contains(t, "概况", html, "需关注", "前往设置", "尚未备份", "未配置，用户无法自行找回密码", `href="/admin/ai"`)
 	// 传过图片以后，没有异地备份就提醒一句。
 	notContains(t, "还没有图片", html, "图片备份")
 	res, _ := e.upload(admin, "a.png", testPNG(t, 20, 20, color.RGBA{40, 90, 200, 255}))
 	expect(t, res, http.StatusOK)
 	_, html = e.do(admin, "GET", "/admin", nil, nil)
-	contains(t, "有图片了", html, "图片备份", "只有这台服务器上有一份")
+	contains(t, "有图片了", html, "图片备份", "仅这台服务器上有一份")
 
 	res, _ = e.do(admin, "POST", "/u/bob/role", url.Values{"role": {"moderator"}}, nil)
 	expect(t, res, http.StatusSeeOther)
@@ -108,9 +108,9 @@ func TestAdminFind(t *testing.T) {
 		notContains(t, "找 "+q, html, "<html", `<a href="/admin/bans">`)
 	}
 	_, html = e.do(admin, "GET", "/admin/find?q=%3Cb%3E", nil, hx)
-	contains(t, "没有的", html, "没找到")
+	contains(t, "没有的", html, "未找到结果")
 	_, html = e.do(admin, "GET", "/admin/find?q=%3Cb%3Elogo", nil, nil)
-	contains(t, "整页", html, "<html", `value="&lt;b&gt;logo"`, "没找到")
+	contains(t, "整页", html, "<html", `value="&lt;b&gt;logo"`, "未找到结果")
 	if res, html = e.do(admin, "GET", "/admin/find?q=+", nil, hx); res.StatusCode != http.StatusOK || html != "" {
 		t.Errorf("空着时回了 %d %q", res.StatusCode, html)
 	}

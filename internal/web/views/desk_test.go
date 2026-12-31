@@ -43,9 +43,9 @@ func TestDeskNow(t *testing.T) {
 		got         deskNow
 		title, text string
 	}{
-		"存本机、没开附件": {store("kind", config.StorageLocal, "max", "10", "file", "0"), "图片存在这台服务器上", "一张图片最大 10 MB。附件关着。"},
-		"存桶里":      {store("kind", config.StorageS3, "bucket", "pics", "max", "0", "file", "20"), "图片存在对象存储的 pics 里", "现在不能传图片。附件最大 20 MB。"},
-		"桶名没填":     {store("kind", config.StorageS3, "max", "5", "file", "5"), "图片存在对象存储", "一张图片最大 5 MB。附件最大 5 MB。"},
+		"存本机、没开附件": {store("kind", config.StorageLocal, "max", "10", "file", "0"), "图片存储在这台服务器上", "单张图片最大 10 MB。附件已关闭。"},
+		"存桶里":      {store("kind", config.StorageS3, "bucket", "pics", "max", "0", "file", "20"), "图片存储在对象存储的 pics 里", "当前不允许上传图片。单个附件最大 20 MB。"},
+		"桶名没填":     {store("kind", config.StorageS3, "max", "5", "file", "5"), "图片存储在对象存储", "单张图片最大 5 MB。单个附件最大 5 MB。"},
 		"什么都不限":    {pace(map[string]string{"wait": "0", "gap": ""}), i18n.T(ctx, "pace.none"), i18n.T(ctx, "pace.none_text")},
 		"多人举报没开":   {hide("0", "7"), i18n.T(ctx, "rephide.now_off"), i18n.T(ctx, "rephide.now_off_text")},
 		"几天以内的才藏":  {hide("3", "7"), i18n.T(ctx, "rephide.now_on", "3"), i18n.T(ctx, "rephide.now_days", "7")},
@@ -71,13 +71,13 @@ func TestUpdateNow(t *testing.T) {
 		"最新的":       {func(s *update.Status) {}, "已经是最新版本"},
 		"有新的":       {func(s *update.Status) { s.Available = true }, "发现新版本 v0.11.0"},
 		"有新的但这次没查成": {func(s *update.Status) { s.Available = true; s.CheckErr = "timeout" }, "发现新版本 v0.11.0"},
-		"没查成":       {func(s *update.Status) { s.CheckErr = "timeout" }, "不知道有没有新版本"},
-		"没查过":       {func(s *update.Status) { s.CheckedAt = time.Time{} }, "还没有检查过更新"},
+		"没查成":       {func(s *update.Status) { s.CheckErr = "timeout" }, "尚不确定是否有新版本"},
+		"没查过":       {func(s *update.Status) { s.CheckedAt = time.Time{} }, "尚未检查过更新"},
 		"不检查":       {func(s *update.Status) { s.Enabled = false }, "不检查更新"},
 		"等重启": {func(s *update.Status) {
 			s.Available = true
 			s.Last = &update.Record{Status: update.StatusPending, From: "v0.10.0", To: "v0.11.0"}
-		}, "v0.11.0 已经装好，重启论坛后生效。"},
+		}, "v0.11.0 已安装，重启论坛后生效。"},
 	} {
 		s := base
 		c.set(&s)

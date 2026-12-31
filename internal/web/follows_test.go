@@ -118,9 +118,9 @@ func TestFollowPages(t *testing.T) {
 	_, html = e.do(guest, "GET", "/u/bob?tab=followers", nil, nil)
 	contains(t, "粉丝名单", html, "bob 的粉丝", `href="/u/alice"`, `href="/u/carol"`)
 	_, html = e.do(guest, "GET", "/u/alice?tab=following", nil, nil)
-	contains(t, "关注名单", html, "alice 关注的人", `class="people-link" href="/u/bob"`)
+	contains(t, "关注名单", html, "alice 关注的用户", `class="people-link" href="/u/bob"`)
 	_, html = e.do(carol, "GET", "/u/carol?tab=followers", nil, nil)
-	contains(t, "自己没有粉丝", html, "还没有粉丝")
+	contains(t, "自己没有粉丝", html, "暂无粉丝")
 
 	// 关注的人发主题：粉丝收到通知；首页"关注"标签里有他的主题和自己关注的主题。
 	if _, err := e.svc.CreateThreadIn(ctx, bu, forum.ThreadInput{BoardID: boards[0].ID, Title: "bob 的新主题", Body: "大家好"}); err != nil {
@@ -146,7 +146,7 @@ func TestFollowPages(t *testing.T) {
 	_, html = e.do(bob, "GET", "/?sort=follow", nil, nil)
 	contains(t, "bob 的关注标签", html, "alice 的主题")
 	_, html = e.do(reg("dave"), "GET", "/?sort=follow", nil, nil)
-	contains(t, "空的关注标签", html, "这里放你关注的人发的主题")
+	contains(t, "空的关注标签", html, "此处显示你关注的用户发布的主题")
 
 	// ---- 屏蔽 ----
 	// 管理员不能屏蔽：没有菜单，硬提交 403。不能屏蔽自己。
@@ -155,7 +155,7 @@ func TestFollowPages(t *testing.T) {
 	}
 	res, html = e.do(alice, "POST", "/u/"+url.PathEscape("站长")+"/block", url.Values{"on": {"1"}}, nil)
 	expect(t, res, http.StatusForbidden)
-	contains(t, "屏蔽管理员", html, "版主和管理员不能屏蔽")
+	contains(t, "屏蔽管理员", html, "不能屏蔽版主和管理员")
 	res, _ = e.do(alice, "POST", "/u/alice/block", url.Values{"on": {"1"}}, nil)
 	expect(t, res, http.StatusBadRequest)
 
@@ -165,7 +165,7 @@ func TestFollowPages(t *testing.T) {
 		t.Fatalf("屏蔽以后回到他的主页，得到 %d %s", res.StatusCode, res.Header.Get("Location"))
 	}
 	_, html = e.do(alice, "GET", "/u/bob", nil, nil)
-	contains(t, "屏蔽以后的主页", html, "你屏蔽了这个人", `class="profile-blocked"`, `name="on" value="0"`)
+	contains(t, "屏蔽以后的主页", html, "你已屏蔽该用户", `class="profile-blocked"`, `name="on" value="0"`)
 	if strings.Contains(html, "follow-btn") || strings.Contains(html, "block-menu") {
 		t.Fatal("屏蔽以后没有关注按钮和屏蔽菜单")
 	}
@@ -175,11 +175,11 @@ func TestFollowPages(t *testing.T) {
 	// 屏蔽以后两边都不能关注。
 	res, html = e.do(alice, "POST", "/u/bob/follow", url.Values{"on": {"1"}}, hx)
 	expect(t, res, http.StatusOK)
-	contains(t, "屏蔽了还想关注", html, "你屏蔽了对方，先取消屏蔽才能关注", `class="btn btn-primary btn-sm follow-btn"`)
+	contains(t, "屏蔽了还想关注", html, "你已屏蔽对方，请先取消屏蔽再关注", `class="btn btn-primary btn-sm follow-btn"`)
 	res, _ = e.do(alice, "POST", "/u/bob/follow", url.Values{"on": {"1"}}, nil)
 	expect(t, res, http.StatusForbidden)
 	_, html = e.do(bob, "POST", "/u/alice/follow", url.Values{"on": {"1"}}, hx)
-	contains(t, "被屏蔽了还想关注", html, "现在不能关注这个人")
+	contains(t, "被屏蔽了还想关注", html, "当前无法关注该用户")
 
 	// 列表里不显示 bob 的主题（别人照常看得到）；关注标签里也没有。
 	if _, html = e.do(alice, "GET", "/", nil, nil); strings.Contains(html, "bob 的新主题") {
@@ -197,7 +197,7 @@ func TestFollowPages(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, html = e.do(alice, "GET", path, nil, nil)
-	contains(t, "折起来的楼层", html, `class="post-hidden"`, "你屏蔽了这个人，点开看这层楼", "bob 来回帖了", `class="cm-hidden"`, "已屏蔽，点开看")
+	contains(t, "折起来的楼层", html, `class="post-hidden"`, "你已屏蔽该用户，点击查看此楼层", "bob 来回帖了", `class="cm-hidden"`, "已屏蔽，点击查看")
 	if _, html = e.do(carol, "GET", path, nil, nil); strings.Contains(html, "post-hidden") || strings.Contains(html, "cm-hidden") {
 		t.Fatal("别人看到的楼层不折")
 	}
@@ -206,9 +206,9 @@ func TestFollowPages(t *testing.T) {
 	}
 	// 私信：两边都发不了。
 	_, html = e.do(alice, "GET", "/messages/bob", nil, nil)
-	contains(t, "屏蔽了的私信页", html, "你屏蔽了 bob，取消屏蔽以后才能发私信")
+	contains(t, "屏蔽了的私信页", html, "你已屏蔽 bob，取消屏蔽后才能发私信")
 	_, html = e.do(bob, "GET", "/messages/alice", nil, nil)
-	contains(t, "被屏蔽的私信页", html, "现在不能给 alice 发私信")
+	contains(t, "被屏蔽的私信页", html, "当前无法给 alice 发私信")
 	res, _ = e.do(bob, "POST", "/messages/alice", url.Values{"body": {"在吗"}}, nil)
 	expect(t, res, http.StatusForbidden)
 
@@ -216,13 +216,13 @@ func TestFollowPages(t *testing.T) {
 	_, html = e.do(alice, "GET", "/settings/privacy", nil, nil)
 	contains(t, "设置页的屏蔽名单", html, `id="blocked"`, `href="/u/bob" class="block-who"`, `name="next" value="settings"`)
 	_, html = e.do(carol, "GET", "/settings/privacy", nil, nil)
-	contains(t, "没有屏蔽谁", html, "没有屏蔽任何人")
+	contains(t, "没有屏蔽谁", html, "未屏蔽任何用户")
 	res, _ = e.do(alice, "POST", "/u/bob/block", url.Values{"on": {"0"}, "next": {"settings"}}, nil)
 	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/settings/privacy?unblocked=1#blocked" {
 		t.Fatalf("从设置页取消屏蔽回到设置页，得到 %d %s", res.StatusCode, res.Header.Get("Location"))
 	}
 	_, html = e.do(alice, "GET", "/settings/privacy?unblocked=1", nil, nil)
-	contains(t, "取消屏蔽的提示", html, "已取消屏蔽", "没有屏蔽任何人")
+	contains(t, "取消屏蔽的提示", html, "已取消屏蔽", "未屏蔽任何用户")
 	_, html = e.do(alice, "GET", "/", nil, nil)
 	contains(t, "取消屏蔽以后", html, "bob 的新主题")
 	if _, html = e.do(alice, "GET", path, nil, nil); strings.Contains(html, "post-hidden") {

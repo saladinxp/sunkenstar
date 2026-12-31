@@ -77,7 +77,7 @@ func TestOwnColor(t *testing.T) {
 	f.Set("color", "blue")
 	res, html = e.do(admin, "POST", "/admin/site", f, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	if !strings.Contains(html, "颜色不对") {
+	if !strings.Contains(html, "颜色格式不正确") {
 		t.Fatal("应该说颜色不对")
 	}
 	// 改回现成的：选过"本站配色"的访客也回到站点默认。
@@ -273,7 +273,7 @@ func TestSiteLinks(t *testing.T) {
 	form.Set("nav", "坏 | javascript:alert(1)")
 	res, html := e.do(admin, "POST", "/admin/links", form, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	if !strings.Contains(html, "网址不对") || !strings.Contains(html, "坏 | javascript:alert(1)</textarea>") {
+	if !strings.Contains(html, "网址不正确") || !strings.Contains(html, "坏 | javascript:alert(1)</textarea>") {
 		t.Error("应该说哪里不对，写的东西留着")
 	}
 	if _, html = e.do(guest, "GET", "/login", nil, nil); strings.Contains(html, "javascript:") {
@@ -341,7 +341,7 @@ func TestNotice(t *testing.T) {
 	if !sees(admin, "周六停机") {
 		t.Error("在时间里")
 	}
-	if !strings.Contains(save(http.StatusUnprocessableEntity, "from", at(0), "until", at(-time.Hour)), "要比开始的时间晚") {
+	if !strings.Contains(save(http.StatusUnprocessableEntity, "from", at(0), "until", at(-time.Hour)), "必须晚于开始时间") {
 		t.Error("时间反了")
 	}
 	save(http.StatusUnprocessableEntity, "from", "明天")

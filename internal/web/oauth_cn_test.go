@@ -149,7 +149,7 @@ func TestOAuthQQ(t *testing.T) {
 		t.Fatalf("第一次用：%s\n%s", location(res), e.logs.String())
 	}
 	_, page = e.do(c, "GET", "/oauth/signup", nil, nil)
-	contains(t, "注册页", page, "你用 QQ 账号 小猫 登录", `value="小猫"`, `name="email"`, "QQ 没有提供验证过的邮箱")
+	contains(t, "注册页", page, "你正在使用 QQ 账号 小猫 登录", `value="小猫"`, `name="email"`, "QQ 未提供经过验证的邮箱")
 	res, _ = e.do(c, "POST", "/oauth/signup", url.Values{"username": {"小猫"}, "email": {"kitty@example.com"}}, nil)
 	if location(res) != "/shop" {
 		t.Fatalf("注册：%d %s", res.StatusCode, location(res))
@@ -235,7 +235,7 @@ func TestOAuthWeChat(t *testing.T) {
 	res, _ := e.do(alice, "GET", "/oauth/wechat/callback?code=good&state="+leave(alice), nil, nil)
 	goesTo(t, "绑定", res, "/settings/login?linked=wechat#oauth")
 	_, page = e.do(alice, "GET", "/settings/login?linked=wechat", nil, nil)
-	contains(t, "绑定好了", page, "绑定好了，以后可以用微信登录。", "已绑定 小猫", `aria-label="解绑微信账号"`)
+	contains(t, "绑定好了", page, "已绑定，以后可以用微信登录。", "已绑定 小猫", `aria-label="解绑微信账号"`)
 	_, page = e.do(alice, "GET", "/settings/login?linked=wechat", nil, map[string]string{"Accept-Language": "en"})
 	contains(t, "英文", page, "You can now sign in with WeChat.")
 
@@ -253,7 +253,7 @@ func TestOAuthWeChat(t *testing.T) {
 	res, _ = e.do(c, "GET", "/oauth/wechat/callback?code=good&state="+leave(c), nil, nil)
 	goesTo(t, "第一次", res, "/oauth/signup")
 	_, page = e.do(c, "GET", "/oauth/signup", nil, nil)
-	contains(t, "注册页", page, "你用微信账号 🐶 登录", `name="email"`, "微信没有提供验证过的邮箱", "绑定微信，就不会多出一个账号")
+	contains(t, "注册页", page, "你正在使用微信账号 🐶 登录", `name="email"`, "微信未提供经过验证的邮箱", "绑定微信，可避免产生多余的账号")
 
 	// 不同意时回来没有授权码。
 	c = e.client(false)
@@ -278,7 +278,7 @@ func TestOAuthWeChat(t *testing.T) {
 	res, _ = e.do(c, "GET", "/oauth/wechat", nil, phone)
 	goesTo(t, "手机登录", res, "/login?e=scan&next=%2F")
 	_, page = e.do(c, "GET", location(res), nil, phone)
-	contains(t, "手机上的说明", page, "微信登录要在电脑上打开本站")
+	contains(t, "手机上的说明", page, "微信登录须在电脑上打开本站")
 	res, _ = e.do(alice, "GET", "/oauth/wechat", nil, phone)
 	goesTo(t, "手机绑定", res, "/settings/login?e=scan_link#oauth")
 	ipad := map[string]string{"User-Agent": "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"}
@@ -288,5 +288,5 @@ func TestOAuthWeChat(t *testing.T) {
 
 	// 后台：QQ 填整个回调地址，微信只填域名。
 	_, page = e.do(admin, "GET", "/admin/signin", nil, nil)
-	contains(t, "后台", page, `value="http://forum.test/oauth/qq/callback"`, "授权回调域填这个：", `value="forum.test"`)
+	contains(t, "后台", page, `value="http://forum.test/oauth/qq/callback"`, "授权回调域填写以下内容：", `value="forum.test"`)
 }

@@ -57,7 +57,7 @@ func TestHeroArtAdmin(t *testing.T) {
 		t.Fatal("没设置插画时首屏应该是默认的图案")
 	}
 	_, page = e.do(admin, "GET", "/admin/front", nil, nil)
-	for _, want := range []string{`id="hero"`, `action="/admin/hero"`, `enctype="multipart/form-data"`, `name="file" type="file"`, "还没放插画", `value="side" checked`, `value="top" checked`} {
+	for _, want := range []string{`id="hero"`, `action="/admin/hero"`, `enctype="multipart/form-data"`, `name="file" type="file"`, "尚未设置插画", `value="side" checked`, `value="top" checked`} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("管理页的首屏插画区块里应该有 %s", want)
 		}
@@ -189,7 +189,7 @@ func TestHeroArtAdmin(t *testing.T) {
 	big := append(append([]byte{}, pic[:8]...), bytes.Repeat([]byte{0}, 1<<20+10)...)
 	res, page = e.heroPost(admin, map[string]string{"layout": "cover", "credit": "大图"}, big)
 	expect(t, res, http.StatusUnprocessableEntity)
-	if !strings.Contains(page, "图片太大了，最大 1 MB") || strings.Contains(page, `value="大图"`) {
+	if !strings.Contains(page, "图片过大，最大 1 MB") || strings.Contains(page, `value="大图"`) {
 		t.Fatal("图片太大时应该提示")
 	}
 	e.cfg.UploadMaxMB = 10
@@ -248,12 +248,12 @@ func TestHeroArtNoUpload(t *testing.T) {
 	e.do(admin, "POST", "/register", url.Values{"username": {"站长"}, "email": {"a@example.com"}, "password": {"password-1"}}, nil)
 
 	_, page := e.do(admin, "GET", "/admin/front", nil, nil)
-	if strings.Contains(page, `type="file"`) || !strings.Contains(page, "没开图片上传") {
+	if strings.Contains(page, `type="file"`) || !strings.Contains(page, "本站未开放图片上传") {
 		t.Fatal("没开上传时不显示选文件，提示用图床")
 	}
 	res, page := e.heroPost(admin, map[string]string{"image": "https://img.example.com/a.png"}, testPNG(t, 10, 10, color.White))
 	expect(t, res, http.StatusUnprocessableEntity)
-	if !strings.Contains(page, "这个站没有开放图片上传") {
+	if !strings.Contains(page, "本站未开放图片上传") {
 		t.Fatal("没开上传时传文件应该提示")
 	}
 	// 普通表单提交也行。

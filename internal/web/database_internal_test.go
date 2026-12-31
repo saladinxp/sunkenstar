@@ -23,7 +23,7 @@ func TestLoadWatch(t *testing.T) {
 			t.Errorf("%s：忙了 %d 个小时，应该是 %d", what, got, want)
 		}
 	}
-	check("还没看过", 0, 0)
+	check("尚未阅读", 0, 0)
 	hour(0, 60, 9)
 	hour(1, 60, 4) // 刚好等于核数，不算
 	hour(2, minSamples-1, 9)

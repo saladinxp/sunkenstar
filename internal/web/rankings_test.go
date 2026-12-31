@@ -91,7 +91,7 @@ func TestTopicsAndRankings(t *testing.T) {
 		t.Fatalf("首页应有自带的今日话题：%+v", first)
 	}
 	_, html = e.do(alice, "GET", "/admin/front", nil, nil)
-	if !strings.Contains(html, "自带的这 30 个") || !strings.Contains(html, builtin[29]+"</textarea>") {
+	if !strings.Contains(html, "当前使用自带的 30 个话题") || !strings.Contains(html, builtin[29]+"</textarea>") {
 		t.Fatal("后台要写明是自带的，列在框里")
 	}
 	e.do(alice, "POST", "/admin/topics", url.Values{"topics": {" \n"}}, nil)
@@ -100,13 +100,13 @@ func TestTopicsAndRankings(t *testing.T) {
 	}
 
 	// 普通用户改不了话题。
-	res, _ := e.do(bob, "POST", "/admin/topics", url.Values{"topics": {"随便"}}, nil)
+	res, _ := e.do(bob, "POST", "/admin/topics", url.Values{"topics": {"随机浏览"}}, nil)
 	expect(t, res, http.StatusForbidden)
 	// 太长的话题：报错，文本框里的内容留着。
 	long := strings.Repeat("长", 61)
 	res, html = e.do(alice, "POST", "/admin/topics", url.Values{"topics": {"早餐吃什么\n" + long}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	if !strings.Contains(html, "有的话题太长了") || !strings.Contains(html, long) {
+	if !strings.Contains(html, "部分话题过长") || !strings.Contains(html, long) {
 		t.Fatal("话题太长时应报错并保留填的内容")
 	}
 	// 空行、重复的、首尾空白都去掉。
@@ -123,7 +123,7 @@ func TestTopicsAndRankings(t *testing.T) {
 		t.Fatal("写了话题以后今天应该有话题", err)
 	}
 	_, html = e.do(alice, "GET", "/admin/front", nil, nil)
-	for _, s := range []string{`id="topics"`, "今天轮到", today.Text, "一共 2 个话题"} {
+	for _, s := range []string{`id="topics"`, "今日话题", today.Text, "共 2 个话题"} {
 		if !strings.Contains(html, s) {
 			t.Fatalf("后台话题区块应该有 %q", s)
 		}
@@ -132,7 +132,7 @@ func TestTopicsAndRankings(t *testing.T) {
 	// 首页：游客看到今天的话题，"聊两句"先去登录。
 	_, html = e.do(guest, "GET", "/", nil, nil)
 	newURL := "/new?topic=" + today.Day
-	for _, s := range []string{`<p class="today-q">` + today.Text + `</p>`, "还没人开口", `href="/login?next=` + url.QueryEscape(newURL) + `"`} {
+	for _, s := range []string{`<p class="today-q">` + today.Text + `</p>`, "暂无讨论", `href="/login?next=` + url.QueryEscape(newURL) + `"`} {
 		if !strings.Contains(html, s) {
 			t.Fatalf("首页今日话题应该有 %q", s)
 		}
@@ -175,7 +175,7 @@ func TestTopicsAndRankings(t *testing.T) {
 	e.do(alice, "POST", "/admin/topics", url.Values{"topics": {"早餐吃什么\n周末去哪儿"}}, nil)
 	e.web.ForgetCaches() // 最佳楼层一分钟才重算一次
 	_, html = e.do(guest, "GET", "/", nil, nil)
-	for _, s := range []string{"已经有 1 个帖子在聊", `<span class="today-t">` + today.Text + `</span>`, "today-best", `<a class="today-quote" href="` + topicPath + `#f1">我先来</a>`, "1 个表态"} {
+	for _, s := range []string{"已有 1 个帖子参与讨论", `<span class="today-t">` + today.Text + `</span>`, "today-best", `<a class="today-quote" href="` + topicPath + `#f1">我先来</a>`, "1 个表态"} {
 		if !strings.Contains(html, s) {
 			t.Fatalf("首页今日看点应该有 %q", s)
 		}
@@ -254,7 +254,7 @@ func TestDeletedLeavesSlowLists(t *testing.T) {
 		del  func(path, first string)
 	}{
 		{"作者自己删", alice, func(_, first string) { e.do(alice, "POST", first+"/delete", url.Values{}, nil) }},
-		{"版主删", alice, func(_, first string) { e.do(admin, "POST", first+"/delete", url.Values{"reason": {"广告"}}, nil) }},
+		{"版主已删除", alice, func(_, first string) { e.do(admin, "POST", first+"/delete", url.Values{"reason": {"广告"}}, nil) }},
 		{"后台一批删", alice, func(path, _ string) {
 			e.do(admin, "POST", "/admin/posts", url.Values{"id": {strings.TrimPrefix(path, "/t/")}, "action": {"delete"}}, nil)
 		}},

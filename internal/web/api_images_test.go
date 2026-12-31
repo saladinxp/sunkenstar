@@ -87,10 +87,10 @@ func TestAPIImages(t *testing.T) {
 		status         int
 		code, msg      string
 	}{
-		{"空的", "", "image/png", 400, "no_image", "没有收到图片"},
-		{"表单里没有 file", imagePart("image", pic), imageForm, 400, "no_image", "没有收到图片"},
+		{"空的", "", "image/png", 400, "no_image", "未收到图片"},
+		{"表单里没有 file", imagePart("image", pic), imageForm, 400, "no_image", "未收到图片"},
 		{"不是图片", `{"url":"https://example.com/a.png"}`, "application/json", 415, "bad_image", "只能上传"},
-		{"坏的图片", string(pic[:60]), "image/png", 415, "bad_image", "打不开"},
+		{"坏的图片", string(pic[:60]), "image/png", 415, "bad_image", "无法打开"},
 	} {
 		y := b.image(c.status, c.body, c.ct)
 		if at(y, "error", "code") != c.code || !strings.Contains(fmt.Sprint(at(y, "error", "message")), c.msg) {
@@ -189,7 +189,7 @@ func TestAPIImagesLimits(t *testing.T) {
 	// 关了上传。
 	d := newToken(t, e, "阿猫", forum.ScopePost)
 	e.cfg.UploadMaxMB = 0
-	if y := d.image(403, pic, "image/png"); !strings.Contains(fmt.Sprint(at(y, "error", "message")), "没有开放") {
+	if y := d.image(403, pic, "image/png"); !strings.Contains(fmt.Sprint(at(y, "error", "message")), "本站未开放图片上传") {
 		t.Error(y)
 	}
 	if idOf(d.call(200, "GET", "/me", nil), "image_max_mb") != 0 {

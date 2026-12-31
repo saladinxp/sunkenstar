@@ -60,7 +60,7 @@ func TestResetFlow(t *testing.T) {
 	// 账号不存在：显示和存在时一样的话，不发信。
 	res, html := e.do(guest, "POST", "/forgot", url.Values{"login": {"nobody"}}, from("203.0.113.4"))
 	expect(t, res, http.StatusOK)
-	sent := "如果这个账号存在，重置链接已经发到它的注册邮箱了"
+	sent := "如果这个账号存在，重置链接已发送到其注册邮箱"
 	if !strings.Contains(html, sent) || strings.Contains(html, `action="/forgot"`) {
 		t.Fatal("提交以后应该显示已发送")
 	}
@@ -110,7 +110,7 @@ func TestResetFlow(t *testing.T) {
 	// 打开链接：不缓存、不带 Referer。
 	res, html = e.do(guest, "GET", path, nil, nil)
 	expect(t, res, http.StatusOK)
-	if !strings.Contains(html, "给 alice 设置新密码") || !strings.Contains(html, `autocomplete="new-password"`) {
+	if !strings.Contains(html, "为 alice 设置新密码") || !strings.Contains(html, `autocomplete="new-password"`) {
 		t.Fatal("设置新密码页不对")
 	}
 	if res.Header.Get("Cache-Control") != "no-store" || res.Header.Get("Referrer-Policy") != "same-origin" {
@@ -118,7 +118,7 @@ func TestResetFlow(t *testing.T) {
 	}
 	res, html = e.do(guest, "GET", "/reset/not-a-real-token", nil, nil)
 	expect(t, res, http.StatusNotFound)
-	if !strings.Contains(html, "这个链接无效或者已经过期了") {
+	if !strings.Contains(html, "这个链接无效或已过期") {
 		t.Fatal("无效链接应该说明")
 	}
 
@@ -132,7 +132,7 @@ func TestResetFlow(t *testing.T) {
 	// 设好新密码：这台设备登录，别的设备退出，收到提醒邮件。
 	res, html = e.do(guest, "POST", path, url.Values{"password": {"brand-new-pw"}}, from("203.0.113.7"))
 	expect(t, res, http.StatusOK)
-	if res.Request.URL.Path != "/reset/done" || !strings.Contains(html, "这台设备已经帮你登录") {
+	if res.Request.URL.Path != "/reset/done" || !strings.Contains(html, "这台设备已自动登录") {
 		t.Fatalf("改好密码应该跳到完成页：%s", res.Request.URL.Path)
 	}
 	if res, _ = e.do(guest, "GET", "/notifications", nil, nil); res.Request.URL.Path != "/notifications" {
@@ -145,7 +145,7 @@ func TestResetFlow(t *testing.T) {
 	}
 	m = fs.Wait(t, 5*time.Second)
 	p, _ = m.Parse()
-	if m.To[0] != "alice@example.com" || p.Subject != "你在 沉星 的密码已经改了" || !strings.Contains(p.Text, "IP 203.0.113.7") ||
+	if m.To[0] != "alice@example.com" || p.Subject != "你在 沉星 的密码已修改" || !strings.Contains(p.Text, "IP 203.0.113.7") ||
 		!strings.Contains(p.Text, "https://forum.example.com/forgot") {
 		t.Fatalf("提醒邮件不对：%s\n%s", p.Subject, p.Text)
 	}
@@ -182,7 +182,7 @@ func TestResetMailFails(t *testing.T) {
 	e.do(c, "POST", "/register", url.Values{"username": {"阿猫"}, "email": {"cat@example.com"}, "password": {"password-1"}}, nil)
 	res, html := e.do(e.client(true), "POST", "/forgot", url.Values{"login": {"阿猫"}}, nil)
 	expect(t, res, http.StatusOK)
-	if !strings.Contains(html, "重置链接已经发到") {
+	if !strings.Contains(html, "重置链接已发送到其注册邮箱") {
 		t.Fatal("页面应该照常")
 	}
 	deadline := time.Now().Add(5 * time.Second)
@@ -212,13 +212,13 @@ func TestMailAdmin(t *testing.T) {
 
 	_, html := e.do(admin, "GET", "/admin/mail", nil, nil)
 	if !strings.Contains(html, fs.Addr()+" · 发件人 沉星 &lt;noreply@example.com&gt;") || !strings.Contains(html, `hx-post="/admin/mail/test"`) ||
-		!strings.Contains(html, "发到你的邮箱 cat@example.com") || !strings.Contains(html, `name="verify" value="1" checked`) {
+		!strings.Contains(html, "发送到你的邮箱 cat@example.com") || !strings.Contains(html, `name="verify" value="1" checked`) {
 		t.Fatal("后台应该显示邮件服务器、测试按钮和要求验证邮箱")
 	}
 	hx := map[string]string{"HX-Request": "true"}
 	res, frag := e.do(admin, "POST", "/admin/mail/test", nil, hx)
 	expect(t, res, http.StatusOK)
-	if !strings.Contains(frag, "已经发出") || strings.Contains(frag, "<html") {
+	if !strings.Contains(frag, "已发送") || strings.Contains(frag, "<html") {
 		t.Fatalf("测试邮件结果：%s", frag)
 	}
 	m := fs.Wait(t, 5*time.Second)
@@ -227,7 +227,7 @@ func TestMailAdmin(t *testing.T) {
 		t.Fatalf("测试邮件：%v %s\n%s", m.To, p.Subject, p.Text)
 	}
 	res, frag = e.do(e.client(false), "POST", "/admin/mail/test", nil, hx)
-	if strings.Contains(frag, "已经发出") || !strings.HasPrefix(res.Header.Get("HX-Redirect"), "/login") {
+	if strings.Contains(frag, "已发送") || !strings.HasPrefix(res.Header.Get("HX-Redirect"), "/login") {
 		t.Fatal("没登录不能发测试邮件，应该跳到登录页")
 	}
 	res, _ = e.do(alice, "POST", "/admin/mail/test", nil, hx)
@@ -254,7 +254,7 @@ func TestResetWithoutMail(t *testing.T) {
 	for _, method := range []string{"GET", "POST"} {
 		res, html := e.do(e.client(true), method, "/forgot", url.Values{"login": {"alice"}}, nil)
 		expect(t, res, http.StatusOK)
-		if !strings.Contains(html, "这个站还没有配置邮件") || strings.Contains(html, `action="/forgot"`) {
+		if !strings.Contains(html, "本站尚未配置邮件") || strings.Contains(html, `action="/forgot"`) {
 			t.Fatalf("%s /forgot：没配邮件时应该说明", method)
 		}
 	}
@@ -262,7 +262,7 @@ func TestResetWithoutMail(t *testing.T) {
 		t.Fatal("没配邮件时不应该生成令牌")
 	}
 	_, html := e.do(admin, "GET", "/admin/mail", nil, nil)
-	if !strings.Contains(html, "大家还没法自己找回密码") || strings.Contains(html, "/admin/mail/test") {
+	if !strings.Contains(html, "用户目前无法自行找回密码、用邮件登录") || strings.Contains(html, "/admin/mail/test") {
 		t.Fatal("后台应该说明怎么配置邮件")
 	}
 

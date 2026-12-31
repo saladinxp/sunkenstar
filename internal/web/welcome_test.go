@@ -21,15 +21,15 @@ func TestWelcomePages(t *testing.T) {
 	}
 	res, page := e.do(admin, "GET", "/admin/welcome", nil, nil)
 	expect(t, res, 200)
-	contains(t, "没存过时", page, "你好 {名字}，我是站长alice，欢迎来{站名}。", "你好 小鱼干，我是站长alice", "](/b/", `value="verified" checked`, `value="on" aria-checked="false"`, "现在注册不用验证邮箱", `<span class="badge">管理员</span>`)
+	contains(t, "没存过时", page, "你好 {名字}，我是站长alice，欢迎来到{站名}。", "你好 小鱼干，我是站长alice", "](/b/", `value="verified" checked`, `value="on" aria-checked="false"`, "当前注册无需验证邮箱", `<span class="badge">管理员</span>`)
 
 	form := url.Values{"from": {"bob"}, "when": {"join"}, "body": {"嗨 {名字} <b>x</b>"}, "do": {"on"}}
 	res, page = e.do(admin, "POST", "/admin/welcome", form, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "bob 不是版主", page, "要填一个能发言的版主或者管理员", "嗨 {名字} &lt;b&gt;x&lt;/b&gt;", `value="on" aria-checked="false"`)
+	contains(t, "bob 不是版主", page, "须填写一位可以发言的版主或管理员", "嗨 {名字} &lt;b&gt;x&lt;/b&gt;", `value="on" aria-checked="false"`)
 	res, page = e.do(admin, "POST", "/admin/welcome/preview", url.Values{"from": {"nobody"}, "when": {"join"}, "body": {"**嗨** {名字}"}}, map[string]string{"HX-Request": "true"})
 	expect(t, res, 200)
-	contains(t, "预览", page, "<strong>嗨</strong> 小鱼干", "还没填是谁发的", `id="sx-face" class="av av-gone"`, `hx-swap-oob="true"`)
+	contains(t, "预览", page, "<strong>嗨</strong> 小鱼干", "尚未填写发送人", `id="sx-face" class="av av-gone"`, `hx-swap-oob="true"`)
 	notContains(t, "预览只有两块", page, "<html", "admin-wrap")
 
 	// 先发给自己看看，不保存
@@ -37,12 +37,12 @@ func TestWelcomePages(t *testing.T) {
 	form.Set("do", "test")
 	res, page = e.do(admin, "POST", "/admin/welcome", form, nil)
 	expect(t, res, 200)
-	contains(t, "发给自己了", page, "发给你自己了", `href="/messages/alice"`, "嗨 {名字}", `value="on" aria-checked="false"`)
+	contains(t, "发给自己了", page, "已发送给你自己", `href="/messages/alice"`, "嗨 {名字}", `value="on" aria-checked="false"`)
 	_, page = e.do(admin, "GET", "/messages", nil, nil)
 	contains(t, "自己的私信", page, `href="/messages/alice"`, "dm-conv-new")
 	res, page = e.do(admin, "GET", "/messages/alice", nil, nil)
 	expect(t, res, 200)
-	contains(t, "自己的对话", page, "嗨 alice", "dm-theirs", "这是发给你自己看的样子")
+	contains(t, "自己的对话", page, "嗨 alice", "dm-theirs", "这是发送给你自己的预览")
 	notContains(t, "自己的对话", page, `id="dm-body"`, "dm-mine")
 	res, _ = e.do(admin, "POST", "/messages/alice", url.Values{"body": {"自言自语"}}, nil)
 	expect(t, res, 200) // 跳回列表
@@ -61,7 +61,7 @@ func TestWelcomePages(t *testing.T) {
 	form.Set("do", "on")
 	res, page = e.do(admin, "POST", "/admin/welcome", form, nil)
 	expect(t, res, 200)
-	contains(t, "打开了", page, "打开了。以后注册的人会收到", `value="off" aria-checked="true"`)
+	contains(t, "打开了", page, "已开启。此后注册的用户会收到", `value="off" aria-checked="true"`)
 	carol := e.signup(t, "carol")
 	_, page = e.do(carol, "GET", "/messages", nil, nil)
 	contains(t, "新来的人", page, `href="/messages/alice"`, "嗨 carol", "dm-conv-new")
@@ -82,9 +82,9 @@ func TestWelcomePages(t *testing.T) {
 	form.Set("body", "换一句 {站名}")
 	res, page = e.do(admin, "POST", "/admin/welcome", form, nil)
 	expect(t, res, 200)
-	contains(t, "保存", page, "存好了，已经生效。", "换一句 {站名}", `aria-checked="true"`)
+	contains(t, "保存", page, "已保存并生效。", "换一句 {站名}", `aria-checked="true"`)
 	_, page = e.do(admin, "GET", "/admin/log", nil, nil)
-	contains(t, "日志", page, "欢迎私信", "欢迎私信写的话", "欢迎私信什么时候发", "注册好就发")
+	contains(t, "日志", page, "欢迎私信", "欢迎私信的内容", "欢迎私信的发送时机", "注册后立即发送")
 
 	// 用来发的人不是管理员了：页面上说一声，还关得掉
 	e.svc.DB().User.Update().Where(user.Username("bob")).SetRole(user.RoleModerator).ExecX(ctx)
@@ -93,12 +93,12 @@ func TestWelcomePages(t *testing.T) {
 	expect(t, res, 200)
 	e.svc.DB().User.Update().Where(user.Username("bob")).SetRole(user.RoleMember).ExecX(ctx)
 	_, page = e.do(admin, "GET", "/admin/welcome", nil, nil)
-	contains(t, "发不了", page, "现在没有在发", `value="bob"`)
+	contains(t, "发不了", page, "当前已暂停发送", `value="bob"`)
 	form.Set("do", "off")
 	form.Set("body", "")
 	res, page = e.do(admin, "POST", "/admin/welcome", form, nil)
 	expect(t, res, 200)
-	contains(t, "关掉", page, "关掉了，不会再发", `value="on" aria-checked="false"`)
+	contains(t, "关掉", page, "已关闭，不再发送", `value="on" aria-checked="false"`)
 	if set, err := e.svc.WelcomeSettings(ctx); err != nil || set.On || set.Body != "换一句 {站名}" {
 		t.Errorf("关掉以后：%+v %v", set, err)
 	}

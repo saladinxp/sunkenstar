@@ -39,7 +39,7 @@ func TestStarting(t *testing.T) {
 	if res.StatusCode != http.StatusServiceUnavailable || res.Header.Get("Retry-After") == "" || res.Header.Get("Refresh") == "" {
 		t.Fatalf("应该是 503，隔几秒再来：%d %v", res.StatusCode, res.Header)
 	}
-	for _, want := range []string{"正在升级，马上就好", "星港", "noindex", `href="/bbs/t/12?page=3"`} {
+	for _, want := range []string{"正在升级，请稍候", "星港", "noindex", `href="/bbs/t/12?page=3"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("页面里没有 %q", want)
 		}

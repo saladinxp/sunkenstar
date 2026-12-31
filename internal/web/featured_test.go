@@ -37,9 +37,9 @@ func TestFeaturedPages(t *testing.T) {
 	_, page := e.do(guest, "GET", "/", nil, nil)
 	contains(t, "首页的排序标签", page, `href="/?sort=featured"`, ">精华</a>")
 	_, page = e.do(guest, "GET", "/?sort=featured", nil, nil)
-	contains(t, "空的精华列表", page, "这里还没有精华帖。版主会把好帖子加进来。")
+	contains(t, "空的精华列表", page, "暂无精华帖。版主会将优质帖子加入精华。")
 	_, page = e.do(guest, "GET", "/b/"+b.Slug+"?sort=featured", nil, nil)
-	contains(t, "版块页的精华标签", page, `class="on">精华</a>`, "这里还没有精华帖")
+	contains(t, "版块页的精华标签", page, `class="on">精华</a>`, "暂无精华帖")
 
 	// 版务菜单里有"加入精华"；普通成员加不了。
 	_, page = e.do(admin, "GET", threadPath, nil, nil)

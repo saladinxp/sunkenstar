@@ -48,7 +48,7 @@ func TestAnonymousBoardPages(t *testing.T) {
 	expect(t, res, http.StatusNotFound)
 	res, page = e.do(alice, "GET", editPath, nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "修改版块页", page, "修改版块：树洞", `name="anonymous" value="1" checked`, `<option value="plum" selected>`, "已经发出去的帖子保持原样")
+	contains(t, "修改版块页", page, "修改版块：树洞", `name="anonymous" value="1" checked`, `<option value="plum" selected>`, "已发布的帖子保持原样")
 	res, page = e.do(alice, "POST", editPath, url.Values{"name": {" "}, "color": {"plum"}, "anonymous": {"1"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
 	contains(t, "名字空着", page, `<p class="field-err">`, `name="anonymous" value="1" checked`)
@@ -123,7 +123,7 @@ func TestAnonymousBoardPages(t *testing.T) {
 		t.Error("本人不该看到别人是谁")
 	}
 	_, page = e.do(alice, "GET", threadPath, nil, nil)
-	contains(t, "管理员看匿名帖", page, `href="/u/bob" title="只有版主和管理员看得到代号后面是谁">实为 bob</a>`, `>实为 carol</a>`, "这是匿名帖，回复后你会得到一个代号")
+	contains(t, "管理员看匿名帖", page, `href="/u/bob" title="仅版主和管理员可以查看代号对应的用户">实为 bob</a>`, `>实为 carol</a>`, "这是匿名帖，回复后你将获得一个代号")
 
 	// 列表、版块页、搜索：代号和"匿名"标，没有真名。
 	for _, path := range []string{"/", "/b/hole", "/search?q=" + url.QueryEscape("游泳")} {

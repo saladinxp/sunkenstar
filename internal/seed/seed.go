@@ -596,13 +596,13 @@ var (
 
 // zhHole 和 enHole 是演示用的匿名版块的名字和简介。
 var (
-	zhHole = [2]string{"树洞", "说点不方便署名的话"}
+	zhHole = [2]string{"树洞", "匿名发言，不显示作者"}
 	enHole = [2]string{"Confessions", "Say it without your name on it"}
 )
 
 // zhBoards 和 enBoards 是演示用的公告版、版主办公室的名字和简介。
 var (
-	zhBoards = [2][2]string{{"公告", "规则、更新和活动都在这里通知"}, {"版主办公室", "只有版主看得到，商量处理中的事"}}
+	zhBoards = [2][2]string{{"公告", "规则、更新与活动通知"}, {"版主办公室", "仅版主可见，用于讨论处理中的事项"}}
 	enBoards = [2][2]string{{"Announcements", "Rules, updates and events"}, {"Mod office", "Only moderators can see this. For cases in progress"}}
 )
 

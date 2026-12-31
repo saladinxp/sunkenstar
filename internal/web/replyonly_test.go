@@ -64,12 +64,12 @@ func TestReplyOnlyNotLeaked(t *testing.T) {
 		head map[string]string
 		want string // 这一页确实显示了那段内容的外面
 	}{
-		{"游客", guest, tp, nil, "登录以后回个帖，就能看到这段内容"},
-		{"carol", carol, tp, nil, "回帖以后才能看到这段内容"},
-		{"carol", carol, tp + "?by=1", nil, "回帖以后才能看到这段内容"},
+		{"游客", guest, tp, nil, "登录并回帖后，即可查看这段内容"},
+		{"carol", carol, tp, nil, "回帖后才能查看这段内容"},
+		{"carol", carol, tp + "?by=1", nil, "回帖后才能查看这段内容"},
 		{"carol", carol, tp + "?quote=3", nil, "下载地址 ███"},
-		{"carol", carol, tp + "/new?after=1&page=1", hx, "回帖以后才能看到这段内容"},
-		{"carol", carol, tp + "/new?after=1&page=1&by=1", hx, "回帖以后才能看到这段内容"},
+		{"carol", carol, tp + "/new?after=1&page=1", hx, "回帖后才能查看这段内容"},
+		{"carol", carol, tp + "/new?after=1&page=1&by=1", hx, "回帖后才能查看这段内容"},
 		{"carol", carol, "/notifications", nil, "下载地址 ███"},
 		{"carol", carol, "/?sort=follow", nil, "资源帖"},
 		{"游客", guest, "/", nil, "资源帖"},
@@ -102,12 +102,12 @@ func TestReplyOnlyNotLeaked(t *testing.T) {
 	// 猜不出来：搜里面有的和没有的，看到的一样
 	for _, q := range []string{"secret", "secreu"} {
 		_, page := e.do(carol, "GET", "/search?q="+q, nil, nil)
-		contains(t, "搜 "+q, page, "没有找到")
+		contains(t, "搜 "+q, page, "未找到")
 		notContains(t, "搜 "+q, page, "资源帖")
 	}
 
 	// 看得到的人：圈着、标着"回复可见"，里面的链接、图片、剧透照常。引用按钮带的摘要还是盖着的。
-	for who, c := range map[string]*http.Client{"楼主": alice, "回过帖的": bob} {
+	for who, c := range map[string]*http.Client{"楼主": alice, "回帖后才能查看这段内容": bob} {
 		_, page := e.do(c, "GET", tp, nil, nil)
 		contains(t, who, page, `<section class="reply-only ro-open"><header><span class="ro-tag">回复可见</span>下载地址</header>`, "https://pan.example.com/secret", `<span class="spoiler" tabindex="0">暗号</span>`)
 		notContains(t, who, page, `class="ro-lock"`)
@@ -147,7 +147,7 @@ func TestReplyOnlyFlow(t *testing.T) {
 	notContains(t, "没开时的发帖页", page, "data-hide-tool", ":::hide")
 	res, page := e.do(alice, "POST", "/new", url.Values{"board": {id}, "title": {"资源"}, "body": {body}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "没开时发帖", page, "这个版块不能用回复可见", "提取码 zx81")
+	contains(t, "没开时发帖", page, "这个版块不能使用回复可见", "提取码 zx81")
 
 	// 后台打开，列表里有标记，再打开表单是勾着的。
 	res, _ = e.do(admin, "POST", "/admin/boards/"+id, url.Values{"name": {bd.Name}, "color": {bd.Color}, "position": {"10"}, "reply_to_view": {"1"}}, nil)
@@ -170,10 +170,10 @@ func TestReplyOnlyFlow(t *testing.T) {
 	_, page = e.do(alice, "GET", tp, nil, nil)
 	contains(t, "楼主的回复框", page, `data-spoiler-insert="#reply-body" data-block data-word="hide"`)
 	_, page = e.do(bob, "GET", tp, nil, nil)
-	contains(t, "没回过的人", page, `data-go-reply`, "去回帖")
+	contains(t, "没回过的人", page, `data-go-reply`, "前往回帖")
 	notContains(t, "没回过的人", page, `data-word="hide"`, "zx81")
 	res, page = e.do(bob, "POST", tp+"/reply", url.Values{"body": {body}, "page": {"1"}}, hx)
-	contains(t, "别人写回复可见", page, "只有楼主能用回复可见")
+	contains(t, "别人写回复可见", page, "只有楼主可以使用回复可见")
 	if res.Header.Get("HX-Retarget") != "#reply-error" {
 		t.Errorf("报错该放在回复框下面：%v", res.Header)
 	}
@@ -221,7 +221,7 @@ func TestReplyOnlyLater(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	res, page := e.do(dave, "POST", tp+"/reply", url.Values{"body": {"看看"}, "page": {"1"}}, hx)
+	res, page := e.do(dave, "POST", tp+"/reply", url.Values{"body": {"查看"}, "page": {"1"}}, hx)
 	expect(t, res, http.StatusOK)
 	contains(t, "在第 1 页回帖", page, "提取码 zx81", "我的回帖在", tp+"?page=2#f32")
 	notContains(t, "在第 1 页回帖", page, `id="f32"`)
@@ -229,7 +229,7 @@ func TestReplyOnlyLater(t *testing.T) {
 		t.Errorf("不用跳走：%v", res.Header)
 	}
 	eve := regUser(t, e, "evelyn")
-	res, _ = e.do(eve, "POST", tp+"/reply", url.Values{"body": {"看看"}, "page": {"3"}}, hx)
+	res, _ = e.do(eve, "POST", tp+"/reply", url.Values{"body": {"查看"}, "page": {"3"}}, hx)
 	if got := res.Header.Get("HX-Redirect"); got != tp+"?page=2#f33" {
 		t.Errorf("在别的页回帖：%q", got)
 	}
@@ -240,7 +240,7 @@ func TestReplyOnlyLater(t *testing.T) {
 	}
 	for _, c := range []*http.Client{regUser(t, e, "frank"), e.client(false)} {
 		_, page = e.do(c, "GET", tp, nil, nil)
-		contains(t, "锁了以后", page, "主题已经锁定，不能再回了")
+		contains(t, "锁了以后", page, "主题已锁定，不能再回复")
 		notContains(t, "锁了以后", page, "zx81", "data-go-reply")
 	}
 
@@ -253,8 +253,8 @@ func TestReplyOnlyLater(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, page = e.do(e.client(false), "GET", tp, nil, nil)
-	contains(t, "只有版主能回", page, "回过帖的人才看得到这段内容")
-	notContains(t, "只有版主能回", page, "zx81", "登录以后回个帖")
+	contains(t, "只有版主能回", page, "回帖后才能查看这段内容")
+	notContains(t, "只有版主能回", page, "zx81", "登录并回帖后")
 	hideBoard(t, e, bd, true)
 
 	// 先审后发：自己看得到自己写的，标着回复可见；回帖在等审核时说还在等。
@@ -274,7 +274,7 @@ func TestReplyOnlyLater(t *testing.T) {
 	expect(t, res, http.StatusOK)
 	notContains(t, "压下来的回帖", page, "zx81")
 	_, page = e.do(bob, "GET", t2p, nil, nil)
-	contains(t, "在等审核", page, "你的回帖还在等审核，通过以后就能看到这段内容")
+	contains(t, "在等审核", page, "你的回帖正在等待审核，通过后即可查看这段内容")
 	notContains(t, "在等审核", page, "zx81", "data-go-reply")
 	_, page = e.do(bob, "GET", t2p, nil, map[string]string{"Accept-Language": "en"})
 	contains(t, "英文", page, "Your reply is waiting for review")
@@ -296,7 +296,7 @@ func TestReplyOnlyVideo(t *testing.T) {
 	_, page := e.do(bob, "GET", tp, nil, nil)
 	contains(t, "回帖以前", page, "BV1GJ411x7h7", "ro-lock")
 	notContains(t, "回帖以前", page, "zx81")
-	res, page := e.do(bob, "POST", tp+"/reply", url.Values{"body": {"看完了"}, "page": {"1"}}, map[string]string{"HX-Request": "true"})
+	res, page := e.do(bob, "POST", tp+"/reply", url.Values{"body": {"已全部显示"}, "page": {"1"}}, map[string]string{"HX-Request": "true"})
 	expect(t, res, http.StatusOK)
 	contains(t, "回帖以后", page, `hx-swap-oob="true"`, "zx81")
 	notContains(t, "回帖以后", page, "BV1GJ411x7h7")

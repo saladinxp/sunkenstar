@@ -58,7 +58,7 @@ func TestMailSettings(t *testing.T) {
 	// 没配过：先选中 QQ 邮箱，登录页没有邮件登录。
 	res, html := e.do(admin, "GET", "/admin/mail", nil, nil)
 	expect(t, res, http.StatusOK)
-	if !strings.Contains(html, "没配置") || !strings.Contains(html, `value="qq" data-kind="own" checked`) || strings.Contains(html, "/admin/mail/off") {
+	if !strings.Contains(html, "未配置") || !strings.Contains(html, `value="qq" data-kind="own" checked`) || strings.Contains(html, "/admin/mail/off") {
 		t.Fatal("没配过时的页面不对")
 	}
 	if _, html = e.do(e.client(true), "GET", "/login", nil, nil); strings.Contains(html, "用邮件登录") {
@@ -70,7 +70,7 @@ func TestMailSettings(t *testing.T) {
 	e.svc.Now = func() time.Time { return now.Add(time.Hour) }
 	res, html = e.do(admin, "POST", "/admin/mail", mailFormFor(fs), nil)
 	expect(t, res, http.StatusForbidden)
-	if !strings.Contains(html, "要改邮件设置，先再输一遍密码") || !strings.Contains(html, `href="/admin/mail"`) || res.Header.Get("Cache-Control") != "no-store" {
+	if !strings.Contains(html, "如需修改邮件设置，请再次输入密码") || !strings.Contains(html, `href="/admin/mail"`) || res.Header.Get("Cache-Control") != "no-store" {
 		t.Fatal("应该先确认是本人")
 	}
 	if fs.Count() != 0 || e.configFile() != "" {
@@ -78,13 +78,13 @@ func TestMailSettings(t *testing.T) {
 	}
 	res, html = e.do(admin, "POST", "/admin/mail", mailFormFor(fs, "confirm_password", "password-1"), nil)
 	expect(t, res, http.StatusOK)
-	if !strings.Contains(html, "测试邮件发到 cat@example.com 了") || !strings.Contains(html, fs.Addr()+" · 发件人 沉星 &lt;noreply@example.com&gt;") {
+	if !strings.Contains(html, "测试邮件已发送到 cat@example.com，") || !strings.Contains(html, fs.Addr()+" · 发件人 沉星 &lt;noreply@example.com&gt;") {
 		t.Fatalf("存好以后的页面不对")
 	}
 	if m := fs.Wait(t, 5*time.Second); m.To[0] != "cat@example.com" || m.User != "bot@example.com" {
 		t.Fatalf("测试邮件：%+v", m)
 	}
-	if strings.Contains(html, "mail-secret-1") || !strings.Contains(html, "已经存着了") {
+	if strings.Contains(html, "mail-secret-1") || !strings.Contains(html, "已保存") {
 		t.Fatal("存着的密码不能放回页面上")
 	}
 
@@ -118,7 +118,7 @@ func TestMailSettings(t *testing.T) {
 	f := mailFormFor(fs, "password", "")
 	f.Del("verify")
 	_, html = e.do(admin, "POST", "/admin/mail", f, nil)
-	if !strings.Contains(html, "存好了，已经生效。</p>") || !strings.Contains(e.configFile(), "SUNKENSTAR_VERIFY_EMAIL=false") || !strings.Contains(e.configFile(), "mail-secret-1") {
+	if !strings.Contains(html, "已保存并生效。</p>") || !strings.Contains(e.configFile(), "SUNKENSTAR_VERIFY_EMAIL=false") || !strings.Contains(e.configFile(), "mail-secret-1") {
 		t.Fatalf("只改验证：\n%s", e.configFile())
 	}
 	fs.None(t, 200*time.Millisecond)
@@ -132,7 +132,7 @@ func TestMailSettings(t *testing.T) {
 	for _, kv := range [][]string{{"host", "localhost", "port", strconv.Itoa(evil.Port)}, {"user", "other@example.com"}} {
 		res, html = e.do(admin, "POST", "/admin/mail", mailFormFor(fs, append(kv, "password", "")...), nil)
 		expect(t, res, http.StatusUnprocessableEntity)
-		if !strings.Contains(html, "密码要重新填一遍") {
+		if !strings.Contains(html, "请重新填写密码") {
 			t.Fatalf("%v：应该要求重新填密码", kv)
 		}
 	}
@@ -143,7 +143,7 @@ func TestMailSettings(t *testing.T) {
 	// 密码填错了：说清楚原因，不存，原来的照用；刚填的留在表单里。硬要存也可以。
 	res, html = e.do(admin, "POST", "/admin/mail", mailFormFor(fs, "password", "wrong-one"), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	for _, s := range []string{"测试邮件没发出去，设置还没存", "对方不让 bot@example.com 登录", "535 5.7.8 authentication failed", `value="wrong-one"`, `name="force"`} {
+	for _, s := range []string{"测试邮件发送失败，设置尚未保存", "对方拒绝 bot@example.com 登录", "535 5.7.8 authentication failed", `value="wrong-one"`, `name="force"`} {
 		if !strings.Contains(html, s) {
 			_, at, _ := strings.Cut(html, "mail-fail")
 			t.Fatalf("发不出去时页面上该有 %q：%.600s", s, at)
@@ -153,18 +153,18 @@ func TestMailSettings(t *testing.T) {
 		t.Fatal("发不出去时不该存")
 	}
 	_, frag := e.do(admin, "POST", "/admin/mail/test", nil, map[string]string{"HX-Request": "true"})
-	if !strings.Contains(frag, "已经发出") {
+	if !strings.Contains(frag, "已发送") {
 		t.Fatalf("原来的设置应该还能用：%s", frag)
 	}
 	fs.Wait(t, 5*time.Second)
 	_, html = e.do(admin, "POST", "/admin/mail", mailFormFor(fs, "password", "wrong-one", "force", "1"), nil)
-	if !strings.Contains(html, "存好了，已经生效。</p>") || !strings.Contains(e.configFile(), "wrong-one") {
+	if !strings.Contains(html, "已保存并生效。</p>") || !strings.Contains(e.configFile(), "wrong-one") {
 		t.Fatal("硬要存的应该存下来")
 	}
 	// 没开脚本时点"发测试邮件"，结果显示在整页里。
 	res, html = e.do(admin, "POST", "/admin/mail/test", nil, nil)
 	expect(t, res, http.StatusOK)
-	if !strings.Contains(html, "发送失败：对方不让") || !strings.Contains(html, "<html") {
+	if !strings.Contains(html, "发送失败：对方拒绝") || !strings.Contains(html, "<html") {
 		t.Fatal("没开脚本时也该看到结果")
 	}
 
@@ -173,7 +173,7 @@ func TestMailSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, html = e.do(admin, "POST", "/admin/mail/off", nil, nil)
-	if s := e.configFile(); !strings.Contains(html, "邮件关掉了") || strings.Contains(s, "SMTP") || strings.Contains(s, "MAIL_FROM") || !strings.Contains(s, "别的设置") {
+	if s := e.configFile(); !strings.Contains(html, "邮件已关闭") || strings.Contains(s, "SMTP") || strings.Contains(s, "MAIL_FROM") || !strings.Contains(s, "别的设置") {
 		t.Fatalf("关掉以后：\n%s", s)
 	}
 	if _, html = e.do(e.client(true), "GET", "/login", nil, nil); strings.Contains(html, "用邮件登录") {
@@ -200,7 +200,7 @@ func TestMailSettingsLocked(t *testing.T) {
 	f := mailFormFor(evil)
 	f.Del("verify")
 	_, html = e.do(admin, "POST", "/admin/mail", f, nil)
-	if s := e.configFile(); !strings.Contains(html, "存好了") || evil.Count() != 0 || strings.Contains(s, "SMTP") || !strings.Contains(s, "SUNKENSTAR_VERIFY_EMAIL=false") {
+	if s := e.configFile(); !strings.Contains(html, "已保存") || evil.Count() != 0 || strings.Contains(s, "SMTP") || !strings.Contains(s, "SUNKENSTAR_VERIFY_EMAIL=false") {
 		t.Fatalf("只该改要不要验证：\n%s", s)
 	}
 	if !strings.Contains(html, fs.Addr()) || e.svc.VerifyEmail.Load() {
@@ -232,24 +232,24 @@ func TestMailSettingsForm(t *testing.T) {
 		kv   []string
 		want string
 	}{
-		"没选哪家":      {[]string{"preset", "x"}, "先选一家"},
-		"QQ 不是邮箱":   {[]string{"preset", "qq", "user", "12345"}, "填完整的邮箱地址"},
-		"QQ 没填密码":   {[]string{"preset", "qq", "user", "1@qq.com", "password", " "}, "填授权码"},
-		"Resend 发件": {[]string{"preset", "resend", "from", ""}, "填完整的邮箱地址"},
+		"没选哪家":      {[]string{"preset", "x"}, "请先选择一家"},
+		"QQ 不是邮箱":   {[]string{"preset", "qq", "user", "12345"}, "请填写完整的邮箱地址"},
+		"QQ 没填密码":   {[]string{"preset", "qq", "user", "1@qq.com", "password", " "}, "请填写授权码、密钥或密码"},
+		"Resend 发件": {[]string{"preset", "resend", "from", ""}, "请填写完整的邮箱地址"},
 		"Brevo 登录名": {[]string{"preset", "brevo", "user", ""}, "登录名"},
 		"服务器带网址":    {[]string{"host", "https://smtp.example.com"}, "不带 https://"},
 		"端口":        {[]string{"port", "99999"}, "1 到 65535"},
-		"加密方式":      {[]string{"security", "ssl3"}, "选一种加密方式"},
-		"明文连外面":     {[]string{"host", "smtp.example.com"}, "明文传出去"},
-		"名字":        {[]string{"name", "a<b>"}, "< > 这样的符号"},
-		"密码里有换行":    {[]string{"password", "a\nb"}, "填授权码"},
+		"加密方式":      {[]string{"security", "ssl3"}, "请选择加密方式"},
+		"明文连外面":     {[]string{"host", "smtp.example.com"}, "不加密时密码会以明文传输"},
+		"名字":        {[]string{"name", "a<b>"}, "或包含 < > 等符号"},
+		"密码里有换行":    {[]string{"password", "a\nb"}, "请填写授权码、密钥或密码"},
 	} {
 		f := url.Values{"preset": {"other"}, "host": {"127.0.0.1"}, "port": {"1"}, "security": {"none"}, "user": {"u"}, "password": {"p"}, "from": {"a@example.com"}}
 		for i := 0; i < len(c.kv); i += 2 {
 			f.Set(c.kv[i], c.kv[i+1])
 		}
 		res, html := e.do(admin, "POST", "/admin/mail", f, nil)
-		if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(html, strings.NewReplacer("<", "&lt;", ">", "&gt;").Replace(c.want)) || strings.Contains(html, "测试邮件没发出去") {
+		if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(html, strings.NewReplacer("<", "&lt;", ">", "&gt;").Replace(c.want)) || strings.Contains(html, "测试邮件发送失败") {
 			t.Errorf("%s：%d，页面上该有 %q", name, res.StatusCode, c.want)
 		}
 	}
@@ -273,7 +273,7 @@ func TestMailSettingsForm(t *testing.T) {
 			config.MailSettings{Host: "smtp-relay.brevo.com", Port: 587, Security: "starttls", User: "x@smtp-brevo.com", Password: "k", From: "no@example.com"}, "brevo"},
 		{[]string{"host", "smtp.example.com", "port", "", "security", "", "user", "me@example.com", "password", `p "$x" #1\`, "from", ""},
 			config.MailSettings{Host: "smtp.example.com", Port: 465, Security: "tls", User: "me@example.com", Password: `p "$x" #1\`, From: "me@example.com"}, "other"},
-		{[]string{"host", "127.0.0.1", "port", "25", "user", "", "password", "没用上"},
+		{[]string{"host", "127.0.0.1", "port", "25", "user", "", "password", "尚未使用"},
 			config.MailSettings{Host: "127.0.0.1", Port: 25, Security: "none", From: "evil@example.com"}, "other"},
 	} {
 		f := url.Values{"preset": {"other"}, "host": {"evil.example.com"}, "port": {"1"}, "security": {"none"}, "from": {"evil@example.com"}, "force": {"1"}}
@@ -339,7 +339,7 @@ func TestMailSettingsWriteFails(t *testing.T) {
 	}
 	res, html := e.do(admin, "POST", "/admin/mail", mailFormFor(fs), nil)
 	expect(t, res, http.StatusInternalServerError)
-	if !strings.Contains(html, "没存成，设置还是原来的") || !strings.Contains(html, "没配置") || e.svc.VerifyEmail.Load() {
+	if !strings.Contains(html, "保存失败，设置未更改") || !strings.Contains(html, "未配置") || e.svc.VerifyEmail.Load() {
 		t.Fatal("写不进去时不该换上新设置")
 	}
 }

@@ -277,7 +277,7 @@ func (d SettingsData) rows(ctx context.Context, p Page) []settingsRow {
 		out = append(out, settingsRow{Icon: phoneIcon(18), Label: t("push.heading"), Text: text, URL: settingsURL("push")})
 	}
 	if d.NoticeMail || d.DigestDays > 0 {
-		out = append(out, settingsRow{Icon: bellIcon(17), Label: t("note.heading"), Text: pick(d.NoticeMail && p.User.NoticeMail || d.DigestDays > 0 && forum.WantsDigest(p.User), t("note.row_on"), t("note.row_off")), URL: settingsURL("notice")})
+		out = append(out, settingsRow{Icon: bellIcon(17), Label: t("note.mail_heading"), Text: pick(d.NoticeMail && p.User.NoticeMail || d.DigestDays > 0 && forum.WantsDigest(p.User), t("note.row_on"), t("note.row_off")), URL: settingsURL("notice")})
 	}
 	out = append(out,
 		settingsRow{Icon: blockIcon(), Label: t("block.heading"), Text: pick(len(d.Blocked) > 0, t("settings.people", len(d.Blocked)), t("settings.nobody")), URL: settingsURL("blocked")},

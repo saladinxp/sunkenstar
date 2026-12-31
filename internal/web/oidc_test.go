@@ -77,11 +77,11 @@ func TestOIDCAdmin(t *testing.T) {
 		name, want string
 		kv         []string
 	}{
-		{"没填", "地址要写成", []string{"url", "", "id", "", "secret", ""}},
-		{"外面的 http", "地址要写成", []string{"url", "http://sso.example.com"}},
-		{"名字太长", "最多 20 个字", []string{"name", strings.Repeat("长", 21)}},
-		{"密钥错了", "对方不认这个 ID 和密钥，重新复制一遍。对方说：Invalid client credentials", []string{"secret", "wrong"}},
-		{"路径错了", "没有找到 OpenID Connect 的说明", []string{"url", e.idp.URL + "/realms/none"}},
+		{"没填", "地址格式须为", []string{"url", "", "id", "", "secret", ""}},
+		{"外面的 http", "地址格式须为", []string{"url", "http://sso.example.com"}},
+		{"名字过长", "最多 20 个字", []string{"name", strings.Repeat("长", 21)}},
+		{"密钥错了", "对方不接受此 ID 和密钥，请重新复制。对方返回：Invalid client credentials", []string{"secret", "wrong"}},
+		{"路径错了", "未找到 OpenID Connect 的配置说明", []string{"url", e.idp.URL + "/realms/none"}},
 	} {
 		res, html = e.do(e.admin, "POST", oidcPost, e.form(x.kv...), nil)
 		expect(t, res, http.StatusUnprocessableEntity)
@@ -94,7 +94,7 @@ func TestOIDCAdmin(t *testing.T) {
 	e.idp.Do(func() { e.idp.Down = true })
 	res, html = e.do(e.admin, "POST", oidcPost, e.form(), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "对方坏了", html, "先不管，照样保存")
+	contains(t, "对方坏了", html, "忽略，仍然保存")
 	e.connect("force", "1")
 	// 这时有人点登录：回登录页说没成，不会报错。
 	res, _ = e.do(guest, "GET", "/oauth/oidc?next=%2Fb%2Ftalk", nil, nil)
@@ -107,7 +107,7 @@ func TestOIDCAdmin(t *testing.T) {
 		t.Fatalf("重启以后：%+v", c)
 	}
 	_, html = e.do(e.admin, "GET", "/admin/signin?done=oidc", nil, nil)
-	contains(t, "存好以后", html, "登录页已经有这个按钮", "已经存着了", "以前绑定过的人要重新绑定")
+	contains(t, "存好以后", html, "登录页已显示此按钮", "已保存", "以前绑定过的用户需要重新绑定")
 	lacksText(t, "存好以后", html, oidctest.Secret)
 	_, html = e.do(guest, "GET", "/login", nil, nil)
 	contains(t, "登录页", html, `href="/oauth/oidc?next=%2F"`, "用“公司&lt;账号&gt;”登录")
@@ -127,7 +127,7 @@ func TestOIDCAdmin(t *testing.T) {
 	evil := oidctest.New(t)
 	res, html = e.do(e.admin, "POST", oidcPost, e.form("url", evil.URL, "secret", ""), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "换了地址", html, "密钥要重新填一遍", `id="oauth-oidc"><details open>`)
+	contains(t, "换了地址", html, "请重新填写密钥", `id="oauth-oidc"><details open>`)
 	if evil.Tries != 0 {
 		t.Error("存着的密钥发给别人了")
 	}
@@ -174,9 +174,9 @@ func TestOIDCLogin(t *testing.T) {
 	// 第一次来：起个名字，邮箱是对方验证过的。
 	li := map[string]any{"sub": "1", "preferred_username": "li.lei@corp.example", "name": "李雷", "email": "li@corp.example", "email_verified": true}
 	c := e.client(false)
-	where("第一次来", e.login(c, li), "/oauth/signup")
+	where("首次登录的用户", e.login(c, li), "/oauth/signup")
 	_, html := e.do(c, "GET", "/oauth/signup", nil, nil)
-	contains(t, "起名字", html, "你用“公司账号”登录，那边的账号是 li.lei@corp.example", `value="lilei"`, "li@corp.example", "来自“公司账号”，已验证")
+	contains(t, "起名字", html, "你正在使用“公司账号”登录，对应的账号是 li.lei@corp.example", `value="lilei"`, "li@corp.example", "来自“公司账号”，已验证")
 	res, _ := e.do(c, "POST", "/oauth/signup", vals("username", "李雷"), from("198.51.103.1"))
 	goesTo(t, "注册好", res, "/b/talk")
 	if u := mustUser(t, e.env, "李雷"); u.Email != "li@corp.example" || u.EmailVerified == nil || !*u.EmailVerified {
@@ -186,7 +186,7 @@ func TestOIDCLogin(t *testing.T) {
 	c = e.client(false)
 	where("第二次来", e.login(c, li), "/b/talk")
 	_, html = e.do(c, "GET", "/settings/login", nil, nil)
-	contains(t, "设置页", html, "公司账号", "已绑定 li.lei@corp.example", `aria-label="解绑“公司账号”"`)
+	contains(t, "设置页", html, "公司账号", "已绑定 li.lei@corp.example", `解绑“公司账号”`)
 
 	// 邮箱已经注册过：不自动当成同一个人，哪怕是站长的邮箱。
 	boss := map[string]any{"sub": "2", "email": "cat@example.com", "email_verified": true}
@@ -201,14 +201,14 @@ func TestOIDCLogin(t *testing.T) {
 	c = e.client(false)
 	where("邮箱没验证过", e.login(c, map[string]any{"sub": "3", "email": "cat@example.com"}), "/oauth/signup")
 	_, html = e.do(c, "GET", "/oauth/signup", nil, nil)
-	contains(t, "邮箱没验证过", html, `name="email" type="email" value="cat@example.com"`, "“公司账号”没有给验证过的邮箱")
+	contains(t, "邮箱没验证过", html, `name="email" type="email" value="cat@example.com"`, "“公司账号”未提供经过验证的邮箱")
 	res, _ = e.do(c, "POST", "/oauth/signup", vals("username", "冒名", "email", "cat@example.com"), from("198.51.103.2"))
 	expect(t, res, http.StatusUnprocessableEntity)
 
 	// 站长先登录再绑定。
 	where("绑定", e.login(e.admin, boss), "/settings/login?linked=oidc#oauth")
 	_, html = e.do(e.admin, "GET", "/settings/login?linked=oidc", nil, nil)
-	contains(t, "绑好了", html, "绑定好了，以后可以用“公司账号”登录。")
+	contains(t, "绑好了", html, "已绑定，以后可以用“公司账号”登录。")
 	c = e.client(false)
 	where("站长用它登录", e.login(c, boss), "/b/talk")
 
@@ -226,13 +226,13 @@ func TestOIDCLogin(t *testing.T) {
 		where("新那家的 "+id+" 号", e.login(e.client(false), map[string]any{"sub": id}), "/oauth/signup")
 	}
 	_, html = e.do(e.admin, "GET", "/settings/login", nil, nil)
-	contains(t, "换了一家", html, "以前绑的用不了了", `aria-label="绑定“公司账号”"`)
-	lacksText(t, "换了一家", html, `aria-label="解绑“公司账号”"`)
+	contains(t, "换了一家", html, "原有绑定已失效", `aria-label="绑定“公司账号”"`)
+	lacksText(t, "换了一家", html, `解绑“公司账号”`)
 	// 对方只给了一个 ID：没有名字可以推荐，那边的账号写 ID。
 	bare := e.client(false)
 	e.login(bare, map[string]any{"sub": "only-id"})
 	_, html = e.do(bare, "GET", "/oauth/signup", nil, nil)
-	contains(t, "只有 ID", html, "那边的账号是 only-id。", `name="email"`)
+	contains(t, "只有 ID", html, "对应的账号是 only-id。", `name="email"`)
 	where("重新绑", e.login(e.admin, map[string]any{"sub": "9"}), "/settings/login?linked=oidc#oauth")
 	where("新的能用", e.login(e.client(false), map[string]any{"sub": "9"}), "/b/talk")
 	res, _ = e.do(e.admin, "POST", "/settings/oauth/oidc/unlink", nil, nil)
@@ -268,7 +268,7 @@ func TestOIDCSignup(t *testing.T) {
 
 		e.connect("name", "公司账号", "signup", "1")
 		if _, reg = e.do(c, "GET", "/register", nil, nil); mode == forum.RegisterClosed {
-			contains(t, "关闭注册的注册页", reg, "能用“公司账号”登录的人不用注册", "/oauth/oidc?next=")
+			contains(t, "关闭注册的注册页", reg, "可以使用“公司账号”登录的用户无需注册", "/oauth/oidc?next=")
 			lacksText(t, "关闭注册的注册页", reg, `name="password"`)
 		}
 		// 填着表的时候站长收回了口子，就不能进了。
@@ -302,12 +302,12 @@ func TestOIDCSignup(t *testing.T) {
 func TestSigninCards(t *testing.T) {
 	e := newOIDCEnv(t)
 	_, page := e.do(e.admin, "GET", "/admin/signin", nil, nil)
-	contains(t, "都没开", page, "打开一种", `value="oidc"`, `value="phone"`, `id="oauth-oidc"`, `id="sms"`)
-	lacksText(t, "都没开", page, "si-card", "再加一种", ` name="way" value="oidc" checked`)
+	contains(t, "都没开", page, "添加登录方式", `value="oidc"`, `value="phone"`, `id="oauth-oidc"`, `id="sms"`)
+	lacksText(t, "都没开", page, "si-card", "添加其他方式", ` name="way" value="oidc" checked`)
 
 	e.connect("name", "公司账号", "maker", "keycloak")
 	_, page = e.do(e.admin, "GET", "/admin/signin", nil, nil)
-	contains(t, "刚开好", page, "再加一种", "公司账号", "还没有人用它登录过")
+	contains(t, "刚开好", page, "添加其他方式", "公司账号", "尚无用户使用它登录")
 	lacksText(t, "刚开好", page, `value="oidc"`, "<details open>", "si-faces")
 
 	// 新来的人没有密码，算"只靠它们登录"；以后再登录，卡上写刚刚有人用。
@@ -321,13 +321,13 @@ func TestSigninCards(t *testing.T) {
 	_, page = e.do(e.admin, "GET", "/admin/signin", nil, nil)
 	card := page[strings.Index(page, `id="oauth-oidc"`):]
 	card = card[:strings.Index(card, "</summary>")]
-	contains(t, "有人用了", card, "<b>1</b>", "si-faces", "刚刚有人用它登录")
+	contains(t, "有人用了", card, "<b>1</b>", "si-faces", "刚刚有用户使用它登录")
 	if n := strings.Count(page, `id="oauth-oidc"`); n != 1 {
 		t.Errorf("统一登录的设置有 %d 处", n)
 	}
 
 	// 选的哪家只是换提示，没存成时记着，不会存下来。
-	_, page = e.do(e.admin, "POST", oidcPost, e.form("secret", "不对", "maker", "authentik"), nil)
+	_, page = e.do(e.admin, "POST", oidcPost, e.form("secret", "时间不正确", "maker", "authentik"), nil)
 	contains(t, "没存成", page, `value="authentik" checked`, `id="oauth-oidc"><details open>`)
 	_, page = e.do(e.admin, "GET", "/admin/signin", nil, nil)
 	lacksText(t, "刷新以后", page, `value="authentik" checked`)

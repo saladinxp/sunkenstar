@@ -26,7 +26,7 @@ func TestFirstImage(t *testing.T) {
 		{`<figure class="video"><a class="video-cover" href="x"><img class="video-poster" src="/p.jpg" alt=""></a></figure>`, ""},
 		{`<p><span class="spoiler" tabindex="0"><img src="/uploads/secret.png" alt=""></span></p>`, ""},
 		{`<details class="spoiler-box"><summary></summary><p><img src="/uploads/secret.png" alt=""></p></details><p><img src="/uploads/ok.png" alt=""></p>`, "/uploads/ok.png"},
-		{`<p>没有图</p>`, ""},
+		{`<p>暂无图片</p>`, ""},
 	} {
 		if got := FirstImage(c.in); got != c.want {
 			t.Errorf("FirstImage(%q) = %q，应为 %q", c.in, got, c.want)

@@ -42,10 +42,10 @@ func TestReviewSettingsPage(t *testing.T) {
 
 	res, html = e.do(admin, "POST", "/admin/review/settings", url.Values{"mode": {"new"}, "posts": {"0"}, "days": {""}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "篇数天数都没填", html, "篇数和天数至少要填一个", `name="mode" value="new" checked`)
+	contains(t, "篇数天数都没填", html, "篇数和天数至少须填写一项", `name="mode" value="new" checked`)
 	res, html = e.do(admin, "POST", "/admin/review/settings", url.Values{"mode": {"new"}, "posts": {"abc"}, "days": {"999"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "填得不对", html, "篇数要在 0 到 100 之间", "天数要在 0 到 365 之间", `value="abc"`, `value="999"`)
+	contains(t, "填得不对", html, "篇数须在 0 到 100 之间", "天数须在 0 到 365 之间", `value="abc"`, `value="999"`)
 
 	res, _ = e.do(admin, "POST", "/admin/review/settings", url.Values{"mode": {"new"}, "posts": {"2"}, "days": {"7"}, "flagged": {"1"}}, nil)
 	expect(t, res, http.StatusSeeOther)
@@ -94,7 +94,7 @@ func TestReviewFlow(t *testing.T) {
 	}
 	res, html := e.do(alice, "GET", "/pending?sent=1", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "我的待审核", html, "主题交上去了", "新人报到", "<strong>第一次</strong>", "等待审核", "撤回", `name="next" value="/pending"`)
+	contains(t, "我的待审核", html, "主题已提交", "新人报到", "<strong>第一次</strong>", "等待审核", "撤回", `name="next" value="/pending"`)
 
 	// 回帖：HTMX 在最后一页时追加一张占位卡；整页提交跳到最后一页的占位卡。
 	hx := map[string]string{"HX-Request": "true"}
@@ -103,7 +103,7 @@ func TestReviewFlow(t *testing.T) {
 	if res.Header.Get("HX-Retarget") != "#held-posts" || res.Header.Get("HX-Reswap") != "beforeend" {
 		t.Fatalf("占位卡的响应头 %v", res.Header)
 	}
-	contains(t, "占位卡", html, `class="post post-held"`, "我也来回一个", "只有你看得到", "等待审核")
+	contains(t, "占位卡", html, `class="post post-held"`, "我也来回一个", "仅你可见", "等待审核")
 	notContains(t, "占位卡是片段", html, "<html")
 	res, _ = e.do(alice, "POST", threadPath+"/reply", url.Values{"body": {"再回一个"}, "reply_to": {"1"}}, nil)
 	expect(t, res, http.StatusSeeOther)
@@ -115,20 +115,20 @@ func TestReviewFlow(t *testing.T) {
 	res, html = e.do(bob, "GET", threadPath, nil, nil)
 	notContains(t, "别人看主题页", html, "我也来回一个", "再回一个")
 	res, html = e.do(alice, "GET", "/notifications", nil, nil)
-	contains(t, "通知页的提醒", html, "你有 3 条帖子在等审核", `href="/pending"`)
+	contains(t, "通知页的提醒", html, "你有 3 条帖子正在等待审核", `href="/pending"`)
 
 	// 版务：导航上的数字、队列、谁看得到。
 	res, html = e.do(admin, "GET", "/", nil, nil)
 	contains(t, "导航上的数字", html, `title="3 条帖子待审核"`)
 	res, html = e.do(admin, "GET", "/admin/review", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "审核队列", html, "新人报到", "我也来回一个", "再回一个", "新主题", "回帖", "今天注册", "还没发过帖子", "held-yes", ">驳回<",
+	contains(t, "审核队列", html, "新人报到", "我也来回一个", "再回一个", "新主题", "回帖", "今天注册", "尚未发过帖子", "held-yes", ">驳回<",
 		`hx-post="/admin/review/`, `href="/u/alice#ban"`, `class="on"`)
 	res, _ = e.do(bob, "GET", "/admin/review", nil, nil)
 	expect(t, res, http.StatusForbidden)
 	res, html = e.do(carol, "GET", "/admin/review", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "别的版块的版主", html, "没有等审核的帖子")
+	contains(t, "别的版块的版主", html, "暂无等待审核的帖子")
 	notContains(t, "别的版块的版主", html, "新人报到")
 
 	items, err := e.svc.DB().HeldPost.Query().Order(heldpost.ByID()).All(ctx)
@@ -145,24 +145,24 @@ func TestReviewFlow(t *testing.T) {
 	// 通过主题：卡片换成一行字，带着去看看；作者收到通知。
 	res, html = e.do(admin, "POST", "/admin/review/"+strconv.Itoa(thID)+"/approve", url.Values{}, hx)
 	expect(t, res, http.StatusOK)
-	contains(t, "通过以后", html, "已通过，发出来了", `href="/t/`)
+	contains(t, "通过以后", html, "已通过并发布", `href="/t/`)
 	res, html = e.do(alice, "GET", "/notifications", nil, nil)
-	contains(t, "通过的通知", html, "你的帖子通过了审核", "新人报到", "notif-ok")
+	contains(t, "通过的通知", html, "你的帖子已通过审核并发布", "新人报到", "notif-ok")
 	notContains(t, "不说是谁通过的", html, "站长")
 	// 再点一次：已经处理过了。
 	res, html = e.do(admin, "POST", "/admin/review/"+strconv.Itoa(thID)+"/approve", url.Values{}, hx)
 	expect(t, res, http.StatusOK)
-	contains(t, "处理过的", html, "已经处理过了")
+	contains(t, "处理过的", html, "该内容已处理过")
 
 	// 发不出去：主题锁了。HTMX 把错误写在卡片上，整页是 409。
 	res, _ = e.do(admin, "POST", threadPath+"/mod", url.Values{"action": {"lock"}}, nil)
 	expect(t, res, http.StatusSeeOther)
 	res, html = e.do(admin, "POST", "/admin/review/"+strconv.Itoa(r1)+"/approve", url.Values{}, hx)
 	expect(t, res, http.StatusOK)
-	contains(t, "锁了的主题", html, "主题已经锁了", `class="form-error held-error"`, "我也来回一个")
+	contains(t, "锁了的主题", html, "主题已锁定", `class="form-error held-error"`, "我也来回一个")
 	res, html = e.do(admin, "POST", "/admin/review/"+strconv.Itoa(r1)+"/approve", url.Values{}, nil)
 	expect(t, res, http.StatusConflict)
-	contains(t, "整页的错误", html, "主题已经锁了", "再回一个")
+	contains(t, "整页的错误", html, "主题已锁定", "再回一个")
 	res, _ = e.do(admin, "POST", threadPath+"/mod", url.Values{"action": {"unlock"}}, nil)
 	expect(t, res, http.StatusSeeOther)
 
@@ -176,9 +176,9 @@ func TestReviewFlow(t *testing.T) {
 	contains(t, "驳回以后的队列", html, "已驳回。", "再回一个")
 	notContains(t, "驳回以后的队列", html, "我也来回一个")
 	res, html = e.do(alice, "GET", "/", nil, nil)
-	contains(t, "页头提醒", html, "held-bar", "你有 1 条帖子没通过审核")
+	contains(t, "页头提醒", html, "held-bar", "你有 1 条帖子未通过审核")
 	res, html = e.do(alice, "GET", "/pending", nil, nil)
-	contains(t, "驳回的", html, "没通过", "版主的理由：", "别灌水", "原文", "我也来回一个</textarea>", ">删掉<")
+	contains(t, "驳回的", html, "未通过", "版主的理由：", "别灌水", "原文", "我也来回一个</textarea>", ">删除<")
 	res, html = e.do(alice, "GET", "/", nil, nil)
 	notContains(t, "看过以后", html, "held-bar")
 	res, html = e.do(alice, "GET", threadPath, nil, nil)
@@ -204,7 +204,7 @@ func TestReviewFlow(t *testing.T) {
 		t.Fatalf("撤回以后去 %q", l)
 	}
 	res, html = e.do(admin, "POST", "/admin/review/"+strconv.Itoa(r2)+"/reject", url.Values{}, hx)
-	contains(t, "撤回了的", html, "已经处理过了")
+	contains(t, "撤回了的", html, "该内容已处理过")
 
 	// alice 发过一篇（通过的主题），不再审。
 	res, _ = e.do(alice, "POST", threadPath+"/reply", url.Values{"body": {"这回直接发"}}, nil)
@@ -243,13 +243,13 @@ func TestReviewCommentFlow(t *testing.T) {
 	res, _ = e.do(admin, "POST", "/admin/review/settings", url.Values{"mode": {"new"}, "posts": {"1"}, "days": {"0"}}, nil)
 	expect(t, res, http.StatusSeeOther)
 	res, html := e.do(admin, "GET", "/admin/review/settings", nil, nil)
-	contains(t, "设置页", html, "新主题、回帖和楼中楼先进", "主题、回帖和楼中楼都算", "私信和编辑不审")
+	contains(t, "设置页", html, "符合条件的用户发布的新主题、回帖和楼中楼会先进入“版务 → 待审核”", "主题、回帖和楼中楼均计入", "私信和编辑不审")
 
 	// HTMX：换掉这层楼的楼中楼，后面多出自己等审核的那条，闪一下；评论框收起来。
 	hx := map[string]string{"HX-Request": "true"}
 	res, html = e.do(alice, "POST", part, url.Values{"body": {"新人来 **评论** 一句"}, "page": {"0"}}, hx)
 	expect(t, res, http.StatusOK)
-	contains(t, "压下来的评论", html, `id="cm`+strconv.Itoa(p2.ID)+`"`, "cm-item cm-held cm-new", "新人来 <strong>评论</strong> 一句", "等待审核", "只有你看得到", ">撤回<")
+	contains(t, "压下来的评论", html, `id="cm`+strconv.Itoa(p2.ID)+`"`, "cm-item cm-held cm-new", "新人来 <strong>评论</strong> 一句", "等待审核", "仅你可见", ">撤回<")
 	notContains(t, "压下来的评论是片段", html, "<html")
 	// 没开 JS：跳到那一条上。
 	res, _ = e.do(alice, "POST", part, url.Values{"body": {"再评论一句"}}, nil)
@@ -284,14 +284,14 @@ func TestReviewCommentFlow(t *testing.T) {
 	expect(t, res, http.StatusOK)
 	contains(t, "驳回以后", html, "已驳回。")
 	res, html = e.do(alice, "GET", threadPath, nil, nil)
-	contains(t, "驳回了的评论", html, "cm-held-rejected", "别灌水", "没通过", ">删掉<", "held-bar")
+	contains(t, "驳回了的评论", html, "cm-held-rejected", "别灌水", "未通过", ">删除<", "held-bar")
 
 	// 楼层删了：说清楚发不出去。
 	res, _ = e.do(admin, "POST", "/p/"+strconv.Itoa(p2.ID)+"/delete", url.Values{}, nil)
 	expect(t, res, http.StatusSeeOther)
 	res, html = e.do(admin, "POST", "/admin/review/"+h1+"/approve", url.Values{}, hx)
 	expect(t, res, http.StatusOK)
-	contains(t, "楼层删了", html, "这层楼或者主题已经删了", "held-error")
+	contains(t, "楼层删了", html, "该楼层或主题已删除", "held-error")
 	res, _ = e.do(admin, "POST", "/p/"+strconv.Itoa(p2.ID)+"/restore", url.Values{}, nil)
 	expect(t, res, http.StatusSeeOther)
 
@@ -303,9 +303,9 @@ func TestReviewCommentFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	at := threadPath + "?page=1&amp;c=" + strconv.Itoa(c.ID) + "#c" + strconv.Itoa(c.ID)
-	contains(t, "通过以后", html, "已通过，发出来了", `href="`+at+`"`)
+	contains(t, "通过以后", html, "已通过并发布", `href="`+at+`"`)
 	res, html = e.do(alice, "GET", "/notifications", nil, nil)
-	contains(t, "通过的通知", html, "你的评论通过了审核", "新人来 评论 一句", `href="`+at+`"`)
+	contains(t, "通过的通知", html, "你的评论已通过审核并发布", "新人来 评论 一句", `href="`+at+`"`)
 	res, html = e.do(bob, "GET", threadPath, nil, nil)
 	contains(t, "通过以后别人看得到", html, "新人来 <strong>评论</strong> 一句")
 
@@ -397,7 +397,7 @@ func TestReviewReplyTarget(t *testing.T) {
 	if err := e.svc.DB().Post.UpdateOneID(p.ID).SetDeletedAt(time.Now()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	contains(t, "队列：楼层删了", queue(), "这层楼已经删了")
+	contains(t, "队列：楼层删了", queue(), "该楼层已删除")
 
 	// 匿名主题：代号；版主看得到后面是谁，作者看不到。
 	res, html = e.do(alice, "POST", holePart, url.Values{"body": {"匿名里回复评论"}, "reply_to": {holeCid}}, hx)

@@ -127,7 +127,7 @@ func TestWebhooks(t *testing.T) {
 	expect(t, res, 403)
 	res, html := e.do(admin, "POST", "/admin/webhooks", url.Values{"name": {"我的程序"}, "url": {"http://example.com/x"}, "event": {forum.HookPost}}, nil)
 	expect(t, res, 422)
-	contains(t, "地址不对", html, "只有本机和内网的可以用 http://", `value="http://example.com/x"`, `value="post.created" checked`)
+	contains(t, "地址不对", html, "仅本机和内网地址可使用 http://", `value="http://example.com/x"`, `value="post.created" checked`)
 	notContains(t, "留着勾的", html, `value="thread.created" checked`)
 
 	all := url.Values{"name": {"我的程序"}, "url": {k.URL + "/in?key=SECRETKEY"}, "event": forum.WebhookEvents}
@@ -135,7 +135,7 @@ func TestWebhooks(t *testing.T) {
 	expect(t, res, 303)
 	res, html = e.do(admin, "GET", strings.SplitN(res.Header.Get("Location"), "#", 2)[0], nil, nil)
 	expect(t, res, 200)
-	contains(t, "加好了", html, "加好了", "我的程序", "这次启动以来还没发过", "签名密钥")
+	contains(t, "已添加。", html, "已添加。", "我的程序", "本次启动以来尚未发送", "签名密钥")
 	if res.Header.Get("Cache-Control") != "no-store" {
 		t.Error("页面上有密钥，不该让浏览器存")
 	}
@@ -154,7 +154,7 @@ func TestWebhooks(t *testing.T) {
 	k.status.Store(410)
 	res, html = e.do(admin, "POST", "/admin/webhooks/"+id+"/test", nil, nil)
 	expect(t, res, 200)
-	contains(t, "没送到", html, "那边不认这个地址", "（410）。", `class="pg-num-bad"`)
+	contains(t, "没送到", html, "对方不识别这个地址", "（410）。", `class="pg-num-bad"`)
 	k.next(t, "试发没成")
 	k.status.Store(200)
 
@@ -267,7 +267,7 @@ func TestWebhooks(t *testing.T) {
 	expect(t, res, 303)
 	first := k.next(t, "第一次")
 	for end := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) { // 收到以后，这边记下来要一小会儿
-		if _, html = e.do(admin, "GET", "/admin/webhooks", nil, nil); strings.Contains(html, "没送到：那边出错了") {
+		if _, html = e.do(admin, "GET", "/admin/webhooks", nil, nil); strings.Contains(html, "未送达：对方出现错误") {
 			break
 		}
 		if time.Now().After(end) {
@@ -283,7 +283,7 @@ func TestWebhooks(t *testing.T) {
 		}
 	}
 	k.status.Store(200)
-	res, _ = e.do(admin, "POST", th+"/reply", url.Values{"body": {"好了"}}, nil)
+	res, _ = e.do(admin, "POST", th+"/reply", url.Values{"body": {"已保存"}}, nil)
 	expect(t, res, 303)
 	for len(done) < 3 { // 正好在它拿后面的去试的时候好了，后面的会先到，这里不管先后（见 TestWebhookDown）
 		g := k.next(t, "再试")
@@ -296,7 +296,7 @@ func TestWebhooks(t *testing.T) {
 			done[g.at("data.post.excerpt")]++
 		}
 	}
-	if tries < 3 || done["对方挂了"] != 1 || done["还挂着"] != 1 || done["好了"] != 1 {
+	if tries < 3 || done["对方挂了"] != 1 || done["还挂着"] != 1 || done["已保存"] != 1 {
 		t.Errorf("第一条试了 %d 次，送到的：%v", tries, done)
 	}
 	if logs := e.logs.String(); strings.Contains(logs, "SECRETKEY") || strings.Contains(logs, secret) || !strings.Contains(logs, "Webhook 没送到") {
@@ -315,7 +315,7 @@ func TestWebhooks(t *testing.T) {
 	res, _ = e.do(admin, "POST", "/admin/webhooks/"+id, url.Values{"name": {"新名字"}, "url": {k.URL}, "event": {forum.HookPost}}, nil)
 	expect(t, res, 303)
 	_, html = e.do(admin, "GET", "/admin/webhooks", nil, nil)
-	contains(t, "改了名字还是停用的", html, "新名字", "停用中", secret)
+	contains(t, "改了名字还是停用的", html, "新名字", "已停用", secret)
 	res, _ = e.do(admin, "POST", "/admin/webhooks/"+id+"/toggle", nil, nil)
 	expect(t, res, 303)
 	res, _ = e.do(admin, "POST", th+"/reply", url.Values{"body": {"又启用了"}}, nil)
@@ -325,7 +325,7 @@ func TestWebhooks(t *testing.T) {
 	expect(t, res, 303)
 	res, html = e.do(admin, "GET", res.Header.Get("Location"), nil, nil)
 	expect(t, res, 200)
-	contains(t, "删掉了", html, "删掉了。")
+	contains(t, "删掉了", html, "已删除。")
 	notContains(t, "删掉了", html, "新名字")
 	res, _ = e.do(admin, "POST", "/admin/webhooks/"+id+"/test", nil, nil)
 	expect(t, res, 404)
@@ -453,7 +453,7 @@ func TestWebhookSets(t *testing.T) {
 		if n != 303 {
 			t.Fatal(x.set, n)
 		}
-		contains(t, "加好了，点开着", html, "加好了", "<details open", "飞书", "群里会看到")
+		contains(t, "加好了，点开着", html, "已添加。", "<details open", "飞书", "群内显示效果")
 		ws, err := e.svc.Webhooks(context.Background())
 		if err != nil {
 			t.Fatal(err)
@@ -480,7 +480,7 @@ func TestWebhookSets(t *testing.T) {
 	for _, x := range []struct {
 		status int32
 		want   []string
-	}{{200, []string{"送到了", "<b>自己的程序</b>"}}, {500, []string{"接上了，不过试发的一条没送到：那边出错了", "<b>自己的程序 2</b>"}}} {
+	}{{200, []string{"已送达", "<b>自己的程序</b>"}}, {500, []string{"已接入，但测试消息未送达：对方出现错误", "<b>自己的程序 2</b>"}}} {
 		k.status.Store(x.status)
 		res, html := e.do(admin, "POST", "/admin/webhooks", url.Values{"url": {k.URL}, "set": {"all"}, "for": {"json"}, "try": {"1"}}, nil)
 		if res.StatusCode == 303 {
@@ -490,7 +490,7 @@ func TestWebhookSets(t *testing.T) {
 		k.next(t, "接上就试").want(t, "接上就试", "event", "ping")
 	}
 	_, html = e.do(admin, "GET", "/admin/webhooks", nil, nil)
-	contains(t, "默认发到大群", html, `value="big" checked`, "全部 16 样", "还有 13 样")
+	contains(t, "默认发到大群", html, `value="big" checked`, "全部 16 项", "还有 13 项")
 	notContains(t, "一开始哪家都没选", html, `value="feishu" checked`)
 }
 
@@ -686,7 +686,7 @@ func TestWebhookStale(t *testing.T) {
 	k.next(t, "新的").want(t, "新的", "data.post.excerpt", "新的")
 	x.wait(t, "老的删了", 0)
 	_, html := x.do(x.admin, "GET", "/admin/webhooks", nil, nil)
-	contains(t, "后台那页", html, "有 2 条过了一天还没送到，不发了。")
+	contains(t, "后台那页", html, "有 2 条超过一天仍未送达，已停止发送。")
 	stop()
 
 	old(time.Now())
@@ -729,7 +729,7 @@ func TestWebhookDown(t *testing.T) {
 	if len(k.got) > 0 {
 		t.Fatal("该隔一小时再试")
 	}
-	contains(t, "后台那页", x.page(t, "还有 2 条在排队，"), "没送到：那边出错了，过一会儿再试（502）。")
+	contains(t, "后台那页", x.page(t, "还有 2 条在排队，"), "未送达：对方出现错误，请稍后再试（502）。")
 
 	k.status.Store(200) // 修好了，站长点"发一条试试"
 	res, _ := x.do(x.admin, "POST", "/admin/webhooks/"+x.id+"/test", nil, nil)

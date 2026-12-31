@@ -148,7 +148,7 @@ func TestShopPic(t *testing.T) {
 	// 图行、别的填错了：说一声图要重新选
 	res, html = e.shopPost(admin, path, icon, "pic", "none", "name", "", "price", "70")
 	expect(t, res, 422)
-	contains(t, "图要重选", html, "图没存上")
+	contains(t, "图要重选", html, "图片未保存")
 	res, _ = e.shopPost(admin, "/9999", icon, "pic", "none", "name", "没有这件", "price", "70")
 	expect(t, res, 404)
 

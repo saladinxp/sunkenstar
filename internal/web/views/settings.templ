@@ -192,10 +192,10 @@ templ settingsNotice(p Page, d SettingsData) {
 		<header class="settings-head">
 			<h2>
 				@bellIcon(17)
-				{ i18n.T(ctx, "note.heading") }
+				{ i18n.T(ctx, "note.mail_heading") }
 			</h2>
 			if d.NoticeMail {
-				<p>{ i18n.T(ctx, "note.intro") }</p>
+				<p>{ i18n.T(ctx, "note.mail_intro") }</p>
 			} else {
 				<p>{ i18n.T(ctx, "digest.intro") }</p>
 			}

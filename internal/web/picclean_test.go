@@ -27,18 +27,18 @@ func TestPicCleanPage(t *testing.T) {
 
 	res, body := e.do(admin, "GET", "/admin/storage", nil, nil)
 	expect(t, res, 200)
-	contains(t, "图片和附件页", body, "没用上的图", "关着的时候一张也不动", "等 7 天，也许还要发", "再等 30 天，用上了就放回去", "一直没人用的才删")
-	notContains(t, "图片和附件页", body, `class="pc-bar"`, "放一边等着删的")
+	contains(t, "图片和附件页", body, "未使用的图片", "关闭时不清理任何图片", "保留 7 天，以备后续发布", "再保留 30 天，如被使用则恢复", "仅删除始终未被使用的图片")
+	notContains(t, "图片和附件页", body, `class="pc-bar"`, `class="pc-aside"`)
 	res, _ = e.do(bob, "POST", "/admin/storage/clean", url.Values{"on": {"1"}}, nil)
 	expect(t, res, http.StatusForbidden)
 
 	res, body = e.do(admin, "POST", "/admin/storage/clean", url.Values{"on": {"1"}}, nil)
 	expect(t, res, 200)
-	contains(t, "图片和附件页", body, "存好了，已经生效。", "上次是今天 ", `class="pc-bar"`, `<rect class="pc-used"`, `<rect class="pc-fresh"`, "<b>1<em>张</em></b>", "<b>0<em>张</em></b>")
+	contains(t, "图片和附件页", body, "已保存并生效。", "上次统计：今天 ", `class="pc-bar"`, `<rect class="pc-used"`, `<rect class="pc-fresh"`, "<b>1<em>张</em></b>", "<b>0<em>张</em></b>")
 	notContains(t, "图片和附件页", body, `<rect class="pc-aside"`)
 	res, body = e.do(admin, "GET", "/admin/log", nil, nil)
 	expect(t, res, 200)
-	contains(t, "图片和附件页", body, "没用上的图自动清")
+	contains(t, "图片和附件页", body, "自动清理未使用的图片")
 
 	real := e.svc.Now
 	pass := func(d time.Duration) {
@@ -61,11 +61,11 @@ func TestPicCleanPage(t *testing.T) {
 	e.svc.Now = real
 	res, body = e.do(admin, "GET", "/admin/storage", nil, nil)
 	expect(t, res, 200)
-	contains(t, "图片和附件页", body, "一共腾出 ")
+	contains(t, "图片和附件页", body, "共释放 ")
 
 	res, body = e.do(admin, "POST", "/admin/storage/clean", nil, nil)
 	expect(t, res, 200)
-	contains(t, "图片和附件页", body, "关着的时候一张也不动")
+	contains(t, "图片和附件页", body, "关闭时不清理任何图片")
 }
 
 // 图片存在对象存储：删的是桶里的；密钥不让删时图留着，页面上说一声。
@@ -104,7 +104,7 @@ func TestPicCleanS3(t *testing.T) {
 	e.svc.Now = real // 不然登录过期了
 	res, body := e.do(admin, "GET", "/admin/storage", nil, nil)
 	expect(t, res, 200)
-	contains(t, "图片和附件页", body, "有图没删掉")
+	contains(t, "图片和附件页", body, "部分图片未能删除")
 	bucket.SetFail("DELETE", 0)
 	if pass(40 * 24 * time.Hour) {
 		t.Fatal("到时候桶里的要删掉")

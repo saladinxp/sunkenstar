@@ -185,10 +185,10 @@ func TestLuckyDrawExample(t *testing.T) {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	contains(t, "主页", page, "在玩什么", "幸运转盘", "转过 26 次")
+	contains(t, "主页", page, "正在使用", "幸运转盘", "转过 26 次")
 	coins(0)
 	_, page = e.do(cat, "POST", press, url.Values{"do": {"spin"}}, hx)
-	contains(t, "没星砂", page, "要 5 星砂，你还有 0")
+	contains(t, "没星砂", page, "需要 5 星砂，你当前有 0")
 	coins(have)
 	// 别的网站替他点的不算
 	if res, _ = do(http.NewRequest("POST", self+"/spin", strings.NewReader("form=x"))); res.StatusCode != 403 {

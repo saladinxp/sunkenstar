@@ -49,9 +49,9 @@ func TestWagerPages(t *testing.T) {
 		form url.Values
 		want string
 	}{
-		{url.Values{"wager_options": {"只有一个"}, "wager_closes": {later}}, "竞猜要有 2 到 10 个选项"},
+		{url.Values{"wager_options": {"只有一个"}, "wager_closes": {later}}, "竞猜须有 2 到 10 个选项"},
 		{url.Values{"wager_options": {"红\n蓝"}, "wager_closes": {later}, "poll_options": {"甲\n乙"}, "poll_max": {"1"}}, "投票和竞猜只能选一个"},
-		{url.Values{"wager_options": {"红\n蓝"}, "wager_closes": {e.svc.WagerTimeValue(time.Now().Add(-time.Hour))}}, "封盘时间要在 10 分钟以后、90 天以内"},
+		{url.Values{"wager_options": {"红\n蓝"}, "wager_closes": {e.svc.WagerTimeValue(time.Now().Add(-time.Hour))}}, "封盘时间须在 10 分钟之后、90 天之内"},
 	} {
 		c.form.Set("board", board)
 		c.form.Set("title", "决赛谁赢")
@@ -102,7 +102,7 @@ func TestWagerPages(t *testing.T) {
 
 	// bob：能押，表单上是两个选项和余额。
 	_, html = e.do(bob, "GET", path, nil, nil)
-	if !strings.Contains(html, `action="`+bet+`"`) || strings.Count(html, `type="radio" name="o"`) != 2 || !strings.Contains(html, "最多还能押 200，余额 200") ||
+	if !strings.Contains(html, `action="`+bet+`"`) || strings.Count(html, `type="radio" name="o"`) != 2 || !strings.Contains(html, "最多还可押 200，余额 200") ||
 		strings.Contains(html, "提前封盘") {
 		t.Fatal("bob 的竞猜卡应是下注表单")
 	}
@@ -111,9 +111,9 @@ func TestWagerPages(t *testing.T) {
 		form url.Values
 		want string
 	}{
-		{url.Values{"amount": {"10"}}, "先选一个选项"},
-		{url.Values{"o": {red}, "amount": {"501"}}, "押 1 到 500 星砂"},
-		{url.Values{"o": {red}, "amount": {"abc"}}, "押 1 到 500 星砂"},
+		{url.Values{"amount": {"10"}}, "请先选择一个选项"},
+		{url.Values{"o": {red}, "amount": {"501"}}, "可押 1 到 500 星砂"},
+		{url.Values{"o": {red}, "amount": {"abc"}}, "可押 1 到 500 星砂"},
 	} {
 		res, html = e.do(bob, "POST", bet, c.form, hx)
 		expect(t, res, http.StatusOK)
@@ -123,13 +123,13 @@ func TestWagerPages(t *testing.T) {
 	}
 	res, html = e.do(bob, "POST", bet, url.Values{"o": {red}, "amount": {"50"}}, hx)
 	expect(t, res, http.StatusOK)
-	if !strings.Contains(html, "押好了：“红队” 50 星砂") || !strings.Contains(html, "你押了“红队” 50 星砂") || !strings.Contains(html, "加注") ||
-		!strings.Contains(html, "1 人下注") || !strings.Contains(html, "最多还能押 150，余额 150") {
+	if !strings.Contains(html, "押注成功：“红队” 50 星砂") || !strings.Contains(html, "你押了“红队” 50 星砂") || !strings.Contains(html, "加注") ||
+		!strings.Contains(html, "1 人下注") || !strings.Contains(html, "最多还可押 150，余额 150") {
 		t.Fatalf("押好以后的卡片：%s", html)
 	}
 	res, html = e.do(bob, "POST", bet, url.Values{"o": {blue}, "amount": {"10"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	if !strings.Contains(html, "你已经押了另一个选项，只能加注同一个") {
+	if !strings.Contains(html, "你已押注另一个选项，只能对同一选项加注") {
 		t.Fatal("不开 JS 押另一个选项：错误页")
 	}
 	// carol 不开 JS：押好回到竞猜卡；押多了余额不够。
@@ -139,7 +139,7 @@ func TestWagerPages(t *testing.T) {
 		t.Fatal("不开 JS 押好以后回到帖子页")
 	}
 	_, html = e.do(carol, "POST", bet, url.Values{"o": {blue}, "amount": {"100"}}, hx)
-	if !strings.Contains(html, "星砂不够了") {
+	if !strings.Contains(html, "星砂不足") {
 		t.Fatal("余额不够")
 	}
 	if c := coins("carol"); c != 70 {
@@ -149,11 +149,11 @@ func TestWagerPages(t *testing.T) {
 	// 押过的管理员：不能封盘、开奖、作废。
 	e.do(admin, "POST", bet, url.Values{"o": {blue}, "amount": {"10"}}, hx)
 	_, html = e.do(admin, "GET", path, nil, nil)
-	if !strings.Contains(html, "你押过这个竞猜，封盘、开奖和作废要交给楼主或别的版主。") || strings.Contains(html, "提前封盘") {
+	if !strings.Contains(html, "你已参与此竞猜的押注，封盘、开奖和作废须由楼主或其他版主操作。") || strings.Contains(html, "提前封盘") {
 		t.Fatal("押过的管理员看到的竞猜卡不对")
 	}
 	_, html = e.do(admin, "POST", path+"/wager/close", url.Values{}, hx)
-	if !strings.Contains(html, `role="alert">你押过这个竞猜`) {
+	if !strings.Contains(html, `role="alert">你已参与此竞猜的押注`) {
 		t.Fatal("押过的管理员封盘应被拒")
 	}
 	res, _ = e.do(bob, "POST", path+"/wager/close", url.Values{}, nil)
@@ -161,20 +161,20 @@ func TestWagerPages(t *testing.T) {
 
 	// 楼主：还没封盘不能开奖；封盘以后不能再押；开奖。
 	_, html = e.do(alice, "POST", path+"/wager/settle", url.Values{"o": {blue}}, hx)
-	if !strings.Contains(html, "还没封盘，封盘以后才能开奖") {
+	if !strings.Contains(html, "尚未封盘，封盘后才能开奖") {
 		t.Fatal("没封盘不能开奖")
 	}
 	_, html = e.do(alice, "POST", path+"/wager/close", url.Values{}, hx)
-	if !strings.Contains(html, "已封盘，等开奖") || strings.Contains(html, "提前封盘") || !strings.Contains(html, `action="`+path+`/wager/settle"`) ||
+	if !strings.Contains(html, "已封盘，待开奖") || strings.Contains(html, "提前封盘") || !strings.Contains(html, `action="`+path+`/wager/settle"`) ||
 		strings.Count(html, `type="radio" name="o"`) != 2 {
 		t.Fatalf("封盘以后楼主能开奖：%s", html)
 	}
 	_, html = e.do(bob, "POST", bet, url.Values{"o": {red}, "amount": {"5"}}, hx)
-	if !strings.Contains(html, "已经封盘了，不能再押") {
+	if !strings.Contains(html, "已封盘，不能再押注") {
 		t.Fatal("封盘以后不能押")
 	}
 	_, html = e.do(alice, "POST", path+"/wager/settle", url.Values{}, hx)
-	if !strings.Contains(html, "先选一个选项") {
+	if !strings.Contains(html, "请先选择一个选项") {
 		t.Fatal("开奖要选一个选项")
 	}
 	carol0, admin0 := coins("carol"), coins("admin")
@@ -188,23 +188,23 @@ func TestWagerPages(t *testing.T) {
 		t.Fatalf("carol 应分到 67，管理员 22，得到 %d %d", c, a)
 	}
 	_, html = e.do(carol, "GET", path, nil, nil)
-	if !strings.Contains(html, "你押中了，分到 67 星砂") {
+	if !strings.Contains(html, "你已押中，分得 67 星砂") {
 		t.Fatal("carol 应看到押中")
 	}
 	_, html = e.do(bob, "GET", path, nil, nil)
-	if !strings.Contains(html, "没押中，押的 50 星砂进了彩池") {
+	if !strings.Contains(html, "未押中，所押的 50 星砂已计入彩池") {
 		t.Fatal("bob 应看到没押中")
 	}
 	_, html = e.do(alice, "POST", path+"/wager/settle", url.Values{"o": {red}}, hx)
-	if !strings.Contains(html, "这个竞猜已经结束了") {
+	if !strings.Contains(html, "此竞猜已结束") {
 		t.Fatal("开过奖不能再开")
 	}
 	_, html = e.do(carol, "GET", "/notifications", nil, nil)
-	if !strings.Contains(html, "开奖了，你押中了") {
+	if !strings.Contains(html, "已开奖，你押中了") {
 		t.Fatal("carol 应收到押中的通知")
 	}
 	_, html = e.do(bob, "GET", "/notifications", nil, nil)
-	if !strings.Contains(html, "开奖了，这次没押中") {
+	if !strings.Contains(html, "已开奖，你未押中") {
 		t.Fatal("bob 应收到没押中的通知")
 	}
 	_, html = e.do(carol, "GET", "/wallet", nil, nil)
@@ -235,14 +235,14 @@ func TestWagerPages(t *testing.T) {
 		t.Fatalf("bob 押了 20，得到 %d", c)
 	}
 	_, html = e.do(alice, "POST", vpath+"/wager/void", url.Values{}, hx)
-	if !strings.Contains(html, "已作废") || !strings.Contains(html, "这个竞猜作废了，押的星砂全部退回。") {
+	if !strings.Contains(html, "已作废") || !strings.Contains(html, "此竞猜已作废，所押星砂全部退回。") {
 		t.Fatalf("作废以后的竞猜卡：%s", html)
 	}
 	if c := coins("bob"); c != bob0 {
 		t.Fatalf("作废以后 bob 拿回 20，得到 %d", c)
 	}
 	_, html = e.do(bob, "GET", vpath, nil, nil)
-	if !strings.Contains(html, "押的 20 星砂已经退回") {
+	if !strings.Contains(html, "所押的 20 星砂已退回") {
 		t.Fatal("bob 应看到退回")
 	}
 	_, html = e.do(bob, "GET", "/notifications", nil, nil)

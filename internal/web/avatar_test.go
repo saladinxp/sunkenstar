@@ -50,7 +50,7 @@ func TestAvatar(t *testing.T) {
 	// 自己的主页和账号设置有入口，别人看不到；没登录的去登录，别人的打不开。
 	for _, p := range []string{"/u/alice", "/settings"} {
 		_, page := e.do(alice, "GET", p, nil, nil)
-		contains(t, p, page, `href="/u/alice/avatar"`, "换头像")
+		contains(t, p, page, `href="/u/alice/avatar"`, "更换头像")
 	}
 	if _, page := e.do(admin, "GET", "/u/alice", nil, nil); strings.Contains(page, "/avatar") {
 		t.Fatal("别人的主页上不该有换头像、去掉头像")
@@ -65,7 +65,7 @@ func TestAvatar(t *testing.T) {
 	// 没选文件、不是图片：说清楚，什么都没换。
 	res, page := e.avatarPost(alice, "alice", nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "没选文件", page, "还没选图片")
+	contains(t, "没选文件", page, "尚未选择图片")
 	res, page = e.avatarPost(alice, "alice", []byte("<svg onload=alert(1)>"))
 	expect(t, res, http.StatusUnsupportedMediaType)
 	contains(t, "不是图片", page, "只能上传 JPG、PNG、GIF 或 WebP 图片")
@@ -73,7 +73,7 @@ func TestAvatar(t *testing.T) {
 	res, _ = e.avatarPost(alice, "alice", pic)
 	expect(t, res, http.StatusSeeOther)
 	_, page = e.do(alice, "GET", res.Header.Get("Location"), nil, nil)
-	contains(t, "换好以后", page, "换好了", "去掉头像")
+	contains(t, "换好以后", page, "已更换", "移除头像")
 	src := avatarRe.FindStringSubmatch(page)[1]
 	if res, _ = e.do(guest, "GET", src, nil, nil); res.StatusCode != http.StatusOK || res.Header.Get("Content-Type") != "image/jpeg" {
 		t.Fatalf("头像打不开：%d %s", res.StatusCode, res.Header.Get("Content-Type"))
@@ -86,7 +86,7 @@ func TestAvatar(t *testing.T) {
 	}
 	au, _ := e.svc.UserByName(ctx, "alice")
 	open := e.svc.DB().Board.Query().FirstX(ctx)
-	t1, err := e.svc.CreateThread(ctx, au, open.ID, "平常的帖子", "正文")
+	t1, err := e.svc.CreateThread(ctx, au, open.ID, "能够正确区分广告和普通帖子", "正文")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestAvatar(t *testing.T) {
 		t.Fatal("去掉以后应该换回字")
 	}
 	_, page = e.do(admin, "GET", "/admin/log", nil, nil)
-	contains(t, "管理日志", page, "去掉头像", "alice")
+	contains(t, "管理日志", page, "移除头像", "alice")
 
 	mod2, _ := e.svc.UserByName(ctx, "mod")
 	// 被禁言的不能换。
@@ -145,7 +145,7 @@ func TestBotAvatar(t *testing.T) {
 	link := "/u/" + url.PathEscape("纳米缪斯") + "/avatar"
 	contains(t, "令牌列表", page, `href="`+link+`"`)
 	_, page = e.do(admin, "GET", link, nil, nil)
-	contains(t, "换头像页", page, "给“纳米缪斯”换头像", `href="/admin/api#list"`)
+	contains(t, "换头像页", page, "更换“纳米缪斯”的头像", `href="/admin/api#list"`)
 	res, _ := e.do(alice, "GET", link, nil, nil)
 	expect(t, res, http.StatusForbidden)
 	pic := testPNG(t, 64, 64, color.RGBA{40, 90, 200, 255})
@@ -159,5 +159,5 @@ func TestBotAvatar(t *testing.T) {
 		}
 	}
 	_, page = e.do(admin, "GET", "/admin/log", nil, nil)
-	contains(t, "管理日志", page, "换头像", "纳米缪斯")
+	contains(t, "管理日志", page, "更换头像", "纳米缪斯")
 }

@@ -89,7 +89,7 @@ func TestEmojiPages(t *testing.T) {
 	res, html = e.do(alice, "GET", "/emoji/picker", nil, map[string]string{"HX-Request": "true"})
 	expect(t, res, http.StatusOK)
 	contains(t, "表情面板", html, `<div class="emo-picker" data-emoji-picker>`, `data-emo-tab="recent"`, `title="小星"`,
-		`<button type="button" class="emo" data-emoji=":happy:" title="开心 :happy:">`, `data-emoji=":sink:" title="沉底 :sink:"`, "也可以直接在正文里写代码",
+		`<button type="button" class="emo" data-emoji=":happy:" title="开心 :happy:">`, `data-emoji=":sink:" title="沉底 :sink:"`, "也可以直接在正文中输入代码",
 		`title="纳米缪斯"`, `data-emoji=":muse_shh:"`)
 	if strings.Contains(html, "<html") || strings.Count(html, "data-sticker") != len(forum.BuiltinMuseCodes) {
 		t.Fatal("表情面板只是一块片段，小星是表情，纳米缪斯是贴纸")
@@ -132,7 +132,7 @@ func TestEmojiPages(t *testing.T) {
 	// 新建表情包：名字不对时留在原页面说原因；建好了跳到它那里。
 	res, html = e.do(admin, "POST", "/admin/emoji/packs", url.Values{"name": {"  "}, "kind": {"sticker"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "表情包名字", html, "名字要有 1 到 30 个字", `value="sticker" checked`)
+	contains(t, "表情包名字", html, "名字须为 1 到 30 个字", `value="sticker" checked`)
 	res, _ = e.do(noFollow, "POST", "/admin/emoji/packs", url.Values{"name": {"猫猫贴纸"}, "kind": {"sticker"}}, nil)
 	packs, _ := e.svc.EmojiPacks(ctx, true)
 	if len(packs) != 3 || packs[2].Pack.Name != "猫猫贴纸" || !packs[2].Sticker() {
@@ -147,7 +147,7 @@ func TestEmojiPages(t *testing.T) {
 	pic := testPNG(t, 48, 40, color.RGBA{220, 160, 40, 255})
 	res, html = e.emojiUpload(admin, pid, emojiFile{"doge.png", pic}, emojiFile{"Doge.PNG", pic}, emojiFile{"bad.txt", []byte("not an image")})
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "传图结果", html, "传好了 2 张：:doge: :doge_2:", "没传上：bad.txt（", `value="doge_2"`)
+	contains(t, "传图结果", html, "已上传 2 张：:doge: :doge_2:", "上传失败：bad.txt（", `value="doge_2"`)
 	packs, _ = e.svc.EmojiPacks(ctx, true)
 	if n := len(packs[2].Emojis); n != 2 || packs[2].Emojis[0].Width != 48 || packs[2].Emojis[0].Height != 40 ||
 		!strings.HasPrefix(packs[2].Emojis[0].Image, "/uploads/") {
@@ -158,16 +158,16 @@ func TestEmojiPages(t *testing.T) {
 	big := append(slices.Clone(pic), make([]byte, 11<<20)...)
 	res, html = e.emojiUpload(admin, pid, emojiFile{"big.png", big}, emojiFile{"after.png", pic})
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "一张太大", html, "没传上：big.png（", "传好了 1 张：:after:")
+	contains(t, "一张太大", html, "上传失败：big.png（", "已上传 1 张：:after:")
 	res, _ = e.emojiUpload(noFollow, pid, emojiFile{"猫 猫.gif", pic})
 	if want := "/admin/emoji?pack=" + strconv.Itoa(pid) + "&added=1#pack-" + strconv.Itoa(pid); res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != want {
 		t.Fatalf("全都传好了应该跳回去：%d %s", res.StatusCode, res.Header.Get("Location"))
 	}
 	_, html = e.do(admin, "GET", "/admin/emoji?pack="+strconv.Itoa(pid)+"&added=1", nil, nil)
-	contains(t, "传好以后", html, "传好了 1 张。", `value="猫_猫"`, "4 张")
+	contains(t, "传好以后", html, "已上传 1 张。", `value="猫_猫"`, "4 张")
 	res, html = e.emojiUpload(admin, pid)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "没选文件", html, "先选几张图片。")
+	contains(t, "没选文件", html, "请先选择图片。")
 	res, _ = e.emojiUpload(admin, packs[0].Pack.ID, emojiFile{"x.png", pic})
 	expect(t, res, http.StatusForbidden)
 	res, _ = e.emojiUpload(alice, pid, emojiFile{"x.png", pic})
@@ -177,10 +177,10 @@ func TestEmojiPages(t *testing.T) {
 	item := "/admin/emoji/items/" + strconv.Itoa(doge2.ID)
 	res, html = e.do(admin, "POST", item+"/rename", url.Values{"code": {"happy"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "代码被占了", html, "没改成 :happy:，这个代码已经有别的表情在用了")
+	contains(t, "代码被占了", html, "未能改为 :happy:，该代码已被其他表情使用")
 	res, html = e.do(admin, "POST", item+"/rename", url.Values{"code": {"wow dog"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "代码格式", html, "代码只能用字母、数字和下划线")
+	contains(t, "代码格式", html, "代码只能使用字母、数字和下划线")
 	res, _ = e.do(noFollow, "POST", item+"/rename", url.Values{"code": {":CoolDog:"}}, nil)
 	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/admin/emoji#emoji-"+strconv.Itoa(doge2.ID) {
 		t.Fatalf("改好了应该跳回那张图：%d %s", res.StatusCode, res.Header.Get("Location"))
@@ -219,13 +219,13 @@ func TestEmojiPages(t *testing.T) {
 		t.Fatalf("停用以后 :cooldog: 应该是文字：%s", r2.BodyHTML)
 	}
 	_, html = e.do(admin, "GET", "/admin/emoji", nil, nil)
-	contains(t, "停用的表情包", html, `class="card emo-pack emo-pack-off"`, "停用了", `name="enabled" value="1"`)
+	contains(t, "停用的表情包", html, `class="card emo-pack emo-pack-off"`, "已停用", `name="enabled" value="1"`)
 	e.do(admin, "POST", pack+"/toggle", url.Values{"enabled": {"1"}}, nil)
 
 	// 改设置：名字不对时展开设置说原因；内置的只能改顺序。
 	res, html = e.do(admin, "POST", pack, url.Values{"name": {strings.Repeat("长", 31)}, "kind": {"sticker"}, "position": {"5"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "设置出错", html, `<details class="emo-set" open>`, "名字要有 1 到 30 个字")
+	contains(t, "设置出错", html, `<details class="emo-set" open>`, "名字须为 1 到 30 个字")
 	e.do(admin, "POST", pack, url.Values{"name": {"喵喵"}, "kind": {"emoji"}, "position": {"-1"}}, nil)
 	e.do(admin, "POST", "/admin/emoji/packs/"+strconv.Itoa(packs[0].Pack.ID), url.Values{"name": {"改不了"}, "kind": {"sticker"}, "position": {"3"}}, nil)
 	packs, _ = e.svc.EmojiPacks(ctx, true)

@@ -40,7 +40,7 @@ func TestSearchPage(t *testing.T) {
 
 	// 空搜索：只有搜索框和提示，输入框自动获得焦点。
 	res, page := e.do(guest, "GET", "/search", nil, nil)
-	if res.StatusCode != http.StatusOK || !strings.Contains(page, `role="search"`) || !strings.Contains(page, "多个关键词用空格分开") || !strings.Contains(page, " autofocus") {
+	if res.StatusCode != http.StatusOK || !strings.Contains(page, `role="search"`) || !strings.Contains(page, "多个关键词用空格分隔") || !strings.Contains(page, " autofocus") {
 		t.Fatalf("空搜索页不对：%d", res.StatusCode)
 	}
 	// 页头有放大镜。
@@ -83,12 +83,12 @@ func TestSearchPage(t *testing.T) {
 	}
 	// 只搜标题：东门只出现在内容里，搜不到。
 	_, page = e.do(guest, "GET", "/search?in=title&q="+url.QueryEscape("东门"), nil, nil)
-	if !strings.Contains(page, "没有找到包含“东门”的帖子。") || !strings.Contains(page, `value="title" checked`) {
+	if !strings.Contains(page, "未找到包含“东门”的帖子。") || !strings.Contains(page, `value="title" checked`) {
 		t.Fatal("只搜标题时内容里的词不算")
 	}
 	// 限定版块：快递站在第一个版块，换到第二个就没有了；下拉框记住选了哪个。
 	_, page = e.do(guest, "GET", "/search?board="+strconv.Itoa(b1.ID)+"&q="+url.QueryEscape("快递站"), nil, nil)
-	if !strings.Contains(page, "没有找到") || !strings.Contains(page, `value="`+strconv.Itoa(b1.ID)+`" selected`) {
+	if !strings.Contains(page, "未找到") || !strings.Contains(page, `value="`+strconv.Itoa(b1.ID)+`" selected`) {
 		t.Fatal("限定版块不对")
 	}
 
@@ -99,7 +99,7 @@ func TestSearchPage(t *testing.T) {
 		t.Fatal("一周内应该搜得到")
 	}
 	_, page = e.do(guest, "GET", "/search?in=title&when=old&q="+url.QueryEscape("快递站"), nil, other)
-	if !strings.Contains(page, "这段时间里没有找到包含“快递站”的帖子。") || !strings.Contains(page, `href="/search?in=title&amp;q=`+url.QueryEscape("快递站")+`">不限时间再搜一次`) {
+	if !strings.Contains(page, "此时间段内未找到包含“快递站”的帖子。") || !strings.Contains(page, `href="/search?in=title&amp;q=`+url.QueryEscape("快递站")+`">不限时间重新搜索`) {
 		t.Fatal("一年以前没有，应该能去掉时间再搜")
 	}
 	_, page = e.do(guest, "GET", "/search?when=nonsense&q="+url.QueryEscape("快递站"), nil, other)
@@ -123,7 +123,7 @@ func TestSearchPage(t *testing.T) {
 	}
 	_, page = e.do(guest, "GET", "/search?board="+strconv.Itoa(b0.ID)+"&q="+url.QueryEscape("快递"), nil, other)
 	// 都在一个帖子里：直接显示 3 层，其余收进"还有几处"。
-	if strings.Count(page, `class="search-group card"`) != 1 || !strings.Contains(page, "这个帖子里还有 17 处") {
+	if strings.Count(page, `class="search-group card"`) != 1 || !strings.Contains(page, "此帖子中还有 17 处") {
 		t.Fatal("一个帖子命中太多时应该收起来")
 	}
 	_, page = e.do(guest, "GET", "/search?board="+strconv.Itoa(b0.ID)+"&page=2&q="+url.QueryEscape("快递"), nil, nil)
@@ -132,7 +132,7 @@ func TestSearchPage(t *testing.T) {
 	}
 	// 翻过头：没有结果，还能回到上一页。
 	_, page = e.do(guest, "GET", "/search?page=9&q="+url.QueryEscape("快递"), nil, nil)
-	if !strings.Contains(page, "没有找到") || !strings.Contains(page, `rel="prev"`) {
+	if !strings.Contains(page, "未找到") || !strings.Contains(page, `rel="prev"`) {
 		t.Fatal("翻过头应该能回上一页")
 	}
 
@@ -141,7 +141,7 @@ func TestSearchPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, page = e.do(guest, "GET", "/search?q="+url.QueryEscape("快递站"), nil, nil)
-	if !strings.Contains(page, "没有找到") {
+	if !strings.Contains(page, "未找到") {
 		t.Fatal("删掉的主题不该出现在结果里")
 	}
 
@@ -170,12 +170,12 @@ func TestSearchUsersPage(t *testing.T) {
 	regUser(t, e, "小猫钓鱼")
 	guest := e.client(false)
 	for _, x := range []struct{ what, path, want, not string }{
-		{"空着", "/search?type=user", "按用户名找人", `class="card people"`},
+		{"空着", "/search?type=user", "按用户名查找用户", `class="card people"`},
 		{"找到了", "/search?type=user&q=" + url.QueryEscape("猫"), "小<mark>猫</mark>钓鱼", "站长"},
-		{"没有", "/search?type=user&q=" + url.QueryEscape("狗"), "没有找到名字里有", `class="card people"`},
+		{"没有", "/search?type=user&q=" + url.QueryEscape("狗"), "未找到名字中包含“", `class="card people"`},
 		{"换成搜帖子还带着词", "/search?type=user&q=" + url.QueryEscape("猫"), `href="/search?q=%E7%8C%AB"`, ""},
 		{"搜帖子时顺带列出来", "/search?q=" + url.QueryEscape("猫"), `class="sp-who" href="/u/%E5%B0%8F%E7%8C%AB%E9%92%93%E9%B1%BC"`, "更多用户"},
-		{"名字对不上的不列", "/search?q=" + url.QueryEscape("狗"), "没有找到包含", "sp-who"},
+		{"名字对不上的不列", "/search?q=" + url.QueryEscape("狗"), "未找到包含“", "sp-who"},
 	} {
 		res, body := e.do(guest, "GET", x.path, nil, nil)
 		expect(t, res, http.StatusOK)
@@ -205,21 +205,21 @@ func TestSearchByPage(t *testing.T) {
 		return html
 	}
 	html := get(url.Values{"author": {"@Alice"}})
-	contains(t, "只填作者", html, "alice 发的 · 搜索", "追剧的快递", "<b>alice</b> 发的，找到 <b>1</b> 处", `href="/search">清掉条件`, `value="alice"`)
+	contains(t, "只填作者", html, "alice 发布的内容 · 搜索", "追剧的快递", "<b>alice</b> 发布的内容，找到 <b>1</b> 处", `href="/search">清除条件`, `value="alice"`)
 	if strings.Contains(html, "站长的快递") || strings.Contains(html, " autofocus") {
 		t.Error("混进了别人的，或者抢了焦点")
 	}
 	html = get(url.Values{"q": {"快递"}, "tag": {tag}})
-	contains(t, "只选标签", html, "追剧的<mark>快递</mark>", "在 <b>"+b.Name+" · 剧集</b> 里", `value="`+tag+`" selected`, `href="/search?q=`)
+	contains(t, "只选标签", html, "追剧的<mark>快递</mark>", "在 <b>"+b.Name+" · 剧集</b> 中", `value="`+tag+`" selected`, `href="/search?q=`)
 	if strings.Contains(html, "站长的") {
 		t.Error("没有这个标签的也出来了")
 	}
 	html = get(url.Values{"q": {"快递"}, "tag": {tag}, "board": {strconv.Itoa(boards[1].ID)}})
-	contains(t, "标签是别的版块的", html, "没有找到包含“快递”的帖子")
+	contains(t, "标签是别的版块的", html, "未找到包含“快递”的帖子")
 	if strings.Contains(html, `value="`+tag+`" selected`) {
 		t.Error("别的版块的标签还选着")
 	}
-	contains(t, "没有这个人", get(url.Values{"author": {"nobody"}, "q": {"快递"}}), "没有叫“nobody”的人")
-	contains(t, "没找到", get(url.Values{"author": {"alice"}, "q": {"没有的词"}}), "这里面没有找到包含“没有的词”的帖子")
-	contains(t, "什么都不填", get(url.Values{}), "只填作者也能搜", " autofocus")
+	contains(t, "没有这个人", get(url.Values{"author": {"nobody"}, "q": {"快递"}}), "未找到名为“nobody”的用户")
+	contains(t, "没找到", get(url.Values{"author": {"alice"}, "q": {"没有的词"}}), "此范围内未找到包含“没有的词”的帖子")
+	contains(t, "什么都不填", get(url.Values{}), "也可以只填写作者", " autofocus")
 }

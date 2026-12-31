@@ -138,7 +138,7 @@ func TestSetupSQLite(t *testing.T) {
 	// 安装码不对
 	res, body = e.do(c, "POST", "/setup", e.form("code", "AAAA-BBBB-CCCC"), nil)
 	expect(t, res, http.StatusForbidden)
-	if !strings.Contains(body, "安装码不对") || !strings.Contains(e.logs.String(), "安装码不对") {
+	if !strings.Contains(body, "安装码不正确") || !strings.Contains(e.logs.String(), "安装码不对") {
 		t.Error("没有提示安装码不对")
 	}
 	// 跨站提交被挡住
@@ -148,14 +148,14 @@ func TestSetupSQLite(t *testing.T) {
 	// 表单检查，一次显示所有问题；填过的内容保留
 	res, body = e.do(c, "POST", "/setup", e.form("base_url", "https://forum.example.com/my bbs", "username", "a", "password2", "different", "site_name", strings.Repeat("长", 41)), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	for _, want := range []string{"子路径只能由字母、数字", "两次输入的密码不一样", "站名最多 40 个字", "Admin@Example.com"} {
+	for _, want := range []string{"子路径只能由字母、数字", "两次输入的密码不一致", "站名最多 40 个字", "Admin@Example.com"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("表单检查没有 %q", want)
 		}
 	}
 	res, body = e.do(c, "POST", "/setup", e.form("base_url", "ftp://x"), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	if !strings.Contains(body, "要写成完整的地址") {
+	if !strings.Contains(body, "须填写完整的地址") {
 		t.Error("对外网址格式不对没有提示")
 	}
 	if _, err := os.Stat(filepath.Join(e.dir, "sunkenstar.db")); !os.IsNotExist(err) {
@@ -195,13 +195,13 @@ func TestSetupSQLite(t *testing.T) {
 	}
 	res, body = e.do(c, "GET", "/admin?welcome=1", nil, nil)
 	expect(t, res, http.StatusOK)
-	for _, want := range []string{"装好了，欢迎", `href="/admin/boards"`, "星海茶馆"} {
+	for _, want := range []string{"安装完成，欢迎使用", `href="/admin/boards"`, "星海茶馆"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("后台没有 %q", want)
 		}
 	}
 	res, body = e.do(c, "GET", "/admin", nil, nil)
-	if strings.Contains(body, "装好了，欢迎") {
+	if strings.Contains(body, "安装完成，欢迎使用") {
 		t.Error("平时打开后台不该有欢迎提示")
 	}
 	// 刚装好就是刚登录：做要紧的操作不用再输一遍密码
@@ -359,20 +359,20 @@ func TestSetupDBTest(t *testing.T) {
 		}
 		return f
 	}
-	if body := test(pg("code", "")); !strings.Contains(body, "安装码不对") {
+	if body := test(pg("code", "")); !strings.Contains(body, "安装码不正确") {
 		t.Errorf("没填安装码：%s", body)
 	}
-	if body := test(pg("pg_port", "99999")); !strings.Contains(body, "先把数据库的地址") {
+	if body := test(pg("pg_port", "99999")); !strings.Contains(body, "请先填写数据库的地址、端口、数据库名和用户名") {
 		t.Errorf("端口不对：%s", body)
 	}
 	// 本机 1 号端口上没有数据库
-	if body := test(pg("pg_port", "1")); !strings.Contains(body, "连不上") || !strings.Contains(body, "setup-raw") {
+	if body := test(pg("pg_port", "1")); !strings.Contains(body, "无法连接") || !strings.Contains(body, "setup-raw") {
 		t.Errorf("连不上：%s", body)
 	}
 	// 提交时连不上：表单保留，显示数据库的原话
 	res, body := e.do(c, "POST", "/setup", e.form("db", "postgres", "pg_host", "127.0.0.1", "pg_port", "1", "pg_name", "x", "pg_user", "x", "pg_sslmode", "disable"), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	if !strings.Contains(body, "连不上数据库") || !strings.Contains(body, `value="1"`) || !strings.Contains(body, `id="db-postgres" checked`) {
+	if !strings.Contains(body, "无法连接数据库") || !strings.Contains(body, `value="1"`) || !strings.Contains(body, `id="db-postgres" checked`) {
 		t.Errorf("提交时连不上：%s", body)
 	}
 	if _, err := os.Stat(filepath.Join(e.dir, config.FileName)); !os.IsNotExist(err) {
@@ -386,13 +386,13 @@ func TestSetupSizes(t *testing.T) {
 	c := e.client(false)
 	zh := map[string]string{"Accept-Language": "zh-CN"}
 	_, body := e.do(c, "GET", "/setup", nil, zh)
-	contains(t, "选数据库", body, "这个站打算做多大？", `value="sqlite" id="db-sqlite" checked`, `value="postgres" id="db-postgres"`, `value="remote" id="db-remote"`,
-		"sudo apt install -y postgresql", `value="127.0.0.1" data-near="127.0.0.1"`, "照着做的教程")
+	contains(t, "选数据库", body, "你计划的站点规模有多大？", `value="sqlite" id="db-sqlite" checked`, `value="postgres" id="db-postgres"`, `value="remote" id="db-remote"`,
+		"sudo apt install -y postgresql", `value="127.0.0.1" data-near="127.0.0.1"`, "详细步骤教程")
 
 	// "大站"也是 PostgreSQL；连不上时回到表单，选的还是它，填的都在。
 	res, body := e.do(c, "POST", "/setup", e.form("db", "remote", "pg_host", "127.0.0.1", "pg_port", "1", "pg_name", "x", "pg_user", "x", "pg_sslmode", "disable"), zh)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "大站连不上", body, "连不上数据库", `id="db-remote" checked`, `name="pg_port" type="text" inputmode="numeric" value="1"`)
+	contains(t, "大站连不上", body, "无法连接数据库", `id="db-remote" checked`, `name="pg_port" type="text" inputmode="numeric" value="1"`)
 
 	s, err := web.NewSetup(e.cfg, slog.New(slog.NewTextHandler(io.Discard, nil)), web.SetupOptions{DBChoice: true, Container: true})
 	if err != nil {
@@ -402,7 +402,7 @@ func TestSetupSizes(t *testing.T) {
 	r.Header.Set("Accept-Language", "zh-CN")
 	w := httptest.NewRecorder()
 	s.ServeHTTP(w, r)
-	contains(t, "容器里", w.Body.String(), "论坛跑在 Docker 里", "地址别填 127.0.0.1", `name="pg_host" type="text" value="" data-near=""`)
+	contains(t, "容器里", w.Body.String(), "论坛运行在 Docker 中", "地址不要填写 127.0.0.1", `name="pg_host" type="text" value="" data-near=""`)
 	if strings.Contains(w.Body.String(), "sudo apt") {
 		t.Error("容器里还在教人运行 apt")
 	}
@@ -445,7 +445,7 @@ func TestSetupPostgres(t *testing.T) {
 	c := e.client(false)
 	f := e.form(fields...)
 	_, body := e.do(c, "POST", "/setup/db-test", f, map[string]string{"Accept-Language": "zh-CN"})
-	if !strings.Contains(body, "连上了") || !strings.Contains(body, "数据库是空的") {
+	if !strings.Contains(body, "连上了") || !strings.Contains(body, "数据库为空") {
 		t.Fatalf("测试连接：%s", body)
 	}
 	res, _ := e.do(c, "POST", "/setup", f, nil)
@@ -469,7 +469,7 @@ func TestSetupPostgres(t *testing.T) {
 	}
 	res, body = e2.do(e2.client(false), "POST", "/setup", f2, nil)
 	expect(t, res, http.StatusConflict)
-	if !strings.Contains(body, "已经有用户了") {
+	if !strings.Contains(body, "此数据库中已有用户") {
 		t.Errorf("装到有数据的库：%s", body)
 	}
 }

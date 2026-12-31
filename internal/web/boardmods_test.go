@@ -37,15 +37,15 @@ func TestBoardModPages(t *testing.T) {
 
 	// ---- 后台分配 ----
 	_, page := e.do(admin, "GET", editPath, nil, nil)
-	contains(t, "修改版块页的版主名单", page, `id="mods"`, "这个版块还没有版块版主", `action="`+modsPath+`"`, `name="op" value="add"`, "0/20")
+	contains(t, "修改版块页的版主名单", page, `id="mods"`, "该版块暂无版块版主", `action="`+modsPath+`"`, `name="op" value="add"`, "0/20")
 	res, _ := e.do(bob, "POST", modsPath, url.Values{"op": {"add"}, "username": {"bob"}}, nil)
 	expect(t, res, http.StatusForbidden)
 	res, page = e.do(admin, "POST", modsPath, url.Values{"op": {"add"}, "username": {"nobody"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "没有这个人", page, `<p class="field-err" role="alert">没有这个用户。</p>`, `value="nobody"`, `aria-invalid`)
+	contains(t, "没有这个人", page, `<p class="field-err" role="alert">未找到该用户。</p>`, `value="nobody"`, `aria-invalid`)
 	res, page = e.do(admin, "POST", modsPath, url.Values{"op": {"add"}, "username": {"站长"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "管理员不用加", page, "全站版主和管理员本来就管所有版块")
+	contains(t, "管理员不用加", page, "全站版主和管理员已可管理所有版块")
 	res, _ = e.do(admin, "POST", modsPath, url.Values{"op": {"bogus"}, "username": {"alice"}}, nil)
 	expect(t, res, http.StatusBadRequest)
 	for _, name := range []string{"alice", "carol"} {
@@ -60,7 +60,7 @@ func TestBoardModPages(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, page = e.do(admin, "GET", editPath, nil, nil)
-	contains(t, "加完以后的名单", page, `<b>alice</b>`, `<b>carol</b>`, "还管另外 1 个版块", "2/20", `name="op" value="remove"`)
+	contains(t, "加完以后的名单", page, `<b>alice</b>`, `<b>carol</b>`, "还管理另外 1 个版块", "2/20", `name="op" value="remove"`)
 	// 撤掉 carol。
 	res, _ = e.do(admin, "POST", modsPath, url.Values{"op": {"remove"}, "username": {"carol"}}, nil)
 	expect(t, res, http.StatusSeeOther)

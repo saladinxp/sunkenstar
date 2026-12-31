@@ -116,7 +116,7 @@ func TestNotificationsFlow(t *testing.T) {
 	}
 
 	_, html = e.do(alice, "GET", "/notifications?filter=unread", nil, nil)
-	if !strings.Contains(html, "没有未读的通知了。") || strings.Contains(html, `class="notif-list`) {
+	if !strings.Contains(html, "暂无未读通知。") || strings.Contains(html, `class="notif-list`) {
 		t.Fatal("全部读过以后未读筛选应是空状态")
 	}
 	_, html = e.do(alice, "GET", "/notifications", nil, nil)

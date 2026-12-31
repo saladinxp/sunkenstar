@@ -33,7 +33,7 @@ func TestDicePosts(t *testing.T) {
 	// 写法不对：回复框带着错误。
 	res, html = e.do(alice, "POST", threadPath+"/reply", url.Values{"body": {"/roll 1d1"}}, nil)
 	expect(t, res, 422)
-	if !strings.Contains(html, "骰子的写法不对") {
+	if !strings.Contains(html, "骰子格式有误") {
 		t.Fatal("骰子写法不对时应提示")
 	}
 	// 编辑时改了骰子：编辑页带着错误；编辑页没有骰子菜单（加了也不让发）。
@@ -47,7 +47,7 @@ func TestDicePosts(t *testing.T) {
 	}
 	res, html = e.do(alice, "POST", editPath, url.Values{"title": {"跑团开局"}, "body": {"先攻\n/roll 2d6+2"}}, nil)
 	expect(t, res, 422)
-	if !strings.Contains(html, "骰子掷出来就定了") {
+	if !strings.Contains(html, "骰子掷出后结果不可更改") {
 		t.Fatal("改骰子时应提示不能改")
 	}
 	res, html = e.do(alice, "POST", editPath, url.Values{"title": {"跑团开局"}, "body": {"先攻，大的先手\n/roll 2d6+1"}}, nil)
@@ -104,13 +104,13 @@ func TestDraws(t *testing.T) {
 	// 楼主打开：默认每人一次、不算楼主。
 	res, html = e.do(alice, "GET", drawPath, nil, nil)
 	expect(t, res, 200)
-	if !strings.Contains(html, `name="one_per_user" value="1" checked`) || !strings.Contains(html, `name="skip_author" value="1" checked`) || !strings.Contains(html, "不填就是到现在最新的 4 楼") {
+	if !strings.Contains(html, `name="one_per_user" value="1" checked`) || !strings.Contains(html, `name="skip_author" value="1" checked`) || !strings.Contains(html, "留空则截止到当前最新的 4 楼") {
 		t.Fatal("抽楼页的默认值不对")
 	}
 	// 填错了：回到页面，带着错误和填过的。
 	res, html = e.do(alice, "POST", drawPath, url.Values{"count": {"0"}, "one_per_user": {"1"}}, nil)
 	expect(t, res, 422)
-	if !strings.Contains(html, "抽 1 到 50 层") || strings.Contains(html, `name="skip_author" value="1" checked`) {
+	if !strings.Contains(html, "抽取层数须在 1 到 50 之间") || strings.Contains(html, `name="skip_author" value="1" checked`) {
 		t.Fatal("抽的数不对时应提示，没勾的不能又勾上")
 	}
 	res, html = e.do(alice, "POST", drawPath, url.Values{"count": {"1"}, "max_floor": {"abc"}}, nil)
@@ -128,9 +128,9 @@ func TestDraws(t *testing.T) {
 	for _, want := range []string{
 		`<section class="draws" id="draws" aria-labelledby="draws-h">`,
 		"抽楼结果",
-		"从 2–4 楼的 2 人里抽了 2 位",
-		`<span class="draw-flag">不算楼主</span>`,
-		`>再抽一次</a>`,
+		"从 2–4 楼的 2 人中抽取了 2 位",
+		`<span class="draw-flag">不计楼主</span>`,
+		`>再次抽取</a>`,
 		`<span class="dw-name">bob</span>`,
 		`<span class="dw-name">carol</span>`,
 	} {
@@ -143,7 +143,7 @@ func TestDraws(t *testing.T) {
 	}
 	// bob 看：自己那个标着"你"，没有再抽一次。
 	_, html = e.do(bob, "GET", threadPath, nil, nil)
-	if !strings.Contains(html, `class="dw dw-me"`) || !strings.Contains(html, `<span class="dw-you">你</span>`) || strings.Contains(html, "再抽一次") {
+	if !strings.Contains(html, `class="dw dw-me"`) || !strings.Contains(html, `<span class="dw-you">你</span>`) || strings.Contains(html, "再次抽取") {
 		t.Fatal("bob 看到的抽楼结果不对")
 	}
 	_, html = e.do(bob, "GET", "/notifications", nil, nil)
@@ -155,11 +155,11 @@ func TestDraws(t *testing.T) {
 	res, _ = e.do(admin, "POST", drawPath, url.Values{"count": {"1"}, "max_floor": {"3"}}, nil)
 	expect(t, res, 200)
 	_, html = e.do(alice, "GET", threadPath, nil, nil)
-	if !strings.Contains(html, "第 1 次") || !strings.Contains(html, "第 2 次") || !strings.Contains(html, "从 2–3 楼的 2 层里抽了 1 层") {
+	if !strings.Contains(html, "第 1 次") || !strings.Contains(html, "第 2 次") || !strings.Contains(html, "从 2–3 楼的 2 层中抽取了 1 层") {
 		t.Fatal("抽了两次时应都列出来")
 	}
 	_, html = e.do(alice, "GET", drawPath, nil, nil)
-	if !strings.Contains(html, "抽过的") || !strings.Contains(html, "第 2 次") {
+	if !strings.Contains(html, "抽楼记录") || !strings.Contains(html, "第 2 次") {
 		t.Fatal("抽楼页应列出抽过的")
 	}
 }

@@ -44,16 +44,16 @@ func TestHookGroups(t *testing.T) {
 func TestHookWhy(t *testing.T) {
 	ctx := context.Background()
 	for in, want := range map[string]string{
-		"dial tcp 127.0.0.1:9: connect: connection refused":                "没开着",
-		"dial tcp: lookup open.feishu.cm: no such host":                    "找不到这个网址",
-		"context deadline exceeded (Client.Timeout exceeded while …)":      "没回应",
-		"tls: failed to verify certificate: x509: certificate has expired": "证书不对",
+		"dial tcp 127.0.0.1:9: connect: connection refused":                "未运行",
+		"dial tcp: lookup open.feishu.cm: no such host":                    "未找到这个网址",
+		"context deadline exceeded (Client.Timeout exceeded while …)":      "没有响应",
+		"tls: failed to verify certificate: x509: certificate has expired": "对方的 https 证书有误",
 		"200 Key Words Not Found (19024)":                                  "关键词",
 		"200 sign match fail or timestamp is not within one hour (19021)":  "签名",
-		"200 api freq out of limit (45009)":                                "太快",
-		"429":                                                              "太快",
-		"404":                                                              "不认这个地址",
-		"502 bad":                                                          "那边出错了",
+		"200 api freq out of limit (45009)":                                "过于频繁",
+		"429":                                                              "过于频繁",
+		"404":                                                              "对方不识别这个地址",
+		"502 bad":                                                          "对方出现错误",
 		"200 别的什么 (9)":                                                     "200 别的什么 (9)",
 	} {
 		if got := HookWhy(ctx, in); !strings.Contains(got, want) {

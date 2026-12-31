@@ -12,7 +12,7 @@ func TestTraditionalChinese(t *testing.T) {
 	guest := e.client(false)
 	e.wear(guest, "muse") // 首页上写着版块简介的是缪斯
 	_, html := e.do(guest, "GET", "/", nil, nil)
-	contains(t, "默认语言", html, `<html lang="zh-TW"`, "閒聊灌水", "瓜田裡的大事小事", "登入", `class="on" hreflang="zh-TW">繁體中文`, `hreflang="zh-CN">简体中文`)
+	contains(t, "默认语言", html, `<html lang="zh-TW"`, "閒聊灌水", "熱門事件與話題討論", "登入", `class="on" hreflang="zh-TW">繁體中文`, `hreflang="zh-CN">简体中文`)
 
 	// 游客的首页有缓存：几种语言不能串。
 	for range 2 {

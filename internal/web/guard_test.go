@@ -60,9 +60,9 @@ func TestForeignImages(t *testing.T) {
 
 	res, _ = e.do(admin, "POST", "/admin/review/settings", url.Values{"mode": {"new"}, "posts": {"50"}, "days": {"0"}}, nil)
 	expect(t, res, http.StatusSeeOther)
-	post(bob, "chat", "等审核的")
+	post(bob, "chat", "你等待审核的回帖")
 	_, page = e.do(admin, "GET", "/admin/review", nil, nil)
-	contains(t, "待审核", page, "等审核的", held)
+	contains(t, "待审核", page, "你等待审核的回帖", held)
 	lacksText(t, "待审核", page, plain)
 }
 
@@ -112,7 +112,7 @@ func TestLoginSlowdown(t *testing.T) {
 		}
 	}
 	code, page := try(e.client(false), "alice", "password-alice")
-	if code != slow || !strings.Contains(page, "输错太多次") || !strings.Contains(page, "邮件登录") {
+	if code != slow || !strings.Contains(page, "输错次数过多") || !strings.Contains(page, "邮件登录") {
 		t.Fatalf("第 11 次，密码对了也要等：%d", code)
 	}
 	// 用邮箱登录另外算：不然试一下就知道这个邮箱是不是 alice 的。
@@ -206,7 +206,7 @@ func TestConfirmAdmin(t *testing.T) {
 	later()
 	res, page := role("admin")
 	expect(t, res, http.StatusForbidden)
-	contains(t, "确认页", page, "确认是你本人", "改这个人的身份", `action="/u/bob/role"`, `name="confirm_password"`, `href="/u/bob"`)
+	contains(t, "确认页", page, "确认是你本人", "修改该用户的身份", `action="/u/bob/role"`, `name="confirm_password"`, `href="/u/bob"`)
 	lacksText(t, "没打开两步验证", page, "confirm_code")
 	if m := confirmFieldRe.FindAllStringSubmatch(page, -1); len(m) != 1 || m[0][1] != "role" || m[0][2] != "admin" {
 		t.Fatalf("带着的字段：%v", m)
@@ -217,7 +217,7 @@ func TestConfirmAdmin(t *testing.T) {
 	is(user.RoleModerator)
 	res, page = role("admin", "confirm_password", "guess")
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "密码不对", page, "密码不对", `value="admin"`)
+	contains(t, "密码不对", page, "密码不正确", `value="admin"`)
 	lacksText(t, "密码不对", page, "guess")
 	is(user.RoleModerator)
 	res, _ = role("admin", "confirm_password", "password-阿猫")
@@ -270,7 +270,7 @@ func TestConfirmAdmin(t *testing.T) {
 	}
 	res, page = role("moderator", "confirm_password", "password-阿猫")
 	expect(t, res, http.StatusTooManyRequests)
-	contains(t, "输错太多", page, "输错太多次")
+	contains(t, "输错太多", page, "输错次数过多")
 	is(user.RoleMember)
 }
 
@@ -281,7 +281,7 @@ func TestConfirmDownload(t *testing.T) {
 	admin := regUser(t, e, "阿猫")
 	hx := map[string]string{"HX-Request": "true"}
 	_, frag := e.do(admin, "POST", "/admin/backup", url.Values{}, hx)
-	for end := time.Now().Add(10 * time.Second); !strings.Contains(frag, "备份完成"); {
+	for end := time.Now().Add(10 * time.Second); !strings.Contains(frag, "备份完成："); {
 		if time.Now().After(end) {
 			t.Fatalf("备份一直没完成：%.600s", frag)
 		}
@@ -302,14 +302,14 @@ func TestConfirmDownload(t *testing.T) {
 	res, _ = e.do(admin, "POST", path, url.Values{"confirm_password": {"password-阿猫"}}, nil)
 	goesTo(t, "确认完", res, "/admin/backup?ready="+name)
 	_, page = e.do(admin, "GET", "/admin/backup?ready="+name, nil, nil)
-	contains(t, "后台", page, "确认好了", `<a href="`+path+`">下载 `+name)
+	contains(t, "后台", page, "已确认", `<a href="`+path+`">下载 `+name)
 	res, _ = e.do(admin, "GET", path, nil, nil)
 	expect(t, res, http.StatusOK)
 	if !strings.Contains(res.Header.Get("Content-Disposition"), name) {
 		t.Fatal("应该下载了")
 	}
 	_, page = e.do(admin, "GET", "/admin/backup?ready=../x", nil, nil)
-	lacksText(t, "乱写的名字", page, "确认好了")
+	lacksText(t, "乱写的名字", page, "已确认")
 }
 
 // 打开了两步验证的还要验证码；密码输错时不会白白用掉一个验证码。
@@ -331,7 +331,7 @@ func TestConfirmTwoFactor(t *testing.T) {
 	res, page = try("password-阿猫", "000000")
 	expect(t, res, http.StatusUnprocessableEntity)
 	contains(t, "验证码不对", page, `class="field-err"`)
-	lacksText(t, "验证码不对", page, "密码不对")
+	lacksText(t, "验证码不对", page, "密码不正确")
 	res, _ = try("password-阿猫", "")
 	expect(t, res, http.StatusUnprocessableEntity)
 	if mustUser(t, e, "bob").Role != user.RoleMember {
@@ -362,7 +362,7 @@ func TestConfirmOAuth(t *testing.T) {
 	res, _ = e.do(admin, "POST", "/oauth/github", url.Values{"confirm_password": {"password-阿猫"}}, nil)
 	goesTo(t, "确认完", res, "/settings/login?confirmed=1#oauth")
 	_, page = e.do(admin, "GET", "/settings/login?confirmed=1", nil, nil)
-	contains(t, "设置页", page, "再点一次绑定")
+	contains(t, "设置页", page, "请再次点击绑定")
 	for what, c := range map[string]*http.Client{"确认过的管理员": admin, "普通用户": alice, "游客登录": e.client(false)} {
 		res, _ = e.do(c, "GET", "/oauth/github", nil, nil)
 		if loc := res.Header.Get("Location"); res.StatusCode != http.StatusSeeOther || !strings.HasPrefix(loc, fake.srv.URL) {
@@ -393,7 +393,7 @@ func TestConfirmOAuth(t *testing.T) {
 		form.Set("confirm_password", "")
 		res, page = e.do(octo, "POST", path, form, nil)
 		expect(t, res, http.StatusForbidden)
-		contains(t, path, page, "你的账号没有密码", `action="/logout"`)
+		contains(t, path, page, "你的账号未设置密码", `action="/logout"`)
 		lacksText(t, path, page, `name="confirm_password"`)
 	}
 	res, body := e.do(octo, "POST", "/settings/passkeys/options", url.Values{"name": {"x"}}, map[string]string{"Accept": "application/json"})

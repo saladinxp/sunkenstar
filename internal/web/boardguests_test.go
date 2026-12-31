@@ -17,16 +17,16 @@ func TestBoardGuestsPage(t *testing.T) {
 	edit := "/admin/boards/" + strconv.Itoa(b.ID)
 	form := url.Values{"name": {"内测群"}, "color": {b.Color}, "position": {"10"}, "view_access": {"guests"}, "thread_access": {"all"}, "reply_access": {"all"}}
 	_, html := e.do(admin, "GET", edit, nil, nil)
-	contains(t, "还没选时", html, `<option value="guests">指定的人</option>`)
+	contains(t, "还没选时", html, `<option value="guests">指定用户</option>`)
 	notContains(t, "还没选时没有名单", html, `id="guests"`)
 	res, _ := e.do(admin, "POST", edit, form, nil)
 	expect(t, res, 303)
 	_, html = e.do(admin, "GET", edit, nil, nil)
-	contains(t, "名单", html, `id="guests"`, "还没有加人", "0 个人")
+	contains(t, "名单", html, `id="guests"`, "尚未添加用户", "0 人")
 
 	res, html = e.do(admin, "POST", edit+"/guests", url.Values{"guests": {"alice nobody 站长"}}, nil)
 	expect(t, res, 422)
-	contains(t, "有没找到的", html, "没有找到：nobody。", "别的名字已经加进去了", "站长 是版主，本来就看得到", `value="nobody"`, "1 个人", "把 alice 移出名单")
+	contains(t, "有没找到的", html, "未找到：nobody。", "其他用户已添加", "站长 是版主，已可查看", `value="nobody"`, "1 人", "将 alice 移出名单")
 	res, _ = e.do(alice, "POST", edit+"/guests", url.Values{"guests": {"bobby"}}, nil)
 	expect(t, res, 403)
 
@@ -37,9 +37,9 @@ func TestBoardGuestsPage(t *testing.T) {
 	tp := res.Header.Get("Location")
 	res, html = e.do(alice, "GET", tp, nil, nil)
 	expect(t, res, 200)
-	contains(t, "名单里的人", html, "暗号正文", "指定的人可见")
+	contains(t, "名单里的人", html, "暗号正文", "指定用户可见")
 	_, board := e.do(alice, "GET", "/b/chat", nil, nil)
-	contains(t, "版块页", board, "暗号标题", "只有名单里的人看得到这个版块")
+	contains(t, "版块页", board, "暗号标题", "仅名单中的用户可以查看此版块")
 	notContains(t, "没有图原来的地址", html, "/uploads/20")
 	pics := picRe.FindStringSubmatch(html)
 	if pics == nil {
@@ -73,7 +73,7 @@ func TestBoardGuestsPage(t *testing.T) {
 	res, _ = e.do(alice, "GET", pics[1], nil, nil)
 	expect(t, res, 404)
 	_, html = e.do(admin, "GET", "/admin/log", nil, nil)
-	contains(t, "日志", html, "让人能看版块", "不让人看版块", "内测群")
+	contains(t, "日志", html, "授权查看版块", "取消查看授权", "内测群")
 
 	// 交易版块的勾选框：存得下，和匿名一起勾时说清楚。
 	form.Set("trade", "1")
@@ -84,5 +84,5 @@ func TestBoardGuestsPage(t *testing.T) {
 	form.Set("anonymous", "1")
 	res, html = e.do(admin, "POST", edit, form, nil)
 	expect(t, res, 422)
-	contains(t, "和匿名一起勾", html, "匿名版块不能同时是交易版块")
+	contains(t, "和匿名一起勾", html, "匿名版块不能同时设为交易版块")
 }

@@ -101,7 +101,7 @@ func TestAdminUpdate(t *testing.T) {
 
 	res, html := e.do(admin, "GET", "/admin/update", nil, nil)
 	expect(t, res, 200)
-	for _, want := range []string{`id="update"`, "v0.1.0", "还没有检查过更新", "检查更新", `class="nav-admin"`} {
+	for _, want := range []string{`id="update"`, "v0.1.0", "尚未检查过更新", "检查更新", `class="nav-admin"`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("升级页缺少 %q", want)
 		}
@@ -207,7 +207,7 @@ func TestAdminUpdateNewer(t *testing.T) {
 	publish("v1.0.0")
 	res, frag := e.do(admin, "POST", "/admin/update/apply", url.Values{"version": {"v0.2.0"}}, hx)
 	expect(t, res, 200)
-	for _, want := range []string{"刚刚查到了 v1.0.0，先没有装", "它和 v0.2.0 不是同一个大版本", `name="version" value="v1.0.0"`} {
+	for _, want := range []string{"刚刚检查到 v1.0.0，暂未安装", "该版本与 v0.2.0 不属于同一个大版本", `name="version" value="v1.0.0"`} {
 		if !strings.Contains(frag, want) {
 			t.Errorf("跨大版本时缺少 %q：%.1500s", want, frag)
 		}
@@ -222,20 +222,20 @@ func TestAdminUpdateNewer(t *testing.T) {
 	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/admin/update?clicked=v0.2.0" {
 		t.Fatalf("应跳回升级页，得到 %d %s", res.StatusCode, res.Header.Get("Location"))
 	}
-	if _, html := e.do(admin, "GET", res.Header.Get("Location"), nil, nil); !strings.Contains(html, "刚刚查到了 v1.0.0，先没有装") {
+	if _, html := e.do(admin, "GET", res.Header.Get("Location"), nil, nil); !strings.Contains(html, "刚刚检查到 v1.0.0，暂未安装") {
 		t.Error("跳回来以后没写原因")
 	}
-	if _, frag := e.do(admin, "POST", "/admin/update/check", url.Values{}, hx); strings.Contains(frag, "先没有装") {
+	if _, frag := e.do(admin, "POST", "/admin/update/check", url.Values{}, hx); strings.Contains(frag, "暂未安装") {
 		t.Error("又查了一次，不用再写")
 	}
 	// 地址里乱写的不理。
-	if _, html := e.do(admin, "GET", "/admin/update?clicked=%3Cb%3Ehi", nil, nil); strings.Contains(html, "没有装") {
+	if _, html := e.do(admin, "GET", "/admin/update?clicked=%3Cb%3Ehi", nil, nil); strings.Contains(html, "暂未安装") {
 		t.Error("乱写的版本号不该显示")
 	}
 
 	// 点的撤下来了。
 	publish("v0.1.0")
-	if _, frag := e.do(admin, "POST", "/admin/update/apply", url.Values{"version": {"v1.0.0"}}, hx); !strings.Contains(frag, "v1.0.0 已经撤下来了，没有装") || !strings.Contains(frag, "已经是最新版本") {
+	if _, frag := e.do(admin, "POST", "/admin/update/apply", url.Values{"version": {"v1.0.0"}}, hx); !strings.Contains(frag, "v1.0.0 已撤回，未安装") || !strings.Contains(frag, "已经是最新版本") {
 		t.Errorf("撤下来的要说：%.1500s", frag)
 	}
 	if b, _ := os.ReadFile(exe); string(b) != "old-binary" {
@@ -297,7 +297,7 @@ func TestAdminUpdateContainer(t *testing.T) {
 	hx := map[string]string{"HX-Request": "true"}
 	e, admin := start()
 	_, frag := e.do(admin, "POST", "/admin/update/check", url.Values{}, hx)
-	if !strings.Contains(frag, "升级到 v0.2.0") || !strings.Contains(frag, "新版本放在数据目录里") || strings.Contains(frag, "docker compose pull") {
+	if !strings.Contains(frag, "升级到 v0.2.0") || !strings.Contains(frag, "新版本存放在数据目录中") || strings.Contains(frag, "docker compose pull") {
 		t.Fatalf("应该能直接升：%.1500s", frag)
 	}
 	res, _ := e.do(admin, "POST", "/admin/update/apply", url.Values{}, hx)

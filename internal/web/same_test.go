@@ -76,7 +76,7 @@ func TestBrowserCookie(t *testing.T) {
 		expect(t, res, 404)
 	}
 	_, html := e.do(admin, "GET", "/admin/same", nil, nil)
-	contains(t, "关着时的版主页", html, "这个功能关着", `name="on"`)
+	contains(t, "关着时的版主页", html, "此功能已关闭", `name="on"`)
 	notContains(t, "关着时不能查", html, `name="a"`)
 }
 
@@ -104,7 +104,7 @@ func TestSamePages(t *testing.T) {
 	}
 	tp := post(duo, "出 4070 显卡")
 	_, html := e.do(me, "GET", tp, nil, nil)
-	notContains(t, "还没人回过", html, "有没有托")
+	notContains(t, "还没人回过", html, "检查关联账号")
 	reply(carol, tp, "有图吗")
 	res, _ := e.do(duo, "POST", "/logout", url.Values{}, nil)
 	expect(t, res, 303)
@@ -114,14 +114,14 @@ func TestSamePages(t *testing.T) {
 
 	// 帖子里有没有托
 	_, html = e.do(me, "GET", tp, nil, nil)
-	contains(t, "回复栏", html, `href="`+tp+`?shill=1#replies"`, "有没有托")
-	notContains(t, "没点的时候", html, "很像同一个人", "和楼主像同一个人")
+	contains(t, "回复栏", html, `href="`+tp+`?shill=1#replies"`, "检查关联账号")
+	notContains(t, "没点的时候", html, "很可能是同一人", "很可能是楼主本人")
 	_, html = e.do(e.client(false), "GET", tp+"?shill=1", nil, nil)
-	notContains(t, "没登录的查不了", html, "有没有托", "很像同一个人")
+	notContains(t, "没登录的查不了", html, "检查关联账号", "很可能是同一人")
 	res, html = e.do(me, "GET", tp+"?shill=1", nil, nil)
 	expect(t, res, 200)
-	contains(t, "查出来", html, "“bobby”和楼主很像同一个人", "TA 在这个帖子里说了 1 次", "和楼主像同一个人", "今天还能查 9 次", "去第 3 楼看看")
-	if strings.Count(html, "和楼主像同一个人") != 1 {
+	contains(t, "查出来", html, "“bobby”与楼主很可能是同一人", "该用户在本帖中发言 1 次", "很可能是楼主本人", "今天还可核查 9 次", "查看第 3 楼")
+	if strings.Count(html, "很可能是楼主本人") != 1 {
 		t.Error("只该标在 bobby 那一层")
 	}
 
@@ -130,16 +130,16 @@ func TestSamePages(t *testing.T) {
 	expect(t, res, 303)
 	res, html = e.do(me, "GET", "/same", nil, nil)
 	expect(t, res, 200)
-	contains(t, "查的页面", html, "是不是同一个人", "今天还能查 9 次", "先说清楚")
+	contains(t, "查的页面", html, "是否为同一人", "今天还可核查 9 次", "使用说明")
 	res, html = e.do(me, "GET", "/same?a=alice&b=bobby", nil, nil)
 	expect(t, res, 200)
-	contains(t, "很像", html, "很像同一个人", "先别付款", "今天还能查 8 次", `href="/u/alice"`)
+	contains(t, "很像", html, "很可能是同一人", "请暂勿付款", "今天还可核查 8 次", `href="/u/alice"`)
 	_, html = e.do(me, "GET", "/same?a=alice&b=carol", nil, nil)
-	contains(t, "没看出来", html, "没看出来", "不等于不是", "今天还能查 7 次")
-	for q, want := range map[string]string{"a=alice&b=nobody": "没有这个人", "a=buyer&b=alice": "不能查自己", "a=alice&b=modo": "版主和机器人的号不能查", "a=alice&b=Alice": "同一个名字"} {
+	contains(t, "没看出来", html, "未发现关联", "这不代表一定不是同一人", "今天还可核查 7 次")
+	for q, want := range map[string]string{"a=alice&b=nobody": "未找到该用户", "a=buyer&b=alice": "不能核查自己的账号", "a=alice&b=modo": "版主和机器人的账号不能核查", "a=alice&b=Alice": "两个用户名相同"} {
 		res, html = e.do(me, "GET", "/same?"+q, nil, nil)
 		expect(t, res, 422)
-		contains(t, q, html, want, "今天还能查 7 次")
+		contains(t, q, html, want, "今天还可核查 7 次")
 	}
 	_, html = e.do(me, "GET", "/u/alice", nil, nil)
 	contains(t, "主页上的入口", html, `href="/same?a=alice"`)
@@ -161,13 +161,13 @@ func TestSamePages(t *testing.T) {
 		_, html := e.do(e.client(false), "GET", tp, nil, nil)
 		return html
 	}
-	contains(t, "游客看到的提醒", guest(), "小心，楼主很像还有一个号", "先别付款", "bobby · 说了 1 次", "今天刚注册，头一次发帖")
+	contains(t, "游客看到的提醒", guest(), "注意：楼主很可能另有账号", "请暂勿付款", "bobby · 发言 1 次", "今天注册，首次发帖")
 	notContains(t, "游客看不到版主的链接", guest(), "/admin/same")
 	buy := post(duo, "高价收 4070 显卡")
 	_, html = e.do(me, "GET", tp, nil, nil)
-	contains(t, "另一个号的帖子", html, "高价收 4070 显卡", `href="`+buy+`"`, "也在这个版块")
+	contains(t, "另一个号的帖子", html, "高价收 4070 显卡", `href="`+buy+`"`, "也在此版块")
 	_, html = e.do(me, "GET", buy, nil, nil)
-	contains(t, "那边也提醒", html, "小心，楼主很像还有一个号", "alice")
+	contains(t, "那边也提醒", html, "注意：楼主很可能另有账号", "alice")
 	_, html = e.do(mod, "GET", tp, nil, nil)
 	contains(t, "版主", html, `href="/admin/same?a=alice&amp;b=bobby"`)
 
@@ -177,16 +177,16 @@ func TestSamePages(t *testing.T) {
 	res, _ = e.do(me, "POST", "/admin/same", url.Values{"a": {"alice"}, "b": {"bobby"}, "say": {"no"}}, nil)
 	expect(t, res, 403)
 	_, html = e.do(mod, "GET", "/u/alice", nil, nil)
-	contains(t, "版务卡", html, "很像还有别的号", `href="/admin/same?a=alice&amp;b=bobby"`)
+	contains(t, "版务卡", html, "很可能另有账号", `href="/admin/same?a=alice&amp;b=bobby"`)
 	_, html = e.do(mod, "GET", "/admin/same?a=alice", nil, nil)
-	contains(t, "只填一个", html, "很像 alice 的号", "bobby")
+	contains(t, "只填一个", html, "很可能与 alice 为同一人的账号", "bobby")
 	notContains(t, "版主没有开关", html, "same-set")
 	res, html = e.do(mod, "GET", "/admin/same?a=alice&b=bobby", nil, nil)
 	expect(t, res, 200)
-	contains(t, "证据", html, "基本就是同一个人", "把握：很大", "同一个浏览器上登录过", "一共换过 1 次号", "在 1 个帖子里都说过话", "出 4070 显卡", `value="yes"`, `value="no"`)
+	contains(t, "证据", html, "基本确定为同一人", "可信度：很高", "曾在同一浏览器登录", "共切换账号 1 次", "都在 1 个帖子中发过言", "出 4070 显卡", `value="yes"`, `value="no"`)
 	res, html = e.do(mod, "GET", "/admin/same?a=alice&b=站长", nil, nil)
 	expect(t, res, 422)
-	contains(t, "版主查站长", html, "这个号你查不了")
+	contains(t, "版主查站长", html, "你无权核查此账号")
 
 	say := func(what string, shown bool) {
 		t.Helper()
@@ -199,24 +199,24 @@ func TestSamePages(t *testing.T) {
 	}
 	say("no", true)
 	_, html = e.do(me, "GET", tp, nil, nil)
-	notContains(t, "说了不是", html, "小心，楼主", "是同一个人")
+	notContains(t, "说了不是", html, "注意：楼主很可能另有账号", "不是同一人")
 	_, html = e.do(me, "GET", "/same?a=alice&b=bobby", nil, nil)
-	contains(t, "说了不是，再查", html, "版主看过，说不是")
+	contains(t, "说了不是，再查", html, "版主核查后认定不是同一人")
 	say("yes", true)
-	contains(t, "公开了", guest(), "版主确认过", "和 alice 是同一个人", "和 bobby 是同一个人")
+	contains(t, "公开了", guest(), "已由版主确认", "与 alice 为同一人", "与 bobby 为同一人")
 	_, html = e.do(me, "GET", "/u/alice", nil, nil)
-	contains(t, "主页上的标", html, "和 bobby 是同一个人")
+	contains(t, "主页上的标", html, "与 bobby 为同一人")
 	_, html = e.do(me, "GET", "/same?a=alice&b=bobby", nil, nil)
-	contains(t, "确认过，再查", html, "是同一个人，版主确认过")
+	contains(t, "确认过，再查", html, "为同一人，已由版主确认")
 	_, html = e.do(mod, "GET", "/admin/same?a=alice&b=bobby", nil, nil)
-	contains(t, "版主再看", html, "已经确认是同一个人", "modo", `value="undo"`)
+	contains(t, "版主再看", html, "已确认为同一人", "modo", `value="undo"`)
 	say("undo", false)
-	notContains(t, "收回了", guest(), "版主确认过", "和 alice 是同一个人")
+	notContains(t, "收回了", guest(), "已由版主确认", "与 alice 为同一人")
 	_, html = e.do(mod, "GET", "/u/alice", nil, nil)
-	contains(t, "收回以后的版务卡", html, "很像还有别的号")
-	notContains(t, "结论不算前科", html, "认定是同一个人")
+	contains(t, "收回以后的版务卡", html, "很可能另有账号")
+	notContains(t, "结论不算前科", html, "认定为同一人")
 	_, html = e.do(admin, "GET", "/admin/log", nil, nil)
-	contains(t, "日志", html, "认定是同一个人", "认定不是同一个人", "撤销“是不是同一个人”的认定", "alice", "bobby")
+	contains(t, "日志", html, "认定为同一人", "认定不是同一人", "撤销“是否为同一人”的认定", "alice", "bobby")
 
 	// 只关掉普通用户的
 	res, _ = e.do(mod, "POST", "/admin/same/settings", url.Values{"on": {"1"}}, nil)
@@ -226,10 +226,10 @@ func TestSamePages(t *testing.T) {
 	res, _ = e.do(me, "GET", "/same", nil, nil)
 	expect(t, res, 404)
 	_, html = e.do(me, "GET", tp+"?shill=1", nil, nil)
-	notContains(t, "关了以后的帖子", html, "有没有托", "小心，楼主")
-	contains(t, "新来的还是标", html, "今天刚注册")
+	notContains(t, "关了以后的帖子", html, "检查关联账号", "注意：楼主很可能另有账号")
+	contains(t, "新来的还是标", html, "今天注册")
 	res, _ = e.do(mod, "GET", "/admin/same?a=alice&b=bobby", nil, nil)
 	expect(t, res, 200)
 	_, html = e.do(admin, "GET", "/admin/log", nil, nil)
-	contains(t, "改设置的日志", html, "普通用户也能查")
+	contains(t, "改设置的日志", html, "普通用户也可核查")
 }

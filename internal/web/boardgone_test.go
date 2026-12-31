@@ -36,7 +36,7 @@ func TestDeleteBoardPages(t *testing.T) {
 	expect(t, res, 200)
 
 	_, html := e.do(admin, "GET", "/admin/boards", nil, nil)
-	contains(t, "列表", html, `href="/admin/boards/`+melon+`/delete"`, `action="/admin/boards/`+empty+`/delete"`, "删掉「空空的」？", "仅版主可见", "/b/seeds")
+	contains(t, "列表", html, `href="/admin/boards/`+melon+`/delete"`, `action="/admin/boards/`+empty+`/delete"`, "删除「空空的」？", "仅版主可见", "/b/seeds")
 	notContains(t, "有帖子的", html, `action="/admin/boards/`+melon+`/delete"`)
 
 	path := "/admin/boards/" + melon + "/delete"
@@ -45,12 +45,12 @@ func TestDeleteBoardPages(t *testing.T) {
 	res, _ = e.do(bob, "POST", path, url.Values{"to": {sea}, "seen": {sea}}, nil)
 	expect(t, res, http.StatusForbidden)
 	_, html = e.do(admin, "GET", path+"?to="+sea, nil, nil)
-	contains(t, "确认页", html, "里面有 1 个主题、0 条回复", "挪 1 个主题", "0 变成 1 个主题", "/b/seeds 会自动转到 /b/sea", "版主bob管不了这些帖子了", `name="seen" value="`+sea+`"`)
-	notContains(t, "一样公开的", html, "会露出来", "看不到这些帖子")
+	contains(t, "确认页", html, "版块内有 1 个主题、0 条回复", "移动 1 个主题", "0 变为 1 个主题", "/b/seeds 会自动跳转到 /b/sea", "版主bob将无法管理这些帖子", `name="seen" value="`+sea+`"`)
+	notContains(t, "一样公开的", html, "这些帖子的可见范围将扩大", "部分用户将无法查看这些帖子")
 	_, html = e.do(admin, "GET", path+"?to="+room, nil, nil)
-	contains(t, "挪去只有版主看得到的", html, "有的人会看不到这些帖子", "原来谁都看得到，挪过去以后只有版主看得到")
+	contains(t, "挪去只有版主看得到的", html, "部分用户将无法查看这些帖子", "原为所有人可见，移动后仅版主可见")
 	_, html = e.do(admin, "GET", "/admin/boards/"+empty+"/delete", nil, nil)
-	contains(t, "空的", html, "里面没有帖子，可以直接删")
+	contains(t, "空的", html, "版块内没有帖子，可直接删除")
 	notContains(t, "空的", html, `name="to"`)
 	res, _ = e.do(admin, "GET", "/admin/boards/9999/delete", nil, nil)
 	expect(t, res, http.StatusNotFound)
@@ -58,14 +58,14 @@ func TestDeleteBoardPages(t *testing.T) {
 	// 没有脚本时换了一个版块：先看一遍新的说明，还没删
 	res, html = e.do(admin, "POST", path, url.Values{"to": {room}, "seen": {sea}}, nil)
 	expect(t, res, 200)
-	contains(t, "换了一个", html, "有的人会看不到这些帖子", `name="seen" value="`+room+`"`)
+	contains(t, "换了一个", html, "部分用户将无法查看这些帖子", `name="seen" value="`+room+`"`)
 	res, html = e.do(admin, "POST", path, url.Values{}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "没挑", html, "里面有帖子，先挑一个版块")
+	contains(t, "没挑", html, "版块内有帖子")
 
 	res, html = e.do(admin, "POST", path, url.Values{"to": {sea}, "seen": {sea}}, nil)
 	expect(t, res, 200)
-	contains(t, "删掉以后", html, "挪走了 1 个主题", `href="/b/sea">海边`)
+	contains(t, "删掉以后", html, "1 个主题已移到", `href="/b/sea">海边`)
 	res, html = e.do(admin, "GET", thread, nil, nil)
 	expect(t, res, 200)
 	contains(t, "帖子还在", html, "瓜子好吃吗", "/b/sea")
@@ -83,11 +83,11 @@ func TestDeleteBoardPages(t *testing.T) {
 	api.call(422, "POST", "/threads", obj{"board": "nothing", "title": "机器人发的", "body": "正文"})
 
 	_, html = e.do(admin, "GET", "/admin/log", nil, nil)
-	contains(t, "日志", html, "删版块", "吃瓜子", "1 个主题挪到了「海边」")
+	contains(t, "日志", html, "删除版块", "吃瓜子", "1 个主题已移到「海边」")
 
 	res, html = e.do(admin, "POST", "/admin/boards/"+empty+"/delete", nil, nil)
 	expect(t, res, 200)
-	contains(t, "删空的", html, "版块删掉了。")
+	contains(t, "删空的", html, "版块已删除。")
 	res, _ = e.do(guest, "GET", "/b/empty", nil, nil)
 	expect(t, res, http.StatusNotFound)
 

@@ -31,7 +31,7 @@ func TestUsersAdmin(t *testing.T) {
 	// 一个都没勾
 	res, html = e.do(admin, "POST", "/admin/users", url.Values{"action": {"ban"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	if !strings.Contains(html, "先勾上要处理的") {
+	if !strings.Contains(html, "请先选择要处理的项目") {
 		t.Fatal("要说一声")
 	}
 	// 理由太长
@@ -51,7 +51,7 @@ func TestUsersAdmin(t *testing.T) {
 	}
 
 	// 添加用户：拿到链接，点开能设密码
-	res, html = e.do(admin, "POST", "/admin/users/add", url.Values{"username": {"新来的"}, "email": {"new@example.com"}}, nil)
+	res, html = e.do(admin, "POST", "/admin/users/add", url.Values{"username": {"新用户"}, "email": {"new@example.com"}}, nil)
 	expect(t, res, http.StatusOK)
 	link := regexp.MustCompile(`value="https://forum\.example\.com(/reset/[^"]+)"`).FindStringSubmatch(html)
 	if link == nil {
@@ -60,7 +60,7 @@ func TestUsersAdmin(t *testing.T) {
 	if res, _ = e.do(guest, "GET", link[1], nil, nil); res.StatusCode != http.StatusOK && res.StatusCode != http.StatusSeeOther {
 		t.Fatal(res.StatusCode)
 	}
-	res, html = e.do(admin, "POST", "/admin/users/add", url.Values{"username": {"新来的"}, "email": {"b@example.com"}}, nil)
+	res, html = e.do(admin, "POST", "/admin/users/add", url.Values{"username": {"新用户"}, "email": {"b@example.com"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
 	if !strings.Contains(html, `value="b@example.com"`) {
 		t.Fatal("填过的不该丢")
@@ -96,7 +96,7 @@ func TestRemoveUsersPages(t *testing.T) {
 		_, err := e.svc.UserByName(t.Context(), name)
 		return err != nil
 	}
-	bin := func(name string) string { return `aria-label="删掉 ` + name + ` 的账号"` }
+	bin := func(name string) string { return `aria-label="删除 ` + name + ` 的账号"` }
 
 	// 列表：没发过东西的那几行有垃圾桶，发过的、管理员没有
 	_, html := e.do(admin, "GET", "/admin/users", nil, nil)
@@ -108,9 +108,9 @@ func TestRemoveUsersPages(t *testing.T) {
 
 	// 主页：能删的有按钮，不能删的写着为什么；别人看不到
 	_, html = e.do(admin, "GET", "/u/eve", nil, nil)
-	contains(t, "eve 的主页", html, `action="/admin/users/delete"`, "删掉 eve？")
+	contains(t, "eve 的主页", html, `action="/admin/users/delete"`, "删除 eve？")
 	_, html = e.do(admin, "GET", "/u/bob", nil, nil)
-	contains(t, "bob 的主页", html, "TA 发过 1 个主题、0 条回复")
+	contains(t, "bob 的主页", html, "该用户发布过 1 个主题、0 条回复")
 	notContains(t, "bob 的主页", html, `action="/admin/users/delete"`)
 	for who, c := range map[string]*http.Client{"普通用户": alice, "访客": guest} {
 		_, html = e.do(c, "GET", "/u/eve", nil, nil)
@@ -130,7 +130,7 @@ func TestRemoveUsersPages(t *testing.T) {
 	batch := url.Values{"action": {"delete"}, "id": {id("空号一"), id("空号二"), id("bob"), id("阿猫")}}
 	res, html = e.do(admin, "POST", "/admin/users?q=o&sort=old", batch, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "名单", html, "删掉这 2 个账号？", "这 2 个跳过", "发过帖子或者评论", "你自己", `name="id" value="`+id("空号一")+`"`, `action="/admin/users/delete?q=o&amp;sort=old"`)
+	contains(t, "名单", html, "删除这 2 个账号？", "这 2 个将跳过", "发布过帖子或评论", "你自己", `name="id" value="`+id("空号一")+`"`, `action="/admin/users/delete?q=o&amp;sort=old"`)
 	notContains(t, "名单", html, `name="id" value="`+id("bob")+`"`, `name="id" value="`+id("阿猫")+`"`)
 	if res.Header.Get("Cache-Control") != "no-store" {
 		t.Fatal("有邮箱的页面不该留在缓存里")
@@ -139,8 +139,8 @@ func TestRemoveUsersPages(t *testing.T) {
 		t.Fatal("看名单时还不该删")
 	}
 	_, html = e.do(admin, "POST", "/admin/users", url.Values{"action": {"delete"}, "id": {id("bob")}}, nil)
-	contains(t, "都不能删", html, "选中的都不能删", "发过帖子或者评论")
-	notContains(t, "都不能删", html, "删掉 0 个")
+	contains(t, "都不能删", html, "选中的账号均不能删除", "发布过帖子或评论")
+	notContains(t, "都不能删", html, "删除 0 个")
 
 	// 隔久了没输过密码：先再输一次，勾的人带着走
 	e.web.ForgetProofs()
@@ -160,7 +160,7 @@ func TestRemoveUsersPages(t *testing.T) {
 		t.Fatal("该删的删，发过东西的留着")
 	}
 	_, html = e.do(admin, "GET", to, nil, nil)
-	contains(t, "删完", html, "删掉了 2 个账号", "跳过了 1 个")
+	contains(t, "删完", html, "已删除 2 个账号", "已跳过 1 个")
 
 	// 从主页删；他马上退出登录，名字别人能再注册
 	res, _ = e.do(admin, "POST", "/u/eve/email", url.Values{"email": {"eve2@example.com"}}, nil)
@@ -183,8 +183,8 @@ func TestRemoveUsersPages(t *testing.T) {
 	for page, list := range map[string]string{"/admin/log": `<ul class="card lg`, "/admin": `<ul class="ov-list ov-log`} {
 		_, html = e.do(admin, "GET", page, nil, nil)
 		_, html, _ = strings.Cut(html, list)
-		html, _, _ = strings.Cut(html, `</section>`) // 概况下面还有"新来的人"，重新注册的 eve 在那里
-		contains(t, page, html, "删账号", "eve", "空号二")
+		html, _, _ = strings.Cut(html, `</section>`) // 概况下面还有"新用户"，重新注册的 eve 在那里
+		contains(t, page, html, "删除账号", "eve", "空号二")
 		notContains(t, page, html, `href="/u/eve"`)
 	}
 }

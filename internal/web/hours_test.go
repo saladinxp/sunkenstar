@@ -60,16 +60,16 @@ func TestHoursAdmin(t *testing.T) {
 
 	res, html := e.do(admin, "GET", "/admin/hours", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "设置页", html, "发言时段", "没有限制，随时能发言", "站点时间现在是", `name="day_1_on" value="1" checked`, `name="day_0_to" value="23:00"`,
+	contains(t, "设置页", html, "发言时段", "没有限制，随时可以发言", "站点时间现在是", `name="day_1_on" value="1" checked`, `name="day_0_to" value="23:00"`,
 		`href="/admin/hours" class="on" aria-current="page"`)
 	contains(t, "默认没打开", html, `name="on" value="1" form="hours-form"`)
 
 	res, html = e.do(admin, "POST", "/admin/hours", url.Values{"on": {"1"}, "day_2_from": {"09:15"}, "day_2_to": {"10:00"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "一天都没勾", html, "至少要勾一天", `name="day_2_from" value="09:15"`, `name="on" value="1" checked`)
+	contains(t, "一天都没勾", html, "请至少勾选一天", `name="day_2_from" value="09:15"`, `name="on" value="1" checked`)
 	res, html = e.do(admin, "POST", "/admin/hours", url.Values{"on": {"1"}, "day_2_on": {"1"}, "day_2_from": {"09:15"}, "day_2_to": {"<b>"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "时间没填对", html, "开始和结束的时间都要填", `value="&lt;b&gt;"`)
+	contains(t, "时间没填对", html, "例如 08:00 到 23:00", `value="&lt;b&gt;"`)
 
 	res, _ = e.do(admin, "POST", "/admin/hours", rest, nil)
 	expect(t, res, http.StatusSeeOther)
@@ -77,7 +77,7 @@ func TestHoursAdmin(t *testing.T) {
 		t.Fatalf("Location = %q", loc)
 	}
 	_, html = e.do(admin, "GET", "/admin/hours?saved=1", nil, nil)
-	contains(t, "保存以后", html, "保存好了", "现在是休息时间", `name="on" value="1" checked`)
+	contains(t, "保存以后", html, "已保存", "现在是休息时间", `name="on" value="1" checked`)
 
 	// 版块单独设：填错了 422 留着填的，设好了在这里列出来，版块表里有标签。
 	b := boardBySlug(t, e, "chat")
@@ -85,7 +85,7 @@ func TestHoursAdmin(t *testing.T) {
 	base := url.Values{"name": {b.Name}, "color": {b.Color}, "position": {"10"}}
 	res, html = e.do(admin, "POST", edit, with(base, "hours", "own", "day_1_from", "09:15"), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "版块一天都没勾", html, "至少要勾一天", `value="own" selected`, `name="day_1_from" value="09:15"`)
+	contains(t, "版块一天都没勾", html, "请至少勾选一天", `value="own" selected`, `name="day_1_from" value="09:15"`)
 	res, _ = e.do(admin, "POST", edit, with(base, "hours", "x"), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
 	res, _ = e.do(admin, "POST", edit, with(base, "hours", "own", "day_1_on", "1", "day_1_from", "18:00", "day_1_to", "02:00", "day_2_on", "1", "day_2_from", "18:00", "day_2_to", "02:00"), nil)
@@ -147,7 +147,7 @@ func TestRestingPages(t *testing.T) {
 	rest, when := restForm()
 	res, _ = e.do(admin, "POST", "/admin/hours", rest, nil)
 	expect(t, res, http.StatusSeeOther)
-	note := "现在是休息时间，只能看帖。" + when + " 开始可以发言（还有 "
+	note := "现在是休息时间，只能浏览。" + when + " 开始可以发言（还有 "
 	for who, c := range map[string]*http.Client{"会员": alice, "游客": guest} {
 		res, html := e.do(c, "GET", tp, nil, nil)
 		expect(t, res, http.StatusOK)
@@ -167,7 +167,7 @@ func TestRestingPages(t *testing.T) {
 	notContains(t, "楼中楼片段", html, `class="cm-form"`)
 	_, html = e.do(alice, "GET", "/new", nil, nil)
 	contains(t, "发帖页", html, `data-compose-rest data-opens-in="`, "闲聊灌水（休息中，"+when+" 开始）", `data-rest="`+note)
-	notContains(t, "发帖页", html, "现在没有你能发主题的版块", " disabled")
+	notContains(t, "发帖页", html, "当前没有你可以发主题的版块", " disabled")
 	_, html = e.do(alice, "GET", "/new?board=melon", nil, nil)
 	contains(t, "指定了在休息的版块", html, `value="`+strconv.Itoa(boardBySlug(t, e, "melon").ID)+`" selected`)
 	notContains(t, "指定了在休息的版块", html, "吃瓜：")
@@ -246,7 +246,7 @@ func TestRestingSoon(t *testing.T) {
 	expect(t, res, http.StatusSeeOther)
 	path := "/t/" + strconv.Itoa(th.ID)
 	_, html := e.do(alice, "GET", path, nil, nil)
-	contains(t, "快休息了", html, end.Format("15:04")+" 开始是休息时间，还有 1", `id="reply-body"`)
+	contains(t, "快休息了", html, end.Format("15:04")+" 开始为休息时间，还有 1", `id="reply-body"`)
 	_, html = e.do(alice, "GET", "/new", nil, nil)
 	contains(t, "发帖页", html, "闲聊灌水（"+end.Format("15:04")+" 开始休息）")
 	_, html = e.do(admin, "GET", path, nil, nil)

@@ -39,10 +39,10 @@ func TestShopPages(t *testing.T) {
 	res, _ = e.do(cat, "POST", "/admin/plugins/shop/toggle", url.Values{"on": {"1"}}, nil)
 	expect(t, res, 403)
 	res, html = e.do(admin, "GET", "/admin/plugins/shop", nil, nil)
-	contains(t, "关着时提一句", html, "商城现在关着", "上架一件")
+	contains(t, "关着时提一句", html, "商城当前已关闭", "上架商品")
 	res, html = e.do(admin, "POST", "/admin/plugins/shop/items", url.Values{"kind": {"manual"}, "name": {"贴纸 <b>"}, "price": {"x"}}, nil)
 	expect(t, res, 422)
-	contains(t, "价钱不对", html, "要填 0 到 1000000 的整数", `value="贴纸 &lt;b&gt;"`)
+	contains(t, "价钱不对", html, "请填写 0 到 1000000 的整数", `value="贴纸 &lt;b&gt;"`)
 	add := func(v url.Values) {
 		t.Helper()
 		res, _ := e.do(admin, "POST", "/admin/plugins/shop/items", v, nil)
@@ -55,14 +55,14 @@ func TestShopPages(t *testing.T) {
 	res, _ = e.do(admin, "POST", "/admin/plugins/shop/toggle", url.Values{"on": {"1"}}, nil)
 	expect(t, res, 303)
 	res, html = e.do(admin, "GET", res.Header.Get("Location"), nil, nil)
-	contains(t, "打开了", html, "打开了", "星砂商城", `value="0"`)
+	contains(t, "打开了", html, "已开启", "星砂商城", `value="0"`)
 
 	// 用户
 	res, html = e.do(cat, "GET", "/", nil, nil)
 	contains(t, "有入口了", html, `href="/shop"`)
 	res, html = e.do(guest, "GET", "/shop", nil, nil)
 	expect(t, res, 200)
-	contains(t, "游客看得到东西", html, "贴纸 &lt;b&gt;", "视频会员", "还剩 2 件", "/login?next=")
+	contains(t, "游客看得到东西", html, "贴纸 &lt;b&gt;", "视频会员", "剩余 2 件", "/login?next=")
 	notContains(t, "码不能露出来", html, "SECRET-", `name="key"`)
 	res, html = e.do(cat, "GET", "/shop", nil, nil)
 	contains(t, "星砂不够", html, "还差 20")
@@ -77,10 +77,10 @@ func TestShopPages(t *testing.T) {
 	sticker, video := "/shop/"+strconv.Itoa(rows[0].ID), "/shop/"+strconv.Itoa(rows[1].ID)
 	_, html = e.do(cat, "GET", "/shop", nil, nil)
 	key := shopKeyRe.FindStringSubmatch(html)[1]
-	contains(t, "能换了", html, "确定，花 20 星砂", "收货地址")
+	contains(t, "能换了", html, "确定，花费 20 星砂", "收货地址")
 	res, html = e.do(cat, "POST", sticker, url.Values{"key": {key}, "input": {""}}, nil)
 	expect(t, res, 422)
-	contains(t, "没填地址", html, "要填：收货地址")
+	contains(t, "没填地址", html, "请填写：收货地址")
 	res, _ = e.do(cat, "POST", video, url.Values{"key": {key}}, nil)
 	expect(t, res, 303)
 	to := res.Header.Get("Location")
@@ -91,7 +91,7 @@ func TestShopPages(t *testing.T) {
 	}
 	res, html = e.do(cat, "GET", strings.SplitN(to, "#", 2)[0], nil, nil)
 	expect(t, res, 200)
-	contains(t, "换到了", html, "SECRET-1", "兑换码在下面", ">70<")
+	contains(t, "换到了", html, "SECRET-1", "兑换码见下方", ">70<")
 	if res.Header.Get("Cache-Control") != "no-store" {
 		t.Error("有兑换码，不该让浏览器存")
 	}
@@ -99,7 +99,7 @@ func TestShopPages(t *testing.T) {
 	expect(t, res, 303)
 	res, html = e.do(cat, "POST", sticker, url.Values{"key": {"k3"}, "input": {"再来"}}, nil)
 	expect(t, res, 422)
-	contains(t, "一人一件", html, "这件你已经换够了")
+	contains(t, "一人一件", html, "该商品已达兑换上限")
 	_, html = e.do(cat, "GET", "/wallet", nil, nil)
 	contains(t, "流水", html, "商城兑换", "视频会员", `href="/shop"`)
 
@@ -107,7 +107,7 @@ func TestShopPages(t *testing.T) {
 	_, html = e.do(admin, "GET", "/admin", nil, nil)
 	contains(t, "概况上说一声", html, "商城订单")
 	_, html = e.do(admin, "GET", "/admin/plugins", nil, nil)
-	contains(t, "卡片上说一声", html, "有 1 单等你处理")
+	contains(t, "卡片上说一声", html, "有 1 单待处理")
 	res, html = e.do(admin, "GET", "/admin/plugins/shop/orders", nil, nil)
 	contains(t, "等处理的", html, "火星 &lt;1&gt; 号", "阿猫", "退回 20 星砂")
 	notContains(t, "自动发的不用管", html, "SECRET-1")
@@ -120,7 +120,7 @@ func TestShopPages(t *testing.T) {
 	res, html = e.do(admin, "POST", order, url.Values{"do": {"done"}}, nil)
 	expect(t, res, 422)
 	res, html = e.do(cat, "GET", "/notifications", nil, nil)
-	contains(t, "告诉他了", html, "“贴纸 &lt;b&gt;”处理好了", "单号 9527")
+	contains(t, "告诉他了", html, "“贴纸 &lt;b&gt;”已处理完成", "单号 9527")
 	_, html = e.do(cat, "GET", "/notifications", nil, nil)
 	notContains(t, "看过就收起来", html, "单号 9527")
 	res, _ = e.do(admin, "POST", order, url.Values{"do": {"refund"}}, nil)
@@ -136,7 +136,7 @@ func TestShopPages(t *testing.T) {
 	res, _ = e.do(admin, "POST", item, url.Values{"name": {"视频会员"}, "price": {"30"}, "codes": {"SECRET-1\nSECRET-3"}}, nil)
 	expect(t, res, 303)
 	_, html = e.do(admin, "GET", strings.SplitN(res.Header.Get("Location"), "#", 2)[0], nil, nil)
-	contains(t, "加了一个", html, "加了 1 个兑换码")
+	contains(t, "加了一个", html, "新增 1 个兑换码")
 	for _, do := range []string{"clear", "toggle", "delete"} {
 		res, _ = e.do(admin, "POST", item+"/"+do, nil, nil)
 		expect(t, res, 303)

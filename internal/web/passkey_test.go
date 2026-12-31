@@ -171,14 +171,14 @@ func TestPasskeys(t *testing.T) {
 
 	// 用 IP 打开时用不了 Passkey：设置页说明原因，登录页没有入口。
 	_, page := e.do(carol, "GET", "/settings/login", nil, nil)
-	if !strings.Contains(page, "Passkey 要用域名、通过 HTTPS 打开网站才能用") || strings.Contains(page, "data-passkey-add") {
+	if !strings.Contains(page, "Passkey 需要通过域名和 HTTPS 打开网站才能使用") || strings.Contains(page, "data-passkey-add") {
 		t.Fatal("用 IP 访问时不能添加 Passkey")
 	}
 	if _, page = e.do(e.client(false), "GET", "/login", nil, nil); strings.Contains(page, "data-passkey-login") {
 		t.Fatal("用 IP 访问时登录页没有 Passkey 入口")
 	}
 	// localhost 可以。
-	if _, page = e.do(alice, "GET", "/settings/login", nil, local); !strings.Contains(page, "data-passkey-add") || !strings.Contains(page, "还没有添加 Passkey。") {
+	if _, page = e.do(alice, "GET", "/settings/login", nil, local); !strings.Contains(page, "data-passkey-add") || !strings.Contains(page, "尚未添加 Passkey。") {
 		t.Fatalf("localhost 上应该能添加 Passkey：%.600s", page)
 	}
 	if _, page = e.do(e.client(false), "GET", "/login", nil, local); !strings.Contains(page, "data-passkey-login") {
@@ -193,7 +193,7 @@ func TestPasskeys(t *testing.T) {
 
 	// 没开 JS 直接提交表单：回到设置页说明要开 JS。
 	res, page := e.do(alice, "POST", "/settings/passkeys/options", url.Values{"name": {"手机"}, "password": {"password-alice"}}, local)
-	if res.StatusCode != http.StatusBadRequest || !strings.Contains(page, "添加 Passkey 要开启 JavaScript") || !strings.Contains(page, `value="手机"`) {
+	if res.StatusCode != http.StatusBadRequest || !strings.Contains(page, "添加 Passkey 须开启 JavaScript") || !strings.Contains(page, `value="手机"`) {
 		t.Fatalf("没开 JS：%d", res.StatusCode)
 	}
 	// 密码不对、名字太长都不出题。
@@ -202,7 +202,7 @@ func TestPasskeys(t *testing.T) {
 		t.Fatalf("密码不对：%d %s", res.StatusCode, b)
 	}
 	res, b = e.post(alice, "/settings/passkeys/options", "198.51.100.11", form, "password=password-alice&name="+url.QueryEscape(strings.Repeat("长", 21)))
-	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(jsonField(t, b, "error"), "名字太长") {
+	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(jsonField(t, b, "error"), "名字过长") {
 		t.Fatalf("名字太长：%d %s", res.StatusCode, b)
 	}
 
@@ -223,11 +223,11 @@ func TestPasskeys(t *testing.T) {
 		t.Fatalf("添加 Passkey：%d %s", res.StatusCode, b)
 	}
 	// 同一道题不能用两次。
-	if res, b = e.post(alice, "/settings/passkeys", "198.51.100.12", "application/json", cred); res.StatusCode != http.StatusBadRequest || !strings.Contains(jsonField(t, b, "error"), "等太久了") {
+	if res, b = e.post(alice, "/settings/passkeys", "198.51.100.12", "application/json", cred); res.StatusCode != http.StatusBadRequest || !strings.Contains(jsonField(t, b, "error"), "等待时间过长") {
 		t.Fatalf("重复提交：%d %s", res.StatusCode, b)
 	}
 	_, page = e.do(alice, "GET", "/settings/login?added=1", nil, local)
-	if !strings.Contains(page, "<b>我的手机</b>") || !strings.Contains(page, "还没用过") || !strings.Contains(page, "添加好了") {
+	if !strings.Contains(page, "<b>我的手机</b>") || !strings.Contains(page, "尚未使用") || !strings.Contains(page, "已添加") {
 		t.Fatal("设置页应该列出刚加的 Passkey")
 	}
 
@@ -236,7 +236,7 @@ func TestPasskeys(t *testing.T) {
 	if !strings.Contains(string(b), `"excludeCredentials":[{"type":"public-key","id":"`+b64.EncodeToString(key.id)+`"`) {
 		t.Fatalf("题目要排除已经加过的：%s", b)
 	}
-	if res, b = e.post(alice, "/settings/passkeys", "198.51.100.13", "application/json", key.create(t, b, origin)); res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(jsonField(t, b, "error"), "已经添加过了") {
+	if res, b = e.post(alice, "/settings/passkeys", "198.51.100.13", "application/json", key.create(t, b, origin)); res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(jsonField(t, b, "error"), "该 Passkey 已添加过") {
 		t.Fatalf("重复添加：%d %s", res.StatusCode, b)
 	}
 	// 题目是谁要的就只能给谁用：bob 拿不到 alice 的题。
@@ -274,14 +274,14 @@ func TestPasskeys(t *testing.T) {
 	stranger := newSoftKey(t)
 	stranger.handle = key.handle
 	_, b = e.post(other, "/login/passkey/options", "198.51.100.22", form, "")
-	if res, b = e.post(other, "/login/passkey", "198.51.100.22", "application/json", stranger.get(t, b, origin)); res.StatusCode != http.StatusUnauthorized || !strings.Contains(jsonField(t, b, "error"), "本站没有这个 Passkey") {
+	if res, b = e.post(other, "/login/passkey", "198.51.100.22", "application/json", stranger.get(t, b, origin)); res.StatusCode != http.StatusUnauthorized || !strings.Contains(jsonField(t, b, "error"), "本站没有此 Passkey") {
 		t.Fatalf("没登记的 Passkey：%d %s", res.StatusCode, b)
 	}
 	// 签名是别的钥匙签的（冒充 alice 的凭据 ID）。
 	fake := newSoftKey(t)
 	fake.id, fake.handle, fake.count = key.id, key.handle, key.count+5
 	_, b = e.post(other, "/login/passkey/options", "198.51.100.23", form, "")
-	if res, b = e.post(other, "/login/passkey", "198.51.100.23", "application/json", fake.get(t, b, origin)); res.StatusCode != http.StatusUnauthorized || !strings.Contains(jsonField(t, b, "error"), "验证没通过") {
+	if res, b = e.post(other, "/login/passkey", "198.51.100.23", "application/json", fake.get(t, b, origin)); res.StatusCode != http.StatusUnauthorized || !strings.Contains(jsonField(t, b, "error"), "验证未通过") {
 		t.Fatalf("签名不对：%d %s", res.StatusCode, b)
 	}
 	// 来源不对（别的网站转发过来的签名）。
@@ -319,7 +319,7 @@ func TestPasskeys(t *testing.T) {
 		t.Fatalf("删除：%d %s", res.StatusCode, res.Header.Get("Location"))
 	}
 	_, b = e.post(other, "/login/passkey/options", "198.51.100.32", form, "")
-	if res, b = e.post(other, "/login/passkey", "198.51.100.32", "application/json", key.get(t, b, origin)); res.StatusCode != http.StatusUnauthorized || !strings.Contains(jsonField(t, b, "error"), "本站没有这个 Passkey") {
+	if res, b = e.post(other, "/login/passkey", "198.51.100.32", "application/json", key.get(t, b, origin)); res.StatusCode != http.StatusUnauthorized || !strings.Contains(jsonField(t, b, "error"), "本站没有此 Passkey") {
 		t.Fatalf("删掉的 Passkey：%d %s", res.StatusCode, b)
 	}
 }

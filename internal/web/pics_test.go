@@ -35,7 +35,7 @@ func TestPicsPage(t *testing.T) {
 
 	res, html := e.do(bob, "GET", "/pics", nil, nil)
 	expect(t, res, 200)
-	contains(t, "页面", html, "还没有图")
+	contains(t, "页面", html, "暂无图片")
 	_, html = e.do(bob, "GET", "/", nil, nil)
 	notContains(t, "页面", html, `href="/pics"`)
 
@@ -47,7 +47,7 @@ func TestPicsPage(t *testing.T) {
 	if len(m) != 1 || m[0][3] != "480" || m[0][4] != "320" || m[0][1] == big || !strings.HasPrefix(m[0][1], "/uploads/") {
 		t.Fatalf("应该只有大图的小图：%q", m)
 	}
-	contains(t, "页面", html, fmt.Sprintf(`href="/t/%d#f1"`, id), "带图的帖子", `<noscript><img class="pic-img" src="`+m[0][1], "看完了")
+	contains(t, "页面", html, fmt.Sprintf(`href="/t/%d#f1"`, id), "带图的帖子", `<noscript><img class="pic-img" src="`+m[0][1], "已全部显示")
 	for i, w := range []int{480, 900} {
 		_, body := e.do(bob, "GET", m[0][1+i], nil, nil)
 		if c, err := jpeg.DecodeConfig(strings.NewReader(body)); err != nil || c.Width != w {
@@ -87,7 +87,7 @@ func TestPicsPage(t *testing.T) {
 	e.web.WaitPics()
 	_, html = e.do(bob, "GET", "/pics", nil, nil)
 	contains(t, "页面", html, "不放的帖子")
-	notContains(t, "页面", html, "拿掉") // 用户没有
+	notContains(t, "页面", html, "移除") // 用户没有
 
 	// 回帖勾了不放：没发出去时勾还在
 	res, html = e.do(bob, "POST", fmt.Sprintf("/t/%d/reply", id), url.Values{"body": {""}, "no_pics": {"1"}}, nil)
@@ -102,7 +102,7 @@ func TestPicsPage(t *testing.T) {
 
 	// 版主在星图上拿掉
 	_, html = e.do(admin, "GET", "/pics", nil, nil)
-	contains(t, "页面", html, "拿掉", `hx-post="`+path+`"`)
+	contains(t, "页面", html, "移除", `hx-post="`+path+`"`)
 	res, html = e.do(admin, "POST", path, url.Values{"off": {"1"}, "from": {"pics"}}, map[string]string{"HX-Request": "true"})
 	expect(t, res, 200)
 	if html != "" {
@@ -116,7 +116,7 @@ func TestPicsPage(t *testing.T) {
 	expect(t, res, 200)
 	contains(t, "页面", html, `name="off" value="1"`, "不放进星图")
 	_, html = e.do(admin, "GET", "/admin/log", nil, nil)
-	contains(t, "页面", html, "图不放进星图", "图放回星图")
+	contains(t, "页面", html, "图片不放进星图", "图片放回星图")
 
 	// 图多了：首页有入口，站点地图里有；往下翻只要图块
 	boss := e.db.User.Query().Where(user.Username("admin")).OnlyX(ctx)
@@ -136,7 +136,7 @@ func TestPicsPage(t *testing.T) {
 		contains(t, "页面", html, `href="/pics"`)
 		res, html = e.do(bob, "GET", "/pics", nil, nil)
 		expect(t, res, 200)
-		contains(t, "页面", html, `id="pics"`, "再看一些")
+		contains(t, "页面", html, `id="pics"`, "查看更多")
 	}
 	_, html = e.do(bob, "GET", "/sitemap.xml?part=site", nil, nil)
 	contains(t, "页面", html, "<loc>http://forum.test/pics</loc>")
@@ -150,7 +150,7 @@ func TestPicsPage(t *testing.T) {
 	}
 	_, html = e.do(bob, "GET", part[1]+"&part=1", nil, nil)
 	notContains(t, "页面", html, "<html", "<noscript>")
-	contains(t, "页面", html, `class="pic"`, `id="pics-more"`, "看完了")
+	contains(t, "页面", html, `class="pic"`, `id="pics-more"`, "已全部显示")
 	_, html = e.do(bob, "GET", "/pics?by=mix", nil, nil)
 	contains(t, "页面", html, `/pics?by=mix&amp;at=`)
 	for _, bad := range []string{"/pics?before=x", "/pics?before=-1", "/pics?by=mix&at=99999999999999999999&to=-3", "/pics?by=%00"} {
@@ -160,17 +160,17 @@ func TestPicsPage(t *testing.T) {
 
 	// 勾掉所有版块就都不放了；关了没有这一页，哪里都不提
 	_, html = e.do(admin, "GET", "/admin/storage", nil, nil)
-	contains(t, "页面", html, `id="pics"`, "放进去了 ", `<a href="/pics">去星图看看</a>`)
-	notContains(t, "页面", html, "首页先不放入口") // 图够了
+	contains(t, "页面", html, `id="pics"`, "已放进 ", `<a href="/pics">前往星图</a>`)
+	notContains(t, "页面", html, "首页暂不显示入口") // 图够了
 	_, html = e.do(admin, "GET", "/admin/find?q="+url.QueryEscape("瀑布流"), nil, nil)
 	contains(t, "页面", html, "/admin/storage")
 	res, _ = e.do(admin, "POST", "/admin/storage/pics", url.Values{"on": {"1"}}, nil)
 	contains(t, "页面", res.Request.URL.String()+res.Header.Get("Location"), "/admin/storage?done=pics")
 	e.web.WaitPics()
 	_, html = e.do(bob, "GET", "/pics", nil, nil)
-	contains(t, "页面", html, "还没有图")
+	contains(t, "页面", html, "暂无图片")
 	_, html = e.do(admin, "GET", "/admin/storage", nil, nil)
-	contains(t, "页面", html, "图不到 12 张时，首页先不放入口")
+	contains(t, "页面", html, "图片不足 12 张时，首页暂不显示入口")
 	e.do(admin, "POST", "/admin/storage/pics", url.Values{}, nil)
 	res, _ = e.do(bob, "GET", "/pics", nil, nil)
 	expect(t, res, http.StatusNotFound)
@@ -268,14 +268,14 @@ func TestPicsByBoard(t *testing.T) {
 	}
 	e.web.WaitPics()
 	_, html = e.do(bob, "GET", "/pics", nil, nil)
-	contains(t, "两个版块", html, `class="pics-row"`, `href="/pics?b=`+one.Slug+`"`, `href="/pics?b=`+two.Slug+`"`, "大家在帖子里发的图",
-		`data-rest-n="3"`, "<b>+3</b>这个帖子里还有")
+	contains(t, "两个版块", html, `class="pics-row"`, `href="/pics?b=`+one.Slug+`"`, `href="/pics?b=`+two.Slug+`"`, "用户在帖子中发布的图片",
+		`data-rest-n="3"`, "<b>+3</b>本帖其余图片")
 	if i, j := strings.Index(html, "/pics?b="+one.Slug), strings.Index(html, "/pics?b="+two.Slug); i > j {
 		t.Error("图多的版块应该在前")
 	}
 	res, html := e.do(bob, "GET", "/pics?b="+two.Slug, nil, nil)
 	expect(t, res, 200)
-	contains(t, "按版块看", html, "“"+two.Name+"”里发的图", `href="/b/`+two.Slug+`"`, "另一个版块的", "看完了", `href="/pics?b=`+two.Slug+`&amp;by=mix"`,
+	contains(t, "按版块看", html, "“"+two.Name+"”中发布的图片", `href="/b/`+two.Slug+`"`, "另一个版块的", "已全部显示", `href="/pics?b=`+two.Slug+`&amp;by=mix"`,
 		two.Name+" · 星图")
 	notContains(t, "按版块看", html, "接龙", "data-rest")
 	res, _ = e.do(bob, "GET", "/pics?b=no-such-board", nil, nil)
@@ -301,7 +301,7 @@ func TestPicsByBoard(t *testing.T) {
 	side := fmt.Sprintf("/p/%d/pics", p.ID)
 	res, html = e.do(e.client(false), "GET", side, nil, nil)
 	expect(t, res, 200)
-	contains(t, "旁边那一栏", html, "alice", "<h2>另一个版块的</h2>", "看看这张", two.Name, "0 条回复", fmt.Sprintf(`href="/t/%d#f1"`, lone.ID), "这层楼一共 4 张", ">+1</a>")
+	contains(t, "旁边那一栏", html, "alice", "<h2>另一个版块的</h2>", "看看这张", two.Name, "0 条回复", fmt.Sprintf(`href="/t/%d#f1"`, lone.ID), "本楼共 4 张", ">+1</a>")
 	notContains(t, "旁边那一栏", html, "<html", "👍", "/uploads/2026/12/"+fmt.Sprintf("%032x.png", 4))
 	if n := strings.Count(html, "data-lb-pic="); n != 3 {
 		t.Errorf("放了 %d 张小图", n)
@@ -315,7 +315,7 @@ func TestPicsByBoard(t *testing.T) {
 	expect(t, res, http.StatusNotFound)
 	res, _ = e.do(bob, "GET", "/p/999999/pics", nil, nil)
 	expect(t, res, http.StatusNotFound)
-	contains(t, "这个版块没有图了", html2(e, bob, "/pics?b="+two.Slug), "这个版块里还没有图")
+	contains(t, "这个版块没有图了", html2(e, bob, "/pics?b="+two.Slug), "该版块暂无图片")
 
 	// 站长勾掉的版块不在那一排，也不能按它看
 	e.do(admin, "POST", "/admin/storage/pics", url.Values{"on": {"1"}, "board": {strconv.Itoa(two.ID)}}, nil)
@@ -351,11 +351,11 @@ func TestUserWall(t *testing.T) {
 	for _, c := range []*http.Client{e.client(false), bob, admin} {
 		contains(t, "主页", html2(e, c, "/u/alice"), `href="/u/alice?tab=pics"`)
 		html := html2(e, c, "/u/alice?tab=pics")
-		contains(t, "别人看", html, `id="wall"`, "50 张", `class="pics-day"`, "再看一些", `href="/t/`)
-		notContains(t, "别人看", html, "/settings/pics", "别人看得到", `name="from" value="pics"`)
+		contains(t, "别人看", html, `id="wall"`, "50 张", `class="pics-day"`, "查看更多", `href="/t/`)
+		notContains(t, "别人看", html, "/settings/pics", "其他人可见", `name="from" value="pics"`)
 	}
 	html := html2(e, alice, "/u/alice?tab=pics")
-	contains(t, "自己看", html, "别人看得到", `aria-checked="true"`, `action="/settings/pics"`, "匿名发的")
+	contains(t, "自己看", html, "其他人可见", `aria-checked="true"`, `action="/settings/pics"`, "匿名")
 
 	// 一批批翻完：一张不漏、不重，和没有脚本时点"再看一些"看到的一样
 	next := regexp.MustCompile(`id="pics-more"[^<]*<a href="([^"]+)"`)
@@ -390,12 +390,12 @@ func TestUserWall(t *testing.T) {
 	expect(t, res, http.StatusSeeOther) // 去登录
 	res, html = e.do(alice, "POST", "/settings/pics", url.Values{"show": {"0"}}, map[string]string{"HX-Request": "true"})
 	expect(t, res, 200)
-	contains(t, "开关", html, "只有自己看得到", `aria-checked="false"`, `value="1"`)
+	contains(t, "开关", html, "仅自己可见", `aria-checked="false"`, `value="1"`)
 	for _, c := range []*http.Client{e.client(false), bob, admin} {
 		notContains(t, "关了", html2(e, c, "/u/alice?tab=pics"), "tab=pics", `id="wall"`, "data-pic")
 		notContains(t, "关了，只要图块", html2(e, c, "/u/alice?tab=pics&part=1"), "data-pic")
 	}
-	contains(t, "自己还看得到", html2(e, alice, "/u/alice?tab=pics"), "只有自己看得到", "data-pic")
+	contains(t, "自己还看得到", html2(e, alice, "/u/alice?tab=pics"), "仅自己可见", "data-pic")
 	contains(t, "公共星图不受影响", html2(e, bob, "/pics"), "alice")
 	res, _ = e.do(alice, "POST", "/settings/pics", url.Values{"show": {"1"}}, nil)
 	expect(t, res, http.StatusSeeOther)

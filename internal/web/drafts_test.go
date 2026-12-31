@@ -59,8 +59,8 @@ func TestDraftSignals(t *testing.T) {
 
 	// ---- 发新帖 ----
 	_, page = e.do(alice, "GET", "/new", nil, nil)
-	contains(t, "发帖页", page, `data-uid="`+strconv.Itoa(au.ID)+`"`, `data-draft="new"`, `data-draft-note`, `data-draft-discard`, "丢弃草稿", "已恢复上次没发出去的内容")
-	res, _ := e.do(alice, "POST", "/new", url.Values{"board": {board}, "title": {""}, "body": {"没写标题"}}, nil)
+	contains(t, "发帖页", page, `data-uid="`+strconv.Itoa(au.ID)+`"`, `data-draft="new"`, `data-draft-note`, `data-draft-discard`, "丢弃草稿", "已恢复上次未发布的内容")
+	res, _ := e.do(alice, "POST", "/new", url.Values{"board": {board}, "title": {""}, "body": {"未填写标题"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
 	wantDone("发帖出错", res, "")
 	res, _ = e.do(alice, "POST", "/new", url.Values{"board": {board}, "title": {"草稿测试"}, "body": {"一楼"}}, nil)
@@ -135,7 +135,7 @@ func TestDraftSync(t *testing.T) {
 	reg("站长")
 	alice, bob, guest := reg("alice"), reg("bob"), e.client(false)
 	board := strconv.Itoa(boardBySlug(t, e, "chat").ID)
-	tid := strconv.Itoa(e.postThread(bob, "别人的帖子", "内容"))
+	tid := strconv.Itoa(e.postThread(bob, "处理他人的帖子", "内容"))
 	key := "reply-" + tid
 
 	type state struct {
@@ -218,7 +218,7 @@ func TestDraftSync(t *testing.T) {
 	// 草稿箱
 	put(alice, "new", `{"rev":"dddddddd","base":[""],"f":[[0,"board","`+board+`"],[0,"title","新帖标题"],[0,"body","新帖正文"]]}`, http.StatusOK)
 	_, page = e.do(alice, "GET", "/u/alice?tab=drafts", nil, nil)
-	contains(t, "草稿箱", page, "新帖标题", "新帖正文", "别人的帖子", "另一台", `href="/t/`+tid+`#reply"`, `href="/new"`, `action="/drafts/`+key+`/drop"`, `<meta name="robots" content="noindex`)
+	contains(t, "草稿箱", page, "新帖标题", "新帖正文", "处理他人的帖子", "另一台", `href="/t/`+tid+`#reply"`, `href="/new"`, `action="/drafts/`+key+`/drop"`, `<meta name="robots" content="noindex`)
 	if n := strings.Count(page, `<a class="board-tag`); n != 2 {
 		t.Fatalf("新帖、回复都要有版块标签，有 %d 个", n)
 	}
@@ -259,13 +259,13 @@ func TestDraftSync(t *testing.T) {
 		t.Fatalf("没留着：%s", body)
 	}
 	// 平时发出去就删
-	res, _ = e.do(alice, "POST", "/t/"+tid+"/reply", url.Values{"body": {"再发一条"}, "page": {"1"}}, map[string]string{"HX-Request": "true"})
+	res, _ = e.do(alice, "POST", "/t/"+tid+"/reply", url.Values{"body": {"重新发送"}, "page": {"1"}}, map[string]string{"HX-Request": "true"})
 	expect(t, res, http.StatusOK)
 	if _, body = e.do(alice, "GET", "/drafts/"+key, nil, nil); parse(body).Rev != "" {
 		t.Fatalf("发出去了还在：%s", body)
 	}
 	put(alice, "new", `{"rev":"eeeeeeee","base":[""],"f":[[0,"body","新帖"]]}`, http.StatusOK)
-	res, _ = e.do(alice, "POST", "/new", url.Values{"board": {board}, "title": {"发出去了"}, "body": {"新帖"}}, nil)
+	res, _ = e.do(alice, "POST", "/new", url.Values{"board": {board}, "title": {"已发送"}, "body": {"新帖"}}, nil)
 	expect(t, res, http.StatusSeeOther)
 	if _, body = e.do(alice, "GET", "/drafts/new", nil, nil); parse(body).Rev != "" {
 		t.Fatalf("新帖发出去了还在：%s", body)

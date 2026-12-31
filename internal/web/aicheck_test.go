@@ -120,7 +120,7 @@ func TestAISettings(t *testing.T) {
 
 	res, html := e.do(admin, "GET", "/admin/ai", nil, nil)
 	expect(t, res, 200)
-	contains(t, "没接过时的页面", html, `value="deepseek" checked`, `data-p="glm"`, "没接", `href="/admin/ai" class="on" aria-current="page"`)
+	contains(t, "没接过时的页面", html, `value="deepseek" checked`, `data-p="glm"`, "未接入", `href="/admin/ai" class="on" aria-current="page"`)
 	notContains(t, "没接过时的页面", html, `action="/admin/ai/rules`, `action="/admin/ai/off"`, `action="/admin/ai/test`)
 	if cc := res.Header.Get("Cache-Control"); !strings.Contains(cc, "no-store") {
 		t.Errorf("设置页不该留在浏览器缓存里：%q", cc)
@@ -129,20 +129,20 @@ func TestAISettings(t *testing.T) {
 	contains(t, "英文页面", html, `value="openai" checked`, "AI spam check")
 	res, html = e.do(admin, "POST", "/admin/ai/test", url.Values{"sample": {"你好"}}, map[string]string{"HX-Request": "true"})
 	expect(t, res, 200)
-	contains(t, "没接时试一试", html, "没接")
+	contains(t, "没接时试一试", html, "未接入")
 
 	// 填错了。
 	for _, x := range []struct {
 		form url.Values
 		want string
 	}{
-		{fs.form("provider", "gemini"), "先选一家"},
-		{fs.form("provider", "deepseek", "key", ""), "填上密钥，中间不能有空格"},
-		{fs.form("key", "sk 1"), "填上密钥，中间不能有空格"},
-		{fs.form("url", "http://api.example.com/v1"), "地址要写成"},
-		{fs.form("url", ""), "地址要写成"},
-		{fs.form("model", ""), "填上型号"},
-		{fs.form("model", "a b"), "填上型号"},
+		{fs.form("provider", "gemini"), "请选择服务商"},
+		{fs.form("provider", "deepseek", "key", ""), "请填写密钥，中间不能有空格"},
+		{fs.form("key", "sk 1"), "请填写密钥，中间不能有空格"},
+		{fs.form("url", "http://api.example.com/v1"), "地址格式须为"},
+		{fs.form("url", ""), "地址格式须为"},
+		{fs.form("model", ""), "请按照对方文档填写型号"},
+		{fs.form("model", "a b"), "请按照对方文档填写型号"},
 	} {
 		res, html := e.do(admin, "POST", "/admin/ai", x.form, nil)
 		expect(t, res, 422)
@@ -156,11 +156,11 @@ func TestAISettings(t *testing.T) {
 	fs.set(0, true)
 	res, html = e.do(admin, "POST", "/admin/ai", fs.form(), nil)
 	expect(t, res, 422)
-	contains(t, "判错了", html, "small 把一条明显的广告当成了正常帖子", `name="force" value="1"`, `value="sk-secret-1"`)
+	contains(t, "判错了", html, "small 将一条明显的广告判定为正常帖子", `name="force" value="1"`, `value="sk-secret-1"`)
 	fs.set(401, false)
 	res, html = e.do(admin, "POST", "/admin/ai", fs.form(), nil)
 	expect(t, res, 422)
-	contains(t, "密钥不对", html, "对方不认这个密钥", "401 &lt;b&gt;nope&lt;/b&gt;")
+	contains(t, "密钥不对", html, "对方不接受此密钥", "401 &lt;b&gt;nope&lt;/b&gt;")
 	if e.configFile() != "" {
 		t.Fatal("没试成不该存")
 	}
@@ -173,7 +173,7 @@ func TestAISettings(t *testing.T) {
 	contains(t, "配置文件", e.configFile(), "SUNKENSTAR_AI_PROVIDER=other", "SUNKENSTAR_AI_KEY=sk-secret-1", "SUNKENSTAR_AI_URL="+fs.URL+"/v1", "SUNKENSTAR_AI_MODEL=small")
 	res, html = e.do(admin, "GET", "/admin/ai?done=tested", nil, nil)
 	expect(t, res, 200)
-	contains(t, "接上以后", html, "正在用 127.0.0.1 · small", "广告和平常的帖子都分得清", `action="/admin/ai/rules#rules"`, `action="/admin/ai/off"`, "今天查了 0 条，最多 300 条", "隐私政策里已经自动写上了")
+	contains(t, "接上以后", html, "正在使用 127.0.0.1 · small", "能够正确区分广告和普通帖子", `action="/admin/ai/rules#rules"`, `action="/admin/ai/off"`, "今天已检查 0 条，上限 300 条", "隐私政策中已自动写明")
 	notContains(t, "接上以后", html, "sk-secret-1")
 
 	// 密钥留空：没换地方就接着用存着的，换了地址、换了一家要重新填（不能把存着的密钥发给别人）。
@@ -185,7 +185,7 @@ func TestAISettings(t *testing.T) {
 	}
 	res, html = e.do(admin, "POST", "/admin/ai", fs.form("provider", "deepseek", "key", "", "model", ""), nil)
 	expect(t, res, 422)
-	contains(t, "换了一家", html, "要把那一家的密钥填上")
+	contains(t, "换了一家", html, "请填写新服务商的密钥")
 	n = fs.count()
 	res, _ = e.do(admin, "POST", "/admin/ai", fs.form("key", "", "url", fs.URL+"/v2"), nil)
 	expect(t, res, 303)
@@ -205,20 +205,20 @@ func TestAISettings(t *testing.T) {
 	fs.set(0, false)
 
 	// 怎么查。
-	res, html = e.do(admin, "POST", "/admin/ai/rules", url.Values{"posts": {"0"}, "days": {""}, "per_day": {"abc"}, "act": {"x"}, "notes": {"留着"}}, nil)
+	res, html = e.do(admin, "POST", "/admin/ai/rules", url.Values{"posts": {"0"}, "days": {""}, "per_day": {"abc"}, "act": {"x"}, "notes": {"将保留"}}, nil)
 	expect(t, res, 422)
-	contains(t, "怎么查填错了", html, "两条都是 0 就没有人要查了", "要在 1 到 100000 之间", "选一个。", ">留着</textarea>")
-	res, _ = e.do(admin, "POST", "/admin/ai/rules", url.Values{"posts": {"7"}, "days": {"0"}, "per_day": {"20"}, "act": {"flag"}, "notes": {"二手版以外不许卖东西"}}, nil)
+	contains(t, "怎么查填错了", html, "两项均为 0 时不会审查任何用户", "须在 1 到 100000 之间", "请选择一项。", ">将保留</textarea>")
+	res, _ = e.do(admin, "POST", "/admin/ai/rules", url.Values{"posts": {"7"}, "days": {"0"}, "per_day": {"20"}, "act": {"flag"}, "notes": {"除二手版外禁止出售商品"}}, nil)
 	expect(t, res, 303)
-	if a, _ := e.svc.AISettings(context.Background()); a != (forum.AISettings{Posts: 7, PerDay: 20, Act: forum.AIFlag, Notes: "二手版以外不许卖东西"}) {
+	if a, _ := e.svc.AISettings(context.Background()); a != (forum.AISettings{Posts: 7, PerDay: 20, Act: forum.AIFlag, Notes: "除二手版外禁止出售商品"}) {
 		t.Fatalf("%+v", a)
 	}
 
 	// 试一试：带着站里的规矩去问，没 JS 时整页回来。
 	res, html = e.do(admin, "POST", "/admin/ai/test", url.Values{"sample": {"这是违规的"}}, map[string]string{"HX-Request": "true"})
 	expect(t, res, 200)
-	contains(t, "试一试", html, "words-v-flag", "违反站里的规矩", "留了联系方式 &lt;拉人&gt;", "400 输入、20 输出")
-	if !strings.Contains(fs.system, "二手版以外不许卖东西") {
+	contains(t, "试一试", html, "words-v-flag", "违反本站规则", "留了联系方式 &lt;拉人&gt;", "400 输入、20 输出")
+	if !strings.Contains(fs.system, "除二手版外禁止出售商品") {
 		t.Fatal("要带上站里的规矩")
 	}
 	res, html = e.do(admin, "POST", "/admin/ai/test", url.Values{"sample": {"加微信领钱"}}, nil)
@@ -230,7 +230,7 @@ func TestAISettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, html = e.do(admin, "GET", "/admin/ai", nil, nil)
-	contains(t, "自己写了隐私政策", html, "把这一段加进去", "会自动发给127.0.0.1")
+	contains(t, "自己写了隐私政策", html, "请将这一段加入其中", "会自动发给127.0.0.1")
 
 	res, _ = e.do(admin, "POST", "/admin/ai/off", url.Values{}, nil)
 	expect(t, res, 303)
@@ -250,7 +250,7 @@ func TestAILocked(t *testing.T) {
 	e.do(admin, "POST", "/register", url.Values{"username": {"阿猫"}, "email": {"cat@example.com"}, "password": {"password-1"}}, nil)
 	res, html := e.do(admin, "GET", "/admin/ai", nil, nil)
 	expect(t, res, 200)
-	contains(t, "锁住的页面", html, "正在用 DeepSeek（深度求索） · deepseek-flash", "--ai-provider", "SUNKENSTAR_AI_KEY", `action="/admin/ai/rules#rules"`)
+	contains(t, "锁住的页面", html, "正在使用 DeepSeek（深度求索） · deepseek-flash", "--ai-provider", "SUNKENSTAR_AI_KEY", `action="/admin/ai/rules#rules"`)
 	notContains(t, "锁住的页面", html, "sk-env-1", `name="provider"`, `action="/admin/ai/off"`)
 	for _, p := range []string{"/admin/ai", "/admin/ai/off"} {
 		if res, _ := e.do(admin, "POST", p, url.Values{"provider": {"other"}}, nil); res.Header.Get("Location") != "/admin/ai" || !e.svc.AIOn.Load() || e.configFile() != "" {
@@ -260,7 +260,7 @@ func TestAILocked(t *testing.T) {
 	// 隐私政策里自动写上，关于页也打得开。
 	res, html = e.do(e.client(true), "GET", "/privacy", nil, nil)
 	expect(t, res, 200)
-	contains(t, "隐私政策", html, "找垃圾广告", "会自动发给DeepSeek（深度求索）")
+	contains(t, "隐私政策", html, "识别垃圾广告", "会自动发给DeepSeek（深度求索）")
 }
 
 // TestAIFlow 从头走一遍：新人发广告，马上看得到，AI 看过以后藏起来，作者和版主各看到什么，放回去和确认删除。
@@ -291,7 +291,7 @@ func TestAIFlow(t *testing.T) {
 		return strings.SplitN(loc, "#", 2)[0]
 	}
 	guest := e.client(false)
-	ok := post(alice, "平常的帖子", "今天天气不错")
+	ok := post(alice, "能够正确区分广告和普通帖子", "今天天气不错")
 	e.waitAI()
 	ad := post(alice, "轻松赚钱", "加微信 example_ad 领任务")
 	e.waitAI()
@@ -307,26 +307,26 @@ func TestAIFlow(t *testing.T) {
 		res, _ = e.do(c, "GET", ad, nil, nil)
 		expect(t, res, 404)
 		_, html := e.do(c, "GET", "/", nil, nil)
-		contains(t, "首页", html, "平常的帖子")
+		contains(t, "首页", html, "能够正确区分广告和普通帖子")
 		notContains(t, "首页", html, "轻松赚钱")
 	}
 
 	// 作者：页头提醒，"我的待审核"里看得到，不说 AI 的理由；看过以后不再提醒。
 	_, html := e.do(alice, "GET", "/", nil, nil)
-	contains(t, "作者的首页", html, "你有 1 条帖子先藏起来了", `href="/pending"`)
+	contains(t, "作者的首页", html, "你有 1 条帖子已暂时隐藏", `href="/pending"`)
 	res, html = e.do(alice, "GET", "/pending", nil, nil)
 	expect(t, res, 200)
-	contains(t, "我的待审核", html, "先藏起来了", "轻松赚钱", "加微信 example_ad 领任务", "它被当成了广告")
-	notContains(t, "我的待审核", html, "留了联系方式", "你有 1 条帖子先藏起来了")
+	contains(t, "我的待审核", html, "暂时隐藏", "轻松赚钱", "加微信 example_ad 领任务", "该内容被判定为广告")
+	notContains(t, "我的待审核", html, "留了联系方式", "你有 1 条帖子已暂时隐藏")
 	_, html = e.do(alice, "GET", "/", nil, nil)
-	notContains(t, "看过以后的首页", html, "你有 1 条帖子先藏起来了")
+	notContains(t, "看过以后的首页", html, "你有 1 条帖子已暂时隐藏")
 
 	// 版主：导航上的数字、举报队列、帖子页。
 	_, html = e.do(admin, "GET", "/admin/reports", nil, nil)
-	contains(t, "举报队列", html, "轻松赚钱", "已先藏起来", "report-ai-tag", "留了联系方式 &lt;拉人&gt;", "放回去", "标着“已先藏起来”的现在别人看不到")
+	contains(t, "举报队列", html, "轻松赚钱", "已暂时隐藏", "report-ai-tag", "留了联系方式 &lt;拉人&gt;", "恢复显示", "标有“已暂时隐藏”的内容当前其他用户无法查看")
 	res, html = e.do(admin, "GET", ad, nil, nil)
 	expect(t, res, 200)
-	contains(t, "版主看藏起来的主题", html, "AI 觉得这个主题像广告", "AI 的理由：留了联系方式 &lt;拉人&gt;", `name="action" value="restore"`)
+	contains(t, "版主看藏起来的主题", html, "AI 判断此主题疑似广告", "AI 的理由：留了联系方式 &lt;拉人&gt;", `name="action" value="restore"`)
 	th, _ := e.svc.ThreadFor(ctx, idFrom(t, ad), nil)
 	if th != nil {
 		t.Fatal("游客不该看得到")
@@ -354,17 +354,17 @@ func TestAIFlow(t *testing.T) {
 		expect(t, res, 200)
 	}
 	_, html = e.do(alice, "GET", "/notifications", nil, nil)
-	contains(t, "作者的通知", html, "通过了审核")
+	contains(t, "作者的通知", html, "已通过审核")
 
 	// 回帖：版主在帖子里看到理由，点删除就是确认；作者知道被删了。
 	res, _ = e.do(alice, "POST", ok+"/reply", url.Values{"body": {"想要的加微信 example_ad"}}, nil)
 	expect(t, res, 303)
 	e.waitAI()
 	_, html = e.do(bob, "GET", ok, nil, nil)
-	contains(t, "别人看这一楼", html, "这一楼先藏起来了，等版主看过再说")
+	contains(t, "别人看这一楼", html, "此楼层已暂时隐藏，等待版主处理")
 	notContains(t, "别人看这一楼", html, "example_ad", "留了联系方式")
 	_, html = e.do(admin, "GET", ok, nil, nil)
-	contains(t, "版主看这一楼", html, "AI 的理由：留了联系方式", "放回去")
+	contains(t, "版主看这一楼", html, "AI 的理由：留了联系方式", "恢复显示")
 	r, err := e.db.AICheck.Query().Where(aicheck.StatusEQ(aicheck.StatusHidden)).Only(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -374,7 +374,7 @@ func TestAIFlow(t *testing.T) {
 	_, html = e.do(alice, "GET", "/", nil, nil)
 	contains(t, "作者的首页", html, `href="/pending"`)
 	_, html = e.do(alice, "GET", "/pending", nil, nil)
-	contains(t, "我的待审核", html, "版主看过以后删掉了", "想要的加微信 example_ad</textarea>")
+	contains(t, "我的待审核", html, "版主查看后已删除", "想要的加微信 example_ad</textarea>")
 
 	// 对方出错：帖子照常显示，后台说得清楚，换好了马上接着查。
 	fs.set(503, false)
@@ -383,7 +383,7 @@ func TestAIFlow(t *testing.T) {
 	res, _ = e.do(guest, "GET", late, nil, nil)
 	expect(t, res, 200)
 	_, html = e.do(admin, "GET", "/admin/ai", nil, nil)
-	contains(t, "出错以后的设置页", html, "没问成，过一会儿会自动再试", "对方现在忙", "503 &lt;b&gt;nope&lt;/b&gt;", "排着队的有 1 条")
+	contains(t, "出错以后的设置页", html, " 请求失败，稍后会自动重试", "对方当前繁忙", "503 &lt;b&gt;nope&lt;/b&gt;", "正在排队的有 1 条")
 	fs.set(0, false)
 	res, _ = e.do(admin, "POST", "/admin/ai", fs.form("model", "small-2"), nil)
 	expect(t, res, 303)
@@ -391,8 +391,8 @@ func TestAIFlow(t *testing.T) {
 	res, _ = e.do(guest, "GET", late, nil, nil)
 	expect(t, res, 404)
 	_, html = e.do(admin, "GET", "/admin/ai", nil, nil)
-	contains(t, "好了以后的设置页", html, "还有 1 条等着处理")
-	notContains(t, "好了以后的设置页", html, "没问成，过一会儿")
+	contains(t, "好了以后的设置页", html, "还有 1 条待处理")
+	notContains(t, "好了以后的设置页", html, " 请求失败，稍后会自动重试")
 }
 
 func idFrom(t *testing.T, path string) int {

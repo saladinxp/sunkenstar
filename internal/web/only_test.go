@@ -44,7 +44,7 @@ func TestOnlyView(t *testing.T) {
 		}
 	}
 	_, page = e.do(guest, "GET", tp, nil, nil)
-	contains(t, "整个帖子", page, `class="only-link" href="`+tp+`?by=1" rel="nofollow"`, `href="`+tp+`?by=2" rel="nofollow" class="act act-only">只看 TA</a>`, `href="`+tp+`?by=1" rel="nofollow" class="act act-only">只看楼主</a>`)
+	contains(t, "整个帖子", page, `class="only-link" href="`+tp+`?by=1" rel="nofollow"`, `href="`+tp+`?by=2" rel="nofollow" class="act act-only">只看该用户</a>`, `href="`+tp+`?by=1" rel="nofollow" class="act act-only">只看楼主</a>`)
 	missing(t, "整个帖子", page, "data-by=", "act-ctx", "?by=3")
 
 	res, page := e.do(guest, "GET", tp+"?by=1", nil, nil)
@@ -77,7 +77,7 @@ func TestOnlyView(t *testing.T) {
 	missing(t, "就地加载", page, `id="f1"`, `id="f2"`, `id="f4"`)
 	// 楼层深度尺标的是列出来的这几层，从第一层到刚加上的最后一层。
 	_, page = e.do(guest, "GET", tp+"/new?by=1&page=1&after=3", nil, map[string]string{"HX-Request": "true", "Cookie": "skin=tide"})
-	contains(t, "就地加载以后的尺子", page, `id="side-depth" hx-swap-oob="true"`, `title="这一页：1–5 楼"`)
+	contains(t, "就地加载以后的尺子", page, `id="side-depth" hx-swap-oob="true"`, `title="本页：1–5 楼"`)
 	for q, want := range map[string]string{"by=1&after=3": "[5]", "by=2&after=1": "[2,4]", "by=2&after=4": "[]"} {
 		if _, body := e.do(guest, "GET", tp+"/new?floors=1&"+q, nil, nil); strings.TrimSpace(body) != want {
 			t.Errorf("%s 问到 %s，应该是 %s", q, body, want)

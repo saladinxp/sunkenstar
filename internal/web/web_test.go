@@ -283,7 +283,7 @@ func TestForumFlow(t *testing.T) {
 	// 右边跟着换：参与的人、最新一层的链接；潮汐风格换的是楼层深度尺。换的几块页面上都正好有一处。
 	contains(t, "回帖的回应", frag, `<dd id="side-count" hx-swap-oob="true">1</dd>`, `<section class="side-sec" id="side-who" hidden hx-swap-oob="true">`, `<nav class="side-jump" id="side-jump" hx-swap-oob="true">`, `href="`+threadPath+`#f2">↓`)
 	missing(t, "回帖的回应", frag, `id="side-depth"`)
-	contains(t, "潮汐风格的新楼层", tide, `<div class="rl-box" id="side-depth" hx-swap-oob="true">`, `<b>2 楼</b>`, `title="这一页：1–2 楼"`, `<span class="ts-n" id="side-count" hx-swap-oob="true">`, `<div class="av-stack" id="side-who" hx-swap-oob="true">`)
+	contains(t, "潮汐风格的新楼层", tide, `<div class="rl-box" id="side-depth" hx-swap-oob="true">`, `<b>2 楼</b>`, `title="本页：1–2 楼"`, `<span class="ts-n" id="side-count" hx-swap-oob="true">`, `<div class="av-stack" id="side-who" hx-swap-oob="true">`)
 	missing(t, "潮汐风格的新楼层", tide, `id="side-jump"`)
 	_, tidePage := e.do(c, "GET", threadPath, nil, map[string]string{"Cookie": "skin=tide"})
 	for _, x := range []struct{ got, id string }{{html, "side-count"}, {html, "side-who"}, {html, "side-jump"}, {tidePage, "side-count"}, {tidePage, "side-who"}, {tidePage, "side-depth"}} {
@@ -474,7 +474,7 @@ func TestProfileTabs(t *testing.T) {
 
 	// 还没回过帖：回复标签是空状态。
 	_, html := e.do(c, "GET", profile+"?tab=replies", nil, nil)
-	if !strings.Contains(html, "还没回过帖子。") {
+	if !strings.Contains(html, "暂无回复。") {
 		t.Fatal("没有回复时应显示空状态")
 	}
 
@@ -517,7 +517,7 @@ func TestProfileTabs(t *testing.T) {
 	}
 	for _, want := range []string{
 		`<li class="lv-cell lv-now" aria-current="true">`, "当前等级 · 距 Lv2 还差 13", "苍穹", "5,000 经验起", "不落星", "50,000 经验起",
-		"每日签到得 5 点，连续签到每天多 1 点，最多多 5 点", "发帖、回帖、楼中楼每天最多得 50 点", "到 Lv6 流星 就能自己设头衔",
+		"每日签到得 5 点，连续签到每天增加 1 点，最多增加 5 点", "发帖、回帖、楼中楼每天最多获得 50 点", "达到 Lv6 流星 后可自行设置头衔",
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("等级标签应有 %s", want)
@@ -646,7 +646,7 @@ func TestTideSkin(t *testing.T) {
 		`class="tide-crumbs"`, `<span aria-current="page">潮汐里的帖子</span>`,
 		`class="tide-op"`, `class="tide-ruler"`,
 		`class="rl-here at-0 to-20"`, `class="rl-op at-0"`, `class="rl-op at-10"`, `class="rl-op at-20"`,
-		"这一页：1–3 楼",
+		"本页：1–3 楼",
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("潮汐帖子页应有 %s", want)
@@ -661,7 +661,7 @@ func TestTideSkin(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, html = e.do(c, "GET", threadPath, nil, nil)
-	if !strings.Contains(html, "这个帖子沉了 40 天，回复会把它捞上来") {
+	if !strings.Contains(html, "这个帖子已沉 40 天，回复即可将其捞起") {
 		t.Fatal("沉了 40 天的帖子应有捞帖提示")
 	}
 	_, html = e.do(c, "GET", "/", nil, nil)
@@ -786,7 +786,7 @@ func TestTideSidebar(t *testing.T) {
 	}
 	hx["HX-Current-URL"] = e.srv.URL + threadPath
 	_, body = e.do(bob, "POST", "/checkin", url.Values{}, hx)
-	if !strings.Contains(body, "今天已经签过到了") || strings.Contains(body, "tide-checkin") {
+	if !strings.Contains(body, "今天已经签到过了") || strings.Contains(body, "tide-checkin") {
 		t.Fatalf("帖子页没有侧栏的签到卡：%s", body)
 	}
 }

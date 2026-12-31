@@ -43,17 +43,17 @@ func TestMailNoteFlow(t *testing.T) {
 		t.Fatalf("普通用户不能改：%d", resp.StatusCode)
 	}
 	resp, html := e.do(admin, "POST", "/admin/mail/notes", url.Values{"on": {"1"}, "limit": {"abc"}}, nil)
-	if resp.StatusCode != 422 || !strings.Contains(html, "要填 1 到 100000 的数字") || !strings.Contains(html, `value="abc"`) {
+	if resp.StatusCode != 422 || !strings.Contains(html, "请填写 1 到 100000 之间的数字") || !strings.Contains(html, `value="abc"`) {
 		t.Fatalf("数量没填对：%d", resp.StatusCode)
 	}
 	e.do(admin, "POST", "/admin/mail/notes", url.Values{"on": {"1"}, "limit": {"30"}}, nil)
-	if _, html = e.do(admin, "GET", "/admin/mail", nil, nil); !strings.Contains(html, "今天发了 0 封，最多 30 封") {
+	if _, html = e.do(admin, "GET", "/admin/mail", nil, nil); !strings.Contains(html, "今天已发送 0 封，最多 30 封") {
 		t.Fatal("后台该显示今天发了几封")
 	}
 	if _, html = e.do(e.client(true), "GET", "/privacy", nil, nil); !strings.Contains(html, "提醒邮件") {
 		t.Fatal("打开以后隐私政策要写明")
 	}
-	if _, html = e.do(cat, "GET", "/settings/privacy", nil, nil); !strings.Contains(html, `id="notice"`) || !strings.Contains(html, "发到 cat@example.com") {
+	if _, html = e.do(cat, "GET", "/settings/privacy", nil, nil); !strings.Contains(html, `id="notice"`) || !regexp.MustCompile(`提醒邮件\s*</h2>`).MatchString(html) || !strings.Contains(html, "发送到 cat@example.com") {
 		t.Fatal("账号设置里该有提醒邮件一节")
 	}
 
@@ -120,7 +120,7 @@ func TestMailNoteFlow(t *testing.T) {
 		t.Fatal("退订页不能把链接带到别处，也不能被收录")
 	}
 	// 邮箱自己的退订按钮：不带 Cookie、不带 Origin，直接 POST 一下。
-	if resp, html = e.do(guest, "POST", link[1], url.Values{"List-Unsubscribe": {"One-Click"}}, nil); resp.StatusCode != 200 || !strings.Contains(html, "已经退订了") {
+	if resp, html = e.do(guest, "POST", link[1], url.Values{"List-Unsubscribe": {"One-Click"}}, nil); resp.StatusCode != 200 || !strings.Contains(html, "已退订") {
 		t.Fatalf("退订：%d", resp.StatusCode)
 	}
 	if e.db.User.GetX(ctx, catU.ID).NoticeMail {
@@ -154,7 +154,7 @@ func TestMailNoteAnon(t *testing.T) {
 		t.Fatal(err)
 	}
 	time.Sleep(1100 * time.Millisecond)
-	th, err := e.svc.CreateThread(ctx, boss, b.ID, "树洞", "说点什么")
+	th, err := e.svc.CreateThread(ctx, boss, b.ID, "树洞", "内容")
 	if err != nil {
 		t.Fatal(err)
 	}

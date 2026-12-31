@@ -64,10 +64,10 @@ func TestMessagesFlow(t *testing.T) {
 
 	// 空的收件箱；写给谁：找不到人、写自己、找到了跳过去。
 	_, html = e.do(alice, "GET", "/messages", nil, nil)
-	contains(t, "空收件箱", html, "还没有私信", `name="to"`, `<meta name="robots" content="noindex`)
+	contains(t, "空收件箱", html, "暂无私信", `name="to"`, `<meta name="robots" content="noindex`)
 	res, html = e.do(alice, "GET", "/messages?to=nobody", nil, nil)
 	expect(t, res, http.StatusNotFound)
-	contains(t, "找不到人", html, "没有这个用户", `value="nobody"`)
+	contains(t, "找不到人", html, "未找到该用户", `value="nobody"`)
 	res, html = e.do(alice, "GET", "/messages?to=alice", nil, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
 	contains(t, "写给自己", html, "不能给自己发私信")
@@ -90,7 +90,7 @@ func TestMessagesFlow(t *testing.T) {
 
 	// 还没说过话的对话页。
 	_, html = e.do(alice, "GET", "/messages/bob", nil, nil)
-	contains(t, "新对话", html, "和 bob 还没说过话", `id="dm-body"`, `hx-post="/messages/bob"`, `hx-get="/messages/bob/new"`, `data-dm-after="0"`)
+	contains(t, "新对话", html, "你与 bob 暂无私信往来", `id="dm-body"`, `hx-post="/messages/bob"`, `hx-get="/messages/bob/new"`, `data-dm-after="0"`)
 	if strings.Contains(html, "删除对话") {
 		t.Fatal("还没有消息时没有删除对话")
 	}
@@ -192,7 +192,7 @@ func TestMessagesFlow(t *testing.T) {
 		t.Fatal("没开 JS 时翻到前一页")
 	}
 	_, html = e.do(carol, "GET", strings.Replace(older[1], "/older", "", 1), nil, nil)
-	contains(t, "前一页", html, "回到最新的消息", "第 1 条")
+	contains(t, "前一页", html, "返回最新消息", "第 1 条")
 	if strings.Contains(html, `hx-trigger="dm from:body"`) {
 		t.Fatal("看旧消息时不实时追加")
 	}
@@ -219,12 +219,12 @@ func TestMessagesFlow(t *testing.T) {
 	_, html = e.do(bob, "GET", "/settings/privacy?dm=1", nil, nil)
 	contains(t, "保存以后", html, "已保存", `name="dm_open" value="0" checked`)
 	_, html = e.do(carol, "GET", "/messages/bob", nil, nil)
-	contains(t, "关掉了", html, "bob 没有开启私信", `class="dm-cant"`)
+	contains(t, "关掉了", html, "bob 未开启私信", `class="dm-cant"`)
 	if strings.Contains(html, `id="dm-body"`) {
 		t.Fatal("发不了时没有输入框")
 	}
 	res, html = e.do(carol, "POST", "/messages/bob", url.Values{"body": {"hi"}}, hx)
-	if res.Header.Get("HX-Retarget") != "#dm-error" || !strings.Contains(html, "对方没有开启私信") {
+	if res.Header.Get("HX-Retarget") != "#dm-error" || !strings.Contains(html, "对方未开启私信") {
 		t.Fatalf("关掉了还硬发：%s", html)
 	}
 	// alice 和 bob 之间 bob 说过话：alice 还能回。
@@ -237,7 +237,7 @@ func TestMessagesFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, html = e.do(carol, "GET", "/messages/alice", nil, nil)
-	contains(t, "禁言", html, "你被禁言了，暂时不能发私信")
+	contains(t, "禁言", html, "你已被禁言，暂时无法发送私信（与版主、管理员的已有对话仍可回复）")
 
 	// 机器人别来。
 	_, html = e.do(guest, "GET", "/robots.txt", nil, nil)

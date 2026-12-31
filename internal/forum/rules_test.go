@@ -179,7 +179,7 @@ func TestPostRules(t *testing.T) {
 		}
 		// 刚注册的先等一会儿：发帖、私信都不行，给版主的私信可以
 		set(forum.PostRulesInput{Wait: 10})
-		if err := post(ann); !strings.Contains(fieldErr(err, "body"), "还要 10 分钟") {
+		if err := post(ann); !strings.Contains(fieldErr(err, "body"), "还需 10 分钟") {
 			t.Fatal(err)
 		}
 		bob := register(t, s, "bob")
@@ -203,7 +203,7 @@ func TestPostRules(t *testing.T) {
 			t.Fatal(err)
 		}
 		now = now.Add(12 * time.Second)
-		if _, err := s.Reply(ctx, bob, th.ID, "自己顶", 0); !strings.Contains(fieldErr(err, "body"), "再等 18 秒") {
+		if _, err := s.Reply(ctx, bob, th.ID, "自己顶", 0); !strings.Contains(fieldErr(err, "body"), "请 18 秒后再试") {
 			t.Fatal(err)
 		}
 		now = now.Add(18 * time.Second)
@@ -289,7 +289,7 @@ func TestPostRulesHeld(t *testing.T) {
 			t.Fatal(err)
 		}
 		now = now.Add(12 * time.Second)
-		if err := reply(); !strings.Contains(fieldErr(err, "body"), "再等 18 秒") {
+		if err := reply(); !strings.Contains(fieldErr(err, "body"), "请 18 秒后再试") {
 			t.Fatal("在等审核的也要隔", err)
 		}
 		now = now.Add(18 * time.Second)

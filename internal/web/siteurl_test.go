@@ -40,17 +40,17 @@ func TestChangeBaseURL(t *testing.T) {
 	_, html = e.do(admin, "GET", "/admin", nil, map[string]string{"Host": "bbs.example.com"})
 	contains(t, "概况", html, `href="/admin/site#base"`, "bbs.example.com")
 	_, html = e.do(admin, "GET", "/admin/site", nil, map[string]string{"Host": "bbs.example.com"})
-	contains(t, "设置页", html, "你现在是用 bbs.example.com 打开的", `value="`+old+`"`)
+	contains(t, "设置页", html, "你当前使用 bbs.example.com 打开", `value="`+old+`"`)
 
 	for in, want := range map[string]string{
-		"":                                 "要写成完整的地址",
-		"ftp://bbs.example.com":            "要写成完整的地址",
+		"":                                 "须填写完整的地址",
+		"ftp://bbs.example.com":            "须填写完整的地址",
 		"https://bbs.example.com/x y":      "子路径只能由",
-		"https://bbs.example.com/forum":    "子路径不能在这里改",
-		"https://other.example.com":        "和你现在打开后台的网址不一样",
-		"http://bbs.example.com":           "和你现在打开后台的网址不一样", // 只有 https 那边打得开
-		"https://bbs.example.com:8443":     "和你现在打开后台的网址不一样",
-		"https://bbs.example.com.evil.com": "和你现在打开后台的网址不一样",
+		"https://bbs.example.com/forum":    "子路径无法在此修改",
+		"https://other.example.com":        "与你当前打开后台的网址不一致",
+		"http://bbs.example.com":           "与你当前打开后台的网址不一致", // 只有 https 那边打得开
+		"https://bbs.example.com:8443":     "与你当前打开后台的网址不一致",
+		"https://bbs.example.com.evil.com": "与你当前打开后台的网址不一致",
 	} {
 		res, html = e.do(admin, "POST", "/admin/site/url", vals("base_url", in), via("https://bbs.example.com", "bbs.example.com"))
 		if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(html, want) {

@@ -55,7 +55,7 @@ func TestVIPPages(t *testing.T) {
 	notContains(t, "关着时版块里没有这一项", html, `value="vip"`)
 	res, html := e.do(admin, "POST", bp, form, nil)
 	expect(t, res, 422)
-	contains(t, "关着时设不了", html, "先在“官方插件”里打开“会员”")
+	contains(t, "关着时设不了", html, "请先在“官方插件”中开启“会员”")
 
 	// 后台：别人进不来；关着也能先设好。
 	const page = "/admin/plugins/vip"
@@ -64,10 +64,10 @@ func TestVIPPages(t *testing.T) {
 		expect(t, res, 403)
 	}
 	_, html = e.do(admin, "GET", "/admin/plugins", nil, nil)
-	contains(t, "官方插件", html, `href="`+page+`"`, "只给会员看的版块")
+	contains(t, "官方插件", html, `href="`+page+`"`, "设置仅会员可见的版块")
 	_, html = e.do(admin, "GET", page+"?to="+url.QueryEscape("阿猫"), nil, nil)
-	contains(t, "后台", html, "现在关着", "还没有会员", `value="阿猫"`, "还没有。去“版块”里")
-	notContains(t, "没有会员版块、也没有会员时不多说", html, "已经开通的到期为止")
+	contains(t, "后台", html, "商城当前已关闭", "暂无会员", `value="阿猫"`, "暂无。请在“版块”中新建或修改一个")
+	notContains(t, "没有会员版块、也没有会员时不多说", html, "已开通的在到期前仍然有效")
 
 	res, html = e.do(admin, "POST", page, url.Values{"name": {strings.Repeat("长", 11)}, "about": {"<b>说明</b>"}}, nil)
 	expect(t, res, 422)
@@ -75,29 +75,29 @@ func TestVIPPages(t *testing.T) {
 	res, _ = e.do(admin, "POST", page, url.Values{"name": {"星友"}, "about": {"<b>找站长买</b>"}}, nil)
 	expect(t, res, 303)
 	_, html = e.do(admin, "GET", strings.TrimSuffix(res.Header.Get("Location"), "#set"), nil, nil)
-	contains(t, "存好了", html, `value="星友"`, "保存好了，马上生效")
+	contains(t, "存好了", html, `value="星友"`, "已保存，立即生效")
 	notContains(t, "提示是一句话，不是代号", html, "settings.saved", "rules.saved")
 
 	res, html = e.do(admin, "POST", page+"/give", url.Values{"to": {"没这个人"}, "days": {"30"}}, nil)
 	expect(t, res, 422)
-	contains(t, "没这个人", html, "没有这个人", `value="没这个人"`)
+	contains(t, "没这个人", html, "该用户不存在", `value="没这个人"`)
 	res, html = e.do(admin, "POST", page+"/give", url.Values{"to": {"阿猫"}, "days": {"0"}}, nil)
 	expect(t, res, 422)
-	contains(t, "天数不对", html, "要填 1 到 36500 的整数")
+	contains(t, "天数不对", html, "请填写 1 到 36500 的整数")
 	res, html = e.do(admin, "POST", page+"/give", url.Values{"to": {"阿猫"}, "days": {"other"}, "other": {"45天"}}, nil)
 	expect(t, res, 422)
-	contains(t, "自己填的不是数", html, "要填 1 到 36500 的整数", `value="45天"`, `value="other" checked`)
+	contains(t, "自己填的不是数", html, "请填写 1 到 36500 的整数", `value="45天"`, `value="other" checked`)
 
 	b = vipBoard(t, e, admin)
 	_, html = e.do(admin, "GET", bp, nil, nil)
-	contains(t, "版块的权限", html, `value="vip" selected`, "只有星友")
+	contains(t, "版块的权限", html, `value="vip" selected`, "仅星友")
 
 	// 会员页：还没开通、没有能换的。
 	res, html = e.do(cat, "GET", "/vip", nil, nil)
 	expect(t, res, 200)
-	contains(t, "会员页", html, "星友", "你还没有星友。", "闲聊灌水", "&lt;b&gt;找站长买&lt;/b&gt;", "现在不能自己换")
+	contains(t, "会员页", html, "星友", "你尚未开通星友。", "闲聊灌水", "&lt;b&gt;找站长买&lt;/b&gt;", "当前无法自行兑换")
 	_, html = e.do(guest, "GET", "/vip", nil, nil)
-	contains(t, "游客看会员页", html, "登录以后能看到自己什么时候到期", "/login?next=%2Fvip")
+	contains(t, "游客看会员页", html, "登录后可以查看到期时间", "/login?next=%2Fvip")
 	for _, skin := range []string{"muse", "nano", "clean", "tide"} {
 		e.wear(cat, skin)
 		_, html = e.do(cat, "GET", "/", nil, nil)
@@ -108,11 +108,11 @@ func TestVIPPages(t *testing.T) {
 	res, _ = e.do(admin, "POST", page+"/give", url.Values{"to": {" 阿猫 "}, "days": {"30"}}, nil)
 	expect(t, res, 303)
 	_, html = e.do(admin, "GET", strings.TrimSuffix(res.Header.Get("Location"), "#list"), nil, nil)
-	contains(t, "名单", html, "给 阿猫 开通了，到期：", "<dd>1</dd>", "<b>30</b> 天", "收回 阿猫 的会员？")
+	contains(t, "名单", html, "已为 阿猫 开通，到期：", "<dd>1</dd>", "<b>30</b> 天", "收回 阿猫 的会员？")
 	_, html = e.do(cat, "GET", "/notifications", nil, nil)
-	contains(t, "通知", html, "星友已经开通，")
+	contains(t, "通知", html, "星友已开通，")
 	_, html = e.do(cat, "GET", "/notifications", nil, nil)
-	notContains(t, "看过一次就没了", html, "星友已经开通")
+	notContains(t, "看过一次就没了", html, "星友已开通")
 	_, html = e.do(cat, "GET", "/vip", nil, nil)
 	contains(t, "会员页写到什么时候", html, " 到期</p>", `<b>30</b> 天`, `<svg class="vp-gauge"`)
 	_, html = e.do(guest, "GET", "/u/"+url.PathEscape("阿猫"), nil, nil)
@@ -126,7 +126,7 @@ func TestVIPPages(t *testing.T) {
 	expect(t, res, 303)
 	res, html = e.do(admin, "POST", "/admin/plugins/shop/items", url.Values{"kind": {"vip"}, "name": {"一个月"}, "price": {"20"}, "days": {"0"}, "stock": {""}}, nil)
 	expect(t, res, 422)
-	contains(t, "上架时天数不对", html, "要填 1 到 3650 的整数")
+	contains(t, "上架时天数不对", html, "请填写 1 到 3650 的整数")
 	res, _ = e.do(admin, "POST", "/admin/plugins/shop/items", url.Values{"kind": {"vip"}, "name": {"一个月"}, "price": {"20"}, "days": {"30"}, "stock": {""}}, nil)
 	expect(t, res, 303)
 	_, html = e.do(admin, "GET", page, nil, nil)
@@ -138,7 +138,7 @@ func TestVIPPages(t *testing.T) {
 	_, html = e.do(guest, "GET", "/vip", nil, nil)
 	contains(t, "游客登录以后回会员页", html, "一个月", "<b>30</b> 天", `class="btn btn-primary btn-sm" href="/login?next=%2Fvip"`)
 	_, html = e.do(cat, "GET", "/vip", nil, nil)
-	contains(t, "会员页上能换", html, "一个月", "续期往后加", "你有 50 星砂")
+	contains(t, "会员页上能换", html, "一个月", "续期自动顺延", "你有 50 星砂")
 	key := shopKeyRe.FindStringSubmatch(html)
 	act := regexp.MustCompile(`action="(/shop/[^"]+)"`).FindStringSubmatch(html)
 	if key == nil || act == nil {
@@ -147,7 +147,7 @@ func TestVIPPages(t *testing.T) {
 	res, _ = e.do(cat, "POST", act[1], url.Values{"key": {key[1]}}, nil)
 	expect(t, res, 303)
 	_, html = e.do(cat, "GET", res.Header.Get("Location"), nil, nil)
-	contains(t, "换到了", html, "换好了，星友已经开通 30 天")
+	contains(t, "换到了", html, "兑换成功，星友已开通 30 天")
 	if left := time.Until(*mustUser(t, e, "阿猫").VipUntil); left < 59*24*time.Hour || left > 60*24*time.Hour {
 		t.Fatalf("换了以后还有 %v", left)
 	}
@@ -158,7 +158,7 @@ func TestVIPPages(t *testing.T) {
 		expect(t, res, 303)
 	}
 	_, html = e.do(cat, "GET", "/notifications", nil, nil)
-	contains(t, "收回的通知", html, "管理员收回了你的星友。")
+	contains(t, "收回的通知", html, "管理员已收回你的星友。")
 	_, html = e.do(guest, "GET", "/u/"+url.PathEscape("阿猫"), nil, nil)
 	notContains(t, "收回以后没有标志", html, `class="vip-tag"`)
 	_, html = e.do(admin, "GET", "/admin/log", nil, nil)
@@ -167,7 +167,7 @@ func TestVIPPages(t *testing.T) {
 	// 一直有效。
 	giveVIP(t, e, "阿猫", forum.MaxVIPDays)
 	_, html = e.do(cat, "GET", "/vip", nil, nil)
-	contains(t, "一直有效", html, "你已经开通了，一直有效。")
+	contains(t, "一直有效", html, "你已开通，永久有效。")
 
 	// 关掉：入口没了，商城里也没了；后台说清楚。
 	res, _ = e.do(admin, "POST", "/admin/plugins/vip/toggle", url.Values{"on": {"0"}}, nil)
@@ -177,9 +177,9 @@ func TestVIPPages(t *testing.T) {
 	_, html = e.do(cat, "GET", "/shop", nil, nil)
 	notContains(t, "关掉以后商城里没有", html, "一个月")
 	_, html = e.do(admin, "GET", "/admin/plugins/shop", nil, nil)
-	contains(t, "后台标着换不了", html, "“会员”插件没打开，换不了")
+	contains(t, "后台标着换不了", html, "“会员”插件未开启，无法兑换")
 	_, html = e.do(admin, "GET", page, nil, nil)
-	contains(t, "关着的后台", html, "已经开通的到期为止都算")
+	contains(t, "关着的后台", html, "已开通的在到期前仍然有效")
 	_, html = e.do(admin, "GET", bp, nil, nil)
 	contains(t, "本来就是的版块还选着", html, `value="vip" selected`)
 
@@ -276,7 +276,7 @@ func TestVIPGate(t *testing.T) {
 		for _, path := range []string{tp, tp + "?page=1", pp + "/comments", tp + "/poll"} {
 			res, html := e.do(c, "GET", path, nil, nil)
 			expect(t, res, 403)
-			contains(t, who+" 打开 "+path, html, "会员才能看", "暗号标题", `content="noindex`, `href="/vip"`)
+			contains(t, who+" 打开 "+path, html, "仅会员可查看", "暗号标题", `content="noindex`, `href="/vip"`)
 			notContains(t, who+" 打开 "+path, html, append(secret, "alice")...)
 			if cc := res.Header.Get("Cache-Control"); !strings.Contains(cc, "no-store") {
 				t.Errorf("门那一页不能存：%q", cc)
@@ -289,7 +289,7 @@ func TestVIPGate(t *testing.T) {
 				expect(t, res, 200)
 				notContains(t, who+" 看版块 "+skin+q, html, append(secret, "/img/", "/b/chat/feed.xml")...)
 				if q != "?sort=featured" {
-					contains(t, who+" 看版块 "+skin+q, html, "暗号标题", "这里的帖子会员才能打开")
+					contains(t, who+" 看版块 "+skin+q, html, "暗号标题", "这里的帖子仅会员可以打开")
 				}
 			}
 			for _, path := range []string{"/", "/?sort=new", "/top", "/search?q=" + url.QueryEscape("暗号"), "/u/alice", "/feed.xml", "/sitemap.xml"} {
@@ -331,7 +331,7 @@ func TestVIPGate(t *testing.T) {
 	}
 	res, html = e.do(bob, "POST", "/new", url.Values{"board": {strconv.Itoa(b.ID)}, "title": {"偷偷发"}, "body": {"正文"}}, nil)
 	expect(t, res, 403)
-	contains(t, "不是会员发主题", html, "会员才能在这个版块发主题")
+	contains(t, "不是会员发主题", html, "仅会员可以在这个版块发主题")
 
 	// ---- 到期 ----
 	if err := e.db.User.UpdateOneID(mustUser(t, e, "alice").ID).SetVipUntil(time.Now().Add(-time.Minute)).Exec(ctx); err != nil {
@@ -339,24 +339,24 @@ func TestVIPGate(t *testing.T) {
 	}
 	res, html = e.do(alice, "GET", tp, nil, nil)
 	expect(t, res, 200)
-	contains(t, "到期了看自己的", html, "暗号正文", "会员才能在这个版块回帖")
+	contains(t, "到期了看自己的", html, "暗号正文", "仅会员可以在这个版块回帖")
 	res, _ = e.do(alice, "GET", pics[0][1], nil, map[string]string{"If-None-Match": tag})
 	expect(t, res, 304)
-	his, err := e.svc.CreateThread(ctx, mustUser(t, e, "站长"), b.ID, "站长的暗号", "只给会员")
+	his, err := e.svc.CreateThread(ctx, mustUser(t, e, "站长"), b.ID, "站长的暗号", "设置仅会员可见的版块")
 	if err != nil {
 		t.Fatal(err)
 	}
 	res, html = e.do(alice, "GET", "/t/"+strconv.Itoa(his.ID), nil, nil)
 	expect(t, res, 403)
-	contains(t, "到期了看别人的", html, "到期了，续上就能接着看", "站长的暗号")
-	notContains(t, "到期了看别人的", html, "只给会员")
+	contains(t, "到期了看别人的", html, " 到期，续期后可继续查看", "站长的暗号")
+	notContains(t, "到期了看别人的", html, "设置仅会员可见的版块")
 
 	// 插件关了：门还在，只是不说怎么开通。
 	res, _ = e.do(admin, "POST", "/admin/plugins/vip/toggle", url.Values{"on": {"0"}}, nil)
 	expect(t, res, 303)
 	res, html = e.do(bob, "GET", tp, nil, nil)
 	expect(t, res, 403)
-	contains(t, "关了插件", html, "现在不开放开通")
+	contains(t, "关了插件", html, "当前不开放开通")
 	notContains(t, "关了插件", html, `href="/vip"`, "暗号正文")
 
 	// 版块改回谁都能看：图照常用原来的地址，记着的新地址也还打得开。

@@ -26,22 +26,22 @@ func TestDatabaseNeed(t *testing.T) {
 		need, says string
 		fill       string // 三段里涂了哪几段，标出名字的那一段大写
 	}{
-		{"小站", lite, "", "离一百万条帖子还早着呢", "A.."},
-		{"新开的站，算不出速度", with(lite, func(d *DatabaseData) { d.Age, d.Recent = 3*day, 90_000 }), "", "还早着呢", "A.."},
-		{"没人发帖", with(lite, func(d *DatabaseData) { d.Posts, d.Recent = 999_999, 0 }), "", "还早着呢", "A.."},
-		{"还要几年", with(lite, func(d *DatabaseData) { d.Posts, d.Recent = 100_000, 25_000 }), "", "还要大约 3 年才到一百万条帖子", "A.."},
-		{"还要几个月", with(lite, func(d *DatabaseData) { d.Posts, d.Recent = 500_000, 50_000 }), "", "还要大约 10 个月到一百万条帖子", "A.."},
-		{"开了 10 天，按 10 天算", with(lite, func(d *DatabaseData) { d.Age, d.Posts, d.Recent = 10*day, 100_000, 100_000 }), "", "还要大约 3 个月", "A.."},
-		{"快到了", with(lite, func(d *DatabaseData) { d.Posts, d.Recent = 950_000, 50_000 }), "", "可以开始准备了", "A.."},
-		{"差一层", with(lite, func(d *DatabaseData) { d.Posts = sqlitePosts - 1 }), "", "可以开始准备了", "A.."},
+		{"小站", lite, "", "距离一百万条帖子尚远", "A.."},
+		{"新开的站，算不出速度", with(lite, func(d *DatabaseData) { d.Age, d.Recent = 3*day, 90_000 }), "", "尚远", "A.."},
+		{"没人发帖", with(lite, func(d *DatabaseData) { d.Posts, d.Recent = 999_999, 0 }), "", "尚远", "A.."},
+		{"还要几年", with(lite, func(d *DatabaseData) { d.Posts, d.Recent = 100_000, 25_000 }), "", "大约还需 3 年达到一百万条帖子", "A.."},
+		{"还要几个月", with(lite, func(d *DatabaseData) { d.Posts, d.Recent = 500_000, 50_000 }), "", "大约还需 10 个月达到一百万条帖子", "A.."},
+		{"开了 10 天，按 10 天算", with(lite, func(d *DatabaseData) { d.Age, d.Posts, d.Recent = 10*day, 100_000, 100_000 }), "", "大约还需 3 个月", "A.."},
+		{"快到了", with(lite, func(d *DatabaseData) { d.Posts, d.Recent = 950_000, 50_000 }), "", "可以开始准备", "A.."},
+		{"差一层", with(lite, func(d *DatabaseData) { d.Posts = sqlitePosts - 1 }), "", "可以开始准备", "A.."},
 		{"SQLite 到头了", with(lite, func(d *DatabaseData) { d.Posts = sqlitePosts }), "pg", "搜索会越来越慢", ".B."},
 		{"SQLite 再大也是先换 PostgreSQL", with(lite, func(d *DatabaseData) { d.Posts, d.Busy = 80_000_000, 20 }), "pg", "搜索会越来越慢", ".B."},
-		{"PostgreSQL 够用，四十年就不说几年了", pg, "", "离五千万条帖子还早着呢", "aB."},
+		{"PostgreSQL 够用，四十年就不说几年了", pg, "", "距离五千万条帖子尚远", "aB."},
 		{"小站忙，不怪数据库", with(pg, func(d *DatabaseData) { d.Busy = 24 }), "", "", "aB."},
 		{"大站偶尔忙", with(pg, func(d *DatabaseData) { d.Posts, d.Busy = busyPosts, busyHours-1 }), "", "", "aB."},
-		{"大站常忙", with(pg, func(d *DatabaseData) { d.Posts, d.Busy = busyPosts, busyHours }), "apart", "有 3 个小时忙不过来", "..C"},
-		{"五千万层", with(pg, func(d *DatabaseData) { d.Posts = onePosts }), "apart", "抢处理器和内存", "..C"},
-		{"已经单独放着", with(pg, func(d *DatabaseData) { d.Same, d.Posts, d.Busy = false, 90_000_000, 24 }), "", "各用各的", "abC"},
+		{"大站常忙", with(pg, func(d *DatabaseData) { d.Posts, d.Busy = busyPosts, busyHours }), "apart", "有 3 个小时负载过高", "..C"},
+		{"五千万层", with(pg, func(d *DatabaseData) { d.Posts = onePosts }), "apart", "争用处理器和内存", "..C"},
+		{"已经单独部署", with(pg, func(d *DatabaseData) { d.Same, d.Posts, d.Busy = false, 90_000_000, 24 }), "", "论坛和数据库已分开部署", "abC"},
 	} {
 		if got := c.d.Need(); got != c.need {
 			t.Errorf("%s：该换成 %q，应该是 %q", c.what, got, c.need)
@@ -85,7 +85,7 @@ func TestDatabaseWords(t *testing.T) {
 			t.Errorf("%d 层在 %q，应该在 %q", n, got, want)
 		}
 	}
-	for size, want := range map[int64]string{0: "几分钟就好", 1 << 30: "几分钟就好", 16 << 30 / 10: "大约要 7 分钟", 20 << 30: "大约要 80 分钟", 31 << 30: "大约要 2 个小时"} {
+	for size, want := range map[int64]string{0: "只需几分钟", 1 << 30: "只需几分钟", 16 << 30 / 10: "大约需要 7 分钟", 20 << 30: "大约需要 80 分钟", 31 << 30: "大约需要 2 个小时"} {
 		if got := (DatabaseData{Size: size}).moveTime(ctx); !strings.HasPrefix(got, want) {
 			t.Errorf("%d 字节：%q，应该是 %q", size, got, want)
 		}

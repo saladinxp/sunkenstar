@@ -128,7 +128,7 @@ func TestAPITokenCards(t *testing.T) {
 	if len(cards) != 4 {
 		t.Fatalf("有 %d 张卡", len(cards))
 	}
-	contains(t, "最后一张", cards[3], "十天前的", "ak-old", "过期了", "删掉")
+	contains(t, "最后一张", cards[3], "十天前的", "ak-old", "已过期", "删除")
 	lacksText(t, "过期的没有那圈", cards[3], `class="on"`)
 	for _, c := range cards[:3] {
 		switch {
@@ -142,7 +142,7 @@ func TestAPITokenCards(t *testing.T) {
 			lacksText(t, "三十天的", c, "ak-soon")
 		}
 	}
-	contains(t, "三个数字", page, "3 天内到期", "已经过期")
+	contains(t, "三个数字", page, "3 天内到期", "已过期")
 }
 
 func TestAPITokenAdmin(t *testing.T) {
@@ -157,8 +157,8 @@ func TestAPITokenAdmin(t *testing.T) {
 
 	res, page := e.do(admin, "GET", "/admin/api", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "空的", page, "还没有令牌", `value="AI助手"`, `name="as" value="own" checked`, `value="boards" checked`, `value="post" checked`, `href="/admin/api"`)
-	lacksText(t, "空的", page, `value="moderate" checked`, "没有用 HTTPS")
+	contains(t, "空的", page, "暂无令牌", `value="AI助手"`, `name="as" value="own" checked`, `value="boards" checked`, `value="post" checked`, `href="/admin/api"`)
+	lacksText(t, "空的", page, `value="moderate" checked`, "未使用 HTTPS")
 
 	// 很久没确认过是本人：先输密码，勾的几样都带着。
 	e.web.ForgetProofs()
@@ -177,7 +177,7 @@ func TestAPITokenAdmin(t *testing.T) {
 		t.Fatal("页面上没有令牌")
 	}
 	tok := m[1]
-	contains(t, "刚生成", page, "https://forum.example.com/api/v1", "https://forum.example.com/api/mcp", "建、改分区和版块；发帖、回帖。", "管家", "没用过")
+	contains(t, "刚生成", page, "https://forum.example.com/api/v1", "https://forum.example.com/api/mcp", "管理分区和版块；发帖、回帖。", "管家", "尚未使用")
 
 	a := apiClient{e, tok}
 	me := a.call(200, "GET", "/me", nil)
@@ -185,7 +185,7 @@ func TestAPITokenAdmin(t *testing.T) {
 		t.Fatal(me)
 	}
 	_, page = e.do(admin, "GET", "/admin/api", nil, nil)
-	lacksText(t, "再打开", page, tok, "没用过")
+	lacksText(t, "再打开", page, tok, "尚未使用")
 	contains(t, "再打开", page, "…"+tok[len(tok)-4:])
 	if strings.Contains(e.logs.String(), tok) {
 		t.Error("日志里有令牌")
@@ -193,7 +193,7 @@ func TestAPITokenAdmin(t *testing.T) {
 
 	res, page = e.do(admin, "POST", "/admin/api", url.Values{"name": {""}, "days": {"8"}, "scope": {"moderate"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "填错了", page, "名称不能为空", "选一个有效期", `value="moderate" checked`)
+	contains(t, "填错了", page, "名称不能为空", "请选择有效期", `value="moderate" checked`)
 	lacksText(t, "填错了", page, `value="boards" checked`)
 
 	xs, err := e.svc.APITokens(context.Background())
@@ -231,7 +231,7 @@ func TestAPIPoster(t *testing.T) {
 	}
 
 	// 名字不合规矩、有人用了：说清楚，选的留着。
-	for name, want := range map[string]string{"有 空格": "不能有空格", "BOB": "已经有人用了"} {
+	for name, want := range map[string]string{"有 空格": "不能包含空格", "BOB": "该名字已被使用"} {
 		res, page := e.do(admin, "POST", "/admin/api", form(name, "own", "post"), nil)
 		expect(t, res, http.StatusUnprocessableEntity)
 		contains(t, name, page, want, `name="as" value="own" checked`)
@@ -286,7 +286,7 @@ func TestAPIPoster(t *testing.T) {
 	}
 	res, _ := e.do(admin, "POST", "/u/纳米缪斯/restrict", url.Values{"kind": {"mute"}, "duration": {"1d"}}, nil)
 	expect(t, res, http.StatusSeeOther)
-	b.call(403, "POST", "/threads", obj{"board": "news", "title": "第三篇", "body": "发不出去"})
+	b.call(403, "POST", "/threads", obj{"board": "news", "title": "第三篇", "body": "无法发布"})
 }
 
 func TestAPIAuth(t *testing.T) {
@@ -460,7 +460,7 @@ func TestAPIPosts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, err := e.svc.CreateBoardIn(ctx, forum.BoardInput{Slug: "other", Name: "别的"})
+	other, err := e.svc.CreateBoardIn(ctx, forum.BoardInput{Slug: "other", Name: "其他"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -680,7 +680,7 @@ func TestAPIComments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if x := a.call(201, "POST", at2, obj{"body": "不用审"}); idOf(x, "id") <= last {
+	if x := a.call(201, "POST", at2, obj{"body": "无需审核"}); idOf(x, "id") <= last {
 		t.Error(x)
 	}
 	if _, _, err := e.svc.DeletePost(ctx, bob, p2.ID, ""); err != nil {
@@ -781,7 +781,7 @@ func TestAPIAnonymous(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.svc.Report(ctx, mustUser(t, e, "阿猫"), p.ID, report.ReasonOther, "看看"); err != nil {
+	if _, err := e.svc.Report(ctx, mustUser(t, e, "阿猫"), p.ID, report.ReasonOther, "查看"); err != nil {
 		t.Fatal(err)
 	}
 	cm, err := e.svc.AddComment(ctx, u, p.ID, "小声说一个秘密", 0)
@@ -900,7 +900,7 @@ func TestAPIMemberPosts(t *testing.T) {
 	if x := a.call(200, "GET", "/members/阿猫/posts", nil); idOf(x, "total") != 2 {
 		t.Errorf("内部版块：%v", x)
 	}
-	for _, who := range []string{"99999", "-1", "@", "@" + strconv.Itoa(bob.ID), "没有这个人", "99999999999999999999999"} {
+	for _, who := range []string{"99999", "-1", "@", "@" + strconv.Itoa(bob.ID), "该用户不存在", "99999999999999999999999"} {
 		if x := a.call(404, "GET", "/members/"+url.PathEscape(who)+"/posts", nil); at(x, "error", "code") != "not_found" {
 			t.Errorf("%s：%v", who, x)
 		}
@@ -939,7 +939,7 @@ func TestAPIMemberPosts(t *testing.T) {
 		t.Errorf("搜索：%v", x)
 	}
 
-	if _, err := e.svc.Report(ctx, cat, p.ID, report.ReasonOther, "看看"); err != nil {
+	if _, err := e.svc.Report(ctx, cat, p.ID, report.ReasonOther, "查看"); err != nil {
 		t.Fatal(err)
 	}
 	if x := newToken(t, e, "阿猫", forum.ScopeModerate).call(200, "GET", "/reports", nil); at(x, "reports", "0", "thread", "views") != 5.0 || idOf(x, "reports", "0", "thread", "author_id") != cat.ID || idOf(x, "reports", "0", "post", "author_id") != bob.ID {

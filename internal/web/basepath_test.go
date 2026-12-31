@@ -330,7 +330,7 @@ func TestSetupBasePath(t *testing.T) {
 		}
 		res, body = e.do(c, "GET", "/forum/admin?welcome=1", nil, nil)
 		expect(t, res, http.StatusOK)
-		contains(t, "后台", body, "装好了，欢迎", `data-base="/forum"`, `href="/forum/admin/boards`)
+		contains(t, "后台", body, "安装完成，欢迎使用", `data-base="/forum"`, `href="/forum/admin/boards`)
 	})
 	t.Run("写在配置文件里", func(t *testing.T) {
 		// 配置文件里的不算锁定，向导里能改；但向导已经开在 /forum 下，换别的子路径或者根上要先改配置再重启。
@@ -343,7 +343,7 @@ func TestSetupBasePath(t *testing.T) {
 		for _, bad := range []string{"https://forum.example.com/bbs", "https://forum.example.com", "https://forum.example.com/forum/x"} {
 			res, body := e.do(c, "POST", "/forum/setup", e.form("base_url", bad), nil)
 			expect(t, res, http.StatusUnprocessableEntity)
-			if !strings.Contains(body, "子路径要和现在打开安装向导的地址一样") {
+			if !strings.Contains(body, "对外网址的子路径须与当前打开安装向导的地址一致") {
 				t.Errorf("对外网址填 %s 没有提示", bad)
 			}
 		}
@@ -378,6 +378,6 @@ func TestSetupBasePath(t *testing.T) {
 		}
 		res, body = e.do(c, "GET", "/forum/admin?welcome=1", nil, nil)
 		expect(t, res, http.StatusOK)
-		contains(t, "后台", body, "装好了，欢迎", `data-base="/forum"`)
+		contains(t, "后台", body, "安装完成，欢迎使用", `data-base="/forum"`)
 	})
 }

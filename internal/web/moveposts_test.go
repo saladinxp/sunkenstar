@@ -53,12 +53,12 @@ func TestMovePage(t *testing.T) {
 	// 没挑、没填标题：留在页面上说清楚，勾过的还在。
 	res, html = e.do(admin, "POST", path+"/move", url.Values{"act": {"new"}, "title": {"修相机"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	if !strings.Contains(html, "没有选到能移走的楼层") || !strings.Contains(html, `value="修相机"`) {
+	if !strings.Contains(html, "未选择可以移走的楼层") || !strings.Contains(html, `value="修相机"`) {
 		t.Fatal("没说没挑楼层，或者标题丢了")
 	}
 	res, html = e.do(admin, "POST", path+"/move", url.Values{"act": {"new"}, "floors": {"x"}, "f": {"4"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	if !strings.Contains(html, "楼层写得不对") || !strings.Contains(html, `name="f" value="4" checked`) {
+	if !strings.Contains(html, "楼层格式有误") || !strings.Contains(html, `name="f" value="4" checked`) {
 		t.Fatal("没说楼层写得不对，或者勾的丢了")
 	}
 
@@ -66,12 +66,12 @@ func TestMovePage(t *testing.T) {
 	res, html = e.do(admin, "POST", path+"/move", url.Values{"act": {"new"}, "floors": {"3"}, "f": {"4", "5"}, "title": {"修相机"}, "board": {strconv.Itoa(th.BoardID)}}, nil)
 	expect(t, res, 200)
 	newPath := res.Request.URL.Path
-	if newPath == path || !strings.Contains(html, "修相机") || !strings.Contains(html, "从“周末去哪玩”移来") || strings.Count(html, "从“周末去哪玩”移来") != 1 {
+	if newPath == path || !strings.Contains(html, "修相机") || !strings.Contains(html, "从“周末去哪玩”移入") || strings.Count(html, "从“周末去哪玩”移入") != 1 {
 		t.Fatalf("拆出来的帖子不对：%s", newPath)
 	}
 	link := "/p/" + strconv.Itoa(posts[2].ID)
 	_, html = e.do(guest, "GET", path, nil, nil)
-	if strings.Count(html, "post-moved") != 1 || !strings.Contains(html, "3–5 楼移到了") || !strings.Contains(html, `href="`+link+`"`) || !strings.Contains(html, `id="f5"`) || strings.Contains(html, "相机我会修") {
+	if strings.Count(html, "post-moved") != 1 || !strings.Contains(html, "3–5 楼已移至") || !strings.Contains(html, `href="`+link+`"`) || !strings.Contains(html, `id="f5"`) || strings.Contains(html, "相机我会修") {
 		t.Fatal("原来的地方没写移到了哪里")
 	}
 	res, _ = e.do(guest, "GET", link, nil, nil)
@@ -90,12 +90,12 @@ func TestMovePage(t *testing.T) {
 	// 移到已有的帖子：先认一下是哪个，点了才动。认不出的说清楚。
 	res, html = e.do(admin, "POST", path+"/move", url.Values{"act": {"old"}, "floors": {"2"}, "to": {"随便写的"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	if !strings.Contains(html, "认不出是哪个帖子") {
+	if !strings.Contains(html, "无法识别目标帖子") {
 		t.Fatal("没说认不出")
 	}
 	res, html = e.do(admin, "POST", path+"/move", url.Values{"act": {"old"}, "floors": {"2"}, "to": {e.srv.URL + newPath + "?page=1#f2"}}, nil)
 	expect(t, res, 200)
-	if !strings.Contains(html, "这 1 层楼要移到这个帖子") || !strings.Contains(html, "修相机") {
+	if !strings.Contains(html, "是否将这 1 层楼移到这个帖子") || !strings.Contains(html, "修相机") {
 		t.Fatal("没让人认一下")
 	}
 	if n, _ := e.svc.Thread(ctx, atoiPath(newPath)); n.ReplyCount != 2 {
@@ -121,12 +121,12 @@ func TestMovePage(t *testing.T) {
 	// 拆出来的能整个放回去：旧地址自动转过去，各回各的位置，和没拆过一样。有人回了新的就没有按钮，说清楚为什么。
 	e.do(admin, "POST", newPath+"/reply", url.Values{"body": {"专门来回这个的"}}, nil)
 	_, html = e.do(admin, "GET", newPath+"/move", nil, nil)
-	if !strings.Contains(html, "已经有人在这里回了新的") || strings.Contains(html, "放回去</button>") {
+	if !strings.Contains(html, "这里已有新的回复") || strings.Contains(html, "移回</button>") {
 		t.Fatal("有人回了新的，不该还能放回去")
 	}
 	res, html = e.do(admin, "POST", newPath+"/move", url.Values{"act": {"back"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	if !strings.Contains(html, `role="alert">已经有人在这里回了新的`) {
+	if !strings.Contains(html, `role="alert">这里已有新的回复`) {
 		t.Fatal("没说为什么放不回去")
 	}
 	nt, _ := e.svc.Thread(ctx, atoiPath(newPath))
@@ -135,7 +135,7 @@ func TestMovePage(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, html = e.do(admin, "GET", newPath+"/move", nil, nil)
-	if !strings.Contains(html, back) || !strings.Contains(html, "放回去</button>") || !strings.Contains(html, "周末去哪玩") {
+	if !strings.Contains(html, back) || !strings.Contains(html, "移回</button>") || !strings.Contains(html, "周末去哪玩") {
 		t.Fatal("拆出来的帖子该能放回去")
 	}
 	res, html = e.do(admin, "POST", newPath+"/move", url.Values{"act": {"back"}}, nil)
@@ -165,7 +165,7 @@ func TestMovedHidden(t *testing.T) {
 	expect(t, res, 200)
 	hidden := res.Request.URL.Path
 	_, html := e.do(alice, "GET", path, nil, nil)
-	if strings.Contains(html, "内部证据") || strings.Contains(html, "/p/2\"") || !strings.Contains(html, "2 楼移到了") || !strings.Contains(html, "别的帖子") {
+	if strings.Contains(html, "内部证据") || strings.Contains(html, "/p/2\"") || !strings.Contains(html, "2 楼已移至") || !strings.Contains(html, "其他帖子") {
 		t.Fatal("隐藏版块的标题漏出来了，或者没写移走了")
 	}
 	_, html = e.do(alice, "GET", "/notifications", nil, nil)
@@ -189,7 +189,7 @@ func TestMergedBefore(t *testing.T) {
 	if res.StatusCode != 200 || res.Request.URL.Path != "/t/"+strconv.Itoa(to) {
 		t.Fatalf("旧地址没转过去：%s %d", res.Request.URL, res.StatusCode)
 	}
-	if !strings.Contains(html, "<span>从“怎么安装”移来</span>") {
+	if !strings.Contains(html, "<span>从“怎么安装”移入</span>") {
 		t.Fatal("没写从哪来，或者带了打不开的链接")
 	}
 }

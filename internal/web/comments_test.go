@@ -98,7 +98,7 @@ func TestCommentsFlow(t *testing.T) {
 	}
 	res, page = e.do(bob, "POST", "/p/"+pid+"/comments", url.Values{"body": {strings.Repeat("长", 501)}, "reply_to": {cid}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	for _, s := range []string{"评论太长了", `value="` + cid + `" class="cm-reply-to"`, `placeholder="回复 alice："`, `value="` + strings.Repeat("长", 501) + `"`} {
+	for _, s := range []string{"评论过长（最多 500 字）", `value="` + cid + `" class="cm-reply-to"`, `placeholder="回复 alice："`, `value="` + strings.Repeat("长", 501) + `"`} {
 		if !strings.Contains(page, s) {
 			t.Fatalf("出错重新显示时应该有 %q", s)
 		}

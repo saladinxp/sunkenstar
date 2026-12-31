@@ -35,7 +35,7 @@ func TestBoardTagsPages(t *testing.T) {
 	expect(t, res, http.StatusForbidden)
 	res, page = e.do(admin, "POST", board+"/tags", url.Values{"tag_new": {"电影\r\n电影"}, "tag_must": {"1"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "重名", page, "有两个标签名字一样", "电影\r\n电影</textarea>", `name="tag_must" value="1" checked`)
+	contains(t, "重名", page, "有两个标签的名称相同", "电影\r\n电影</textarea>", `name="tag_must" value="1" checked`)
 	res, _ = e.do(admin, "POST", board+"/tags", url.Values{"tag_new": {"电影<b>\r\n\r\n 剧集 \n动漫"}}, nil)
 	expect(t, res, http.StatusSeeOther)
 	if to := res.Header.Get("Location"); to != board+"#tags" {
@@ -50,7 +50,7 @@ func TestBoardTagsPages(t *testing.T) {
 		_, page = e.do(guest, "GET", home+"?sort=new", nil, nil)
 		contains(t, skin+"的版块页", page, `class="tag-bar`, home+"?sort=new&amp;tag=1", "电影&lt;b&gt;")
 		_, page = e.do(guest, "GET", home+"?tag=2&sort=new", nil, nil)
-		contains(t, skin+"没有主题的标签", page, "这个标签下面还没有主题", home+"?sort=active&amp;tag=2")
+		contains(t, skin+"没有主题的标签", page, "该标签下暂无主题", home+"?sort=active&amp;tag=2")
 	}
 
 	// 发帖
@@ -67,7 +67,7 @@ func TestBoardTagsPages(t *testing.T) {
 	path := res.Header.Get("Location")
 	res, page = post(b2.ID, forum.TagValue(b.ID, 2)) // 没有脚本时选了别的版块的标签
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "选错版块的标签", page, "没有这个标签，重新选一个", "九十年代的")
+	contains(t, "选错版块的标签", page, "此版块没有该标签，请重新选择", "九十年代的")
 
 	e.web.ForgetCaches()
 	for _, skin := range []string{"muse", "tide", "nano", "clean"} {
@@ -115,7 +115,7 @@ func TestBoardTagsPages(t *testing.T) {
 	form.Set("tag", "9")
 	res, page = e.do(bob, "POST", edit, form, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "编辑时选了没有的", page, "没有这个标签")
+	contains(t, "编辑时选了没有的", page, "此版块没有该标签")
 
 	// 版务菜单
 	th, _ = e.svc.Thread(ctx, tid)
@@ -131,7 +131,7 @@ func TestBoardTagsPages(t *testing.T) {
 	expect(t, res, http.StatusForbidden)
 	res, page = e.do(admin, "POST", mod, url.Values{"action": {"tag"}, "tag": {"9"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "版主选了没有的", page, "没有这个标签")
+	contains(t, "版主选了没有的", page, "此版块没有该标签")
 	res, _ = e.do(admin, "POST", mod, url.Values{"action": {"tag"}, "tag": {"1"}}, nil)
 	expect(t, res, http.StatusSeeOther)
 	_, page = e.do(admin, "GET", "/admin/log", nil, nil)
@@ -148,7 +148,7 @@ func TestBoardTagsPages(t *testing.T) {
 	}
 	res, page = post(b.ID, "")
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "必须选没选", page, "要选一个标签", "data-must")
+	contains(t, "必须选没选", page, "须选择一个标签", "data-must")
 	res, _ = e.do(admin, "POST", board+"/tags", url.Values{"tag_id": {"1"}, "tag_pos": {"1", "2"}, "tag_name": {"a"}}, nil)
 	expect(t, res, http.StatusBadRequest)
 	res, _ = e.do(admin, "POST", "/admin/boards/999/tags", url.Values{}, nil)

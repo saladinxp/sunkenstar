@@ -54,14 +54,14 @@ func TestModLogPage(t *testing.T) {
 		return html
 	}
 	html := page(admin, "/admin/log")
-	contains(t, "管理日志", html, "人机验证", "注册时要验证", "发帖限制", "两次发言隔几秒", "<b>15</b>", "站名", "<b>我的海</b>", "新建版块", "/b/beach", "禁言 7 天", "连着发广告", "这七天改过设置")
+	contains(t, "管理日志", html, "人机验证", "注册时需验证", "发帖限制", "两次发言间隔（秒）", "<b>15</b>", "站名", "<b>我的海</b>", "新建版块", "/b/beach", "禁言 7 天", "连着发广告", "近七天修改设置")
 	if strings.Count(html, `<h2 class="lg-day">`) != 1 {
 		t.Error("都是今天的，应该只有一段")
 	}
 	// 版主看不到设置，连有这一类都看不出来
 	html = page(bob, "/admin/log?kind=setting")
 	contains(t, "版主看到的", html, "禁言 7 天", "新建版块")
-	for _, no := range []string{"人机验证", "两次发言隔几秒", "kind=setting", "改过设置"} {
+	for _, no := range []string{"人机验证", "两次发言间隔（秒）", "kind=setting", "近七天修改设置"} {
 		if strings.Contains(html, no) {
 			t.Errorf("版主看到了 %q", no)
 		}
@@ -69,14 +69,14 @@ func TestModLogPage(t *testing.T) {
 	if html = page(bob, "/admin/log?q="+url.QueryEscape("我的海")); strings.Contains(html, "<b>我的海</b>") {
 		t.Error("版主搜得到设置里的内容")
 	}
-	for q, want := range map[string]string{"kind=user": "禁言 7 天", "kind=board": "新建版块", "kind=setting": "人机验证", "q=" + url.QueryEscape("人机"): "注册时要验证", "q=" + url.QueryEscape("连着发"): "禁言 7 天", "q=" + url.QueryEscape("两次发言"): "发帖限制", "q=carol": "禁言 7 天"} {
+	for q, want := range map[string]string{"kind=user": "禁言 7 天", "kind=board": "新建版块", "kind=setting": "人机验证", "q=" + url.QueryEscape("人机"): "注册时需验证", "q=" + url.QueryEscape("连着发"): "禁言 7 天", "q=" + url.QueryEscape("两次发言"): "发帖限制", "q=carol": "禁言 7 天"} {
 		html = page(admin, "/admin/log?"+q)
 		if n := strings.Count(html, `<span class="lg-i`); !strings.Contains(html, want) || n == 0 || n > 3 {
 			t.Errorf("%s：%d 条，没有 %q", q, n, want)
 		}
 	}
-	contains(t, "没有对得上的", page(admin, "/admin/log?q=zzz"), "没有对得上的", "去掉条件")
-	contains(t, "最早的以前", page(admin, "/admin/log?before=1"), "回到最新的")
+	contains(t, "没有对得上的", page(admin, "/admin/log?q=zzz"), "没有符合条件的记录", "清除条件")
+	contains(t, "最早的以前", page(admin, "/admin/log?before=1"), "返回最新记录")
 	contains(t, "乱填的条件", page(admin, "/admin/log?before=x&by=-1&days=3&kind=zz&page=9"), "禁言 7 天")
 	contains(t, "后台首页", page(admin, "/admin"), "ov-log", "禁言 7 天")
 }

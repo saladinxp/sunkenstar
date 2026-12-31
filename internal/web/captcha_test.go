@@ -128,7 +128,7 @@ func TestCaptchaPicture(t *testing.T) {
 	res, html = e.do(e.client(false), "GET", "/register", nil, nil)
 	expect(t, res, http.StatusOK)
 	noCF("/register", res, html)
-	contains(t, "注册页", html, `name="captcha_answer"`, `data-action="register"`, "看不清就空着提交")
+	contains(t, "注册页", html, `name="captcha_answer"`, `data-action="register"`, "如果看不清")
 	first := pic(t, e, html)
 
 	try := func(name, token, answer string) (int, string) {
@@ -142,14 +142,14 @@ func TestCaptchaPicture(t *testing.T) {
 	if code != http.StatusUnprocessableEntity {
 		t.Errorf("没填：%d", code)
 	}
-	contains(t, "没填", html, "填一下图里的数字", `value="alice"`)
+	contains(t, "没填", html, "请填写图中的数字", `value="alice"`)
 	if pic(t, e, html) == first {
 		t.Error("退回来要换一张")
 	}
 	code, html = try("alice", first, "11111")
-	contains(t, "填错了", html, "图里的数字不对")
+	contains(t, "填错了", html, "数字填写错误，已更换图片")
 	code2, html2 := try("alice", first, e.web.SolveCaptcha(first)) // 猜错过的图作废了
-	contains(t, "猜错以后", html2, "这张图过期了")
+	contains(t, "猜错以后", html2, "图片已过期")
 	if code != 422 || code2 != 422 {
 		t.Errorf("状态码 %d %d", code, code2)
 	}
@@ -165,7 +165,7 @@ func TestCaptchaPicture(t *testing.T) {
 	captchaSet(t, e, forum.CaptchaTurnstile, "register")
 	res, html = e.do(admin, "GET", "/admin/captcha", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "后台", html, "自带的图形验证码", "还没配好", `action="/admin/captcha/turnstile#turnstile"`, `href="/admin/captcha"`)
+	contains(t, "后台", html, "自带的图形验证码", "尚未配置", `action="/admin/captcha/turnstile#turnstile"`, `href="/admin/captcha"`)
 	lacksText(t, "后台", html, `name="kind"`)
 	res, _ = e.do(admin, "POST", "/admin/captcha", url.Values{"place": {"register", "login"}}, nil)
 	expect(t, res, http.StatusSeeOther)
@@ -213,13 +213,13 @@ func TestCaptchaPicture(t *testing.T) {
 		t.Errorf("换一张：%+v", d)
 	}
 	_, d2 := check(d.Token, "00000", "login")
-	if d2.OK || d2.Token == "" || !strings.Contains(d2.Msg, "数字不对") {
+	if d2.OK || d2.Token == "" || !strings.Contains(d2.Msg, "数字填写错误") {
 		t.Errorf("错的：%+v", d2)
 	}
 	if code := login(d2.Token); code != http.StatusSeeOther {
 		t.Errorf("换了一张以后登录：%d", code)
 	}
-	if res, _ := check("", "", "别的"); res.StatusCode != http.StatusBadRequest {
+	if res, _ := check("", "", "其他"); res.StatusCode != http.StatusBadRequest {
 		t.Errorf("不认识的地方：%d", res.StatusCode)
 	}
 	res, _ = e.do(e.client(false), "GET", "/captcha/xxxx", nil, nil)
@@ -238,7 +238,7 @@ func TestCaptchaFallback(t *testing.T) {
 		return html, res.Header.Get("Content-Security-Policy")
 	}
 	html, csp := page()
-	contains(t, "注册页", html, `data-captcha="test-site-key"`, "<template data-captcha-alt>", "<noscript><div class=\"captcha-pic\"", "换成图形验证码", turnstileScript)
+	contains(t, "注册页", html, `data-captcha="test-site-key"`, "<template data-captcha-alt>", "<noscript><div class=\"captcha-pic\"", "改用图形验证码", turnstileScript)
 	contains(t, "CSP", csp, "https://challenges.cloudflare.com")
 
 	if res, _, _ := registerWith(t, e, "站长", "ok-register"); res.StatusCode != http.StatusSeeOther {
@@ -249,7 +249,7 @@ func TestCaptchaFallback(t *testing.T) {
 	form := url.Values{"username": {"alice"}, "email": {"alice@example.com"}, "password": {"password-alice"}, "captcha_token": {pic(t, e, html)}, "captcha_answer": {"00000"}}
 	res, html := e.do(c, "POST", "/register", form, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "图填错了", html, "图里的数字不对")
+	contains(t, "图填错了", html, "数字填写错误，已更换图片")
 	lacksText(t, "图填错了", html, "data-captcha=")
 	tok := pic(t, e, html)
 	form.Set("captcha_token", tok)
@@ -264,14 +264,14 @@ func TestCaptchaFallback(t *testing.T) {
 	// 服务器连不上 Cloudflare：换成图，别的页面也跟着换。
 	res, html, _ = registerWith(t, e, "bob", "down")
 	expect(t, res, http.StatusServiceUnavailable)
-	contains(t, "核对不了", html, "换成了图形验证码", `value="bob"`)
+	contains(t, "核对不了", html, "已改用图形验证码", `value="bob"`)
 	lacksText(t, "核对不了", html, "data-captcha=", turnstileScript)
 	html, csp = page()
 	lacksText(t, "核对不了以后的注册页", html, "data-captcha=")
 	lacksText(t, "核对不了以后的 CSP", csp, "cloudflare")
 	res, html, _ = registerWith(t, e, "bob", "ok-register") // 打开页面时还是 Turnstile
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "换了以后交上来的", html, "换成了图形验证码")
+	contains(t, "换了以后交上来的", html, "已改用图形验证码")
 	_, html = e.do(e.client(false), "GET", "/privacy", nil, nil)
 	contains(t, "隐私政策", html, "Turnstile")
 
@@ -326,9 +326,9 @@ func TestCaptchaFlow(t *testing.T) {
 		msg    string
 	}{
 		{"", http.StatusUnprocessableEntity, "请先完成人机验证"},
-		{"ok-login", http.StatusUnprocessableEntity, "人机验证没通过或者过期了"}, // 登录表单的令牌
-		{"spent", http.StatusUnprocessableEntity, "人机验证没通过或者过期了"},
-		{"down", http.StatusServiceUnavailable, "人机验证暂时核对不了"},
+		{"ok-login", http.StatusUnprocessableEntity, "人机验证未通过或已过期"}, // 登录表单的令牌
+		{"spent", http.StatusUnprocessableEntity, "人机验证未通过或已过期"},
+		{"down", http.StatusServiceUnavailable, "暂时无法核对人机验证"},
 	} {
 		res, html, _ := registerWith(t, e, "站长", tc.token)
 		expect(t, res, tc.status)
@@ -383,7 +383,7 @@ func TestCaptchaFlow(t *testing.T) {
 	login.Set(turnstile.Field, "ok-register")
 	res, html = e.do(e.client(false), "POST", "/login", login, from("203.0.113.202"))
 	expect(t, res, http.StatusUnprocessableEntity)
-	if !strings.Contains(html, "人机验证没通过") {
+	if !strings.Contains(html, "人机验证未通过或已过期") {
 		t.Error("别的表单的令牌登录不了，也不该说出密码对不对")
 	}
 	login.Set("password", "password-alice")
@@ -430,7 +430,7 @@ func TestCaptchaFlow(t *testing.T) {
 	contains(t, "没验证的找回密码", html, "请先完成人机验证", `data-action="forgot"`, `value="alice"`)
 	res, html = e.do(e.client(false), "POST", "/forgot", url.Values{"login": {"alice"}, turnstile.Field: {"ok-forgot"}}, from("203.0.113.221"))
 	expect(t, res, http.StatusOK)
-	contains(t, "找回密码", html, "重置链接已经发到")
+	contains(t, "找回密码", html, "重置链接已发送到其注册邮箱")
 	if strings.Contains(html, "data-captcha") {
 		t.Error("发完了不该再有验证框")
 	}
@@ -443,7 +443,7 @@ func TestCaptchaFlow(t *testing.T) {
 	}
 	for _, tc := range []struct{ token, msg string }{
 		{"", "请先完成人机验证"},
-		{"ok-forgot", "人机验证没通过或者过期了"}, // 找回密码表单的令牌
+		{"ok-forgot", "人机验证未通过或已过期"}, // 找回密码表单的令牌
 	} {
 		res, html = e.do(e.client(false), "POST", "/login/email", url.Values{"login": {"alice"}, turnstile.Field: {tc.token}}, from("203.0.113.222"))
 		expect(t, res, http.StatusUnprocessableEntity)
@@ -451,7 +451,7 @@ func TestCaptchaFlow(t *testing.T) {
 	}
 	res, html = e.do(e.client(false), "POST", "/login/email", url.Values{"login": {"alice"}, turnstile.Field: {"ok-login_link"}}, from("203.0.113.223"))
 	expect(t, res, http.StatusOK)
-	contains(t, "邮件登录", html, "登录链接已经发到")
+	contains(t, "邮件登录", html, "登录链接已发送到其注册邮箱")
 	if strings.Contains(html, "data-captcha") {
 		t.Error("邮件登录发完了不该再有验证框")
 	}
@@ -459,15 +459,15 @@ func TestCaptchaFlow(t *testing.T) {
 	// 默认隐私政策：用着人机验证时在"变更"一节前面说明 Cloudflare Turnstile；哪儿都不验证了就不提。
 	res, html = e.do(e.client(false), "GET", "/privacy", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "隐私政策", html, "Cloudflare Turnstile", "不发你的账号资料和 IP 地址")
-	if i, j := strings.Index(html, "Cloudflare Turnstile"), strings.Index(html, "这份说明更新时"); j < 0 || i > j {
+	contains(t, "隐私政策", html, "Cloudflare Turnstile", "不发送你的账号资料和 IP 地址")
+	if i, j := strings.Index(html, "Cloudflare Turnstile"), strings.Index(html, "会在此页面公布"); j < 0 || i > j {
 		t.Error("人机验证一节要在“变更”前面")
 	}
 	res, html = e.do(admin, "GET", "/admin/policies", nil, nil)
 	expect(t, res, http.StatusOK)
 	contains(t, "后台的默认文本", html, "Cloudflare Turnstile")
 	res, html = e.do(admin, "GET", "/admin/captcha", nil, nil)
-	contains(t, "后台的提醒", html, "自己写过隐私政策")
+	contains(t, "后台的提醒", html, "如果在“隐私和条款”里自行编写过隐私政策")
 	res, _ = e.do(admin, "POST", "/admin/captcha", url.Values{}, nil)
 	expect(t, res, http.StatusSeeOther)
 	if c, _ := e.svc.CaptchaSettings(ctx); c.Any() {

@@ -104,7 +104,7 @@ func TestSetupMove(t *testing.T) {
 	// 换到"从旧站搬过来"：最后一步是旧站地址和令牌，不建管理员
 	res, body := e.do(c, "GET", "/setup?mode=move", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "搬家表单", body, `name="move_url"`, `name="move_token"`, `name="mode" value="move"`, "从旧站搬过来", "邮件密码")
+	contains(t, "搬家表单", body, `name="move_url"`, `name="move_token"`, `name="mode" value="move"`, "从旧站迁移", "邮件密码")
 	if strings.Contains(body, `name="username"`) || strings.Contains(body, "multipart") {
 		t.Error("搬家时不该填管理员，也不用上传文件")
 	}
@@ -112,7 +112,7 @@ func TestSetupMove(t *testing.T) {
 	// 地址检查：别的主机要用 https
 	res, body = e.do(c, "POST", "/setup", e.form("mode", "move", "move_url", "http://forum.example.com", "move_token", "x"), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "表单检查", body, "要用 https://")
+	contains(t, "表单检查", body, "须使用 https://")
 	res, body = e.do(c, "POST", "/setup", e.form("mode", "move", "move_url", "https://forum.example.com", "move_token", ""), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
 	if !strings.Contains(body, `value="https://forum.example.com"`) {
@@ -129,14 +129,14 @@ func TestSetupMove(t *testing.T) {
 		t.Fatalf("失败以后跳到 %q", to)
 	}
 	_, body = e.do(c, "GET", "/setup?mode=move", nil, nil)
-	contains(t, "失败以后的表单", body, "迁移令牌不对", `name="move_url"`, `value="`+old.srv.URL+`"`, `value="星海茶馆"`)
+	contains(t, "失败以后的表单", body, "旧站提示迁移令牌不正确或已过期", `name="move_url"`, `value="`+old.srv.URL+`"`, `value="星海茶馆"`)
 	if strings.Contains(body, "wrong-token") {
 		t.Error("令牌不该放回表单")
 	}
-	if strings.Count(body, "迁移令牌不对") != 1 {
+	if strings.Count(body, "旧站提示迁移令牌不正确或已过期") != 1 {
 		t.Error("失败原因说了不止一遍")
 	}
-	if _, body = e.do(e.client(false), "GET", "/setup?mode=move", nil, nil); strings.Contains(body, "迁移令牌不对") {
+	if _, body = e.do(e.client(false), "GET", "/setup?mode=move", nil, nil); strings.Contains(body, "旧站提示迁移令牌不正确或已过期") {
 		t.Error("别的浏览器不该看到失败原因")
 	}
 	if n := movedThreads(t, "sqlite", filepath.Join(e.dir, "sunkenstar.db")); n != 0 {
@@ -152,7 +152,7 @@ func TestSetupMove(t *testing.T) {
 	host := strings.TrimPrefix(front.URL, "http://")
 	res, body = e.do(c, "GET", "/setup", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "进度页", body, "正在从旧站搬数据", "正在连接 "+host, `hx-get="/setup/progress"`, `hx-trigger="every 1s"`)
+	contains(t, "进度页", body, "正在从旧站迁移数据", "正在连接 "+host, `hx-get="/setup/progress"`, `hx-trigger="every 1s"`)
 	_, body = e.do(c, "GET", "/setup/progress", nil, hxReq)
 	contains(t, "进度", body, `id="setup-progress"`, "正在连接 "+host)
 	if strings.Contains(body, "<html") {
@@ -167,7 +167,7 @@ func TestSetupMove(t *testing.T) {
 	}
 	res, body = e.do(other, "POST", "/setup", e.form(), nil)
 	expect(t, res, http.StatusConflict)
-	contains(t, "恢复中再提交", body, "正在恢复数据，等它结束再试")
+	contains(t, "恢复中再提交", body, "正在恢复数据，请等待完成后再试")
 
 	// 开闸：搬完以后论坛接手
 	release()
@@ -193,8 +193,8 @@ func TestSetupMove(t *testing.T) {
 		t.Fatalf("搬完以后进度跳到 %q", to)
 	}
 	_, body = e.do(c, "GET", "/login?moved=1", nil, nil)
-	contains(t, "登录页", body, "搬好了！用原来的账号登录。")
-	if _, body = e.do(c, "GET", "/login", nil, nil); strings.Contains(body, "搬好了") {
+	contains(t, "登录页", body, "迁移已完成，请使用原来的账号登录。")
+	if _, body = e.do(c, "GET", "/login", nil, nil); strings.Contains(body, "迁移已完成") {
 		t.Error("平时的登录页不该有搬好了的提示")
 	}
 	res, _ = e.do(c, "POST", "/login", url.Values{"login": {"老站长"}, "password": {"old-password-1"}}, nil)
@@ -301,14 +301,14 @@ func TestSetupRestoreFile(t *testing.T) {
 	// 安装码不对：不收文件，也不留临时文件
 	res, body = e.postUpload(c, "WRONG-CODE-0000", pack.Bytes(), "sunkenstar.tar.zst")
 	expect(t, res, http.StatusForbidden)
-	contains(t, "安装码不对时", body, "安装码不对")
+	contains(t, "安装码不对时", body, "安装码不正确")
 	if tmp := uploadTemps(t, e.dir); len(tmp) != 0 {
 		t.Fatalf("安装码不对还收了文件：%v", tmp)
 	}
 	// 没选文件
 	res, body = e.postUpload(c, e.setup.Code(), nil, "")
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "没选文件时", body, "选一个备份文件")
+	contains(t, "没选文件时", body, "请选择一个备份文件")
 	// 不是备份包：后台恢复失败，回到表单，临时文件删掉
 	res, _ = e.postUpload(c, e.setup.Code(), []byte("not a backup"), "junk.tar.zst")
 	expect(t, res, http.StatusSeeOther)

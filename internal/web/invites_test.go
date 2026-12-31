@@ -50,7 +50,7 @@ func TestRegisterModesWeb(t *testing.T) {
 	}
 	res, page := e.do(admin, "GET", "/admin/invites", nil, nil)
 	expect(t, res, 200)
-	contains(t, "后台邀请页", page, "注册和邀请", `value="open" checked`, "还没有邀请码", `href="/admin/invites" class="on"`)
+	contains(t, "后台邀请页", page, "注册和邀请", `value="open" checked`, "暂无邀请码", `href="/admin/invites" class="on"`)
 	if _, page = e.do(admin, "GET", "/admin", nil, nil); !strings.Contains(page, `href="/admin/invites"`) {
 		t.Error("后台导航里有注册和邀请")
 	}
@@ -58,8 +58,8 @@ func TestRegisterModesWeb(t *testing.T) {
 	// 生成：填错了原样放回去。
 	res, page = e.do(admin, "POST", "/admin/invites", url.Values{"count": {"0"}, "max_uses": {"2"}, "days": {"0"}, "note": {"留着"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "生成数量不对", page, "一次生成 1 到 50 个", `name="count" type="number" inputmode="numeric" min="1" max="50" value="0"`, `value="留着"`, `name="days" type="number" inputmode="numeric" min="0" max="365" value="0"`)
-	if res, page = e.do(admin, "POST", "/admin/invites", url.Values{"count": {"1"}, "max_uses": {"abc"}}, nil); res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "每个邀请码能用 1 到 1000 次") {
+	contains(t, "生成数量不对", page, "每次可生成 1 到 50 个", `name="count" type="number" inputmode="numeric" min="1" max="50" value="0"`, `value="留着"`, `name="days" type="number" inputmode="numeric" min="0" max="365" value="0"`)
+	if res, page = e.do(admin, "POST", "/admin/invites", url.Values{"count": {"1"}, "max_uses": {"abc"}}, nil); res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "每个邀请码可使用 1 到 1000 次") {
 		t.Fatalf("次数不是数字：%d", res.StatusCode)
 	}
 	res, _ = e.do(admin, "POST", "/admin/invites", url.Values{"count": {"3"}, "max_uses": {"2"}, "days": {"7"}, "note": {"给新同事"}}, nil)
@@ -74,7 +74,7 @@ func TestRegisterModesWeb(t *testing.T) {
 	for _, r := range rows {
 		contains(t, "刚生成的邀请链接", page, "/register?invite="+forum.FormatInvite(r.Code), `<code class="inv-code">`+forum.FormatInvite(r.Code)+"</code>")
 	}
-	contains(t, "刚生成的邀请链接", page, `id="inv-fresh-links"`, "inv-new-row", "给新同事", "0</b><span>/2", "还有 7 天", "能用")
+	contains(t, "刚生成的邀请链接", page, `id="inv-fresh-links"`, "inv-new-row", "给新同事", "0</b><span>/2", "剩余 7 天", "可用")
 	if strings.Count(page, "inv-new-row") != 3 {
 		t.Errorf("刚生成的三个标出来：%d", strings.Count(page, "inv-new-row"))
 	}
@@ -87,7 +87,7 @@ func TestRegisterModesWeb(t *testing.T) {
 	guest := e.client(false)
 	res, page = e.do(guest, "GET", "/register?invite="+url.QueryEscape(strings.ToLower(forum.FormatInvite(codeA.Code))), nil, nil)
 	expect(t, res, 200)
-	contains(t, "开放注册的邀请链接", page, "你是被邀请来的", `<input type="hidden" name="invite" value="`+codeA.Code+`">`)
+	contains(t, "开放注册的邀请链接", page, "你已受邀注册", `<input type="hidden" name="invite" value="`+codeA.Code+`">`)
 	if strings.Contains(page, `id="invite"`) {
 		t.Error("开放注册不用填邀请码")
 	}
@@ -117,7 +117,7 @@ func TestRegisterModesWeb(t *testing.T) {
 	}
 
 	// ---- 凭邀请码 ----
-	if res, page = e.do(admin, "POST", "/admin/invites/mode", url.Values{"mode": {"secret"}}, nil); res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "选一种注册方式") {
+	if res, page = e.do(admin, "POST", "/admin/invites/mode", url.Values{"mode": {"secret"}}, nil); res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "请选择一种注册方式") {
 		t.Fatalf("不认识的注册方式：%d", res.StatusCode)
 	}
 	res, _ = e.do(admin, "POST", "/admin/invites/mode", url.Values{"mode": {"invite"}}, nil)
@@ -129,17 +129,17 @@ func TestRegisterModesWeb(t *testing.T) {
 	}
 	_, page = e.do(e.client(false), "GET", "/register", nil, nil)
 	contains(t, "凭邀请码的注册页", page, "本站凭邀请码注册", `id="invite" name="invite"`, `placeholder="ABCDE-FGHJK" autofocus`)
-	if res, page = signup(e.client(false), "没邀请码", nil); res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "要填邀请码才能注册") {
+	if res, page = signup(e.client(false), "没邀请码", nil); res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "须填写邀请码才能注册") {
 		t.Fatalf("没填邀请码：%d", res.StatusCode)
 	}
 	res, page = signup(e.client(false), "填错了", url.Values{"invite": {"abcde-23456"}})
-	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "邀请码不对") || !strings.Contains(page, `value="ABCDE-23456"`) {
+	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "邀请码不正确") || !strings.Contains(page, `value="ABCDE-23456"`) {
 		t.Fatalf("邀请码不对：%d", res.StatusCode)
 	}
 	// 邀请链接带来的已经填好，用户名框先拿到焦点。
 	g2 := e.client(false)
 	_, page = e.do(g2, "GET", "/register?invite="+codeB.Code, nil, nil)
-	contains(t, "带邀请码的注册页", page, `value="`+forum.FormatInvite(codeB.Code)+`"`, "已经从邀请链接填好了", `autocomplete="username" autofocus`)
+	contains(t, "带邀请码的注册页", page, `value="`+forum.FormatInvite(codeB.Code)+`"`, "已通过邀请链接自动填写", `autocomplete="username" autofocus`)
 	if res, _ = signup(g2, "二号", url.Values{"invite": {strings.ToLower(forum.FormatInvite(codeB.Code))}}); res.StatusCode != http.StatusSeeOther {
 		t.Fatalf("凭邀请码注册：%d", res.StatusCode)
 	}
@@ -147,10 +147,10 @@ func TestRegisterModesWeb(t *testing.T) {
 		t.Fatal("凭邀请码注册记下邀请码")
 	}
 	signup(e.client(false), "三号", url.Values{"invite": {codeB.Code}})
-	if res, page = signup(e.client(false), "四号", url.Values{"invite": {codeB.Code}}); res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "已经用完了") {
+	if res, page = signup(e.client(false), "四号", url.Values{"invite": {codeB.Code}}); res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "该邀请码已用完") {
 		t.Fatalf("用完的邀请码：%d", res.StatusCode)
 	}
-	if _, page = e.do(admin, "GET", "/admin/invites", nil, nil); !strings.Contains(page, "用完了") || !strings.Contains(page, "2</b><span>/2") {
+	if _, page = e.do(admin, "GET", "/admin/invites", nil, nil); !strings.Contains(page, "已用完") || !strings.Contains(page, "2</b><span>/2") {
 		t.Error("用完的显示用完了")
 	}
 
@@ -162,7 +162,7 @@ func TestRegisterModesWeb(t *testing.T) {
 	if res, _ = e.do(admin, "POST", "/admin/invites/99999/revoke", url.Values{}, nil); res.StatusCode != http.StatusNotFound {
 		t.Fatalf("作废不存在的：%d", res.StatusCode)
 	}
-	if res, page = signup(e.client(false), "五号", url.Values{"invite": {codeC.Code}}); res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "已经作废") {
+	if res, page = signup(e.client(false), "五号", url.Values{"invite": {codeC.Code}}); res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "该邀请码已作废") {
 		t.Fatalf("作废的邀请码：%d", res.StatusCode)
 	}
 	if _, page = e.do(admin, "GET", "/admin/invites?done=revoked", nil, nil); !strings.Contains(page, "邀请码已作废") || !strings.Contains(page, "inv-tag-revoked") {
@@ -174,7 +174,7 @@ func TestRegisterModesWeb(t *testing.T) {
 	g3 := e.client(false)
 	res, page = e.do(g3, "GET", "/register?invite="+codeA.Code, nil, nil)
 	expect(t, res, 200)
-	contains(t, "关闭注册的注册页", page, "暂时不开放注册", "邀请码要等重新开放注册以后才能用")
+	contains(t, "关闭注册的注册页", page, "暂时不开放注册", "邀请码须待重新开放注册后才能使用")
 	if strings.Contains(page, `action="/register"`) || strings.Contains(page, `href="/register`) {
 		t.Error("关闭注册时没有注册表单和注册链接")
 	}
@@ -183,7 +183,7 @@ func TestRegisterModesWeb(t *testing.T) {
 			t.Errorf("%s 上还有注册链接", p)
 		}
 	}
-	if _, page = e.do(member, "GET", "/", nil, nil); strings.Contains(page, "暂不开放注册") {
+	if _, page = e.do(member, "GET", "/", nil, nil); strings.Contains(page, "暂时不开放注册") {
 		t.Error("登录了的人看不到注册的事")
 	}
 	if res, page = signup(g3, "六号", url.Values{"invite": {codeA.Code}}); res.StatusCode != http.StatusForbidden || !strings.Contains(page, "暂时不开放注册") {
@@ -236,7 +236,7 @@ func TestOAuthRegisterModes(t *testing.T) {
 		t.Error("只有一个框拿焦点")
 	}
 	res, page := e.do(octo, "POST", "/oauth/signup", url.Values{"username": {"octo"}}, at("198.51.102.2"))
-	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "要填邀请码才能注册") || !strings.Contains(page, `value="octo"`) {
+	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "须填写邀请码才能注册") || !strings.Contains(page, `value="octo"`) {
 		t.Fatalf("没填邀请码：%d", res.StatusCode)
 	}
 	if res, _ = e.do(octo, "POST", "/oauth/signup", url.Values{"username": {"octo"}, "invite": {code}}, at("198.51.102.2")); where(res) != "/b/talk" {
@@ -265,7 +265,7 @@ func TestOAuthRegisterModes(t *testing.T) {
 	if !strings.HasPrefix(to, "/login?") || !strings.Contains(to, "e=closed") {
 		t.Fatalf("关闭时没注册过的：%s", to)
 	}
-	if _, page = e.do(e.client(false), "GET", to, nil, nil); !strings.Contains(page, "绑定过的第三方账号照常能登录") {
+	if _, page = e.do(e.client(false), "GET", to, nil, nil); !strings.Contains(page, "已绑定的第三方账号仍可正常登录") {
 		t.Error("登录页说明关闭了注册")
 	}
 	if to := back(e.client(false), 7, "octo", "198.51.102.5"); to != "/b/talk" {

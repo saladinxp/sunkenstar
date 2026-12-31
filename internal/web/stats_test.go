@@ -112,11 +112,11 @@ func TestStatsPage(t *testing.T) {
 	// 还没人来过：三张访问的图说一声，注册的照样画。
 	res, html := e.do(admin, "GET", "/admin/stats", nil, nil)
 	expect(t, res, http.StatusOK)
-	if n := strings.Count(html, "还没有记录"); n != 3 {
+	if n := strings.Count(html, "暂无记录"); n != 3 {
 		t.Errorf("空的图有 %d 张", n)
 	}
-	contains(t, "默认 30 天", html, `<a href="/admin/stats?span=30d" class="on" aria-current="page">30 天</a>`, "2 人注册", "（还没过完）", "这段时间没有新帖", "上一个 30 天是 0")
-	notContains(t, "图", html, "NaN", "Inf", "%!", "访问从")
+	contains(t, "默认 30 天", html, `<a href="/admin/stats?span=30d" class="on" aria-current="page">30 天</a>`, "2 人注册", "（尚未结束）", "该时段内没有新帖", "上一个 30 天为 0")
+	notContains(t, "图", html, "NaN", "Inf", "%!", "访问数据从")
 
 	mustReplyThread(t, e, mustBoard(t, e))
 	now := e.svc.Now().In(e.svc.Zone())
@@ -126,8 +126,8 @@ func TestStatsPage(t *testing.T) {
 	for span, name := range map[string]string{"7d": "7 天", "13w": "13 周", "12m": "12 个月"} {
 		res, html = e.do(admin, "GET", "/admin/stats?span="+span, nil, nil)
 		expect(t, res, http.StatusOK)
-		contains(t, span, html, `class="on" aria-current="page">`+name+`</a>`, "9,000", "<b>45</b>", "访问从 "+now.AddDate(0, 0, -2).Format(time.DateOnly)+" 开始记", `<progress value="1" max="1"`, "主题 1 · 回帖 0", "没有记录")
-		notContains(t, span, html, "NaN", "Inf", "%!", "还没有记录")
+		contains(t, span, html, `class="on" aria-current="page">`+name+`</a>`, "9,000", "<b>45</b>", "访问数据从 "+now.AddDate(0, 0, -2).Format(time.DateOnly)+" 开始记录", `<progress value="1" max="1"`, "主题 1 · 回帖 0", "无记录")
+		notContains(t, span, html, "NaN", "Inf", "%!", "暂无记录")
 	}
 	// 乱填的范围当作默认的。
 	res, html = e.do(admin, "GET", "/admin/stats?span=%3Cb%3E", nil, map[string]string{"Accept-Language": "en"})
@@ -137,7 +137,7 @@ func TestStatsPage(t *testing.T) {
 
 	// 概况上今天的数字、和昨天比、14 天的图，下面是最新的帖子和新来的人。没有脚本也能换着看：单选框和四张图都在。
 	_, html = e.do(admin, "GET", "/admin", nil, nil)
-	contains(t, "概况", html, `<span>新注册</span> <b>2</b>`, "一共 2", "比昨天多 2", `id="ov-day-3"`, "没有等着处理的事", "新注册最近 14 天：0 0 0 0 0 0 0 0 0 0 0 0 0 2", `<a class="ov-title" href="/t/1">`, ">bob</b>")
+	contains(t, "概况", html, `<span>新注册</span> <b>2</b>`, "共 2", "比昨天多 2", `id="ov-day-3"`, "暂无待处理事项", "新注册最近 14 天：0 0 0 0 0 0 0 0 0 0 0 0 0 2", `<a class="ov-title" href="/t/1">`, ">bob</b>")
 	notContains(t, "概况", html, "NaN", "%!")
 }
 
@@ -175,7 +175,7 @@ func TestThreadViewCount(t *testing.T) {
 	for range 3 {
 		res, body := e.do(guest, "GET", path, nil, ua)
 		expect(t, res, http.StatusOK)
-		if strings.Contains(body, "看过 1 次") {
+		if strings.Contains(body, "查看 1 次") {
 			t.Fatal("还没存就有了")
 		}
 	}
@@ -183,7 +183,7 @@ func TestThreadViewCount(t *testing.T) {
 	e.do(op, "GET", path+"?page=1", nil, ua)
 	e.web.SaveVisits(context.Background())
 	for _, p := range []string{path, "/", "/u/" + url.PathEscape("楼主")} {
-		if _, body := e.do(op, "GET", p, nil, ua); !strings.Contains(body, `title="看过 3 次"`) {
+		if _, body := e.do(op, "GET", p, nil, ua); !strings.Contains(body, `title="查看 3 次"`) {
 			t.Errorf("%s 上没有写看过 3 次", p)
 		}
 	}

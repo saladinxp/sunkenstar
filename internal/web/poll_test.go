@@ -30,7 +30,7 @@ func TestPolls(t *testing.T) {
 	// 只有一个选项：回到发帖页，投票展开着，填过的还在。
 	res, html := e.do(alice, "POST", "/new", url.Values{"board": {board}, "title": {"吃什么"}, "body": {"投一下"}, "poll_options": {"火锅"}, "poll_max": {"1"}, "poll_days": {"0"}}, nil)
 	expect(t, res, 422)
-	if !strings.Contains(html, `<details class="poll-compose" open>`) || !strings.Contains(html, "投票要有 2 到 20 个选项") || !strings.Contains(html, ">火锅</textarea>") {
+	if !strings.Contains(html, `<details class="poll-compose" open>`) || !strings.Contains(html, "投票须有 2 到 20 个选项") || !strings.Contains(html, ">火锅</textarea>") {
 		t.Fatal("投票出错时应展开、带着错误和填过的内容")
 	}
 
@@ -67,14 +67,14 @@ func TestPolls(t *testing.T) {
 	}
 	// bob 没投：表单，提示投了才能看结果，没有结束按钮。
 	_, html = e.do(bob, "GET", threadPath, nil, nil)
-	if !strings.Contains(html, "投票后才能看到结果") || strings.Contains(html, "结束投票") || strings.Contains(html, "poll-results") {
+	if !strings.Contains(html, "投票后才能查看结果") || strings.Contains(html, "结束投票") || strings.Contains(html, "poll-results") {
 		t.Fatal("bob 的投票卡不对")
 	}
 
 	// 多选超过上限：HTMX 时卡片带着错误；不用 HTMX 时是错误页。
 	res, html = e.do(bob, "POST", "/t/"+strconv.Itoa(id)+"/poll", url.Values{"o": {opt(0), opt(1), opt(2)}}, hx)
 	expect(t, res, 200)
-	if !strings.HasPrefix(html, `<section class="poll" id="poll"`) || !strings.Contains(html, "选的项数不对") {
+	if !strings.HasPrefix(html, `<section class="poll" id="poll"`) || !strings.Contains(html, "选择的项数不正确") {
 		t.Fatalf("HTMX 出错：%s", html)
 	}
 	res, _ = e.do(bob, "POST", "/t/"+strconv.Itoa(id)+"/poll", url.Values{"o": {opt(0), opt(1), opt(2)}}, nil)
@@ -86,7 +86,7 @@ func TestPolls(t *testing.T) {
 	if res.Request.URL.Path != threadPath {
 		t.Fatalf("投票后到了 %s", res.Request.URL)
 	}
-	if !strings.Contains(html, `<ol class="poll-results">`) || strings.Count(html, "我的选择") != 2 || !strings.Contains(html, "1 人参与") || !strings.Contains(html, "你投过了，结束前可以改投") {
+	if !strings.Contains(html, `<ol class="poll-results">`) || strings.Count(html, "我的选择") != 2 || !strings.Contains(html, "1 人参与") || !strings.Contains(html, "你已投票，结束前可以改投") {
 		t.Fatal("投票后应看到结果")
 	}
 	if !strings.Contains(html, `<progress class="pr-bar" value="1" max="1" aria-hidden="true"></progress>`) || !strings.Contains(html, "<b>100%</b><span>1 票</span>") {

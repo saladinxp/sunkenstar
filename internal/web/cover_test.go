@@ -139,7 +139,7 @@ func TestVideoCovers(t *testing.T) {
 		`<span class="vh-site">哔哩哔哩</span>`,
 		`<span class="vh-author">喵喵放映室</span>`,
 		`<span class="vh-dur"><span class="sr-only">时长</span>2:05</span>`,
-		`<a class="vh-open" href="https://www.bilibili.com/video/BV1GJ411x7h7" target="_blank" rel="nofollow ugc noopener">去哔哩哔哩看`,
+		`<a class="vh-open" href="https://www.bilibili.com/video/BV1GJ411x7h7" target="_blank" rel="nofollow ugc noopener">前往哔哩哔哩观看`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("信息栏里缺 %s", want)
@@ -162,7 +162,7 @@ func TestVideoCovers(t *testing.T) {
 	if strings.Contains(html, "video-poster") || strings.Contains(html, "vh-title") || strings.Contains(html, "vh-author") || strings.Contains(html, "vh-dur") {
 		t.Fatal("换了视频以后不该还铺着旧封面、写着旧标题")
 	}
-	if !strings.Contains(html, `<span class="vh-site">优酷</span>`) || !strings.Contains(html, `>去优酷看`) {
+	if !strings.Contains(html, `<span class="vh-site">优酷</span>`) || !strings.Contains(html, `>前往优酷观看`) {
 		t.Fatal("拿不到标题时信息栏只写网站名")
 	}
 	_, html = e.do(alice, "GET", "/", nil, nil)

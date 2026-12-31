@@ -46,9 +46,9 @@ func TestCoinPages(t *testing.T) {
 	noFollow := e.client(false)
 	e.do(noFollow, "POST", "/login", url.Values{"login": {"alice"}, "password": {"password-1"}}, nil)
 	for _, c := range []struct{ amount, note, want string }{
-		{"abc", "", "填一个不为 0 的整数"},
-		{"0", "", "填一个不为 0 的整数"},
-		{"100001", "", "填一个不为 0 的整数"},
+		{"abc", "", "请填写不为 0 的整数"},
+		{"0", "", "请填写不为 0 的整数"},
+		{"100001", "", "请填写不为 0 的整数"},
 		{"5", strings.Repeat("长", 101), "原因最多 100 个字"},
 	} {
 		res, html := e.do(noFollow, "POST", "/u/bob/coins", url.Values{"amount": {c.amount}, "note": {c.note}}, nil)
@@ -64,7 +64,7 @@ func TestCoinPages(t *testing.T) {
 	res, _ = e.do(bob, "POST", "/u/alice/coins", url.Values{"amount": {"100"}}, nil)
 	expect(t, res, http.StatusForbidden)
 	_, html := e.do(alice, "GET", "/u/bob", nil, nil)
-	if !strings.Contains(html, `action="/u/bob/coins"`) || !strings.Contains(html, "现在有 100 星砂") {
+	if !strings.Contains(html, `action="/u/bob/coins"`) || !strings.Contains(html, "当前有 100 星砂") {
 		t.Fatal("管理员的版务卡里应有调整星砂，显示现在的余额")
 	}
 	_, html = e.do(carol, "GET", "/u/bob", nil, nil)
@@ -90,8 +90,8 @@ func TestCoinPages(t *testing.T) {
 	res, html = e.do(bob, "POST", opTip, url.Values{"amount": {"10"}}, hx)
 	expect(t, res, http.StatusOK)
 	for _, s := range []string{
-		`id="tip` + strconv.Itoa(op) + `" open`, "打赏了 10 星砂，谢谢你", `<span class="tip-n">10</span>`,
-		"余额 90", "今天还能打赏 190", `<span class="tip-name">bob</span>`, "1 人打赏",
+		`id="tip` + strconv.Itoa(op) + `" open`, "已打赏 10 星砂，感谢你的支持", `<span class="tip-n">10</span>`,
+		"余额 90", "今日还可打赏 190", `<span class="tip-name">bob</span>`, "1 人打赏",
 	} {
 		if !strings.Contains(html, s) {
 			t.Fatalf("打赏以后的菜单应有 %q：%s", s, html)
@@ -109,7 +109,7 @@ func TestCoinPages(t *testing.T) {
 	}
 	// 余额不够：菜单上说原因，点不了的数额变灰。
 	_, html = e.do(bob, "POST", opTip, url.Values{"amount": {"50"}}, hx)
-	if !strings.Contains(html, `class="tip-note tip-note-err"`) || !strings.Contains(html, "星砂不够了") || !strings.Contains(html, `value="50" disabled`) || strings.Contains(html, `value="10" disabled`) {
+	if !strings.Contains(html, `class="tip-note tip-note-err"`) || !strings.Contains(html, "星砂不足") || !strings.Contains(html, `value="50" disabled`) || strings.Contains(html, `value="10" disabled`) {
 		t.Fatalf("余额 40 时打赏 50 应说不够：%s", html)
 	}
 	// 不是给定的数额、给自己打赏、游客打赏。
@@ -140,7 +140,7 @@ func TestCoinPages(t *testing.T) {
 		}
 	}
 	_, html = e.do(alice, "GET", "/notifications", nil, nil)
-	if !strings.Contains(html, "打赏了你的楼层") || !strings.Contains(html, `title="这层楼共收到 60 星砂"`) {
+	if !strings.Contains(html, "打赏了你的楼层") || !strings.Contains(html, `title="此楼层共收到 60 星砂"`) {
 		t.Fatal("楼主应收到打赏通知，带着这层楼一共收到的星砂")
 	}
 	if n := strings.Count(html, "打赏了你的楼层"); n != 1 {
@@ -150,9 +150,9 @@ func TestCoinPages(t *testing.T) {
 	// 钱包页：余额、今天打赏了多少、流水（带楼层链接和管理员写的原因）。
 	_, html = e.do(bob, "GET", "/wallet", nil, nil)
 	for _, s := range []string{
-		`<p class="wallet-num">40</p>`, "今天打赏出去 60，还能打赏 140。",
+		`<p class="wallet-num">40</p>`, "今日已打赏 60，还可打赏 140。",
 		"打赏 alice", `href="` + path + `#f1">求打赏 · 楼主</a>`, "−50", "管理员调整", "开站红包", "+100",
-		`id="fr-foam"`, `id="fr-sunken"`, "Lv5 才能买", "拿到勋章“重见天日”才能领",
+		`id="fr-foam"`, `id="fr-sunken"`, "Lv5 起可购买", "获得勋章“重见天日”后可领取",
 	} {
 		if !strings.Contains(html, s) {
 			t.Fatalf("bob 的钱包应有 %q", s)
@@ -173,7 +173,7 @@ func TestCoinPages(t *testing.T) {
 	// 头像框：买不起、锁着、没有的戴不上、不认识的动作。
 	res, html = e.do(bobNoJS, "POST", "/wallet/frame", url.Values{"do": {"buy"}, "frame": {"foam"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	if !strings.Contains(html, `<p class="form-error fr-err" role="alert">星砂不够了</p>`) {
+	if !strings.Contains(html, `<p class="form-error fr-err" role="alert">星砂不足</p>`) {
 		t.Fatal("买不起应在那张卡上说明")
 	}
 	if _, err := e.svc.AdjustCoins(ctx, mustUser(t, e, "alice"), bob0.ID, 500, ""); err != nil {
@@ -194,7 +194,7 @@ func TestCoinPages(t *testing.T) {
 		t.Fatalf("买下以后回钱包，得到 %d %s", res.StatusCode, res.Header.Get("Location"))
 	}
 	_, html = e.do(bob, "GET", "/wallet?ok=buy&frame=foam", nil, nil)
-	if !strings.Contains(html, "买下了“浪花”，已经戴上。") || !strings.Contains(html, `<li class="fr-card on" id="fr-foam">`) || !strings.Contains(html, `<p class="wallet-num">480</p>`) || !strings.Contains(html, "买头像框“浪花”") {
+	if !strings.Contains(html, "已购买“浪花”，并已佩戴。") || !strings.Contains(html, `<li class="fr-card on" id="fr-foam">`) || !strings.Contains(html, `<p class="wallet-num">480</p>`) || !strings.Contains(html, "购买头像框“浪花”") {
 		t.Fatal("买下以后钱包上应说一声、标出戴着、扣掉价钱")
 	}
 	res, _ = e.do(bobNoJS, "POST", "/wallet/frame", url.Values{"do": {"buy"}, "frame": {"foam"}}, nil)
@@ -218,7 +218,7 @@ func TestCoinPages(t *testing.T) {
 		t.Fatalf("换回浪花，得到 %s", res.Header.Get("Location"))
 	}
 	_, html = e.do(bob, "GET", "/wallet?ok=wear&frame=foam", nil, nil)
-	if !strings.Contains(html, "换上了“浪花”。") || !strings.Contains(html, `<span class="tag">已拥有</span>`) {
+	if !strings.Contains(html, "已更换为“浪花”。") || !strings.Contains(html, `<span class="tag">已拥有</span>`) {
 		t.Fatal("换着戴：浪花戴着，珊瑚已拥有")
 	}
 	res, _ = e.do(bobNoJS, "POST", "/wallet/frame", url.Values{"do": {"off"}}, nil)

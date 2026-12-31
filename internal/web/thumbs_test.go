@@ -110,7 +110,7 @@ func TestImageThumbsBackfill(t *testing.T) {
 	_, up := e.upload(alice, "a.png", testPNG(t, 600, 600, color.RGBA{220, 30, 30, 255}))
 	_, up2 := e.upload(alice, "b.png", testPNG(t, 600, 600, color.RGBA{30, 220, 30, 255}))
 	a, b := e.postThread(alice, "旧帖", "![]("+up.URL+")"), e.postThread(alice, "图不在", "![]("+up2.URL+")")
-	c := e.postThread(alice, "没有图", "只有字")
+	c := e.postThread(alice, "暂无图片", "只有字")
 	waitThread(t, e, a, thumbMade)
 	waitThread(t, e, b, thumbMade)
 	if err := e.svc.DB().Thread.Update().SetImageCount(0).SetImageURL("").SetImageThumb("").SetImageTodo(forum.ImageScan).Exec(ctx); err != nil {

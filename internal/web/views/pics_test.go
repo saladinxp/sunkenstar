@@ -129,7 +129,7 @@ func TestUserWallParts(t *testing.T) {
 	add("2024-03-03 12:00", 9)
 	w, got, _ := show("最新的", WallAt{})
 	want("不够的月份合起来，停在一段的末尾", got, "12月|2026|5|5", "8–11月|2026|9|9", "11月–2月|2025–2026|31|16")
-	if w.Total != 54 || w.Back || w.sum(ctx) != "54 张，2024年3月到现在" {
+	if w.Total != 54 || w.Back || w.sum(ctx) != "54 张，2024年3月至今" {
 		t.Errorf("一共 %d 张，回到最新 %v，%s", w.Total, w.Back, w.sum(ctx))
 	}
 
@@ -153,12 +153,12 @@ func TestUserWallParts(t *testing.T) {
 	if seen != len(all) {
 		t.Errorf("翻完是 %d 张，应该 %d 张", seen, len(all))
 	}
-	_, _, ps := show("删了", WallAt{After: wallMark(all[13])})
+	_, _, ps := show("已被删除", WallAt{After: wallMark(all[13])})
 	if keep := all; len(ps) == 0 || ps[0].ID != all[14].ID {
 		t.Error("应该接着下一张")
 	} else {
 		all = slices.Delete(slices.Clone(all), 13, 14)
-		if _, _, ps := show("删了", WallAt{After: wallMark(keep[13])}); ps[0].ID != keep[14].ID {
+		if _, _, ps := show("已被删除", WallAt{After: wallMark(keep[13])}); ps[0].ID != keep[14].ID {
 			t.Error("正看的那层楼删了，接不上了")
 		}
 		all = keep

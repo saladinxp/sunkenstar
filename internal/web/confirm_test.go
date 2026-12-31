@@ -28,11 +28,11 @@ func TestConfirmOutward(t *testing.T) {
 	e.web.ForgetProofs()
 	res, page := e.do(admin, "POST", "/admin/webhooks", hook, nil)
 	expect(t, res, http.StatusForbidden)
-	contains(t, "群通知", page, "改群通知", `name="url" value="http://127.0.0.1:9/in"`, `name="event" value="post.created"`, `name="event" value="thread.created"`)
+	contains(t, "群通知", page, "修改群通知", `name="url" value="http://127.0.0.1:9/in"`, `name="event" value="post.created"`, `name="event" value="thread.created"`)
 	if ws, _ := e.svc.Webhooks(t.Context()); len(ws) != 0 {
 		t.Fatal("还没输密码，不该存")
 	}
-	res, _ = e.do(admin, "POST", "/admin/webhooks", with(hook, "不对"), nil)
+	res, _ = e.do(admin, "POST", "/admin/webhooks", with(hook, "时间不正确"), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
 	res, _ = e.do(admin, "POST", "/admin/webhooks", with(hook, "password-站长"), nil)
 	expect(t, res, http.StatusSeeOther)
@@ -59,11 +59,11 @@ func TestConfirmOutward(t *testing.T) {
 	// 风格包带着文件，过不去：输完密码回来再选一次。
 	res, page = e.sendPack(admin, theme.SamplePack+strings.Repeat("/* 填满 */", 25000))
 	expect(t, res, http.StatusForbidden)
-	contains(t, "风格包", page, "装风格包", `action="/admin/site/packs"`)
+	contains(t, "风格包", page, "安装风格包", `action="/admin/site/packs"`)
 	res, _ = e.do(admin, "POST", "/admin/site/packs", with(nil, "password-站长"), nil)
 	goesTo(t, "确认完", res, "/admin/site/packs?done=again")
 	_, page = e.do(admin, "GET", "/admin/site/packs?done=again", nil, nil)
-	contains(t, "再选一次", page, "再选一次文件就能装")
+	contains(t, "再选一次", page, "请重新选择文件进行安装")
 	res, _ = e.sendPack(admin, theme.SamplePack)
 	goesTo(t, "装上", res, "/admin/site/packs?done=new")
 }

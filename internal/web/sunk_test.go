@@ -24,7 +24,7 @@ func TestSunkPages(t *testing.T) {
 
 	// 还没有捞起过帖子：排行榜页有往日沉星的说明，列表是空的；首页没有今日看点。
 	_, html := e.do(guest, "GET", "/top", nil, nil)
-	if !strings.Contains(html, `id="sunk"`) || !strings.Contains(html, "还没有捞起过帖子") {
+	if !strings.Contains(html, `id="sunk"`) || !strings.Contains(html, "暂无捞起的帖子") {
 		t.Fatal("排行榜页应有往日沉星的说明")
 	}
 	_, html = e.do(guest, "GET", "/", nil, nil)
@@ -53,7 +53,7 @@ func TestSunkPages(t *testing.T) {
 	e.web.ForgetCaches()
 
 	_, html = e.do(guest, "GET", "/", nil, nil)
-	for _, s := range []string{"today-sunk", "今日沉星", "一篇沉下去的好帖子", "<b>12</b>天", "沉在水底", "捞起来看看", `href="/top#sunk"`} {
+	for _, s := range []string{"today-sunk", "今日沉星", "一篇沉下去的好帖子", "<b>12</b>天", "沉在水底", "前往查看", `href="/top#sunk"`} {
 		if !strings.Contains(html, s) {
 			t.Fatalf("首页沉星卡应有 %q", s)
 		}
@@ -67,7 +67,7 @@ func TestSunkPages(t *testing.T) {
 		t.Fatal("楼主应收到沉星通知和勋章")
 	}
 	_, html = e.do(guest, "GET", "/top", nil, nil)
-	if !strings.Contains(html, "昨天捞过的帖子") || !strings.Contains(html, "沉了 30 天") || strings.Contains(html, "还没有捞起过帖子") {
+	if !strings.Contains(html, "昨天捞过的帖子") || !strings.Contains(html, "沉了 30 天") || strings.Contains(html, "暂无捞起的帖子") {
 		t.Fatal("排行榜页应列出往日沉星（不含今天）")
 	}
 	if strings.Contains(html, "一篇沉下去的好帖子") {

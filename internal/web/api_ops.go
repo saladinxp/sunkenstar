@@ -25,13 +25,13 @@ import (
 // 用户和星砂只有外接应用能碰，要管理员一样一样勾，见 api_members.go。
 
 var (
-	pThread = apiParam{name: "thread_id", kind: kindInt, required: true, doc: bi{"主题编号，就是帖子地址 /t/ 后面的数字", "Thread ID: the number after /t/ in its address"}}
-	pPost   = apiParam{name: "post_id", kind: kindInt, required: true, doc: bi{"楼层编号（get_thread 返回的 posts 里的 id，不是第几楼）", "Post ID, from posts[].id in get_thread (not the floor number)"}}
+	pThread = apiParam{name: "thread_id", kind: kindInt, required: true, doc: bi{"主题编号，即帖子地址 /t/ 后面的数字", "Thread ID: the number after /t/ in its address"}}
+	pPost   = apiParam{name: "post_id", kind: kindInt, required: true, doc: bi{"楼层编号（get_thread 返回的 posts 中的 id，不是楼层数）", "Post ID, from posts[].id in get_thread (not the floor number)"}}
 	pSect   = apiParam{name: "section_id", kind: kindInt, required: true, doc: bi{"分区编号", "Section ID"}}
-	pPage   = apiParam{name: "page", kind: kindInt, doc: bi{"第几页，不填是第 1 页", "Page number, 1 by default"}}
-	pReason = apiParam{name: "reason", kind: kindString, doc: bi{"为什么删，写进版务日志", "Why, written to the moderation log"}}
+	pPage   = apiParam{name: "page", kind: kindInt, doc: bi{"页码，不填为第 1 页", "Page number, 1 by default"}}
+	pReason = apiParam{name: "reason", kind: kindString, doc: bi{"删除理由，会记入版务日志", "Why, written to the moderation log"}}
 	pBody   = apiParam{name: "body", kind: kindString, required: true, doc: bi{"正文，Markdown", "Body, in Markdown"}}
-	pEmoji  = apiParam{name: "emoji", kind: kindString, required: true, enum: reactionWords(), doc: bi{"哪个表情，写名字或者写表情都行：like 是 👍，lol 是 😂，melon 是 🍉，fire 是 🔥，wow 是 😮", "Which one, by name or as the emoji itself: like is 👍, lol 😂, melon 🍉, fire 🔥, wow 😮"}}
+	pEmoji  = apiParam{name: "emoji", kind: kindString, required: true, enum: reactionWords(), doc: bi{"表情，可填写名字或表情符号：like 为 👍，lol 为 😂，melon 为 🍉，fire 为 🔥，wow 为 😮", "Which one, by name or as the emoji itself: like is 👍, lol 😂, melon 🍉, fire 🔥, wow 😮"}}
 )
 
 // reactionWords 是 emoji 参数认的写法：名字和表情本身。
@@ -50,19 +50,19 @@ const iconAuto = "auto"
 var boardParams = []apiParam{
 	{name: "description", kind: kindString, doc: bi{"简介，一句话", "One-line description"}},
 	{name: "color", kind: kindString, enum: forum.Palette, doc: bi{"颜色", "Color"}},
-	{name: "icon", kind: kindString, enum: append([]string{iconAuto}, forum.BoardIcons...), doc: bi{"图标，auto 是按地址和名字自动配", "Icon; auto picks one from the slug and name"}},
-	{name: "section_id", kind: kindInt, doc: bi{"放在哪个分区，0 是不放进分区", "Section to put it in, 0 for none"}},
+	{name: "icon", kind: kindString, enum: append([]string{iconAuto}, forum.BoardIcons...), doc: bi{"图标，auto 表示按地址和名字自动选择", "Icon; auto picks one from the slug and name"}},
+	{name: "section_id", kind: kindInt, doc: bi{"所属分区，0 表示不归入分区", "Section to put it in, 0 for none"}},
 	{name: "position", kind: kindInt, doc: bi{"排序，小的在前", "Sort order, lower comes first"}},
-	{name: "view_access", kind: kindString, enum: enumOf(forum.ViewAccesses), doc: bi{"谁能看：all 所有人，members 登录的人，vip 会员（要打开“会员”插件），guests 指定的人（名单在版块的修改页里加），staff 只有版主", "Who can read: all, members (signed in), vip (premium members, needs the Premium plugin), guests (people on a list kept on the board's edit page), staff (moderators only)"}},
-	{name: "thread_access", kind: kindString, enum: enumOf(forum.ThreadAccesses), doc: bi{"谁能发主题：all 登录的人，trusted 达到门槛的人，staff 只有版主（适合公告）", "Who can start threads: all, trusted (meets min_level / min_days), staff (good for announcements)"}},
-	{name: "reply_access", kind: kindString, enum: enumOf(forum.ReplyAccesses), doc: bi{"谁能回帖，写法同上", "Who can reply, same values"}},
-	{name: "min_level", kind: kindInt, doc: bi{"trusted 的门槛：要达到几级", "Level required by trusted"}},
-	{name: "min_days", kind: kindInt, doc: bi{"trusted 的门槛：要注册满几天", "Account age in days required by trusted"}},
-	{name: "anonymous", kind: kindBool, doc: bi{"匿名版块：以后在这里发的主题都是匿名的", "Anonymous board: new threads hide their authors"}},
-	{name: "help", kind: kindBool, doc: bi{"求助版：以后在这里发的主题都是求助帖", "Help board: new threads are help requests"}},
-	{name: "reply_to_view", kind: kindBool, doc: bi{"能不能用“回复可见”", "Allow reply-to-view content"}},
-	{name: "trade", kind: kindBool, doc: bi{"交易版块：楼主很像还有别的号、也在交易版块说过话的，帖子上面自动提醒大家。匿名版块不能开", "Trading board: warns readers when the author seems to have another account that also posts in trading boards. Not for anonymous boards"}},
-	{name: "tags", kind: kindStrings, doc: bi{"版块的标签，按显示的顺序写全：名字没变的留着，没写进来的就删掉（帖子还在，只是没有标签了）。最多 20 个，每个最多 20 个字。改名要在后台改", "The board's full list of tags, in display order. Tags with the same name are kept; tags left out are removed (their threads stay, untagged). Up to 20 tags of 20 characters. Renaming is done in the admin pages"}},
+	{name: "view_access", kind: kindString, enum: enumOf(forum.ViewAccesses), doc: bi{"查看权限：all 所有人，members 已登录用户，vip 会员（须开启“会员”插件），guests 指定用户（名单在版块的修改页中添加），staff 仅版主", "Who can read: all, members (signed in), vip (premium members, needs the Premium plugin), guests (people on a list kept on the board's edit page), staff (moderators only)"}},
+	{name: "thread_access", kind: kindString, enum: enumOf(forum.ThreadAccesses), doc: bi{"发主题权限：all 已登录用户，trusted 达到门槛的用户，staff 仅版主（适用于公告）", "Who can start threads: all, trusted (meets min_level / min_days), staff (good for announcements)"}},
+	{name: "reply_access", kind: kindString, enum: enumOf(forum.ReplyAccesses), doc: bi{"回帖权限，取值同上", "Who can reply, same values"}},
+	{name: "min_level", kind: kindInt, doc: bi{"trusted 的门槛：最低等级", "Level required by trusted"}},
+	{name: "min_days", kind: kindInt, doc: bi{"trusted 的门槛：最少注册天数", "Account age in days required by trusted"}},
+	{name: "anonymous", kind: kindBool, doc: bi{"匿名版块：此后在这里发布的主题均为匿名主题", "Anonymous board: new threads hide their authors"}},
+	{name: "help", kind: kindBool, doc: bi{"求助版：此后在这里发布的主题均为求助帖", "Help board: new threads are help requests"}},
+	{name: "reply_to_view", kind: kindBool, doc: bi{"是否可以使用“回复可见”", "Allow reply-to-view content"}},
+	{name: "trade", kind: kindBool, doc: bi{"交易版块：楼主很可能另有账号且该账号也在交易版块发过言时，帖子上方自动提醒所有用户。匿名版块不能开启", "Trading board: warns readers when the author seems to have another account that also posts in trading boards. Not for anonymous boards"}},
+	{name: "tags", kind: kindStrings, doc: bi{"版块的标签，按显示顺序完整填写：名字未变的保留，未填写的删除（帖子仍保留，仅不再带有该标签）。最多 20 个，每个最多 20 个字。修改标签名请在后台操作", "The board's full list of tags, in display order. Tags with the same name are kept; tags left out are removed (their threads stay, untagged). Up to 20 tags of 20 characters. Renaming is done in the admin pages"}},
 	{name: "tag_required", kind: kindBool, doc: bi{"发主题必须选一个标签", "New threads must have a tag"}},
 }
 
@@ -80,19 +80,19 @@ func enumOf[T ~string](xs []T) []string {
 var apiOps = []apiOp{
 	{
 		name: "whoami", method: http.MethodGet, path: "/me",
-		doc: bi{"看这个令牌代表谁、能做什么、什么时候过期。", "Who this token acts as, what it may do, and when it expires."},
+		doc: bi{"查看此令牌所代表的管理员、权限和到期时间。", "Who this token acts as, what it may do, and when it expires."},
 		run: apiWhoami,
 	},
 	{
 		name: "list_boards", method: http.MethodGet, path: "/boards",
-		doc: bi{"列出所有分区和版块（按页面上的顺序），连同每个版块的设置。动手之前先看它。", "List all sections and boards in display order, with each board's settings. Call this first."},
+		doc: bi{"列出所有分区和版块（按页面上的顺序）及每个版块的设置。建议在进行其他操作前先调用。", "List all sections and boards in display order, with each board's settings. Call this first."},
 		run: apiListBoards,
 	},
 	{
 		name: "create_section", method: http.MethodPost, path: "/sections", scopes: []string{forum.ScopeBoards},
-		doc: bi{"新建分区。分区是版块的分组，导航里一组一个小标题。", "Create a section. Sections group boards under a heading in the navigation."},
+		doc: bi{"创建分区。分区是版块的分组，在导航中显示为一个小标题。", "Create a section. Sections group boards under a heading in the navigation."},
 		params: []apiParam{
-			{name: "name", kind: kindString, required: true, doc: bi{"名字，最多 30 个字，不能和别的分区一样", "Name, up to 30 characters, unique"}},
+			{name: "name", kind: kindString, required: true, doc: bi{"名字，最多 30 个字，不能与其他分区重复", "Name, up to 30 characters, unique"}},
 			{name: "position", kind: kindInt, doc: bi{"排序，小的在前；不填排在最后", "Sort order, lower first; last by default"}},
 		},
 		run: func(s *Server, c *apiCall) (any, error) {
@@ -105,7 +105,7 @@ var apiOps = []apiOp{
 	},
 	{
 		name: "update_section", method: http.MethodPatch, path: "/sections/{section_id}", scopes: []string{forum.ScopeBoards},
-		doc: bi{"改分区的名字或顺序，只填要改的。", "Rename or reorder a section. Send only what changes."},
+		doc: bi{"修改分区的名字或顺序，只需填写要修改的项目。", "Rename or reorder a section. Send only what changes."},
 		params: []apiParam{
 			pSect,
 			{name: "name", kind: kindString, doc: bi{"新名字", "New name"}},
@@ -128,7 +128,7 @@ var apiOps = []apiOp{
 	},
 	{
 		name: "delete_section", method: http.MethodDelete, path: "/sections/{section_id}", scopes: []string{forum.ScopeBoards}, destroys: true,
-		doc:    bi{"删掉分区。里面的版块和帖子都还在，只是不再归在这个分区下面。", "Delete a section. Its boards and threads stay, just ungrouped."},
+		doc:    bi{"删除分区。其中的版块和帖子均会保留，仅不再归入该分区。", "Delete a section. Its boards and threads stay, just ungrouped."},
 		params: []apiParam{pSect},
 		run: func(s *Server, c *apiCall) (any, error) {
 			if err := s.svc.DeleteSection(forum.By(c.ctx, c.me), c.num("section_id", 0)); err != nil {
@@ -139,128 +139,128 @@ var apiOps = []apiOp{
 	},
 	{
 		name: "create_board", method: http.MethodPost, path: "/boards", scopes: []string{forum.ScopeBoards}, shared: true,
-		doc: bi{"新建版块。版块不能删除，slug 建好以后也不能改，建之前想清楚。", "Create a board. Boards cannot be deleted and the slug cannot be changed later, so choose carefully."},
+		doc: bi{"创建版块。版块不能删除，slug 创建后也不能修改，请在创建前确认。", "Create a board. Boards cannot be deleted and the slug cannot be changed later, so choose carefully."},
 		params: append([]apiParam{
-			{name: "slug", kind: kindString, required: true, doc: bi{"地址里用的名字，小写字母、数字和横线，比如 movies", "Name used in the address: lowercase letters, digits and dashes, e.g. movies"}},
+			{name: "slug", kind: kindString, required: true, doc: bi{"地址中使用的名字，由小写字母、数字和横线组成，例如 movies", "Name used in the address: lowercase letters, digits and dashes, e.g. movies"}},
 			{name: "name", kind: kindString, required: true, doc: bi{"版块名，最多 30 个字", "Board name, up to 30 characters"}},
 		}, boardParams...),
 		run: apiCreateBoard,
 	},
 	{
 		name: "update_board", method: http.MethodPatch, path: "/boards/{board}", scopes: []string{forum.ScopeBoards}, shared: true,
-		doc: bi{"改版块的设置，只填要改的，没填的保持原样。", "Change a board's settings. Send only what changes."},
+		doc: bi{"修改版块的设置，只需填写要修改的项目，未填写的保持不变。", "Change a board's settings. Send only what changes."},
 		params: append([]apiParam{
-			{name: "board", kind: kindString, required: true, doc: bi{"哪个版块：slug 或者编号", "Which board: slug or ID"}},
+			{name: "board", kind: kindString, required: true, doc: bi{"版块：slug 或编号", "Which board: slug or ID"}},
 			{name: "name", kind: kindString, doc: bi{"版块名", "Board name"}},
 		}, boardParams...),
 		run: apiUpdateBoard,
 	},
 	{
 		name: "list_threads", method: http.MethodGet, path: "/threads",
-		doc: bi{"列出主题，一页 30 个。", "List threads, 30 per page."},
+		doc: bi{"列出主题，每页 30 个。", "List threads, 30 per page."},
 		params: []apiParam{
-			{name: "board", kind: kindString, doc: bi{"只看这个版块：slug 或者编号；不填是全站", "Only this board: slug or ID; all boards by default"}},
-			pTag(bi{"只看这个标签的（写名字），要和 board 一起用", "Only threads with this tag (its name); needs board"}),
-			{name: "sort", kind: kindString, enum: []string{"active", "new", "hot", "featured", "help", "solved"}, doc: bi{"active 最近有人回、楼主顶上去的在前（默认），new 新发的在前，hot 热门，featured 精华，help 等着解决的求助，solved 解决了的求助", "active: latest reply or bump first (default); new: newest first; hot; featured; help: open help requests; solved"}},
+			{name: "board", kind: kindString, doc: bi{"仅限该版块：slug 或编号；不填为全站", "Only this board: slug or ID; all boards by default"}},
+			pTag(bi{"仅限带有该标签的主题（填写标签名），须与 board 同时使用", "Only threads with this tag (its name); needs board"}),
+			{name: "sort", kind: kindString, enum: []string{"active", "new", "hot", "featured", "help", "solved"}, doc: bi{"active 最近有回复或已顶帖的在前（默认），new 最新发布的在前，hot 热门，featured 精华，help 待解决的求助，solved 已解决的求助", "active: latest reply or bump first (default); new: newest first; hot; featured; help: open help requests; solved"}},
 			pPage,
 		},
 		run: apiListThreads,
 	},
 	{
 		name: "search", method: http.MethodGet, path: "/search",
-		doc: bi{"按关键词搜帖子，新的在前。", "Search posts by keyword, newest first."},
+		doc: bi{"按关键词搜索帖子，最新的在前。", "Search posts by keyword, newest first."},
 		params: []apiParam{
-			{name: "q", kind: kindString, required: true, doc: bi{"关键词，几个词用空格隔开，要都有", "Keywords separated by spaces; all must match"}},
-			{name: "board", kind: kindString, doc: bi{"只搜这个版块：slug 或者编号", "Only this board: slug or ID"}},
-			{name: "title_only", kind: kindBool, doc: bi{"只搜标题", "Search titles only"}},
+			{name: "q", kind: kindString, required: true, doc: bi{"关键词，多个关键词用空格分隔，须同时出现", "Keywords separated by spaces; all must match"}},
+			{name: "board", kind: kindString, doc: bi{"仅搜索该版块：slug 或编号", "Only this board: slug or ID"}},
+			{name: "title_only", kind: kindBool, doc: bi{"仅搜索标题", "Search titles only"}},
 			pPage,
 		},
 		run: apiSearch,
 	},
 	{
 		name: "list_member_posts", method: http.MethodGet, path: "/members/{member}/posts",
-		doc: bi{"看一个人发过的主题和回帖，新的在前，一页 20 条，total 是一共几条。写法和 search 一样，每条带着它在哪个主题里；正文只给前 500 个字，全文用 get_thread 看。匿名发的、删掉的、楼中楼不算。", "List the threads and replies a member has posted, newest first, 20 per page; total counts them all. Same shape as search: each one comes with its thread, and bodies are cut to 500 characters (use get_thread for the full text). Leaves out anonymous posts, deleted posts and comments."},
+		doc: bi{"查看某个用户发布的主题和回帖，最新的在前，每页 20 条，total 为总数。格式与 search 相同，每条均包含所属主题；正文仅提供前 500 个字，全文请用 get_thread 查看。不含匿名发布的内容、已删除的内容和楼中楼。", "List the threads and replies a member has posted, newest first, 20 per page; total counts them all. Same shape as search: each one comes with its thread, and bodies are cut to 500 characters (use get_thread for the full text). Leaves out anonymous posts, deleted posts and comments."},
 		params: []apiParam{
-			{name: "member", kind: kindString, required: true, doc: bi{"哪个人：用户编号（别的接口里的 author_id），或者完整的名字，不分大小写。名字全是数字的，前面加 @，比如 @2026", "Which member: ID (author_id in other results) or full name, case-insensitive. If the name is all digits, put @ in front, like @2026"}},
-			{name: "only", kind: kindString, enum: []string{forum.OnlyThreads, forum.OnlyReplies}, doc: bi{"threads 只要主题，replies 只要回帖；不填是两样都要", "threads or replies only; both by default"}},
+			{name: "member", kind: kindString, required: true, doc: bi{"用户：用户编号（其他接口中的 author_id），或完整的名字，不区分大小写。名字全为数字时，前面加 @，例如 @2026", "Which member: ID (author_id in other results) or full name, case-insensitive. If the name is all digits, put @ in front, like @2026"}},
+			{name: "only", kind: kindString, enum: []string{forum.OnlyThreads, forum.OnlyReplies}, doc: bi{"threads 仅主题，replies 仅回帖；不填则两者都包含", "threads or replies only; both by default"}},
 			pPage,
 		},
 		run: apiMemberPosts,
 	},
 	{
 		name: "get_thread", method: http.MethodGet, path: "/threads/{thread_id}",
-		doc:    bi{"看一个主题和里面的楼层（正文是 Markdown 原文），一页 30 层。每层带着各种表情有几个（reactions，mine 是你点过）、下面有几条楼中楼（comments），楼中楼写了什么用 list_comments 看。匿名主题不写是谁发的。楼主用道具给标题上了颜色时有 title_color，刚顶上去时有 bumped_at；last_post_at 一直是最后一次有人发言的时间。", "Read a thread and its posts (bodies as Markdown source), 30 per page. Each post has its reactions (mine: you reacted) and how many comments are under it; read those with list_comments. Anonymous threads have no author names. title_color is there when the author colored the title, bumped_at when they just bumped it; last_post_at is always the last real reply."},
+		doc:    bi{"查看一个主题及其楼层（正文为 Markdown 原文），每页 30 层。每层包含各种表情的数量（reactions，mine 表示你已添加）和楼中楼的数量（comments），楼中楼的内容请用 list_comments 查看。匿名主题不显示作者。楼主使用道具设置了标题颜色时包含 title_color，近期顶过帖时包含 bumped_at；last_post_at 始终为最后一次发言的时间。", "Read a thread and its posts (bodies as Markdown source), 30 per page. Each post has its reactions (mine: you reacted) and how many comments are under it; read those with list_comments. Anonymous threads have no author names. title_color is there when the author colored the title, bumped_at when they just bumped it; last_post_at is always the last real reply."},
 		params: []apiParam{pThread, pPage},
 		run:    apiGetThread,
 	},
 	{
 		name: "create_thread", method: http.MethodPost, path: "/threads", scopes: []string{forum.ScopePost}, post: true, shared: true,
-		doc: bi{"发一个主题。", "Start a thread."},
+		doc: bi{"发布一个主题。", "Start a thread."},
 		params: []apiParam{
-			{name: "board", kind: kindString, required: true, doc: bi{"发在哪个版块：slug 或者编号", "Board: slug or ID"}},
+			{name: "board", kind: kindString, required: true, doc: bi{"所属版块：slug 或编号", "Board: slug or ID"}},
 			{name: "title", kind: kindString, required: true, doc: bi{"标题，2 到 120 个字", "Title, 2 to 120 characters"}},
 			pBody,
-			pTag(bi{"标签的名字，list_boards 里每个版块的 tags 是能选的；tag_required 的版块必须选", "Tag name, one of the board's tags in list_boards; required when tag_required is true"}),
-			{name: "help", kind: kindBool, doc: bi{"发成求助帖", "Post it as a help request"}},
-			{name: "poll_question", kind: kindString, doc: bi{"带一个投票：问题", "Attach a poll: the question"}},
-			{name: "poll_options", kind: kindStrings, doc: bi{"投票的选项，一组字符串", "Poll options, an array of strings"}},
-			{name: "poll_max_choices", kind: kindInt, doc: bi{"最多能选几项，不填是 1（单选）", "How many options one can pick, 1 by default"}},
-			{name: "poll_days", kind: kindInt, doc: bi{"投几天：0（不截止，默认）、1、3、7、14、30", "Open for how many days: 0 (no deadline, default), 1, 3, 7, 14 or 30"}},
+			pTag(bi{"标签名，可选的标签见 list_boards 中各版块的 tags；tag_required 的版块必须选择", "Tag name, one of the board's tags in list_boards; required when tag_required is true"}),
+			{name: "help", kind: kindBool, doc: bi{"发布为求助帖", "Post it as a help request"}},
+			{name: "poll_question", kind: kindString, doc: bi{"附带一个投票：问题", "Attach a poll: the question"}},
+			{name: "poll_options", kind: kindStrings, doc: bi{"投票的选项，字符串数组", "Poll options, an array of strings"}},
+			{name: "poll_max_choices", kind: kindInt, doc: bi{"最多可选项数，不填为 1（单选）", "How many options one can pick, 1 by default"}},
+			{name: "poll_days", kind: kindInt, doc: bi{"投票天数：0（不截止，默认）、1、3、7、14、30", "Open for how many days: 0 (no deadline, default), 1, 3, 7, 14 or 30"}},
 		},
 		run: apiCreateThread,
 	},
 	{
 		name: "reply_thread", method: http.MethodPost, path: "/threads/{thread_id}/replies", scopes: []string{forum.ScopePost}, post: true,
-		doc: bi{"在主题里回帖。", "Reply to a thread."},
+		doc: bi{"在主题中回帖。", "Reply to a thread."},
 		params: []apiParam{
 			pThread, pBody,
-			{name: "reply_to_floor", kind: kindInt, doc: bi{"回复第几楼，对方会收到通知；不填是回楼主", "Floor being replied to; that author is notified"}},
+			{name: "reply_to_floor", kind: kindInt, doc: bi{"回复的楼层数，对方会收到通知；不填则回复楼主", "Floor being replied to; that author is notified"}},
 		},
 		run: apiReply,
 	},
 	{
 		name: "update_thread", method: http.MethodPatch, path: "/threads/{thread_id}", scopes: []string{forum.ScopeModerate}, shared: true,
-		doc: bi{"置顶、锁定、加精一个主题，换标签，或者把它移到别的版块，只填要改的。改标题和正文用 edit_post 改 1 楼。", "Pin, lock, feature, tag or move a thread. Send only what changes. To change its title or body, use edit_post on floor 1."},
+		doc: bi{"置顶、锁定、加精一个主题，更换标签，或将其移到其他版块，只需填写要修改的项目。修改标题和正文请用 edit_post 修改 1 楼。", "Pin, lock, feature, tag or move a thread. Send only what changes. To change its title or body, use edit_post on floor 1."},
 		params: []apiParam{
 			pThread,
 			{name: "pinned", kind: kindBool, doc: bi{"置顶", "Pinned"}},
-			{name: "locked", kind: kindBool, doc: bi{"锁定，锁了就不能回", "Locked: no more replies"}},
-			{name: "slow", kind: kindInt, doc: bi{"慢速模式：每个人隔几分钟才能再回一条，最多 1440，0 是关掉", "Slow mode: minutes each member has to wait between replies here, up to 1440; 0 turns it off"}},
-			{name: "lock_at", kind: kindString, doc: bi{"到这个时间自动锁上，写成 2026-12-26T15:00:00+08:00；空的是取消定好的时间", "Lock it automatically at this time, like 2026-12-26T15:00:00+08:00; empty cancels the timer"}},
-			{name: "unlock_at", kind: kindString, doc: bi{"现在就锁上，到这个时间自动解开", "Lock it now and unlock it automatically at this time"}},
+			{name: "locked", kind: kindBool, doc: bi{"锁定，锁定后不能回复", "Locked: no more replies"}},
+			{name: "slow", kind: kindInt, doc: bi{"慢速模式：每位用户两次回复之间的间隔分钟数，最多 1440，0 表示关闭", "Slow mode: minutes each member has to wait between replies here, up to 1440; 0 turns it off"}},
+			{name: "lock_at", kind: kindString, doc: bi{"到达此时间后自动锁定，格式为 2026-12-26T15:00:00+08:00；空值表示取消已设定的时间", "Lock it automatically at this time, like 2026-12-26T15:00:00+08:00; empty cancels the timer"}},
+			{name: "unlock_at", kind: kindString, doc: bi{"立即锁定，到达此时间后自动解锁", "Lock it now and unlock it automatically at this time"}},
 			{name: "featured", kind: kindBool, doc: bi{"精华", "Featured"}},
-			pTag(bi{"换成哪个标签（写名字），空的是去掉", "Change its tag (by name); empty removes it"}),
-			{name: "board", kind: kindString, doc: bi{"移到哪个版块：slug 或者编号。那边有同名的标签就留着，没有就去掉", "Move to this board: slug or ID. The tag is kept only if that board has one with the same name"}},
+			pTag(bi{"更换的标签（填写标签名），空值表示移除", "Change its tag (by name); empty removes it"}),
+			{name: "board", kind: kindString, doc: bi{"目标版块：slug 或编号。目标版块有同名标签时保留，没有则移除", "Move to this board: slug or ID. The tag is kept only if that board has one with the same name"}},
 		},
 		run: apiUpdateThread,
 	},
 	{
 		name: "move_posts", method: http.MethodPost, path: "/threads/{thread_id}/move", scopes: []string{forum.ScopeModerate}, shared: true,
-		doc: bi{"把几层楼移走：填 to 是移到已有的主题最后面，不填 to 就用 title 和 board 拆成新主题。原处留一行“移到了哪里”，别的楼层号不变，移回来会回到原位。1 楼不能单独移。返回去处的主题。", "Move replies out of a thread: with to, they go to the end of that thread; without it, title and board make a new one. A line stays behind saying where they went, other floors keep their numbers, and moving them back puts them where they were. Floor 1 can't be moved on its own. Returns the destination thread."},
+		doc: bi{"移动若干楼层：填写 to 表示移到已有主题的末尾，不填则按 title 和 board 拆分为新主题。原处保留一行“已移至何处”的说明，其他楼层号不变，移回时恢复到原位。1 楼不能单独移动。返回目标主题。", "Move replies out of a thread: with to, they go to the end of that thread; without it, title and board make a new one. A line stays behind saying where they went, other floors keep their numbers, and moving them back puts them where they were. Floor 1 can't be moved on its own. Returns the destination thread."},
 		params: []apiParam{
 			pThread,
-			{name: "floors", kind: kindString, required: true, doc: bi{"第几楼，像 3, 5-8；20- 是 20 楼到最后", "Floor numbers, like 3, 5-8; 20- is from 20 to the end"}},
-			{name: "to", kind: kindInt, doc: bi{"移到哪个主题（编号）", "Thread ID to move them to"}},
+			{name: "floors", kind: kindString, required: true, doc: bi{"楼层数，例如 3, 5-8；20- 表示 20 楼到最后", "Floor numbers, like 3, 5-8; 20- is from 20 to the end"}},
+			{name: "to", kind: kindInt, doc: bi{"目标主题（编号）", "Thread ID to move them to"}},
 			{name: "title", kind: kindString, doc: bi{"新主题的标题", "Title of the new thread"}},
-			{name: "board", kind: kindString, doc: bi{"新主题放哪个版块：slug 或者编号，不填是原来的版块", "Board for the new thread: slug or ID; the current board by default"}},
+			{name: "board", kind: kindString, doc: bi{"新主题所属版块：slug 或编号，不填则为原版块", "Board for the new thread: slug or ID; the current board by default"}},
 		},
 		run: apiMovePosts,
 	},
 	{
 		name: "upload_image", method: http.MethodPost, path: "/images", scopes: []string{forum.ScopePost, forum.ScopeCard}, file: true,
 		doc: bi{
-			"传一张图片：JPG、PNG、GIF 或 WebP。不是 JSON，图片文件放在 multipart 表单的 file 里（或者请求体直接就是图片）。会去掉拍摄地点这些信息，太大的会缩小。返回的 markdown 写进主题、回帖的正文就能显示，楼中楼放不了图；url 是完整的地址，给别处用。最大多少 MB 看 GET /me 里的 image_max_mb，0 是这个站关了上传。一个令牌或者应用平均 5 秒一张，能连着传 10 张，24 小时最多 200 张。",
+			"上传一张图片：JPG、PNG、GIF 或 WebP。请求不是 JSON，图片文件放在 multipart 表单的 file 中（或直接作为请求体）。会清除拍摄地点等信息，过大的图片会缩小。将返回的 markdown 写入主题、回帖的正文即可显示，楼中楼不支持图片；url 为完整地址，可用于其他位置。大小上限（MB）见 GET /me 中的 image_max_mb，0 表示本站已关闭上传。每个令牌或应用平均 5 秒一张，可连续上传 10 张，24 小时最多 200 张。",
 			"Upload an image: JPG, PNG, GIF or WebP. The body is not JSON: send the file as the file field of a multipart form, or as the raw request body. Location and other metadata are removed and very large images are scaled down. Put the returned markdown in the body of a thread or reply to show it; comments can't hold images. url is the full address for use elsewhere. image_max_mb in GET /me is the size limit in MB, 0 when uploads are turned off. Each token or app gets one image every 5 seconds on average, 10 in a row and 200 in 24 hours.",
 		},
 		tool: bi{
-			"传图片。工具里传不了文件，所以这里给你一条 10 分钟内有效的上传命令：在能运行命令、有图片文件的电脑上运行它，把 photo.jpg 换成图片的路径，几张图片可以用同一条。每传一张会返回一段 markdown，写进主题、回帖的正文就能显示，楼中楼放不了图。只收 JPG、PNG、GIF、WebP。运行不了命令的话传不了，正文里可以用 ![](https://…) 写网上的图片地址。",
+			"上传图片。工具无法直接传输文件，因此返回一条 10 分钟内有效的上传命令：请在能够运行命令且存有图片文件的电脑上运行，并将 photo.jpg 替换为图片的路径，多张图片可以使用同一条命令。每上传一张会返回一段 markdown，写入主题、回帖的正文即可显示，楼中楼不支持图片。仅支持 JPG、PNG、GIF、WebP。如果无法运行命令，则不能上传，可在正文中用 ![](https://…) 引用网络图片地址。",
 			"Upload images. A tool call can't carry a file, so this returns an upload command that works for 10 minutes. Run it on a machine that has the image, replacing photo.jpg with its path; the same command works for several images. Each upload returns a piece of markdown to put in the body of a thread or reply; comments can't hold images. JPG, PNG, GIF and WebP only. If you can't run commands, use ![](https://…) with an image that is already on the web.",
 		},
 		run: apiUploadImage,
 	},
 	{
 		name: "delete_thread", method: http.MethodDelete, path: "/threads/{thread_id}", scopes: []string{forum.ScopePost, forum.ScopeModerate}, destroys: true, shared: true,
-		doc:    bi{"删除整个主题。能用 restore_thread 恢复。别人发的要有版务权限。", "Delete a whole thread. restore_thread brings it back. Other people's threads need the moderation permission."},
+		doc:    bi{"删除整个主题。可用 restore_thread 恢复。删除他人的主题须有版务权限。", "Delete a whole thread. restore_thread brings it back. Other people's threads need the moderation permission."},
 		params: []apiParam{pThread, pReason},
 		run: func(s *Server, c *apiCall) (any, error) {
 			t, err := s.svc.ThreadFor(c.ctx, c.num("thread_id", 0), c.me)
@@ -290,17 +290,17 @@ var apiOps = []apiOp{
 	},
 	{
 		name: "edit_post", method: http.MethodPatch, path: "/posts/{post_id}", scopes: []string{forum.ScopePost, forum.ScopeModerate}, shared: true,
-		doc: bi{"改一层楼的正文；改的是 1 楼时还能改主题标题。改之前的样子留在编辑历史里。别人写的要有版务权限。", "Edit a post's body, or also the thread title when it is floor 1. The old version stays in the edit history. Other people's posts need the moderation permission."},
+		doc: bi{"修改一层楼的正文；修改 1 楼时还可修改主题标题。修改前的内容保留在编辑历史中。修改他人的内容须有版务权限。", "Edit a post's body, or also the thread title when it is floor 1. The old version stays in the edit history. Other people's posts need the moderation permission."},
 		params: []apiParam{
 			pPost,
-			{name: "body", kind: kindString, doc: bi{"新的正文（整篇），Markdown；不填不改", "New full body, in Markdown; unchanged if omitted"}},
-			{name: "title", kind: kindString, doc: bi{"新标题，只有 1 楼能改", "New title, only for floor 1"}},
+			{name: "body", kind: kindString, doc: bi{"新的正文（全文），Markdown；不填则不修改", "New full body, in Markdown; unchanged if omitted"}},
+			{name: "title", kind: kindString, doc: bi{"新标题，仅 1 楼可修改", "New title, only for floor 1"}},
 		},
 		run: apiEditPost,
 	},
 	{
 		name: "delete_post", method: http.MethodDelete, path: "/posts/{post_id}", scopes: []string{forum.ScopePost, forum.ScopeModerate}, destroys: true, shared: true,
-		doc:    bi{"删除一层楼，1 楼就是删除整个主题。能用 restore_post 恢复。别人写的要有版务权限。", "Delete a post; deleting floor 1 deletes the whole thread. restore_post brings it back. Other people's posts need the moderation permission."},
+		doc:    bi{"删除一层楼，删除 1 楼即删除整个主题。可用 restore_post 恢复。删除他人的内容须有版务权限。", "Delete a post; deleting floor 1 deletes the whole thread. restore_post brings it back. Other people's posts need the moderation permission."},
 		params: []apiParam{pPost, pReason},
 		run: func(s *Server, c *apiCall) (any, error) {
 			p, _, err := s.svc.PostFor(c.ctx, c.num("post_id", 0), c.me)
@@ -331,23 +331,23 @@ var apiOps = []apiOp{
 	},
 	{
 		name: "list_comments", method: http.MethodGet, path: "/posts/{post_id}/comments",
-		doc:    bi{"看一层楼下面的楼中楼（挂在那层楼下面的一行短评论），先发的在前，一页 20 条，total 是一共几条。匿名主题不写是谁发的。", "List the comments under a post (one-line replies attached to it), oldest first, 20 per page; total counts them all. Anonymous threads have no author names."},
+		doc:    bi{"查看一层楼下方的楼中楼（该楼层下的单行短评论），先发布的在前，每页 20 条，total 为总数。匿名主题不显示作者。", "List the comments under a post (one-line replies attached to it), oldest first, 20 per page; total counts them all. Anonymous threads have no author names."},
 		params: []apiParam{pPost, pPage},
 		run:    apiListComments,
 	},
 	{
 		name: "create_comment", method: http.MethodPost, path: "/posts/{post_id}/comments", scopes: []string{forum.ScopePost}, post: true,
-		doc: bi{"在一层楼下面发一条楼中楼。那层楼的作者会收到通知。发出去就不能改了，只能删。", "Comment under a post. The post's author is notified. A comment can't be edited, only deleted."},
+		doc: bi{"在一层楼下方发布一条楼中楼，该楼层的作者会收到通知。发布后不能修改，只能删除。", "Comment under a post. The post's author is notified. A comment can't be edited, only deleted."},
 		params: []apiParam{
 			pPost,
-			{name: "body", kind: kindString, required: true, doc: bi{"写什么，最多 500 个字，只有一行（换行会变成空格），加粗、链接这些行内的 Markdown 和 @ 能用", "What to say: one line (line breaks become spaces), up to 500 characters. Inline Markdown and @mentions work"}},
-			{name: "reply_to_comment", kind: kindInt, doc: bi{"回复这层楼下面的哪一条楼中楼（它的编号），对方会收到通知；不填是直接评论这层楼", "Comment ID being replied to, under the same post; its author is notified. Omit it to comment on the post itself"}},
+			{name: "body", kind: kindString, required: true, doc: bi{"内容，最多 500 个字，仅一行（换行会变为空格），支持加粗、链接等行内 Markdown 和 @", "What to say: one line (line breaks become spaces), up to 500 characters. Inline Markdown and @mentions work"}},
+			{name: "reply_to_comment", kind: kindInt, doc: bi{"回复该楼层下的某条楼中楼（填写其编号），对方会收到通知；不填则直接评论该楼层", "Comment ID being replied to, under the same post; its author is notified. Omit it to comment on the post itself"}},
 		},
 		run: apiCreateComment,
 	},
 	{
 		name: "delete_comment", method: http.MethodDelete, path: "/comments/{comment_id}", scopes: []string{forum.ScopePost, forum.ScopeModerate}, destroys: true,
-		doc:    bi{"删除一条楼中楼，删了不能恢复。别人写的要有版务权限。", "Delete a comment. It can't be restored. Other people's comments need the moderation permission."},
+		doc:    bi{"删除一条楼中楼，删除后无法恢复。删除他人的内容须有版务权限。", "Delete a comment. It can't be restored. Other people's comments need the moderation permission."},
 		params: []apiParam{{name: "comment_id", kind: kindInt, required: true, doc: bi{"楼中楼的编号，见 list_comments", "Comment ID, from list_comments"}}},
 		run: func(s *Server, c *apiCall) (any, error) {
 			x, err := s.svc.Comment(c.ctx, c.num("comment_id", 0))
@@ -366,24 +366,24 @@ var apiOps = []apiOp{
 	},
 	{
 		name: "add_reaction", method: http.MethodPost, path: "/posts/{post_id}/reactions", scopes: []string{forum.ScopePost},
-		doc:    bi{"给一层楼点一个表情，用的是发帖的那个名字。点过了再点还是点着，不会取消。返回这层楼现在的表情。", "React to a post, under the name you post as. Reacting twice with the same one changes nothing. Returns the post's reactions."},
+		doc:    bi{"为一层楼添加一个表情，使用发帖时的名字。重复添加不会取消。返回该楼层当前的表情。", "React to a post, under the name you post as. Reacting twice with the same one changes nothing. Returns the post's reactions."},
 		params: []apiParam{pPost, pEmoji},
 		run:    func(s *Server, c *apiCall) (any, error) { return s.apiReact(c, true) },
 	},
 	{
 		name: "remove_reaction", method: http.MethodDelete, path: "/posts/{post_id}/reactions/{emoji}", scopes: []string{forum.ScopePost},
-		doc:    bi{"取消自己点的一个表情，没点过也算成功。返回这层楼现在的表情。", "Take back your reaction; fine if there was none. Returns the post's reactions."},
+		doc:    bi{"取消自己添加的一个表情，未添加过也视为成功。返回该楼层当前的表情。", "Take back your reaction; fine if there was none. Returns the post's reactions."},
 		params: []apiParam{pPost, pEmoji},
 		run:    func(s *Server, c *apiCall) (any, error) { return s.apiReact(c, false) },
 	},
 	{
 		name: "list_reports", method: http.MethodGet, path: "/reports", scopes: []string{forum.ScopeModerate},
-		doc: bi{"列出还没处理的举报：哪层楼、举报了几次、什么理由。不说是谁举报的。处理办法：删掉那层楼（举报跟着处理完），或者用 dismiss_reports 忽略。hidden 是论坛先藏起来的（AI 审查藏的，或者举报的人够多），别人看不到：删除就是确认，忽略就是放回去。", "List open reports: which post, how many times, and why. Reporters are not named. Either delete the post, which resolves them, or call dismiss_reports. hidden means the forum has hidden the post for now (the AI spam check did, or enough people reported it): deleting confirms it, dismissing puts it back."},
+		doc: bi{"列出尚未处理的举报：所在楼层、举报次数和理由，不包含举报人。处理方法：删除该楼层（举报随之处理完毕），或用 dismiss_reports 忽略。hidden 表示论坛已暂时隐藏（由 AI 审查隐藏，或举报人数达到设定值），其他用户无法查看：删除即为确认，忽略则恢复显示。", "List open reports: which post, how many times, and why. Reporters are not named. Either delete the post, which resolves them, or call dismiss_reports. hidden means the forum has hidden the post for now (the AI spam check did, or enough people reported it): deleting confirms it, dismissing puts it back."},
 		run: apiListReports,
 	},
 	{
 		name: "dismiss_reports", method: http.MethodPost, path: "/posts/{post_id}/dismiss-reports", scopes: []string{forum.ScopeModerate},
-		doc:    bi{"忽略一层楼上所有还没处理的举报：看过了，帖子没问题。先藏起来的会放回去。", "Dismiss all open reports on a post: reviewed, nothing wrong. A post that was hidden for now is put back."},
+		doc:    bi{"忽略一层楼上所有尚未处理的举报，表示已查看且内容没有问题。已暂时隐藏的内容会恢复显示。", "Dismiss all open reports on a post: reviewed, nothing wrong. A post that was hidden for now is put back."},
 		params: []apiParam{pPost},
 		run: func(s *Server, c *apiCall) (any, error) {
 			n, err := s.svc.DismissReports(c.ctx, c.me, c.num("post_id", 0))

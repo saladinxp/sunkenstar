@@ -248,13 +248,13 @@ func TestSyncFreeze(t *testing.T) {
 	res, html := e.do(admin, "GET", "/", nil, nil)
 	expect(t, res, 200)
 	contains(t, "冻结时的首页", html, `class="ban-bar move-bar"`, "论坛正在切换到新服务器")
-	res, html = e.do(admin, "POST", "/new", url.Values{"board": {"1"}, "title": {"冻结时发帖"}, "body": {"发不出去"}}, nil)
+	res, html = e.do(admin, "POST", "/new", url.Values{"board": {"1"}, "title": {"冻结时发帖"}, "body": {"无法发布"}}, nil)
 	expect(t, res, http.StatusServiceUnavailable)
-	contains(t, "冻结时发帖", html, "论坛正在搬家")
+	contains(t, "冻结时发帖", html, "论坛正在迁移")
 	if res.Header.Get("Retry-After") == "" {
 		t.Error("503 应该带 Retry-After")
 	}
-	if _, err := e.svc.CreateThread(ctx, e.db.User.Query().FirstX(ctx), 1, "冻结时直接写数据库", "写不进去"); !errors.Is(err, db.ErrFrozen) {
+	if _, err := e.svc.CreateThread(ctx, e.db.User.Query().FirstX(ctx), 1, "冻结时直接写数据库", " 无法写入"); !errors.Is(err, db.ErrFrozen) {
 		t.Fatalf("冻结时绕过网页直接写：%v", err)
 	}
 	// 看的页面照常能打开，包括会顺手记点东西的（通知页记下新勋章看过了、今天的沉星还没挑）。
@@ -267,7 +267,7 @@ func TestSyncFreeze(t *testing.T) {
 	contains(t, "英文提示", html, "Switching to a new server")
 	// 后台显示正在切换。
 	_, frag := e.do(admin, "GET", "/admin/backup", nil, hx)
-	contains(t, "后台冻结状态", frag, "写入已经冻结")
+	contains(t, "后台冻结状态", frag, "写入已冻结")
 
 	// 重启以后照样冻结。
 	s2, err := web.New(e.cfg, e.svc, slog.New(slog.DiscardHandler), nil, nil)
@@ -299,7 +299,7 @@ func TestSyncFreeze(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, frag = e.do(admin, "POST", "/admin/backup/move/stop", url.Values{}, hx)
-	if strings.Contains(frag, "新服务器正在同步") || strings.Contains(frag, "写入已经冻结") {
+	if strings.Contains(frag, "新服务器正在同步") || strings.Contains(frag, "写入已冻结") {
 		t.Errorf("停止以后不该再显示同步状态：%.600s", frag)
 	}
 	res, _ = e.do(admin, "POST", "/new", url.Values{"board": {"1"}, "title": {"停止同步以后"}, "body": {"能发"}}, nil)

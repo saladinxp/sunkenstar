@@ -17,10 +17,10 @@ import (
 // 还是故意没有的：密码、邮箱（用户登录应用时自己同意给看的除外）、封禁、站点设置、备份和升级。
 
 var (
-	pMember = apiParam{name: "member_id", kind: kindInt, required: true, doc: bi{"用户编号：登录时 userinfo 里的 id，或者 find_member 查到的", "Member ID, from id in userinfo or from find_member"}}
+	pMember = apiParam{name: "member_id", kind: kindInt, required: true, doc: bi{"用户编号：登录时 userinfo 中的 id，或 find_member 查询到的 id", "Member ID, from id in userinfo or from find_member"}}
 	pBadge  = apiParam{name: "badge_id", kind: kindInt, required: true, doc: bi{"勋章编号，见 list_badges", "Badge ID, from list_badges"}}
-	pKey    = apiParam{name: "key", kind: kindString, required: true, doc: bi{"这一笔的编号，比如你的订单号，最多 64 个英文字符，不能有空格。同一个编号只算一次：没收到回应时原样再发一遍，不会多扣", "Your own ID for this entry, such as an order number: up to 64 printable ASCII characters, no spaces. Each key counts once, so if you get no answer, send the same request again"}}
-	pWhy    = apiParam{name: "reason", kind: kindString, required: true, doc: bi{"原因，用户在星砂流水里看得到，最多 100 个字", "Reason, shown in the member's stardust history, up to 100 characters"}}
+	pKey    = apiParam{name: "key", kind: kindString, required: true, doc: bi{"该笔操作的编号，例如订单号，最多 64 个英文字符，不能包含空格。同一编号只处理一次：未收到响应时原样重发，不会重复扣除", "Your own ID for this entry, such as an order number: up to 64 printable ASCII characters, no spaces. Each key counts once, so if you get no answer, send the same request again"}}
+	pWhy    = apiParam{name: "reason", kind: kindString, required: true, doc: bi{"原因，用户可在星砂流水中看到，最多 100 个字", "Reason, shown in the member's stardust history, up to 100 characters"}}
 )
 
 // muteDurations 是应用能禁言多久。没有永久：那是管理员的事。
@@ -31,8 +31,8 @@ func init() { apiOps = append(apiOps, memberOps...) }
 var memberOps = []apiOp{
 	{
 		name: "find_member", method: http.MethodGet, path: "/members", scopes: []string{forum.ScopeMembers},
-		doc:    bi{"按名字找用户，要写全名，不分大小写。", "Find a member by full name, case-insensitive."},
-		params: []apiParam{{name: "name", kind: kindString, required: true, doc: bi{"用户的名字", "Member name"}}},
+		doc:    bi{"按名字查找用户，须填写完整名字，不区分大小写。", "Find a member by full name, case-insensitive."},
+		params: []apiParam{{name: "name", kind: kindString, required: true, doc: bi{"用户名", "Member name"}}},
 		run: func(s *Server, c *apiCall) (any, error) {
 			u, err := s.svc.UserByName(c.ctx, c.str("name"))
 			if err != nil {
@@ -46,7 +46,7 @@ var memberOps = []apiOp{
 	},
 	{
 		name: "get_member", method: http.MethodGet, path: "/members/{member_id}", scopes: []string{forum.ScopeMembers},
-		doc:    bi{"看一个用户的公开资料：名字、头像、等级、头衔、身份、注册时间、是不是会员（vip），还有他同意过让你做什么（allowed）。有“给会员天数”权限的，还有会员到什么时候（vip_until）。", "A member's public profile: name, avatar, level, title, role, join date, whether they are a premium member (vip), and what they have allowed your app to do (allowed). With the vip permission, also when their premium ends (vip_until)."},
+		doc:    bi{"查看用户的公开资料：名字、头像、等级、头衔、身份、注册时间、是否为会员（vip），以及该用户同意授予你的权限（allowed）。拥有“发放会员天数”权限的，还可查看会员到期时间（vip_until）。", "A member's public profile: name, avatar, level, title, role, join date, whether they are a premium member (vip), and what they have allowed your app to do (allowed). With the vip permission, also when their premium ends (vip_until)."},
 		params: []apiParam{pMember},
 		run: func(s *Server, c *apiCall) (any, error) {
 			u, err := s.svc.Member(c.ctx, c.num("member_id", 0))
@@ -58,10 +58,10 @@ var memberOps = []apiOp{
 	},
 	{
 		name: "change_coins", method: http.MethodPost, path: "/members/{member_id}/coins", scopes: []string{forum.ScopeCoins},
-		doc: bi{"加（正数）或者扣（负数）星砂。扣的时候要用户登录过你的应用、同意了这一项，余额不够就一点也不扣。加的时候每天有上限，在后台设。", "Add (positive) or take (negative) stardust. Taking requires that the member has signed in to your app and allowed it, and fails without taking anything if they don't have enough. Adding is limited per day by the admin."},
+		doc: bi{"增加（正数）或扣除（负数）星砂。扣除时，用户须登录过你的应用并同意此项权限，余额不足则不扣除。增加有每日上限，在后台设置。", "Add (positive) or take (negative) stardust. Taking requires that the member has signed in to your app and allowed it, and fails without taking anything if they don't have enough. Adding is limited per day by the admin."},
 		params: []apiParam{
 			pMember,
-			{name: "amount", kind: kindInt, required: true, doc: bi{"多少，不能是 0；负数是扣", "How much, not 0; negative takes"}},
+			{name: "amount", kind: kindInt, required: true, doc: bi{"数额，不能为 0；负数表示扣除", "How much, not 0; negative takes"}},
 			pKey, pWhy,
 		},
 		run: func(s *Server, c *apiCall) (any, error) {
@@ -75,8 +75,8 @@ var memberOps = []apiOp{
 	},
 	{
 		name: "refund_coins", method: http.MethodPost, path: "/members/{member_id}/refund", scopes: []string{forum.ScopeCoins},
-		doc:    bi{"把你扣过的一笔原样退回去，不算在每天加星砂的上限里。同一笔只退一次。", "Give back one of your deductions in full. Refunds don't count toward the daily limit, and each deduction can be refunded once."},
-		params: []apiParam{pMember, {name: "key", kind: kindString, required: true, doc: bi{"扣的那一笔的 key", "The key of the deduction"}}, pWhy},
+		doc:    bi{"将扣除的一笔星砂全额退回，不计入每日增加星砂的上限。同一笔只能退回一次。", "Give back one of your deductions in full. Refunds don't count toward the daily limit, and each deduction can be refunded once."},
+		params: []apiParam{pMember, {name: "key", kind: kindString, required: true, doc: bi{"扣除该笔时使用的 key", "The key of the deduction"}}, pWhy},
 		run: func(s *Server, c *apiCall) (any, error) {
 			x, again, err := s.svc.AppRefund(c.ctx, c.app, c.num("member_id", 0), c.str("key"), c.str("reason"))
 			return coinOf(x, again), err
@@ -84,10 +84,10 @@ var memberOps = []apiOp{
 	},
 	{
 		name: "give_vip", method: http.MethodPost, path: "/members/{member_id}/vip", scopes: []string{forum.ScopeVIP},
-		doc: bi{"给用户开通会员，没到期的往后加。他会收到通知，写着是你的应用给的。每天一共最多给几天在后台设；会员插件没打开时给不了。", "Give a member premium days; if they already have premium, the days are added after its end. They are notified, with your app's name. The admin sets how many days you may give per day in total. Fails while the premium plugin is off."},
+		doc: bi{"为用户开通会员，未到期的顺延。用户会收到通知，其中注明由你的应用发放。每日发放总天数的上限在后台设置；会员插件未开启时无法发放。", "Give a member premium days; if they already have premium, the days are added after its end. They are notified, with your app's name. The admin sets how many days you may give per day in total. Fails while the premium plugin is off."},
 		params: []apiParam{
 			pMember,
-			{name: "days", kind: kindInt, required: true, doc: bi{"几天，1 到 3650", "How many days, 1 to 3650"}},
+			{name: "days", kind: kindInt, required: true, doc: bi{"天数，1 到 3650", "How many days, 1 to 3650"}},
 			pKey,
 		},
 		run: func(s *Server, c *apiCall) (any, error) {
@@ -97,8 +97,8 @@ var memberOps = []apiOp{
 	},
 	{
 		name: "refund_vip", method: http.MethodPost, path: "/members/{member_id}/vip/refund", scopes: []string{forum.ScopeVIP}, destroys: true,
-		doc:    bi{"退掉你给过的一笔会员，收回那一笔里还没用完的天数，别处来的（管理员给的、商城换的、别的应用给的）不动。返回的 days 是负数，收回了几天，不满一天的算一天；已经用完了就是 0。同一笔只退一次，退掉的不还给今天的额度。", "Take back one of your grants: only its unused days. Days from anywhere else (the admin, the shop, other apps) stay. days in the response is negative, how many were taken back, with part of a day counted as one, or 0 if all were used. Each grant can be refunded once, and refunds don't free up today's limit."},
-		params: []apiParam{pMember, {name: "key", kind: kindString, required: true, doc: bi{"给的那一笔的 key", "The key of the grant"}}},
+		doc:    bi{"退回已发放的一笔会员，收回该笔中尚未使用的天数，其他来源（管理员发放、商城兑换、其他应用发放）的天数不受影响。返回的 days 为负数，表示收回的天数，不足一天按一天计；已全部使用则为 0。同一笔只能退回一次，退回的天数不返还到当日额度。", "Take back one of your grants: only its unused days. Days from anywhere else (the admin, the shop, other apps) stay. days in the response is negative, how many were taken back, with part of a day counted as one, or 0 if all were used. Each grant can be refunded once, and refunds don't free up today's limit."},
+		params: []apiParam{pMember, {name: "key", kind: kindString, required: true, doc: bi{"发放该笔时使用的 key", "The key of the grant"}}},
 		run: func(s *Server, c *apiCall) (any, error) {
 			x, again, err := s.svc.AppTakeVIP(c.ctx, c.app, c.num("member_id", 0), c.str("key"))
 			return vipOf(x, again), err
@@ -106,7 +106,7 @@ var memberOps = []apiOp{
 	},
 	{
 		name: "list_badges", method: http.MethodGet, path: "/badges", scopes: []string{forum.ScopeBadges},
-		doc: bi{"列出你能发的勋章（管理员在后台“勋章”里做的）。", "List the badges you may give, made by the admin under Admin → Badges."},
+		doc: bi{"列出可发放的勋章（由管理员在后台“勋章”中创建）。", "List the badges you may give, made by the admin under Admin → Badges."},
 		run: func(s *Server, c *apiCall) (any, error) {
 			bs, err := s.svc.SiteBadges(c.ctx)
 			if err != nil {
@@ -123,24 +123,24 @@ var memberOps = []apiOp{
 	},
 	{
 		name: "give_badge", method: http.MethodPost, path: "/members/{member_id}/badges", scopes: []string{forum.ScopeBadges},
-		doc:    bi{"给用户发一枚勋章，他会收到通知。已经有了的再发一次没有影响。", "Give a member a badge; they are notified. Giving one they already have does nothing."},
+		doc:    bi{"向用户发放一枚勋章，用户会收到通知。已拥有该勋章时重复发放没有影响。", "Give a member a badge; they are notified. Giving one they already have does nothing."},
 		params: []apiParam{pMember, pBadge},
 		run:    func(s *Server, c *apiCall) (any, error) { return apiBadge(s, c, true) },
 	},
 	{
 		name: "take_badge", method: http.MethodDelete, path: "/members/{member_id}/badges/{badge_id}", scopes: []string{forum.ScopeBadges}, destroys: true,
-		doc:    bi{"收回一枚勋章，比如到期了。", "Take a badge back, for example when it expires."},
+		doc:    bi{"收回一枚勋章，例如已到期的勋章。", "Take a badge back, for example when it expires."},
 		params: []apiParam{pMember, pBadge},
 		run:    func(s *Server, c *apiCall) (any, error) { return apiBadge(s, c, false) },
 	},
 	{
 		name: "notify_member", method: http.MethodPost, path: "/members/{member_id}/notifications", scopes: []string{forum.ScopeNotify},
-		doc: bi{"给用户发一条通知，出现在他的铃铛里，写着是你的应用发的。要他登录过你的应用、同意了这一项；一个人一天最多 10 条。", "Send a member a notification. It shows under their bell with your app's name. They must have signed in to your app and allowed it; up to 10 a day per member."},
+		doc: bi{"向用户发送一条通知，显示在其通知铃铛中，并注明由你的应用发送。用户须登录过你的应用并同意此项权限；每位用户每天最多 10 条。", "Send a member a notification. It shows under their bell with your app's name. They must have signed in to your app and allowed it; up to 10 a day per member."},
 		params: []apiParam{
 			pMember,
 			{name: "text", kind: kindString, required: true, doc: bi{"内容，纯文字，最多 200 个字", "Plain text, up to 200 characters"}},
-			{name: "link", kind: kindString, doc: bi{"点开去哪里：论坛里的地址（/ 开头），或者你登记的网站上的地址", "Where it leads: a path on the forum (starting with /) or an address on your registered website"}},
-			{name: "key", kind: kindString, doc: bi{"这一条的编号，写了的话同一个编号只发一次", "Your own ID for it; with a key, each one is sent once"}},
+			{name: "link", kind: kindString, doc: bi{"点击后跳转的地址：论坛内的地址（以 / 开头），或你登记的网站上的地址", "Where it leads: a path on the forum (starting with /) or an address on your registered website"}},
+			{name: "key", kind: kindString, doc: bi{"该条通知的编号，填写后同一编号只发送一次", "Your own ID for it; with a key, each one is sent once"}},
 		},
 		run: func(s *Server, c *apiCall) (any, error) {
 			u, err := s.svc.Member(c.ctx, c.num("member_id", 0))
@@ -155,11 +155,11 @@ var memberOps = []apiOp{
 	},
 	{
 		name: "mute_member", method: http.MethodPost, path: "/members/{member_id}/mute", scopes: []string{forum.ScopeMute},
-		doc: bi{"禁言：还能登录和看帖，不能发言。已经禁言得更久、或者封禁着的不动，返回 403。写进版务日志。", "Mute a member: they can still sign in and read, but not post. Someone already muted for longer or banned is left as is (403). Written to the moderation log."},
+		doc: bi{"禁言：用户仍可登录和浏览，不能发言。对已被禁言更长时间或已被封禁的用户不作更改，返回 403。操作会记入版务日志。", "Mute a member: they can still sign in and read, but not post. Someone already muted for longer or banned is left as is (403). Written to the moderation log."},
 		params: []apiParam{
 			pMember,
-			{name: "duration", kind: kindString, required: true, enum: muteDurations, doc: bi{"多久", "For how long"}},
-			{name: "reason", kind: kindString, doc: bi{"为什么，对方看得到", "Why; the member can see it"}},
+			{name: "duration", kind: kindString, required: true, enum: muteDurations, doc: bi{"时长", "For how long"}},
+			{name: "reason", kind: kindString, doc: bi{"理由，对方可见", "Why; the member can see it"}},
 		},
 		run: func(s *Server, c *apiCall) (any, error) {
 			u, err := s.svc.Member(c.ctx, c.num("member_id", 0))
@@ -175,7 +175,7 @@ var memberOps = []apiOp{
 	},
 	{
 		name: "unmute_member", method: http.MethodDelete, path: "/members/{member_id}/mute", scopes: []string{forum.ScopeMute},
-		doc:    bi{"解除禁言。封禁解不了，那要管理员来。", "Lift a mute. Bans can only be lifted by a moderator."},
+		doc:    bi{"解除禁言。无法解除封禁，封禁须由管理员解除。", "Lift a mute. Bans can only be lifted by a moderator."},
 		params: []apiParam{pMember},
 		run: func(s *Server, c *apiCall) (any, error) {
 			u, err := s.svc.Unmute(c.ctx, c.me, c.num("member_id", 0))

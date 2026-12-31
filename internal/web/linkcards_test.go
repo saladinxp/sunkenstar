@@ -147,7 +147,7 @@ func TestLinkCards(t *testing.T) {
 	if res, _ := e.do(cat, "POST", "/admin/storage/cards", url.Values{}, nil); res.StatusCode < 400 {
 		t.Fatalf("用户改了后台的开关：%d", res.StatusCode)
 	}
-	if _, html = e.do(boss, "POST", "/admin/storage/cards", url.Values{}, nil); !strings.Contains(html, "存好了，已经生效") {
+	if _, html = e.do(boss, "POST", "/admin/storage/cards", url.Values{}, nil); !strings.Contains(html, "已保存并生效") {
 		t.Fatal("没存成")
 	}
 	if _, html = e.do(guest, "GET", path, nil, nil); strings.Contains(html, "lcard-main") || !strings.Contains(html, `>https://news.example.com/a</a>`) {

@@ -269,9 +269,9 @@ func (s *Service) Board(ctx context.Context, id int) (*ent.Board, error) {
 type defaultBoard struct{ slug, color, zhName, zhDesc, twName, twDesc, enName, enDesc string }
 
 var defaultBoards = []defaultBoard{
-	{"chat", "red", "闲聊灌水", "想到什么说什么", "閒聊灌水", "想到什麼說什麼", "Off-topic", "Whatever's on your mind"},
-	{"melon", "green", "吃瓜", "瓜田里的大事小事", "吃瓜", "瓜田裡的大事小事", "Gossip", "Drama, big and small"},
-	{"games", "blue", "游戏", "开黑、攻略、吐槽", "遊戲", "組隊、攻略、吐槽", "Games", "Squads, guides and rants"},
+	{"chat", "red", "闲聊灌水", "不限主题的日常交流", "閒聊灌水", "不限主題的日常交流", "Off-topic", "Whatever's on your mind"},
+	{"melon", "green", "吃瓜", "热点事件与话题讨论", "吃瓜", "熱門事件與話題討論", "Gossip", "Drama, big and small"},
+	{"games", "blue", "游戏", "组队、攻略与评测", "遊戲", "組隊、攻略與評測", "Games", "Squads, guides and rants"},
 	{"screen", "plum", "影视", "电影、剧集、动画", "影視", "電影、影集、動畫", "Movies & TV", "Films, shows and anime"},
 	{"meta", "ink", "站务", "建议、反馈、公告", "站務", "建議、回饋、公告", "Meta", "Feedback and announcements"},
 }

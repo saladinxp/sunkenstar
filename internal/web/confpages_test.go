@@ -56,7 +56,7 @@ func TestConfGuards(t *testing.T) {
 	alice := regUser(t, e, "alice")
 	form := vals("id", "1", "secret", "2", "mode", "auto", "lang", "en", "max", "0", "file", "0", "keep", "0")
 	for _, p := range confPosts {
-		for who, c := range map[string]*http.Client{"普通用户": alice, "没登录的": e.client(false)} {
+		for who, c := range map[string]*http.Client{"普通用户": alice, "查看验证框能否正常显示": e.client(false)} {
 			if res, _ := e.do(c, "POST", p, form, nil); res.StatusCode != http.StatusForbidden && res.StatusCode != http.StatusNotFound && !strings.HasPrefix(location(res), "/login") {
 				t.Errorf("%s %s：%d %s", who, p, res.StatusCode, location(res))
 			}
@@ -69,7 +69,7 @@ func TestConfGuards(t *testing.T) {
 			continue
 		}
 		res, html := e.do(admin, "POST", p, form, nil)
-		if res.StatusCode != http.StatusForbidden || !strings.Contains(html, "先再输一遍密码") {
+		if res.StatusCode != http.StatusForbidden || !strings.Contains(html, "请再次输入密码") {
 			t.Errorf("%s 该先确认是本人：%d", p, res.StatusCode)
 		}
 	}
@@ -96,7 +96,7 @@ func TestConfOAuth(t *testing.T) {
 
 	const post = "/admin/signin/oauth/qq"
 	for _, c := range []struct{ id, secret, want string }{
-		{"", "x", "ID 没填"}, {"qq-id", "", "密钥没填"}, {"qq\x01id", "x", "ID 没填"},
+		{"", "x", "ID 未填写"}, {"qq-id", "", "密钥未填写"}, {"qq\x01id", "x", "ID 未填写"},
 	} {
 		res, html := e.do(admin, "POST", post, vals("id", c.id, "secret", c.secret), nil)
 		expect(t, res, http.StatusUnprocessableEntity)
@@ -108,7 +108,7 @@ func TestConfOAuth(t *testing.T) {
 	res, _ := e.do(admin, "POST", post, vals("id", " qq-id ", "secret", "qq-secret"), nil)
 	goesTo(t, "存 QQ", res, "/admin/signin?done=qq")
 	_, html = e.do(admin, "GET", location(res), nil, nil)
-	contains(t, "存好以后", html, "登录页已经有这个按钮", `value="qq-id"`, "已经存着了", "/admin/signin/oauth/qq/off")
+	contains(t, "存好以后", html, "登录页已显示此按钮", `value="qq-id"`, "已保存", "/admin/signin/oauth/qq/off")
 	lacksText(t, "存好以后", html, `value="qq-secret"`)
 
 	// 不用重启，真的能登录。
@@ -128,7 +128,7 @@ func TestConfOAuth(t *testing.T) {
 	// 只改 ID 不填密钥：不能把存着的密钥配给别的应用。ID 没变就接着用。
 	res, html = e.do(admin, "POST", post, vals("id", "other", "secret", ""), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "换了 ID", html, "密钥要重新填一遍")
+	contains(t, "换了 ID", html, "请重新填写密钥")
 	res, _ = e.do(admin, "POST", post, vals("id", "qq-id", "secret", ""), nil)
 	expect(t, res, http.StatusSeeOther)
 	if c := e.reload(); c.OAuthQQID != "qq-id" || c.OAuthQQSecret != "qq-secret" {
@@ -210,11 +210,11 @@ func TestConfSMS(t *testing.T) {
 
 	res, html := e.do(admin, "POST", "/admin/signin/sms", vals("provider", "tencent", "params", "min"), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	if n := strings.Count(html, "这一项要填。"); n != 4 { // 密钥 ID、签名、模板、SdkAppId
+	if n := strings.Count(html, "此项必填。"); n != 4 { // 密钥 ID、签名、模板、SdkAppId
 		t.Errorf("该有 4 项没填，实际 %d", n)
 	}
-	contains(t, "没填全", html, "密钥没填", "只能写 code 或者 code,min")
-	form := vals("provider", "aliyun", "key_id", "sms-key-id", "key_secret", "sms-key-secret", "sign", "【沉星】", "app_id", "用不上的", "params", "乱写")
+	contains(t, "没填全", html, "密钥未填写", "只能填写 code 或 code,min")
+	form := vals("provider", "aliyun", "key_id", "sms-key-id", "key_secret", "sms-key-secret", "sign", "【沉星】", "app_id", "关闭后用户无法看到", "params", "乱写")
 	res, _ = e.do(admin, "POST", "/admin/signin/sms", form, nil)
 	goesTo(t, "存短信", res, "/admin/signin?done=sms#sms")
 	c := e.reload()
@@ -237,7 +237,7 @@ func TestConfSMS(t *testing.T) {
 	form.Set("params", "code")
 	res, html = e.do(admin, "POST", "/admin/signin/sms", form, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "换一家", html, "密钥要重新填一遍")
+	contains(t, "换一家", html, "请重新填写密钥")
 	form.Set("provider", "aliyun")
 	form.Set("sign", "沉星")
 	res, _ = e.do(admin, "POST", "/admin/signin/sms", form, nil)
@@ -264,13 +264,13 @@ func TestConfTurnstile(t *testing.T) {
 	const post = "/admin/captcha/turnstile"
 	res, html := e.do(admin, "POST", post, vals("site_key", "site", "secret", "wrong"), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "secret 不对", html, "Cloudflare 不认这个 secret", `name="force" value="1"`, `value="wrong"`)
+	contains(t, "secret 不对", html, "Cloudflare 不接受此 secret", `name="force" value="1"`, `value="wrong"`)
 	if e.configFile() != "" || res.Header.Get("Cache-Control") != "no-store" {
 		t.Fatal("没通过不该存")
 	}
 	res, html = e.do(admin, "POST", post, vals("site_key", "same", "secret", "same"), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "填了同一个", html, "两个框里填的是同一个")
+	contains(t, "填了同一个", html, "两个输入框填写的内容相同")
 
 	res, _ = e.do(admin, "POST", post, vals("site_key", "site", "secret", "test-secret"), nil)
 	goesTo(t, "存 Turnstile", res, "/admin/captcha?done=turnstile")
@@ -281,7 +281,7 @@ func TestConfTurnstile(t *testing.T) {
 	srv.Close() // 连不上 Cloudflare：说清楚，能照样存
 	res, html = e.do(admin, "POST", post, vals("site_key", "site2", "secret", "s2"), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "连不上", html, "没连上 Cloudflare")
+	contains(t, "连不上", html, "无法连接 Cloudflare")
 	res, _ = e.do(admin, "POST", post, vals("site_key", "site2", "secret", "s2", "force", "1"), nil)
 	expect(t, res, http.StatusSeeOther)
 	if c := e.reload(); c.TurnstileSiteKey != "site2" || c.TurnstileSecret != "s2" {
@@ -323,12 +323,12 @@ func TestConfStorage(t *testing.T) {
 		return f
 	}
 	for want, kv := range map[string][]string{
-		"填 0 到 100 的整数":    {"max", "200"},
-		"要填 https 开头的完整地址": {"public", "http://img.example.com"},
-		"要写明桶在哪个区域":        {"endpoint", ""},
-		"要填 http 或 https":  {"endpoint", "s3.example.com"},
-		"这一项要填":            {"bucket", ""},
-		"密钥没填":             {"secret", ""},
+		"请填写 0 到 100 的整数":   {"max", "200"},
+		"请填写 https 开头的完整地址": {"public", "http://img.example.com"},
+		"需要注明桶所在的区域":        {"endpoint", ""},
+		"请填写 http 或 https":  {"endpoint", "s3.example.com"},
+		"此项必填":              {"bucket", ""},
+		"密钥未填写":             {"secret", ""},
 	} {
 		res, html := e.do(admin, "POST", post, form(kv...), nil)
 		expect(t, res, http.StatusUnprocessableEntity)
@@ -337,10 +337,10 @@ func TestConfStorage(t *testing.T) {
 	// 桶没有打开公开读：传得上去，访客看不到。什么都不留下，也不存。
 	res, html := e.do(admin, "POST", post, form(), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "打不开", html, "看看桶有没有打开公开读", "HTTP 403", `name="force"`)
+	contains(t, "打不开", html, "以及图片访问地址是否正确", "HTTP 403", `name="force"`)
 	res, html = e.do(admin, "POST", post, form("secret", "wrong"), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "密钥不对", html, "图片没传上去")
+	contains(t, "密钥不对", html, "图片上传失败")
 	if e.configFile() != "" || len(bucket.Keys()) != 0 {
 		t.Fatalf("不该存，也不该留下东西：%v\n%s", bucket.Keys(), e.configFile())
 	}
@@ -352,7 +352,7 @@ func TestConfStorage(t *testing.T) {
 		t.Fatalf("试的那张要删掉：%v", bucket.Keys())
 	}
 	_, html = e.do(admin, "GET", location(res), nil, nil)
-	contains(t, "存好以后", html, "传了一张小图片，能打开", `value="s3" checked`)
+	contains(t, "存好以后", html, "已上传一张测试图片", `value="s3" checked`)
 	lacksText(t, "存好以后", html, bucket.SecretKey)
 	res, second := e.upload(admin, "b.png", testPNG(t, 20, 20, color.RGBA{9, 9, 9, 255}))
 	expect(t, res, http.StatusOK)
@@ -387,7 +387,7 @@ func TestConfStorage(t *testing.T) {
 	// 再换过去：密钥不用重填；接口地址变了就要。
 	res, html = e.do(admin, "POST", post, form("secret", "", "endpoint", "https://evil.example.com"), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "换了接口地址", html, "密钥要重新填一遍")
+	contains(t, "换了接口地址", html, "请重新填写密钥")
 	res, _ = e.do(admin, "POST", post, form("secret", ""), nil)
 	goesTo(t, "再换过去", res, "/admin/storage?done=tested")
 }
@@ -457,8 +457,8 @@ func TestConfBackup(t *testing.T) {
 		return f
 	}
 	for want, kv := range map[string][]string{
-		"填 0 到 1000 的整数": {"keep", "-1"}, "这一项要填": {"key", "", "secret", ""}, "密钥没填": {"secret", ""},
-		"不能有 ..": {"prefix", "../x"}, "要写明桶在哪个区域": {"endpoint", ""},
+		"请填写 0 到 1000 的整数": {"keep", "-1"}, "此项必填": {"key", "", "secret", ""}, "密钥未填写": {"secret", ""},
+		"不能包含 ..": {"prefix", "../x"}, "需要注明桶所在的区域": {"endpoint", ""},
 	} {
 		res, html := e.do(admin, "POST", post, form(kv...), nil)
 		expect(t, res, http.StatusUnprocessableEntity)
@@ -466,7 +466,7 @@ func TestConfBackup(t *testing.T) {
 	}
 	res, html := e.do(admin, "POST", post, form("secret", "wrong"), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "密钥不对", html, "试了一下没通过", `name="force"`)
+	contains(t, "密钥不对", html, "测试未通过", `name="force"`)
 	if e.configFile() != "" {
 		t.Fatal("没通过不该存")
 	}
@@ -476,7 +476,7 @@ func TestConfBackup(t *testing.T) {
 		t.Fatalf("试的文件要删掉：%v", srv.Keys())
 	}
 	_, html = e.do(admin, "GET", "/admin/backup", nil, nil)
-	contains(t, "存好以后", html, "每次备份完传一份过去", `value="backups/"`)
+	contains(t, "存好以后", html, "每次备份完成后上传一份", `value="backups/"`)
 	lacksText(t, "存好以后", html, srv.SecretKey)
 
 	// 马上生效：备份完真的传过去了。
@@ -498,7 +498,7 @@ func TestConfBackup(t *testing.T) {
 	goesTo(t, "只改份数", res, "/admin/backup?done=saved#bak-set")
 	res, html = e.do(admin, "POST", "/admin/storage", vals("max", "5", "file", "0", "kind", "s3", "endpoint", srv.URL, "bucket", srv.Bucket, "key", "k", "secret", "s", "public", "https://img.example.com"), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "图片放备份的桶", html, "这个桶正在放备份")
+	contains(t, "图片放备份的桶", html, "此桶正在用于存放备份")
 
 	// 关掉：桶名去掉，别的留着。
 	res, _ = e.do(admin, "POST", post, form("remote", "", "secret", "", "keep", "9"), nil)
@@ -507,7 +507,7 @@ func TestConfBackup(t *testing.T) {
 		t.Fatalf("%+v", c)
 	}
 	_, html = e.do(admin, "GET", "/admin/backup", nil, nil)
-	contains(t, "关掉以后", html, "别的地方还没有")
+	contains(t, "关掉以后", html, "异地暂无备份")
 }
 
 // 备份和图片用同一个账号：只填桶名就行；不能是同一个桶。
@@ -518,11 +518,11 @@ func TestConfBackupShared(t *testing.T) {
 	res, _ := e.do(admin, "POST", "/admin/storage", vals("max", "5", "file", "0", "kind", "s3", "endpoint", srv.URL, "bucket", "images", "key", srv.AccessKey, "secret", srv.SecretKey, "public", "https://img.example.com", "force", "1"), nil)
 	expect(t, res, http.StatusSeeOther)
 	_, html := e.do(admin, "GET", "/admin/backup", nil, nil)
-	contains(t, "备份页", html, "这里只填桶名就行")
+	contains(t, "备份页", html, "此处只需填写桶名")
 	form := vals("keep", "7", "remote", "1", "bucket", "images", "remote_keep", "30")
 	res, html = e.do(admin, "POST", "/admin/backup/settings", form, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "同一个桶", html, "这是放图片的桶")
+	contains(t, "同一个桶", html, "此桶用于存放图片")
 	form.Set("bucket", srv.Bucket)
 	res, _ = e.do(admin, "POST", "/admin/backup/settings", form, nil)
 	goesTo(t, "只填桶名", res, "/admin/backup?done=tested#bak-set")
@@ -537,7 +537,7 @@ func TestConfLocaleAndUpdate(t *testing.T) {
 		t.Errorf("启动时就该按站点时区算钟点：%v %v", bak, upd)
 	}
 	_, html := e.do(admin, "GET", "/admin/site", nil, nil)
-	contains(t, "站名和外观", html, `action="/admin/site/locale#locale"`, "东京 (UTC+09:00)", "跟服务器一样")
+	contains(t, "站名和外观", html, `action="/admin/site/locale#locale"`, "东京 (UTC+09:00)", "与服务器一致 (UTC")
 	res, _ := e.do(admin, "POST", "/admin/site/locale", vals("lang", "en", "timezone", "Asia/Tokyo"), nil)
 	goesTo(t, "改语言", res, "/admin/site?done=1")
 	if e.svc.Zone().String() != "Asia/Tokyo" {
@@ -661,7 +661,7 @@ func TestConfWriteFails(t *testing.T) {
 		if res.StatusCode != http.StatusInternalServerError {
 			t.Errorf("%s：%d", path, res.StatusCode)
 		}
-		contains(t, path, html, "没存成，设置还是原来的", c.keep)
+		contains(t, path, html, "保存失败，设置未更改", c.keep)
 	}
 	guest := e.client(false)
 	if _, html := e.do(guest, "GET", "/login", nil, nil); strings.Contains(html, "/oauth/qq") || strings.Contains(html, "/login/phone") || strings.Contains(html, `<html lang="en"`) {

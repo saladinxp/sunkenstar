@@ -39,7 +39,7 @@ func TestVideoThread(t *testing.T) {
 	}
 	// 没抓封面（测试默认关着）：信息栏只有网站名和去原网站看的链接。
 	if !strings.Contains(html, `<span class="vh-site">哔哩哔哩</span>`) || strings.Contains(html, "vh-title") ||
-		!strings.Contains(html, `<a class="vh-open" href="https://www.bilibili.com/video/BV1GJ411x7h7" target="_blank" rel="nofollow ugc noopener">去哔哩哔哩看`) {
+		!strings.Contains(html, `<a class="vh-open" href="https://www.bilibili.com/video/BV1GJ411x7h7" target="_blank" rel="nofollow ugc noopener">前往哔哩哔哩观看`) {
 		t.Fatal("信息栏应写着网站名和去原网站看的链接")
 	}
 	if strings.Count(html, `<figure class="video"`) != 1 || !strings.Contains(html, "<p>先说两句</p>") || !strings.Contains(html, "<p>后面的介绍</p>") {

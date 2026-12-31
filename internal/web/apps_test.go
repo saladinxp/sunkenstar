@@ -23,7 +23,7 @@ const shopCB = "https://shop.example/cb?from=forum"
 func newWebApp(t *testing.T, e *env, boss string, capCoins int, scopes ...string) (string, *ent.App) {
 	t.Helper()
 	key, a, err := e.svc.CreateApp(context.Background(), mustUser(t, e, boss), forum.AppInput{
-		Name: "小卖部", About: "拿星砂换东西", HomeURL: "https://shop.example", Callbacks: shopCB, Scopes: scopes, CoinCap: capCoins,
+		Name: "小卖部", About: "星砂兑换东西", HomeURL: "https://shop.example", Callbacks: shopCB, Scopes: scopes, CoinCap: capCoins,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -85,8 +85,8 @@ func TestConnectFlow(t *testing.T) {
 	expect(t, res, http.StatusSeeOther)
 	res, page := e.do(c, "GET", res.Header.Get("Location"), nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "同意页", page, "用论坛账号登录“小卖部”", "拿星砂换东西", "shop.example", "知道你是 bob", "扣你的星砂", "看你的邮箱")
-	lacksText(t, "同意页", page, "给你发通知")
+	contains(t, "同意页", page, "用论坛账号登录“小卖部”", "星砂兑换东西", "shop.example", "获取你的身份：bob", "扣除你的星砂", "查看你的邮箱")
+	lacksText(t, "同意页", page, "向你发送通知")
 
 	// 不同意。
 	f := formOf(page)
@@ -173,14 +173,14 @@ func TestConnectFlow(t *testing.T) {
 	// 用户在设置里看得到，取消以后访问令牌马上失效，下次重新问。
 	res, page = e.do(c, "GET", "/settings/security", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "设置", page, "用论坛账号登录过的应用", "小卖部", "扣星砂、看邮箱")
+	contains(t, "设置", page, "用论坛账号登录过的应用", "小卖部", "扣除星砂、查看邮箱")
 	res, _ = e.do(c, "POST", "/settings/apps/"+strconv.Itoa(a.ID)+"/delete", url.Values{}, nil)
 	goesTo(t, "取消", res, "/settings/security?app=out#apps")
 	if res, _ = who.raw("GET", "/oauth/userinfo", ""); res.StatusCode != 401 {
 		t.Fatal("取消以后访问令牌还能用：", res.StatusCode)
 	}
 	_, page = e.do(c, "GET", start, nil, nil)
-	contains(t, "取消以后", page, "同意，去登录")
+	contains(t, "取消以后", page, "同意并登录")
 }
 
 // 参数不对时不能往外跳：谁都能拼一个地址把人引过来。
@@ -218,7 +218,7 @@ func TestConnectBad(t *testing.T) {
 	}
 	res, page := get()
 	expect(t, res, http.StatusOK)
-	contains(t, "同意页", page, "同意，去登录")
+	contains(t, "同意页", page, "同意并登录")
 
 	// 别的网站上的表单不能替人点同意。
 	f := formOf(page)
@@ -310,7 +310,7 @@ func TestAppAPI(t *testing.T) {
 
 	a.call(200, "POST", m+"/notifications", obj{"text": "<b>发货了</b>", "link": "https://shop.example/o/1"})
 	_, page := e.do(bobc, "GET", "/notifications", nil, nil)
-	contains(t, "通知页", page, "应用发来的", "小卖部", "&lt;b&gt;发货了", `href="https://shop.example/o/1"`)
+	contains(t, "通知页", page, "应用通知", "小卖部", "&lt;b&gt;发货了", `href="https://shop.example/o/1"`)
 	_, page = e.do(bobc, "GET", "/wallet", nil, nil)
 	contains(t, "钱包", page, "外接应用", "小卖部：买杯子", "小卖部：没货")
 
@@ -347,14 +347,14 @@ func TestAppsAdmin(t *testing.T) {
 	}
 	res, page := e.do(admin, "GET", "/admin/apps", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "空的", page, "外接应用", "接一个应用", `value="coins"`, `value="email"`)
+	contains(t, "空的", page, "外接应用", "接入应用", `value="coins"`, `value="email"`)
 	lacksText(t, "空的", page, " checked")
 
 	form := url.Values{"name": {"抽奖"}, "home": {"https://draw.example"}, "callbacks": {"https://draw.example/a\r\nhttps://draw.example/b"}, "scope": {"coins", "vip"}, "cap": {"5"}, "vip_cap": {"300"}}
 	e.web.ForgetProofs()
 	res, page = e.do(admin, "POST", "/admin/apps", form, nil)
 	expect(t, res, http.StatusForbidden)
-	contains(t, "确认页", page, "改外接应用")
+	contains(t, "确认页", page, "修改外接应用")
 	form.Set("confirm_password", "password-阿猫")
 	res, page = e.do(admin, "POST", "/admin/apps", form, nil)
 	expect(t, res, http.StatusOK)
@@ -370,7 +370,7 @@ func TestAppsAdmin(t *testing.T) {
 	at := "/admin/apps/" + strconv.Itoa(rows[0].ID)
 	_, page = e.do(admin, "GET", "/admin/apps", nil, nil)
 	lacksText(t, "再打开", page, m[1])
-	contains(t, "再打开", page, "<small>draw.example</small>", "<span>用论坛账号登录</span>", "<span>加减星砂</span>", "<span>给会员天数</span>", "上次使用", rows[0].ClientID)
+	contains(t, "再打开", page, "<small>draw.example</small>", "<span>用论坛账号登录</span>", "<span>加减星砂</span>", "<span>发放会员天数</span>", "上次使用", rows[0].ClientID)
 
 	form.Set("home", "ftp://x")
 	res, page = e.do(admin, "POST", at, form, nil)
@@ -380,13 +380,13 @@ func TestAppsAdmin(t *testing.T) {
 	form.Set("vip_cap", "100001")
 	res, page = e.do(admin, "POST", at, form, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "会员天数填多了", page, `<p class="form-error" role="alert">`, "填 0 到 100000 之间的数", `value="100001"`)
+	contains(t, "会员天数填多了", page, `<p class="form-error" role="alert">`, "请填写 0 到 100000 之间的数字", `value="100001"`)
 	form.Set("vip_cap", "0")
 	form.Set("scope", "notify")
 	res, _ = e.do(admin, "POST", at, form, nil)
 	goesTo(t, "改", res, "/admin/apps?done=save&app="+strconv.Itoa(rows[0].ID)+"#app-"+strconv.Itoa(rows[0].ID))
 	_, page = e.do(admin, "GET", "/admin/apps?done=save&app="+strconv.Itoa(rows[0].ID), nil, nil)
-	contains(t, "存好了说一句话", page, "保存好了，马上生效")
+	contains(t, "存好了说一句话", page, "已保存，立即生效")
 	res, _ = e.do(admin, "POST", at+"/toggle", url.Values{}, nil)
 	expect(t, res, http.StatusSeeOther)
 	(apiClient{e, m[1]}).call(401, "GET", "/me", nil)
@@ -483,9 +483,9 @@ func TestAppVIPAPI(t *testing.T) {
 	a.call(404, "POST", m+"/vip/refund", obj{"key": "nope"})
 
 	_, page := e.do(bobc, "GET", "/notifications", nil, nil)
-	contains(t, "通知页", page, "小卖部 给你开通了会员，")
+	contains(t, "通知页", page, "小卖部 为你开通了会员，")
 	_, page = e.do(admin, "GET", "/admin/apps", nil, nil)
-	contains(t, "后台", page, "今天给了 30 天会员", `name="vip_cap" type="number" min="0" max="100000" step="1" value="60"`)
+	contains(t, "后台", page, "今天发放了 30 天会员", `name="vip_cap" type="number" min="0" max="100000" step="1" value="60"`)
 	if got = a.call(200, "POST", m+"/vip/refund", obj{"key": "order-1"}); at(got, "days") != float64(-30) {
 		t.Fatal(got)
 	}
@@ -493,12 +493,12 @@ func TestAppVIPAPI(t *testing.T) {
 		t.Fatal(got)
 	}
 	_, page = e.do(bobc, "GET", "/notifications", nil, nil)
-	contains(t, "通知页", page, "小卖部 退掉了一笔会员，已经到期了。")
+	contains(t, "通知页", page, "小卖部 退回了一笔会员，当前已到期。")
 	a.call(200, "POST", m+"/vip", obj{"days": 19, "key": "order-3"})
 	a.call(200, "POST", m+"/vip", obj{"days": 10, "key": "order-4"})
 	a.call(200, "POST", m+"/vip/refund", obj{"key": "order-3"})
 	_, page = e.do(bobc, "GET", "/notifications", nil, nil)
-	contains(t, "通知页", page, "小卖部 退掉了一笔会员，现在到 ")
+	contains(t, "通知页", page, "小卖部 退回了一笔会员，当前有效期至 ")
 	_, page = e.do(admin, "GET", "/admin/log", nil, nil)
 	contains(t, "管理日志", page, "30 天 · 小卖部", "19 天 · 小卖部")
 
@@ -508,7 +508,7 @@ func TestAppVIPAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, page = e.do(bobc, "GET", "/notifications", nil, nil)
-	contains(t, "通知页", page, "会员已经开通，")
+	contains(t, "通知页", page, "会员已开通，")
 	lacksText(t, "通知页", page, "小卖部")
 
 	// 没勾的给不了，API 令牌也给不了；没勾这一项的看不到到期时间。
@@ -581,7 +581,7 @@ func TestAppSees(t *testing.T) {
 	}{
 		{"只能加减星砂", apiClient{e, coins}, nil},
 		{"能发帖", apiClient{e, post}, map[string]bool{"club": true}},
-		{"能处理别人的帖子", apiClient{e, mod}, map[string]bool{"club": true, "gold": true, "inner": true}},
+		{"能处理他人的帖子", apiClient{e, mod}, map[string]bool{"club": true, "gold": true, "inner": true}},
 		{"API 令牌", newToken(t, e, "阿猫"), map[string]bool{"club": true, "gold": true, "inner": true}},
 	} {
 		all := c.sees["inner"]
