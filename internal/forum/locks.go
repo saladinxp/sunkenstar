@@ -34,6 +34,9 @@ import (
 // lockAdminsKey 是管理员名单那把锁（pg_advisory_xact_lock）的编号，随便定的，不和别处重复就行。
 const lockAdminsKey = 0x5357414400000001
 
+// lockSettingsKey 是设置那几把锁的头一个编号，后一个是设置的名字算出来的。两个编号的锁和一个编号的不会撞上。
+const lockSettingsKey = 0x53574553
+
 // lockRows 锁住 table 里的这些行，到事务结束。不存在的行不管。
 // 用 FOR NO KEY UPDATE：别的事务往外键指着这一行的表里插数据（比如给这个人发通知）不用等。
 func (s *Service) lockRows(ctx context.Context, tx *ent.Tx, table, mode string, ids ...int) error {
@@ -81,6 +84,22 @@ func (s *Service) lockAdmins(ctx context.Context, tx *ent.Tx) error {
 		return nil
 	}
 	return drain(ctx, tx, "SELECT pg_advisory_xact_lock($1)", int64(lockAdminsKey))
+}
+
+// lockSettings 锁住这几个设置。设置可能还没有那一行，锁不了行，用按名字算的咨询锁。读出来改了再写回去的
+// （今天发了几封、第一次用到时生成的密钥），要在读之前调用；只是写的不用管，putSetting 里会锁。
+func (s *Service) lockSettings(ctx context.Context, tx *ent.Tx, keys ...string) error {
+	if s.dialect != "postgres" {
+		return nil
+	}
+	keys = slices.Clone(keys)
+	slices.Sort(keys)
+	for _, k := range slices.Compact(keys) {
+		if err := drain(ctx, tx, "SELECT pg_advisory_xact_lock($1, hashtext($2))", lockSettingsKey, k); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // lockUser 锁住一个或几个用户：改余额和经验、数这个人有多少样东西（上限）之前调用。

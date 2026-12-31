@@ -348,7 +348,7 @@ func (s *Service) dropMods(ctx context.Context, tx *ent.Tx, id int) error {
 
 // dropSkip 把版块从"不进星图"的名单里去掉。
 func (s *Service) dropSkip(ctx context.Context, tx *ent.Tx, id int) error {
-	v, err := settingTx(ctx, tx, picsKey)
+	v, err := s.settingTx(ctx, tx, picsKey)
 	if err != nil || v == "" {
 		return err
 	}
@@ -376,7 +376,10 @@ func (s *Service) goneBoards(ctx context.Context) ([]goneBoard, error) {
 }
 
 // settingTx 在事务里读一个设置，不走缓存：读出来改了再写回去时用。
-func settingTx(ctx context.Context, tx *ent.Tx, key string) (string, error) {
+func (s *Service) settingTx(ctx context.Context, tx *ent.Tx, key string) (string, error) {
+	if err := s.lockSettings(ctx, tx, key); err != nil {
+		return "", err
+	}
 	row, err := tx.Setting.Query().Where(setting.Key(key)).Only(ctx)
 	if ent.IsNotFound(err) {
 		return "", nil
@@ -401,7 +404,7 @@ func (s *Service) putGone(ctx context.Context, tx *ent.Tx, gs []goneBoard) error
 
 // setGone 记下 b 转到了哪里。以前转到 b 的跟着改；to 是 0 时没有去处，都不要了。
 func (s *Service) setGone(ctx context.Context, tx *ent.Tx, b *ent.Board, to int) error {
-	v, err := settingTx(ctx, tx, goneKey)
+	v, err := s.settingTx(ctx, tx, goneKey)
 	if err != nil {
 		return err
 	}
@@ -420,7 +423,7 @@ func (s *Service) setGone(ctx context.Context, tx *ent.Tx, b *ent.Board, to int)
 
 // takeSlug 是新建的版块用了一个删掉的版块的 slug：老网址归新的。
 func (s *Service) takeSlug(ctx context.Context, tx *ent.Tx, slug string) error {
-	v, err := settingTx(ctx, tx, goneKey)
+	v, err := s.settingTx(ctx, tx, goneKey)
 	if err != nil || v == "" {
 		return err
 	}

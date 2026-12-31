@@ -71,6 +71,9 @@ func (s *Service) PushKeys(ctx context.Context) (*webpush.Keys, error) {
 		return webpush.ParseKeys(key)
 	}
 	if err := s.tx(ctx, func(tx *ent.Tx) error {
+		if err := s.lockSettings(ctx, tx, pushKeyKey); err != nil {
+			return err
+		}
 		rows, err := tx.Setting.Query().Where(setting.Key(pushKeyKey)).All(ctx)
 		if err != nil {
 			return err

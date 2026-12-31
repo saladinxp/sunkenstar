@@ -136,6 +136,9 @@ func (s *Service) sameSecret(ctx context.Context) (string, error) {
 		return key, err
 	}
 	if err := s.tx(ctx, func(tx *ent.Tx) error {
+		if err := s.lockSettings(ctx, tx, sameSecretKey); err != nil {
+			return err
+		}
 		row, err := tx.Setting.Query().Where(setting.Key(sameSecretKey)).Only(ctx)
 		if err == nil && row.Value != "" {
 			key = row.Value // 刚好别处生成好了

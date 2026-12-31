@@ -404,6 +404,9 @@ func (s *Service) judge(ctx context.Context, tx *ent.Tx, t *ent.Thread, p *ent.P
 
 // countCheck 把今天问的次数加一。后台一条一条问，不会有两个同时来加。提交以后要 forgetSetting(aiUsedKey)。
 func (s *Service) countCheck(ctx context.Context, tx *ent.Tx) error {
+	if err := s.lockSettings(ctx, tx, aiUsedKey); err != nil {
+		return err
+	}
 	raw := ""
 	row, err := tx.Setting.Query().Where(setting.Key(aiUsedKey)).Only(ctx)
 	switch {

@@ -291,6 +291,9 @@ func (s *Service) claimMailNote(ctx context.Context, userID, limit int) error {
 func (s *Service) claimMail(ctx context.Context, limit int, mark func(tx *ent.Tx) error) error {
 	day := s.day(s.Now())
 	if err := s.tx(ctx, func(tx *ent.Tx) error {
+		if err := s.lockSettings(ctx, tx, noteUsedKey); err != nil {
+			return err
+		}
 		used, err := tx.Setting.Query().Where(setting.Key(noteUsedKey)).All(ctx)
 		if err != nil {
 			return err
@@ -383,6 +386,9 @@ func (s *Service) unsubMAC(ctx context.Context, u *ent.User, kind string) (strin
 	}
 	if key == "" {
 		if err := s.tx(ctx, func(tx *ent.Tx) error {
+			if err := s.lockSettings(ctx, tx, noteSecretKey); err != nil {
+				return err
+			}
 			rows, err := tx.Setting.Query().Where(setting.Key(noteSecretKey)).All(ctx)
 			if err != nil {
 				return err

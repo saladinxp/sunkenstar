@@ -72,6 +72,9 @@ func (s *Service) ImportedFrom(ctx context.Context) (kind, slugs string) {
 
 // putSetting 在事务里写一个设置，值为空字符串时删掉这一行。
 func (s *Service) putSetting(ctx context.Context, tx *ent.Tx, key, value string) error {
+	if err := s.lockSettings(ctx, tx, key); err != nil {
+		return err
+	}
 	row, err := tx.Setting.Query().Where(setting.Key(key)).Only(ctx)
 	switch {
 	case ent.IsNotFound(err):

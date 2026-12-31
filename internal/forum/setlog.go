@@ -215,7 +215,14 @@ func (s *Service) saveSettings(ctx context.Context, actor *ent.User, page string
 	if actor == nil || actor.Role != user.RoleAdmin {
 		return ErrForbidden
 	}
+	var keys []string
+	for i := 0; i+1 < len(kv); i += 2 {
+		keys = append(keys, kv[i])
+	}
 	if err := s.tx(ctx, func(tx *ent.Tx) error {
+		if err := s.lockSettings(ctx, tx, keys...); err != nil { // 一次锁好，先后才都一样
+			return err
+		}
 		for i := 0; i+1 < len(kv); i += 2 {
 			if err := s.putSetting(ctx, tx, kv[i], kv[i+1]); err != nil {
 				return err
