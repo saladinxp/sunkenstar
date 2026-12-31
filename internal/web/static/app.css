@@ -6946,7 +6946,7 @@ a.post-edited:hover { color: var(--accent); }
 .phone-again { margin-top: 10px; }
 .phone-again button { font-variant-numeric: tabular-nums; }
 .phone-again button:disabled { opacity: .65; cursor: default; }
-[data-once] .btn.busy { opacity: .65; cursor: progress; }
+[data-sent] .btn.busy { opacity: .65; cursor: progress; }
 .phone-row { flex-wrap: wrap; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .phone-row form { margin: 0; }
 @media (max-width: 420px) { .phone-row .pk-text { flex-basis: 100%; } } /* 号码要看得全，按钮放到下一行 */

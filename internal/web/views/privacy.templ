@@ -24,7 +24,7 @@ templ settingsData(d SettingsData) {
 				</li>
 			}
 		</ul>
-		<form method="post" action="/settings/export" class="data-export">
+		<form method="post" action="/settings/export" class="data-export" data-many>
 			<button class="btn btn-primary" type="submit">
 				@downloadIcon()
 				{ i18n.T(ctx, "data.button") }

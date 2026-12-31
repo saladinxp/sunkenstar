@@ -199,6 +199,9 @@ func (s *Service) CreateBoardIn(ctx context.Context, in BoardInput) (*ent.Board,
 		}
 		return s.logBy(ctx, tx, modLog{action: modlog.ActionBoardAdd, subject: b.Name, detail: "/b/" + b.Slug})
 	})
+	if ent.IsConstraintError(err) { // 连点了两下，或者两个管理员同时建：上面看的时候那个还没提交
+		return nil, FormError{"slug": "err.slug_taken"}
+	}
 	if err == nil {
 		s.forgetSetting(goneKey)
 	}

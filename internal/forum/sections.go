@@ -98,6 +98,9 @@ func (s *Service) CreateSection(ctx context.Context, name string, position int) 
 		}
 		return s.logBy(ctx, tx, modLog{action: modlog.ActionSectionAdd, subject: x.Name})
 	})
+	if ent.IsConstraintError(err) { // 连点了两下，或者两个管理员同时建：上面看的时候那个还没提交
+		return nil, FormError{"name": "err.section_taken"}
+	}
 	return x, err
 }
 
@@ -123,6 +126,9 @@ func (s *Service) UpdateSection(ctx context.Context, id int, name string, positi
 	})
 	if ent.IsNotFound(err) {
 		return nil, ErrNotFound
+	}
+	if ent.IsConstraintError(err) {
+		return nil, FormError{"name": "err.section_taken"}
 	}
 	return x, err
 }

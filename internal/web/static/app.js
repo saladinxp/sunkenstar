@@ -3205,10 +3205,22 @@
   }
 
   // ---- 手机号登录 ----
-  // [data-once] 的表单只交一次：发短信要等对方回话，连点两下的话，第二下会说"刚发过一条"，第一下的结果就看不到了。
+  // 要跳转的表单只交一次。连点两下时，第一下其实已经办好了，浏览器却只显示第二下的结果：注册说"用户名有人用了"、
+  // 改密码被退回登录页，加悬赏、给人加星砂会算两次。由 htmx 提交的有自己的一套（hx-sync），不归这里管。
+  // [data-once] 是要等一阵的，按钮马上变样；别的过半秒还没跳走才变。[data-many] 是交完还留在这一页的（下载文件），不拦。
   // 后退回到这一页、等了很久没反应时恢复。
+  function onceForm(f) {
+    if (!f.hasAttribute || f.hasAttribute("data-many")) return false;
+    if (f.hasAttribute("data-once")) return true;
+    return (f.getAttribute("method") || "").toLowerCase() === "post" && !f.hasAttribute("hx-post") && !f.hasAttribute("target");
+  }
   function sentForm(f, on) {
+    clearTimeout(f._sentSoon);
     f.toggleAttribute("data-sent", on);
+    if (on && !f.hasAttribute("data-once")) f._sentSoon = setTimeout(function () { sentLook(f, true); }, 500);
+    else sentLook(f, on);
+  }
+  function sentLook(f, on) {
     f.querySelectorAll("button[type=submit]").forEach(function (b) {
       b.classList.toggle("busy", on);
       if (!b.hasAttribute("data-busy")) return;
@@ -3218,7 +3230,7 @@
   }
   document.addEventListener("submit", function (e) {
     var f = e.target;
-    if (!f.hasAttribute || !f.hasAttribute("data-once")) return;
+    if (!onceForm(f)) return;
     if (f.hasAttribute("data-sent")) { e.preventDefault(); return; }
     sentForm(f, true);
     setTimeout(function () { if (e.defaultPrevented) sentForm(f, false); }, 0); // 人机验证没做完，被别处拦下了

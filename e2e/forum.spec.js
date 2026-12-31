@@ -63,6 +63,56 @@ test('新人注册完就能发帖', async ({ open }) => {
   await expect(page.locator('body')).toHaveAttribute('data-uid', /^\d+$/);
 });
 
+// 网慢的时候等不及，又点了一下：只能交一次。
+const slowPosts = async (page, sent) => {
+  await page.route(u => u.origin === new URL(page.url()).origin, async r => {
+    if (r.request().method() !== 'POST') return r.fallback();
+    sent.push(new URL(r.request().url()).pathname);
+    await new Promise(ok => setTimeout(ok, 400));
+    await r.continue();
+  });
+};
+
+// 两下隔一会儿：挨得太近，浏览器自己会把前一次作废，看不出毛病。
+const twice = async (page, button) => {
+  const b = await button.boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await page.waitForTimeout(90);
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+};
+
+test('注册、改密码连点两下，只交一次', async ({ open }) => {
+  const boss = await open(BOSS);
+  await boss.goto('/admin/captcha');
+  if (await boss.isChecked('input[name=place][value=register]')) {
+    await boss.uncheck('input[name=place][value=register]');
+    await boss.locator('main form').filter({ has: boss.locator('input[name=place]') }).locator('button[type=submit]').click();
+    await expect(boss.locator('main .callout-ok')).toBeVisible();
+  }
+
+  const page = await open('');
+  const sent = [];
+  await page.goto('/register');
+  await slowPosts(page, sent);
+  await page.fill('#username', '手快的人');
+  await page.fill('#email', 'twice@example.com');
+  await page.fill('#password', PASSWORD);
+  await twice(page, page.locator('form[action*="register"] button[type=submit]'));
+  await page.waitForURL(u => u.pathname !== '/register');
+  await expect(page.locator('body')).toHaveAttribute('data-uid', /^\d+$/);
+  expect(sent.filter(p => p === '/register')).toHaveLength(1);
+
+  await page.goto('/settings/login');
+  const form = page.locator('form[action="/settings/password"]');
+  await form.evaluate(f => { const d = f.closest('details'); if (d) d.open = true; });
+  for (const i of await form.locator('input[type=password]').all()) await i.fill((await i.getAttribute('autocomplete')) === 'current-password' ? PASSWORD : 'another-password-9');
+  await form.locator('button[type=submit]').scrollIntoViewIfNeeded();
+  await twice(page, form.locator('button[type=submit]'));
+  await expect(page.locator('main .callout-ok, main [role=status]').first()).toBeVisible();
+  await expect(page.locator('body')).toHaveAttribute('data-uid', /^\d+$/); // 第二次交的旧密码已经不对了，会被退出去
+  expect(sent.filter(p => p === '/settings/password')).toHaveLength(1);
+});
+
 test('发主题：加粗、列表、传图，发出去和写的一样', async ({ open }) => {
   const page = await open(DOG);
   await page.goto('/new');
