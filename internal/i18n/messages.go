@@ -3671,7 +3671,7 @@ var zh = map[string]string{
 	"upd.last":                 "上次升级",
 
 	"admin.backup":           "备份",
-	"bak.auto":               "每天凌晨 %d 点（服务器时间）自动备份，留最近 %d 份",
+	"bak.auto":               "每天凌晨 %d 点（站点时间）自动备份，留最近 %d 份",
 	"bak.auto_off":           "没有开自动备份",
 	"bak.running_text":       "可以离开这一页，它会自己做完。",
 	"bak.now_done":           "刚备份好了",
@@ -5776,7 +5776,7 @@ var zh = map[string]string{
 	"locale.lang":        "默认语言",
 	"locale.lang_hint":   "浏览器是另一种语言的人，看到的还是他自己的；页脚能换。",
 	"locale.zone":        "时区",
-	"locale.zone_hint":   "签到、每日话题、发言时段按它算。现在是 %s。",
+	"locale.zone_hint":   "签到、每日话题、发言时段、凌晨的自动备份和自动升级都按它算。现在是 %s。",
 	"locale.zone_server": "跟服务器一样 (UTC%s)",
 
 	"upd.mode_heading":      "升级方式",
@@ -5788,7 +5788,7 @@ var zh = map[string]string{
 	"upd.m.manual":          "我自己点升级",
 	"upd.m.manual_hint":     "后台会提示有新版本，点一下就升。",
 	"upd.m.auto":            "自动升级",
-	"upd.m.auto_hint":       "服务器时间凌晨 4 点到 6 点自动装。只装同一个大版本里的，大版本还是要自己点。",
+	"upd.m.auto_hint":       "站点时间凌晨 4 点到 6 点自动装。只装同一个大版本里的，大版本还是要自己点。",
 	"upd.m.notify":          "只提示",
 	"upd.m.notify_hint":     "只告诉你有新版本，用别的办法升级，比如换 Docker 镜像。",
 	"upd.m.off":             "不检查",
@@ -9493,7 +9493,7 @@ var en = map[string]string{
 	"upd.last":                 "Last upgrade",
 
 	"admin.backup":           "Backups",
-	"bak.auto":               "Backed up automatically every day at %d:00 server time; the latest %d are kept",
+	"bak.auto":               "Backed up automatically every day at %d:00 site time; the latest %d are kept",
 	"bak.auto_off":           "Automatic backups are off",
 	"bak.running_text":       "You can leave this page; it will finish on its own.",
 	"bak.now_done":           "Backup finished",
@@ -11597,7 +11597,7 @@ var en = map[string]string{
 	"locale.lang":        "Default language",
 	"locale.lang_hint":   "Visitors whose browser uses the other language still see their own. Anyone can switch in the footer.",
 	"locale.zone":        "Time zone",
-	"locale.zone_hint":   "Used for check-ins, daily topics and posting hours. It's now %s.",
+	"locale.zone_hint":   "Used for check-ins, daily topics, posting hours, and nightly backups and upgrades. It's now %s.",
 	"locale.zone_server": "Same as the server (UTC%s)",
 
 	"upd.mode_heading":      "Upgrade mode",
@@ -11609,7 +11609,7 @@ var en = map[string]string{
 	"upd.m.manual":          "I'll upgrade myself",
 	"upd.m.manual_hint":     "You'll see a notice here and upgrade with one click.",
 	"upd.m.auto":            "Upgrade automatically",
-	"upd.m.auto_hint":       "Installs between 4 and 6 a.m. server time. Major versions still need your click.",
+	"upd.m.auto_hint":       "Installs between 4 and 6 a.m. site time. Major versions still need your click.",
 	"upd.m.notify":          "Notify only",
 	"upd.m.notify_hint":     "Only tells you about new versions, for when you upgrade another way, such as pulling a Docker image.",
 	"upd.m.off":             "Don't check",

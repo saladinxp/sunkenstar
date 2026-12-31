@@ -533,12 +533,18 @@ func TestConfBackupShared(t *testing.T) {
 
 func TestConfLocaleAndUpdate(t *testing.T) {
 	e, admin := confEnv(t)
+	if bak, upd := e.web.Clocks(); bak.Location() != e.svc.Zone() || upd.Location() != e.svc.Zone() {
+		t.Errorf("启动时就该按站点时区算钟点：%v %v", bak, upd)
+	}
 	_, html := e.do(admin, "GET", "/admin/site", nil, nil)
 	contains(t, "站名和外观", html, `action="/admin/site/locale#locale"`, "东京 (UTC+09:00)", "跟服务器一样")
 	res, _ := e.do(admin, "POST", "/admin/site/locale", vals("lang", "en", "timezone", "Asia/Tokyo"), nil)
 	goesTo(t, "改语言", res, "/admin/site?done=1")
 	if e.svc.Zone().String() != "Asia/Tokyo" {
 		t.Errorf("时区：%v", e.svc.Zone())
+	}
+	if bak, upd := e.web.Clocks(); bak.Location().String() != "Asia/Tokyo" || upd.Location().String() != "Asia/Tokyo" {
+		t.Errorf("自动备份、自动升级的钟点也该跟着换：%v %v", bak, upd)
 	}
 	if _, html = e.do(e.client(false), "GET", "/login", nil, nil); !strings.Contains(html, `<html lang="en"`) {
 		t.Error("没说要哪种语言的人该看到英文")

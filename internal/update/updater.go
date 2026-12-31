@@ -23,7 +23,7 @@ import (
 // 升级模式（SUNKENSTAR_UPDATE）。
 const (
 	ModeManual = "manual" // 默认：定时检查，管理员在后台点"升级"
-	ModeAuto   = "auto"   // 再加上：服务器时间凌晨 4 点到 6 点自动安装同一主版本内的新版本
+	ModeAuto   = "auto"   // 再加上：站点时区的凌晨 4 点到 6 点自动安装同一主版本内的新版本
 	ModeNotify = "notify" // 只提示有新版本，不在线安装
 	ModeOff    = "off"    // 不检查
 )
@@ -38,7 +38,7 @@ const (
 	checkInterval = 12 * time.Hour
 	maxManifest   = 1 << 20
 	maxSignature  = 4 << 10
-	autoFrom      = 4 // 自动升级的时间窗口：服务器本地时间 [4, 6) 点
+	autoFrom      = 4 // 自动升级的时间窗口：站点时区的 [4, 6) 点
 	autoTo        = 6
 
 	// 下载、校验、试运行加起来最多多久。备份不算在里面：上亿层楼要几十分钟到几小时，时限写死了，大站就永远升不了级。
@@ -166,6 +166,7 @@ type Updater struct {
 	image     string // 镜像里是哪一版
 
 	mu        sync.Mutex
+	zone      *time.Location // 站点时区，见 SetZone；没设过用服务器的
 	latest    *Manifest
 	signed    [2][]byte // latest 的原文和签名
 	checkedAt time.Time
@@ -229,6 +230,23 @@ func (u *Updater) SetBackup(on bool) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.opt.NoBackup = !on
+}
+
+// SetZone 设站点时区，自动升级在凌晨几点按它算。后台改了时区再调一次，马上生效。没设过用服务器的。
+func (u *Updater) SetZone(z *time.Location) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.zone = z
+}
+
+// LocalNow 是现在，按站点时区。
+func (u *Updater) LocalNow() time.Time {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.zone == nil {
+		return u.opt.Now()
+	}
+	return u.opt.Now().In(u.zone)
 }
 
 func (u *Updater) backsUp() bool {
@@ -785,7 +803,7 @@ func (u *Updater) autoTarget() string {
 	if u.mode() != ModeAuto {
 		return ""
 	}
-	if h := u.opt.Now().Hour(); h < autoFrom || h >= autoTo {
+	if h := u.LocalNow().Hour(); h < autoFrom || h >= autoTo {
 		return ""
 	}
 	st := u.Status()

@@ -256,6 +256,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		return nil, err
 	}
 	s.extNow.Store(x)
+	s.useZone()
 	s.sync = newSyncServer(cfg.DataDir, svc.Gate(), cfg.DBDriver, cfg.DBDSN, log)
 	s.mover = dbmove.New(dbmove.Options{Config: cfg, Gate: svc.Gate(), Log: log, Save: s.saveDB})
 	// 新回复、新通知在事务提交以后推给打开着的页面。

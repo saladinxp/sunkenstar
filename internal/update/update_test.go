@@ -910,6 +910,41 @@ func TestAutoUpgradeWindow(t *testing.T) {
 	}
 }
 
+// 凌晨几点按站点时区算，不管服务器的：Docker 容器里一般是 UTC，按它算的话国内的站中午重启升级。
+func TestAutoUpgradeZone(t *testing.T) {
+	f := newFixture(t)
+	f.publish("v0.2.0", "new-binary v0.2.0", nil)
+	now := time.Date(2026, 12, 20, 4, 30, 0, 0, time.UTC)
+	u := f.updater(func(o *Options) { o.Mode = ModeAuto; o.Now = func() time.Time { return now } })
+	if err := u.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		zone string
+		hour int // UTC 几点
+		want string
+	}{
+		{"UTC", 4, "v0.2.0"},
+		{"Asia/Shanghai", 4, ""},          // 中午 12 点半
+		{"Asia/Shanghai", 19, ""},         // 3 点半，还在备份
+		{"Asia/Shanghai", 20, "v0.2.0"},   // 4 点半
+		{"Asia/Shanghai", 21, "v0.2.0"},   // 5 点半
+		{"Asia/Shanghai", 22, ""},         // 6 点半
+		{"America/New_York", 4, ""},       // 前一天 23 点半
+		{"America/New_York", 9, "v0.2.0"}, // 4 点半
+	} {
+		z, err := time.LoadLocation(c.zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		now = time.Date(2026, 12, 20, c.hour, 30, 0, 0, time.UTC)
+		u.SetZone(z) // 后台改了时区，不用重启
+		if got := u.autoTarget(); got != c.want {
+			t.Errorf("%s，UTC %d 点半：要装 %q，应该是 %q", c.zone, c.hour, got, c.want)
+		}
+	}
+}
+
 // 自动升级也先查一次：装以前出了新的，直接装新的。
 func TestAutoUpgradeChecksFirst(t *testing.T) {
 	ctx := context.Background()

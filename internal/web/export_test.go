@@ -13,6 +13,9 @@ import (
 	"sunkenstar/internal/linkcard"
 )
 
+// Clocks 是自动备份、自动升级看的钟：按哪个时区算几点。
+func (s *Server) Clocks() (bak, upd time.Time) { return s.bak.LocalNow(), s.upd.LocalNow() }
+
 // fake 把外面的服务换成假的，以后在后台改了设置也还是假的。
 func (s *Server) fake(f func(*external)) {
 	before := s.onExternal

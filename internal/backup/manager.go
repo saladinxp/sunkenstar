@@ -23,8 +23,11 @@ import (
 const (
 	// Prefix 是程序自己做的备份的文件名开头，自动清理只清理这种文件。
 	Prefix = "sunkenstar-backup-"
-	// AutoHour 是每天自动备份的时间（服务器本地时间几点）。
+	// AutoHour 是每天自动备份的时间（站点时区的几点）。
 	AutoHour = 3
+	// autoGap 是离上一份多久以内就不自动备份了：在那个钟点里重启过、刚手动备过的，不用再来一份。
+	// 要比半天短：改了时区，或者原来按服务器时间在白天备的，头一个凌晨也要备。
+	autoGap = 12 * time.Hour
 	// TokenTTL 是迁移令牌的有效期。
 	TokenTTL = 30 * time.Minute
 )
@@ -104,6 +107,7 @@ type Manager struct {
 	wg     sync.WaitGroup
 
 	mu        sync.Mutex
+	zone      *time.Location // 站点时区，见 SetZone；没设过用服务器的
 	closed    bool
 	running   bool
 	phase     string
@@ -173,6 +177,23 @@ func (m *Manager) Configure(keep int, r *Remote) {
 		m.remoteFiles, m.remoteErr, m.remoteLoaded, m.remoteChecked, m.lastSync = nil, "", false, time.Time{}, nil
 	}
 	m.opt.Keep, m.opt.Remote = keep, r
+}
+
+// SetZone 设站点时区，每天几点自动备份按它算。后台改了时区再调一次，马上生效。
+func (m *Manager) SetZone(z *time.Location) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.zone = z
+}
+
+// LocalNow 是现在，按站点时区。
+func (m *Manager) LocalNow() time.Time {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.zone == nil {
+		return m.opt.Now()
+	}
+	return m.opt.Now().In(m.zone)
 }
 
 // keep 是本地保留几份，0 表示不自动备份。
@@ -483,7 +504,7 @@ func backupKey(name string) string {
 	return fmt.Sprintf("%s-%04d", stamp, seq)
 }
 
-// Run 是后台任务：每天凌晨 AutoHour 点（服务器时间）自动备份一次。Keep 为 0 时不备份，但还是等着：在后台改大以后接着管。ctx 取消时退出。
+// Run 是后台任务：每天凌晨 AutoHour 点（站点时区）自动备份一次。Keep 为 0 时不备份，但还是等着：在后台改大以后接着管。ctx 取消时退出。
 func (m *Manager) Run(ctx context.Context) {
 	t := time.NewTicker(10 * time.Minute)
 	defer t.Stop()
@@ -497,15 +518,23 @@ func (m *Manager) Run(ctx context.Context) {
 	}
 }
 
+// autoTime 判断现在是不是自动备份的那个钟点。
+// 不直接比 now.Hour()：芬兰、希腊这些地方换夏令时的那天，3 点直接跳到 4 点，那天就没有 3 点；time.Date 会给一个挨着的、真有的时间。
+func autoTime(now time.Time) bool {
+	y, mo, d := now.Date()
+	past := now.Sub(time.Date(y, mo, d, AutoHour, 0, 0, 0, now.Location()))
+	return past >= 0 && past < time.Hour
+}
+
 // maybeAuto 到了时间、今天还没备份过就备份。论坛在那个钟点重启过也不会重复备份。
 func (m *Manager) maybeAuto(ctx context.Context) bool {
-	now := m.opt.Now()
-	if m.keep() <= 0 || now.Hour() != AutoHour {
+	now := m.LocalNow()
+	if m.keep() <= 0 || !autoTime(now) {
 		return false
 	}
 	files, _ := m.Files()
 	for _, f := range files {
-		if f.Kind == "backup" && now.Sub(f.Time) < 20*time.Hour {
+		if f.Kind == "backup" && now.Sub(f.Time) < autoGap {
 			return false
 		}
 	}

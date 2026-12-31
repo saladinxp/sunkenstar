@@ -197,6 +197,84 @@ func TestManagerAuto(t *testing.T) {
 	}
 }
 
+// 几点按站点时区算，不管服务器的：Docker 容器里一般是 UTC，北京时间凌晨 3 点是前一天的 19 点。
+func TestManagerAutoZone(t *testing.T) {
+	ctx := context.Background()
+	m, now := newTestManager(t, 7)
+	shanghai, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		t.Fatal(err)
+	}
+	backed := func() { // 文件的修改时间是真实时间，对齐到假时钟
+		t.Helper()
+		files, _ := m.Files()
+		if len(files) == 0 {
+			t.Fatal("没有备份文件")
+		}
+		os.Chtimes(filepath.Join(m.Dir(), files[0].Name), *now, *now)
+	}
+	*now = time.Date(2026, 12, 20, 3, 5, 0, 0, time.UTC)
+	m.SetZone(shanghai)
+	if m.maybeAuto(ctx) {
+		t.Fatal("上海是上午 11 点，不该备份")
+	}
+	m.SetZone(time.UTC)
+	if !m.maybeAuto(ctx) {
+		t.Fatal("时区改成 UTC 以后就是 3 点，该备份")
+	}
+	backed()
+
+	// 以前按服务器时间在上午备的，换成站点时区以后，头一个凌晨照样要备。
+	m.SetZone(shanghai)
+	*now = time.Date(2026, 12, 20, 19, 5, 0, 0, time.UTC)
+	if !m.maybeAuto(ctx) {
+		t.Fatal("上海是凌晨 3 点，该备份")
+	}
+	backed()
+	*now = now.Add(40 * time.Minute)
+	if m.maybeAuto(ctx) {
+		t.Fatal("同一个钟点里不该再备份")
+	}
+}
+
+// 一年里每天都有、也只有一个连着的钟点会备份，换夏令时的那几天也是：芬兰、希腊、埃及那边有一天没有 3 点或者有两个。
+func TestAutoTimeEveryDay(t *testing.T) {
+	for _, name := range []string{"UTC", "Asia/Shanghai", "Asia/Kathmandu", "Europe/Helsinki", "Europe/Athens", "Europe/Berlin", "Africa/Cairo", "America/New_York", "America/St_Johns", "Australia/Lord_Howe", "Pacific/Auckland"} {
+		loc, err := time.LoadLocation(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		at, end := time.Date(2026, 1, 1, 0, 0, 0, 0, loc), time.Date(2027, 1, 1, 0, 0, 0, 0, loc)
+		const step = 10 * time.Minute // Run 多久看一次
+		var starts []time.Time
+		on, length := false, 0
+		for ; at.Before(end); at = at.Add(step) {
+			is := autoTime(at)
+			if is && !on {
+				starts, length = append(starts, at), 0
+			}
+			if is {
+				length++
+				if h := at.Hour(); h < AutoHour-1 || h > AutoHour+1 {
+					t.Errorf("%s：%s 不该备份", name, at)
+				}
+			}
+			if on && !is && length != int(time.Hour/step) {
+				t.Errorf("%s：%s 那天的钟点有 %d 个十分钟", name, starts[len(starts)-1], length)
+			}
+			on = is
+		}
+		if len(starts) != 365 {
+			t.Errorf("%s：一年里备份 %d 次", name, len(starts))
+		}
+		for i := 1; i < len(starts); i++ {
+			if gap := starts[i].Sub(starts[i-1]); gap < 22*time.Hour || gap > 26*time.Hour || gap < autoGap {
+				t.Errorf("%s：%s 离上一次 %v", name, starts[i], gap)
+			}
+		}
+	}
+}
+
 func TestManagerToken(t *testing.T) {
 	ctx := context.Background()
 	m, now := newTestManager(t, 0)

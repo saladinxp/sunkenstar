@@ -224,7 +224,7 @@ The settings below can also come from environment variables, or from `config.env
 | `SUNKENSTAR_DB_DSN` | | PostgreSQL connection string |
 | `SUNKENSTAR_SITE_NAME`, `SUNKENSTAR_SITE_DESC` | | Site name and description |
 | `SUNKENSTAR_LANG` | `zh-CN` | Language of the log, the command line and visitors whose browser asks for neither English nor Chinese: `en`, `zh-CN` or `zh-TW`. The setup wizard sets it for you |
-| `SUNKENSTAR_TIMEZONE` | the server's | Time zone that decides when a new day starts, such as `Europe/Berlin` |
+| `SUNKENSTAR_TIMEZONE` | the server's | Time zone that decides when a new day starts and when the nightly backup and upgrade run, such as `Europe/Berlin` |
 | `SUNKENSTAR_SKIN` | `tide` | Default style: `tide`, `clean`, `nano` or `muse` |
 | `SUNKENSTAR_THEME` | `ice` | Default palette: `rose`, `ice`, `white`, `nebula` or `teal` |
 | `SUNKENSTAR_TRUSTED_PROXIES` | `127.0.0.1/8,::1/128` | Reverse proxies whose `X-Forwarded-For` is trusted |
@@ -338,7 +338,7 @@ If you pull a new image or replace the program yourself, the forum backs up the 
 
 ## Backups
 
-The forum writes a backup to `backups/` in the data directory every night at 3:00 and keeps the last seven. You can make, download and delete backups in the admin panel under "Backup and move".
+The forum writes a backup to `backups/` in the data directory every night at 3:00 in the site time zone and keeps the last seven. You can make, download and delete backups in the admin panel under "Backup and move".
 
 - A backup is one `.tar.zst` file that doesn't depend on the database: one made on PostgreSQL restores into SQLite, and the other way round.
 - **Nightly backups don't include uploaded images.** "Back up now" can include them.

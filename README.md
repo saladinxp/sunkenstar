@@ -337,7 +337,7 @@ docker build -t sunkenstar .
 | `SUNKENSTAR_DB_DSN` | | PostgreSQL 连接串 |
 | `SUNKENSTAR_SITE_NAME` / `SUNKENSTAR_SITE_DESC` | | 站名和简介，留空按语言显示默认值 |
 | `SUNKENSTAR_LANG` | `zh-CN` | 默认语言：`zh-CN`、`zh-TW`（繁体）或 `en`。选了 `en`，命令行的输出和日志也是英文 |
-| `SUNKENSTAR_TIMEZONE` | 服务器的时区 | 站点时区，比如 `Asia/Shanghai`；签到和"每天的经验上限"按它换日，[发言时段](#发言时段)按它算几点（Docker Compose 里默认 `Asia/Shanghai`） |
+| `SUNKENSTAR_TIMEZONE` | 服务器的时区 | 站点时区，比如 `Asia/Shanghai`；签到和"每天的经验上限"按它换日，[发言时段](#发言时段)、凌晨的自动备份和自动升级按它算几点（Docker Compose 里默认 `Asia/Shanghai`） |
 | `SUNKENSTAR_SKIN` | `tide` | 默认风格：`muse`、`nano`、`clean`、`tide` |
 | `SUNKENSTAR_THEME` | `ice` | 默认配色：`rose`、`ice`、`white`、`nebula`、`teal` |
 | `SUNKENSTAR_TRUSTED_PROXIES` | `127.0.0.1/8,::1/128` | 信任的反向代理地址段 |
@@ -1891,7 +1891,7 @@ AI 会看错，两边都会：有的广告它认不出来，有的正常帖子�
 
 更新源是 GitHub 上这个仓库的 Releases。服务器连不上或者很慢的话，可以把 `SUNKENSTAR_UPDATE_URL` 换成一个转发 GitHub 的地址，目录结构要一样（`…/releases/latest/download/latest.json` 和 `…/releases/download/<版本>/`）。清单和安装包都要对得上签名，转发的人改不了内容。
 
-后台的"升级"页里能选有新版本时怎么办（`SUNKENSTAR_UPDATE`）：自己点升级、自动升级、只提示、不检查。选"自动升级"时每天凌晨 4–6 点（服务器时间）自动安装同一主版本内的新版本，装之前先再查一次有没有更新的，再备份；那会儿连不上更新源就过十分钟再试；某个版本自动升级失败过一次，就不会再自动装它。
+后台的"升级"页里能选有新版本时怎么办（`SUNKENSTAR_UPDATE`）：自己点升级、自动升级、只提示、不检查。选"自动升级"时每天凌晨 4–6 点（站点时区）自动安装同一主版本内的新版本，装之前先再查一次有没有更新的，再备份；那会儿连不上更新源就过十分钟再试；某个版本自动升级失败过一次，就不会再自动装它。
 
 **论坛很大、自己另有备份的**，可以在同一页关掉“先备份整个数据库”（`SUNKENSTAR_UPDATE_BACKUP=false`），升级时就不用等它。PostgreSQL 大约每一百万条帖子要备份 12 秒，几千万条就是好几分钟，一亿条以上要二十分钟往上。去掉以前先确认自己的备份是新的、恢复得回来，比如云数据库的快照、PostgreSQL 的增量备份。自己换镜像、换程序和命令行升级也认这一项。
 
@@ -1951,7 +1951,7 @@ sudo systemctl start sunkenstar
 
 ### 自动备份和后台
 
-论坛每天凌晨 3 点（服务器时间）自动做一份备份包，放在数据目录的 `backups/` 里（systemd 部署是 `/var/lib/sunkenstar/backups`，Docker 是 `/data/backups`），保留最近 7 份。份数在后台的"备份和迁移"里改（`SUNKENSTAR_BACKUP_KEEP`），填 `0` 就不自动备份。
+论坛每天凌晨 3 点（站点时区）自动做一份备份包，放在数据目录的 `backups/` 里（systemd 部署是 `/var/lib/sunkenstar/backups`，Docker 是 `/data/backups`），保留最近 7 份。份数在后台的"备份和迁移"里改（`SUNKENSTAR_BACKUP_KEEP`），填 `0` 就不自动备份。
 
 后台的"备份和迁移"页可以立即备份、下载和删除备份。
 

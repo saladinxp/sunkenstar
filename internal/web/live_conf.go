@@ -109,6 +109,7 @@ func (s *Server) changeConf(set []config.Setting) error {
 	s.extNow.Store(next)
 	s.bak.Configure(cfg.BackupKeep, remote)
 	s.svc.SetZone(cfg.Location)
+	s.useZone()
 	s.figures.forget() // 按哪天算变了
 	if cfg.VideoCovers != old.cfg.VideoCovers {
 		var f *video.Fetcher
@@ -135,6 +136,12 @@ func (s *Server) changeConf(set []config.Setting) error {
 	s.hosts.forget()
 	s.forgetGuest()
 	return nil
+}
+
+// useZone 让自动备份、自动升级按现在的站点时区算钟点。
+func (s *Server) useZone() {
+	s.bak.SetZone(s.svc.Zone())
+	s.upd.SetZone(s.svc.Zone())
 }
 
 // storedURL 是图片在对象存储里的公开地址。现在不往对象存储里存了，只要那几项设置还在，以前存过去的图片就还找得到。
