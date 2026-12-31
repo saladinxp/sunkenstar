@@ -880,7 +880,7 @@ func TestAutoUpgradeWindow(t *testing.T) {
 		if err := u.Check(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		if got := u.maybeAuto(); got != c.want {
+		if got := u.maybeAuto(context.Background()); got != c.want {
 			t.Errorf("%s %d 点：自动升级=%v，想要 %v", c.mode, c.hour, got, c.want)
 		}
 		if c.want {
@@ -894,7 +894,7 @@ func TestAutoUpgradeWindow(t *testing.T) {
 	f.publish("v1.0.0", "new-binary v1.0.0", nil)
 	u := f.updater(func(o *Options) { o.Mode = ModeAuto; o.Now = at(5) })
 	_ = u.Check(context.Background())
-	if u.maybeAuto() {
+	if u.maybeAuto(context.Background()) {
 		t.Error("跨主版本不应该自动升级")
 	}
 
@@ -905,8 +905,88 @@ func TestAutoUpgradeWindow(t *testing.T) {
 	}
 	u = f.updater(func(o *Options) { o.Mode = ModeAuto; o.Now = at(5) })
 	_ = u.Check(context.Background())
-	if u.maybeAuto() {
+	if u.maybeAuto(context.Background()) {
 		t.Error("回滚过的版本不应该再自动升级")
+	}
+}
+
+// 自动升级也先查一次：装以前出了新的，直接装新的。
+func TestAutoUpgradeChecksFirst(t *testing.T) {
+	ctx := context.Background()
+	for _, c := range []struct {
+		name  string
+		found string           // 白天查到的
+		then  func(f *fixture) // 到了凌晨，更新源又变了
+		want  string           // 装的是哪个，空着是不装
+	}{
+		{"没有更新的", "v0.2.0", nil, "v0.2.0"},
+		{"又出了一版", "v0.2.0", func(f *fixture) { f.publish("v0.2.1", "new-binary v0.2.1", nil) }, "v0.2.1"},
+		{"又出了大版本，等管理员来点", "v0.2.0", func(f *fixture) { f.publish("v1.0.0", "new-binary v1.0.0", nil) }, ""},
+		{"查到的撤下来了，换成旧一点的", "v0.2.1", func(f *fixture) { f.publish("v0.2.0", "new-binary v0.2.0", nil) }, "v0.2.0"},
+		{"查到的撤下来了，没有新的了", "v0.2.0", func(f *fixture) { f.publish("v0.1.0", "new-binary v0.1.0", nil) }, ""},
+		{"新的要先升到这一版", "v0.2.0", func(f *fixture) {
+			f.publish("v0.3.0", "new-binary v0.3.0", func(m *Manifest) { m.MinVersion = "v0.2.0" })
+		}, "v0.2.0"},
+		{"新的自动装失败过", "v0.2.0", func(f *fixture) {
+			f.publish("v0.2.1", "new-binary v0.2.1", nil)
+			if err := saveRecord(f.dataDir, &Record{Status: StatusRolledBack, From: "v0.1.0", To: "v0.2.1"}); err != nil {
+				f.t.Fatal(err)
+			}
+		}, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.publish(c.found, "new-binary "+c.found, nil)
+			u := f.updater(func(o *Options) {
+				o.Mode = ModeAuto
+				o.Now = func() time.Time { return time.Date(2026, 12, 20, 4, 30, 0, 0, time.Local) }
+			})
+			if err := u.Check(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if c.then != nil {
+				c.then(f)
+			}
+			if got := u.maybeAuto(ctx); got != (c.want != "") {
+				t.Fatalf("自动升级=%v，应该装 %q", got, c.want)
+			}
+			if c.want == "" {
+				if readFile(t, f.exe) != "old-binary" || u.busy.Load() {
+					t.Fatal("不该动程序")
+				}
+				return
+			}
+			<-f.restart
+			if readFile(t, f.exe) != "new-binary "+c.want {
+				t.Fatalf("装的是 %s，应该是 %s", readFile(t, f.exe), c.want)
+			}
+		})
+	}
+
+	// 连不上更新源：这一次先不装，也不算失败过；下一次连上了照样装。
+	f := newFixture(t)
+	f.publish("v0.2.0", "new-binary v0.2.0", nil)
+	u := f.updater(func(o *Options) {
+		o.Mode = ModeAuto
+		o.Now = func() time.Time { return time.Date(2026, 12, 20, 4, 30, 0, 0, time.Local) }
+	})
+	if err := u.Check(ctx); err != nil {
+		t.Fatal(err)
+	}
+	f.unpublish()
+	if u.maybeAuto(ctx) {
+		t.Fatal("没查到就不该装")
+	}
+	if st := u.Status(); st.Progress.Phase != PhaseIdle || !st.Available {
+		t.Fatalf("不算失败，查到过的也还在：%+v", st)
+	}
+	f.publish("v0.2.1", "new-binary v0.2.1", nil)
+	if !u.maybeAuto(ctx) {
+		t.Fatal("连上了应该装")
+	}
+	<-f.restart
+	if readFile(t, f.exe) != "new-binary v0.2.1" {
+		t.Fatalf("装的是 %s", readFile(t, f.exe))
 	}
 }
 
@@ -976,7 +1056,7 @@ func TestSetMode(t *testing.T) {
 	if err := u.Check(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if st := u.Status(); !st.Enabled || st.Mode != ModeNotify || st.Block != "update.block.notify" || !u.Available() || u.maybeAuto() {
+	if st := u.Status(); !st.Enabled || st.Mode != ModeNotify || st.Block != "update.block.notify" || !u.Available() || u.maybeAuto(context.Background()) {
 		t.Fatalf("只提示：%+v", st)
 	}
 	u.SetMode(ModeOff)
@@ -984,7 +1064,7 @@ func TestSetMode(t *testing.T) {
 		t.Fatalf("又关掉以后不该再提示：%+v", st)
 	}
 	u.SetMode(ModeAuto)
-	if !u.maybeAuto() {
+	if !u.maybeAuto(context.Background()) {
 		t.Fatal("换成自动以后，到了时间该装")
 	}
 	<-f.restart

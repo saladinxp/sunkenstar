@@ -441,25 +441,38 @@ func (u *Updater) Upgrade(ctx context.Context, seen string) error {
 	if u.busy.Load() {
 		return ErrBusy
 	}
-	u.mu.Lock()
-	known := u.latest
-	u.mu.Unlock()
+	known := u.known()
 	if seen = Canon(seen); seen == "" {
 		if known == nil {
 			return ErrNoUpdate
 		}
 		seen = known.Version
 	}
+	if err := u.recheck(ctx); err != nil && known != nil {
+		u.opt.Log.Warn("升级以前没查到有没有更新的，照已经查到的装", "to", known.Version, "err", err)
+	}
+	return u.start(seen)
+}
+
+// recheck 是装以前再查一次。和 Check 不一样的是，已经查到的那个还装得了时不轻易丢掉：
+// 这次没查到、或者最新的现在还装不了（要先升到中间某一版），都留着它。
+func (u *Updater) recheck(ctx context.Context) error {
+	known := u.known()
 	m, signed, err := u.fetch(ctx)
 	switch {
 	case err != nil && known != nil:
-		u.opt.Log.Warn("升级以前没查到有没有更新的，照已经查到的装", "to", known.Version, "err", err)
 	case err == nil && known != nil && Newer(m.Version, known.Version) && !u.installable(m) && u.installable(known):
 		u.opt.Log.Info("最新的版本现在还装不了，先装已经查到的", "latest", m.Version, "to", known.Version)
 	default:
 		u.checked(m, signed, err)
 	}
-	return u.start(seen)
+	return err
+}
+
+func (u *Updater) known() *Manifest {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.latest
 }
 
 func (u *Updater) installable(m *Manifest) bool {
@@ -736,29 +749,26 @@ func (u *Updater) Run(ctx context.Context) {
 			}
 			first.Reset(checkInterval)
 		case <-auto.C:
-			u.maybeAuto()
+			u.maybeAuto(ctx)
 		}
 	}
 }
 
 // maybeAuto 在自动升级的时间窗口里安装同一主版本内的新版本。
-// 某个版本自动升级失败过一次，就不再自动装它，等管理员来看。
-func (u *Updater) maybeAuto() bool {
-	if u.mode() != ModeAuto {
+// 已经查到的可能是十几个小时以前的，装以前再查一次，直接装最新的。没查到就先不装，过一会儿（下一个十分钟）再来：
+// 没人在等，而更新源连不上时硬装，下载多半也失败，这一版以后就不再自动装了。
+func (u *Updater) maybeAuto(ctx context.Context) bool {
+	if u.autoTarget() == "" {
 		return false
 	}
-	if h := u.opt.Now().Hour(); h < autoFrom || h >= autoTo {
+	if err := u.recheck(ctx); err != nil {
+		if ctx.Err() == nil {
+			u.opt.Log.Warn("自动升级以前没查到最新的是哪一版，过一会儿再试", "err", err)
+		}
 		return false
 	}
-	st := u.Status()
-	if !st.Available || !st.CanApply || st.Progress.Running() || !SameMajor(st.Latest.Version, u.opt.Current) {
-		return false
-	}
-	target := Canon(st.Latest.Version)
-	if st.Progress.Phase == PhaseFailed && Canon(st.Progress.Target) == target {
-		return false
-	}
-	if st.Last != nil && st.Last.Status != StatusDone && Canon(st.Last.To) == target {
+	target := u.autoTarget() // 查到的可能换了，再看一遍能不能自动装
+	if target == "" {
 		return false
 	}
 	u.opt.Log.Info("自动升级", "to", target)
@@ -767,6 +777,29 @@ func (u *Updater) maybeAuto() bool {
 		return false
 	}
 	return true
+}
+
+// autoTarget 是现在能自动装的版本，没有就是空的。
+// 某个版本自动升级失败过一次，就不再自动装它，等管理员来看。
+func (u *Updater) autoTarget() string {
+	if u.mode() != ModeAuto {
+		return ""
+	}
+	if h := u.opt.Now().Hour(); h < autoFrom || h >= autoTo {
+		return ""
+	}
+	st := u.Status()
+	if !st.Available || !st.CanApply || st.Progress.Running() || !SameMajor(st.Latest.Version, u.opt.Current) {
+		return ""
+	}
+	target := Canon(st.Latest.Version)
+	if st.Progress.Phase == PhaseFailed && Canon(st.Progress.Target) == target {
+		return ""
+	}
+	if st.Last != nil && st.Last.Status != StatusDone && Canon(st.Last.To) == target {
+		return ""
+	}
+	return target
 }
 
 // ---- 小工具 ----
