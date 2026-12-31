@@ -12,6 +12,7 @@ import (
 
 	"entgo.io/ent/schema/field"
 
+	"sunkenstar/internal/db"
 	"sunkenstar/internal/say"
 )
 
@@ -21,7 +22,7 @@ import (
 //	整数        JSON 数字
 //	小数        JSON 数字（最短的能原样读回的写法）
 //	布尔        true / false（SQLite 里存的是 0 / 1）
-//	字符串      JSON 字符串，不转义 < > &，备份包里的 HTML 还能直接看
+//	字符串      JSON 字符串，不转义 < > &，备份包里的 HTML 还能直接看；空字符和坏掉的 UTF-8 写成"�"（见 db.CleanText）
 //	时间        UTC，精确到微秒，固定 6 位小数：2026-12-19T03:15:00.123456Z（PostgreSQL 只存到微秒）
 //	二进制      base64
 //	JSON        按键排序、去掉空白后原样嵌进去
@@ -82,8 +83,30 @@ func encodeValue(buf []byte, typ field.Type, v any) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		return appendString(buf, s), nil
+		return appendString(buf, db.CleanText(s)), nil
 	}
+}
+
+// cleanLine 把一行里写着的空字符（\u0000）换成"�"，和 encodeValue 现在的写法一样。v0.12.1 和更早的版本从 SQLite
+// 备份时照原样写着它，PostgreSQL 存不进去。没有就原样返回，不另外抄一份。
+func cleanLine(line []byte) []byte {
+	if !bytes.Contains(line, []byte(`\u0000`)) {
+		return line
+	}
+	out := make([]byte, 0, len(line))
+	for i := 0; i < len(line); i++ {
+		switch {
+		case line[i] != '\\' || i+1 >= len(line):
+			out = append(out, line[i])
+		case bytes.HasPrefix(line[i:], []byte(`\u0000`)):
+			out = append(out, "\uFFFD"...)
+			i += 5
+		default: // 别的转义两个字节一起抄：\\u0000 是一条反斜杠和五个普通的字
+			out = append(out, line[i], line[i+1])
+			i++
+		}
+	}
+	return out
 }
 
 // decodeValue 把备份包里的值换成写数据库用的 Go 值。

@@ -863,6 +863,7 @@ func TestValues(t *testing.T) {
 		{field.TypeTime, "2026-12-19 03:15:00.5 +0000 UTC m=+0.000123", ""},
 		{field.TypeString, `<a href="x">&</a>`, `"<a href=\"x\">&</a>"`},
 		{field.TypeString, []byte("字节"), `"字节"`},
+		{field.TypeString, "空\x00坏\xff", "\"空\uFFFD坏\uFFFD\""},
 		{field.TypeBytes, []byte{0, 1, 2}, `"AAEC"`},
 		{field.TypeJSON, `{"b": 1.50, "a": [1, 2]}`, `{"a":[1,2],"b":1.50}`},
 		{field.TypeString, nil, "null"},
@@ -894,5 +895,66 @@ func TestValues(t *testing.T) {
 	}
 	if _, err := encodeValue(nil, field.TypeFloat64, math.NaN()); err == nil {
 		t.Error("NaN 应该报错")
+	}
+}
+
+// SQLite 里存着空字符、坏掉的 UTF-8（v0.12.1 和更早的版本什么都收）：备份、恢复到哪种数据库都要过得去，
+// 旧版本照原样写着空字符的备份包也一样。
+func TestOddText(t *testing.T) {
+	ctx := context.Background()
+	dsn := sqliteDSN(t)
+	svc := openSvc(t, "sqlite", dsn)
+	fill(t, svc)
+	id := svc.DB().Post.Query().FirstIDX(ctx)
+	// 绕过论坛直接写，像旧版本存下来的那样
+	if _, err := db.Pool(svc.DB()).ExecContext(ctx, "UPDATE posts SET body = ? WHERE id = ?", "空\x00坏\xff一\\u0000", id); err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if _, err := Dump(ctx, Source{Driver: "sqlite", DSN: dsn, Version: "v0.12.1"}, &buf); err != nil {
+		t.Fatal(err)
+	}
+	es := unpack(t, buf.Bytes())
+	was, now := `"空\u0000坏`+"\uFFFD"+`一\\u0000"`, "\"空\uFFFD坏\uFFFD"+`一\\u0000"`
+	sum, sums := sha256.New(), checksums{}
+	hit := false
+	for i, e := range es {
+		if m := dataName.FindStringSubmatch(e.name); m != nil && m[1] == "posts" {
+			hit = hit || bytes.Contains(e.data, []byte(now))
+			es[i].data = bytes.Replace(e.data, []byte(now), []byte(was), 1)
+			sum.Write(es[i].data)
+		}
+		if e.name == checksumsName {
+			if err := json.Unmarshal(e.data, &sums); err != nil {
+				t.Fatal(err)
+			}
+			for j := range sums.Tables {
+				if sums.Tables[j].Name == "posts" {
+					sums.Tables[j].SHA256 = hex.EncodeToString(sum.Sum(nil))
+				}
+			}
+			es[i].data, _ = json.Marshal(sums)
+		}
+	}
+	if !hit {
+		t.Fatal("备份包里没有收拾过的那一层")
+	}
+	for name, pkg := range map[string][]byte{"新备份": buf.Bytes(), "旧备份": pack(t, es)} {
+		for _, driver := range []string{"sqlite", "postgres"} {
+			t.Run(name+"/"+driver, func(t *testing.T) {
+				to := ""
+				if driver == "postgres" {
+					to = pgDSN(t, "odd")
+				} else {
+					to = sqliteDSN(t)
+				}
+				if _, err := Restore(ctx, driver, to, bytes.NewReader(pkg), RestoreOptions{}); err != nil {
+					t.Fatal(err)
+				}
+				if got := openSvc(t, driver, to).DB().Post.GetX(ctx, id).Body; got != "空\uFFFD坏\uFFFD一\\u0000" {
+					t.Errorf("恢复成了 %q", got)
+				}
+			})
+		}
 	}
 }

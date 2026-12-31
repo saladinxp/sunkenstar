@@ -149,6 +149,10 @@ func TestMove(t *testing.T) {
 	for name, to := range targets(t) {
 		t.Run(name, func(t *testing.T) {
 			s := newSite(t)
+			// 以前的版本存下来的空字符和坏掉的 UTF-8，PostgreSQL 不收：不能因为一帖就换不过去
+			if _, err := db.Pool(s.svc.DB()).ExecContext(t.Context(), "UPDATE posts SET body = ?", "正\x00文\xff"); err != nil {
+				t.Fatal(err)
+			}
 			if err := s.m.SwitchNow(); !errors.Is(err, ErrNotReady) {
 				t.Fatalf("还没开始就能换过去：%v", err)
 			}
@@ -197,6 +201,9 @@ func TestMove(t *testing.T) {
 			}
 			if st := first.Status(); st.Phase != Done || b.Pending() {
 				t.Fatalf("记下换好了，页面上还在换：%+v", st)
+			}
+			if got := svc.DB().Post.Query().Order(ent.Asc("id")).FirstX(t.Context()).Body; got != "正\uFFFD文\uFFFD" {
+				t.Errorf("带空字符的那一帖换过去成了 %q", got)
 			}
 			if got := titles(t, svc); got != "第一帖,复制以后发的" {
 				t.Fatalf("新数据库里的帖子：%s", got)

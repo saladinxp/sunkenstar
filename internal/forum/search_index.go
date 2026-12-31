@@ -384,6 +384,9 @@ type sqlArgs struct {
 }
 
 func (q *sqlArgs) arg(v any) string {
+	if s, ok := v.(string); ok {
+		v = db.CleanText(s) // queryRoomy 直接用连接池，不经过 db 包里收拾参数的那一层
+	}
 	q.args = append(q.args, v)
 	return "$" + strconv.Itoa(len(q.args))
 }

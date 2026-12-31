@@ -26,6 +26,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"io/fs"
 	"regexp"
@@ -647,6 +648,9 @@ func (br *Reader) load(ctx context.Context, tx *sql.Tx, dialect string, tables [
 		if rows != want.Rows || sum != want.SHA256 {
 			return nil, nil, say.Errorf("表 %s 的数据和校验值对不上（%d 行，想要 %d 行）：备份包可能损坏了", mt.Name, rows, want.Rows)
 		}
+		if l := done[mt.Name]; l != nil && l.fixed != nil {
+			want.SHA256 = hex.EncodeToString(l.fixed.Sum(nil)) // 写进数据库的是收拾过的，读回来核对时跟它比
+		}
 	}
 	if sums.Uploads != nil && *sums.Uploads != *got {
 		return nil, nil, say.Errorf("备份包里的图片对不上（%d 张 %d 字节，应该是 %d 张 %d 字节）：备份包可能损坏了",
@@ -669,6 +673,7 @@ type loader struct {
 	n       int // pending 里有几行
 	rows    int64
 	hash    hashWriter
+	fixed   hashWriter // 有哪一行收拾过（见 cleanLine）时，收拾以后的样子的校验值；没有是 nil
 }
 
 type hashWriter interface {
@@ -722,7 +727,20 @@ func (l *loader) read(ctx context.Context, r io.Reader) error {
 }
 
 func (l *loader) add(ctx context.Context, line []byte) error {
-	l.hash.Write(line)
+	if c := cleanLine(line); l.fixed != nil || len(c) != len(line) {
+		if l.fixed == nil { // 前面的行都一样，从那里接着算
+			h, err := l.hash.(hash.Cloner).Clone()
+			if err != nil {
+				return err
+			}
+			l.fixed = h
+		}
+		l.fixed.Write(c)
+		l.hash.Write(line)
+		line = c
+	} else {
+		l.hash.Write(line)
+	}
 	l.rows++
 	var rec map[string]json.RawMessage
 	if err := json.Unmarshal(line, &rec); err != nil {
