@@ -445,7 +445,7 @@ func TestSetupPostgres(t *testing.T) {
 	c := e.client(false)
 	f := e.form(fields...)
 	_, body := e.do(c, "POST", "/setup/db-test", f, map[string]string{"Accept-Language": "zh-CN"})
-	if !strings.Contains(body, "连上了") || !strings.Contains(body, "数据库为空") {
+	if !strings.Contains(body, "已连接：") || !strings.Contains(body, "数据库为空") {
 		t.Fatalf("测试连接：%s", body)
 	}
 	res, _ := e.do(c, "POST", "/setup", f, nil)
@@ -464,7 +464,7 @@ func TestSetupPostgres(t *testing.T) {
 	e2 := newSetupEnv(t, true)
 	f2 := e2.form(fields...)
 	_, body = e2.do(c, "POST", "/setup/db-test", f2, map[string]string{"Accept-Language": "zh-CN"})
-	if !strings.Contains(body, "已经有 1 个用户") {
+	if !strings.Contains(body, "已有 1 个用户") {
 		t.Errorf("测试连接（有数据）：%s", body)
 	}
 	res, body = e2.do(e2.client(false), "POST", "/setup", f2, nil)
