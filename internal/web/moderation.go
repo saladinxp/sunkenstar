@@ -530,7 +530,7 @@ const reportsPerPage = 30
 // reports 是举报队列。
 func (s *Server) reports(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	groups, page, total, err := s.svc.ReportPage(ctx, currentUser(ctx), atoi(r.URL.Query().Get("page"), 1), reportsPerPage)
+	groups, page, total, err := s.svc.ReportPage(ctx, currentUser(ctx), pageNo(r.URL.Query()), reportsPerPage)
 	if err != nil {
 		s.serverError(w, r, err)
 		return

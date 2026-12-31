@@ -82,9 +82,9 @@ func (s *Server) topupAdmin(w http.ResponseWriter, r *http.Request) {
 	ctx, q := r.Context(), r.URL.Query()
 	done, at := q.Get("done"), atoi(q.Get("at"), 0)
 	var open *views.TopupBatchData
-	page := atoi(q.Get("page"), 1)
+	page := pageNo(q)
 	if at > 0 { // 点开着第 at 批
-		d, err := s.topupOpen(ctx, at, atoi(q.Get("used"), 1))
+		d, err := s.topupOpen(ctx, at, clampPage(atoi(q.Get("used"), 1)))
 		if err == nil {
 			open = &d
 			page, err = s.svc.TopupPageOf(ctx, at)

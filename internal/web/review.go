@@ -209,7 +209,7 @@ func (s *Server) heldCards(ctx context.Context, hs []*ent.HeldPost) ([]views.Hel
 func (s *Server) reviewQueue(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(ctx)
-	page := max(atoi(r.URL.Query().Get("page"), 1), 1)
+	page := pageNo(r.URL.Query())
 	hs, more, err := s.svc.HeldQueue(ctx, u, page)
 	if err != nil {
 		s.handleErr(w, r, err)

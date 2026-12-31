@@ -105,7 +105,7 @@ func (s *Server) renderVIPAdmin(w http.ResponseWriter, r *http.Request, status i
 	ctx := r.Context()
 	d := views.VIPAdminData{
 		On: s.pluginOn(ctx, forum.PluginVIP), Shop: s.pluginOn(ctx, forum.PluginShop), Hosted: s.ext().usesImageHost(),
-		Page: max(atoi(r.URL.Query().Get("page"), 1), 1), Now: s.svc.Now(), Days: "30",
+		Page: pageNo(r.URL.Query()), Now: s.svc.Now(), Days: "30",
 	}
 	var err error
 	if d.Set, err = s.svc.VIPSettings(ctx); err != nil {

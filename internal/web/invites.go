@@ -74,8 +74,7 @@ func forgetInvite(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) invitesAdmin(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	page, _ := strconv.Atoi(q.Get("page"))
-	s.renderInvitesAdmin(w, r, http.StatusOK, max(1, page), func(d *views.InvitesData) {
+	s.renderInvitesAdmin(w, r, http.StatusOK, pageNo(q), func(d *views.InvitesData) {
 		ctx := r.Context()
 		if n, _ := strconv.Atoi(q.Get("made")); n > 0 && d.Page == 1 {
 			d.Fresh = min(n, forum.MaxInviteBatch)

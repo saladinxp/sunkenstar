@@ -203,7 +203,7 @@ func (s *Server) shopOrders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q, u := r.URL.Query(), currentUser(ctx)
-	d := views.ShopOrdersData{Page: max(atoi(q.Get("page"), 1), 1), At: atoi(q.Get("ok"), 0)}
+	d := views.ShopOrdersData{Page: pageNo(q), At: atoi(q.Get("ok"), 0)}
 	var err error
 	if d.Rows, d.More, err = s.svc.ShopOrdersOf(ctx, u.ID, d.Page); err != nil {
 		s.serverError(w, r, err)
@@ -490,7 +490,7 @@ func (s *Server) shopOrdersAdmin(w http.ResponseWriter, r *http.Request) {
 func (s *Server) renderShopOrders(w http.ResponseWriter, r *http.Request, status int, fill func(*views.ShopOrdersData)) {
 	w.Header().Set("Cache-Control", "no-store") // 有兑换码和别人填的地址
 	ctx, q := r.Context(), r.URL.Query()
-	d := views.ShopOrdersData{Page: max(atoi(q.Get("page"), 1), 1), All: q.Get("all") == "1", On: s.pluginOn(ctx, forum.PluginShop)}
+	d := views.ShopOrdersData{Page: pageNo(q), All: q.Get("all") == "1", On: s.pluginOn(ctx, forum.PluginShop)}
 	var err error
 	if d.Rows, d.More, err = s.svc.ShopOrders(ctx, !d.All, d.Page); err != nil {
 		s.serverError(w, r, err)

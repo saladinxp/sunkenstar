@@ -29,7 +29,10 @@ func userFilter(q url.Values) forum.UserFilter {
 	return f
 }
 
-func pageNo(q url.Values) int { return min(max(atoi(q.Get("page"), 1), 1), 100000) }
+// pageNo 是地址里 ?page= 的第几页。clampPage 把它收在 1 到 100000 之间：再大的话，乘上一页几个就溢出成负的了，PostgreSQL 会报错。
+func pageNo(q url.Values) int { return clampPage(atoi(q.Get("page"), 1)) }
+
+func clampPage(n int) int { return min(max(n, 1), 100000) }
 
 func (s *Server) usersAdmin(w http.ResponseWriter, r *http.Request) {
 	s.renderUsersAdmin(w, r, http.StatusOK, views.UsersAdminData{Result: managedOf(r.URL.Query())})

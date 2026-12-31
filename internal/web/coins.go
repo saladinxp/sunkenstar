@@ -142,7 +142,7 @@ func (s *Server) walletData(r *http.Request, page int) (views.WalletData, error)
 func (s *Server) wallet(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := r.URL.Query()
-	d, err := s.walletData(r, atoi(q.Get("page"), 1))
+	d, err := s.walletData(r, pageNo(q))
 	if err != nil {
 		s.serverError(w, r, err)
 		return

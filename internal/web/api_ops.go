@@ -991,7 +991,7 @@ func apiListThreads(s *Server, c *apiCall) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	o := forum.ListOptions{Sort: forum.SortActive, Page: max(1, c.num("page", 1)), Viewer: c.viewerID()}
+	o := forum.ListOptions{Sort: forum.SortActive, Page: clampPage(c.num("page", 1)), Viewer: c.viewerID()}
 	if b != nil {
 		o.BoardID = b.ID
 	}
@@ -1020,7 +1020,7 @@ func apiSearch(s *Server, c *apiCall) (any, error) {
 	if !s.allowMe(s.searchLimit, c.r) {
 		return nil, rateError()
 	}
-	o := forum.SearchOptions{Query: c.str("q"), TitleOnly: c.on("title_only", false), Page: max(1, c.num("page", 1)), Viewer: c.viewerID()}
+	o := forum.SearchOptions{Query: c.str("q"), TitleOnly: c.on("title_only", false), Page: clampPage(c.num("page", 1)), Viewer: c.viewerID()}
 	if b != nil {
 		o.BoardID = b.ID
 	}
@@ -1048,7 +1048,7 @@ func apiMemberPosts(s *Server, c *apiCall) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	o := forum.UserPostsOptions{UserID: u.ID, Viewer: c.viewerID(), Page: max(1, c.num("page", 1)), Only: c.str("only")}
+	o := forum.UserPostsOptions{UserID: u.ID, Viewer: c.viewerID(), Page: clampPage(c.num("page", 1)), Only: c.str("only")}
 	ps, total, err := s.svc.UserPosts(c.ctx, o)
 	if err != nil {
 		return nil, err
@@ -1073,7 +1073,7 @@ func apiGetThread(s *Server, c *apiCall) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := threadPageJSON{Thread: s.threadOf(c, t), Posts: []postJSON{}, Page: max(1, c.num("page", 1)), Pages: forum.Pages(t)}
+	out := threadPageJSON{Thread: s.threadOf(c, t), Posts: []postJSON{}, Page: clampPage(c.num("page", 1)), Pages: forum.Pages(t)}
 	ps, err := s.svc.Posts(c.ctx, t, out.Page)
 	if err != nil {
 		return nil, err
@@ -1150,7 +1150,7 @@ func apiListComments(s *Server, c *apiCall) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	page := max(1, c.num("page", 1))
+	page := clampPage(c.num("page", 1))
 	cs, total, got, err := s.svc.Comments(c.ctx, p.ID, page)
 	if err != nil {
 		return nil, err

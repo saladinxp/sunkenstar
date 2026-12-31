@@ -39,7 +39,7 @@ var cardOps = []apiOp{
 		doc:    bi{"列出你放着的卡片，后放的在前，一页 100 张。只给某个人看的不算。放进了帖子、你还没给内容的，empty 是 true。", "List the cards you have up, newest first, 100 per page. Versions for one member are left out. Those placed in a thread that you haven't filled in yet have empty set to true."},
 		params: []apiParam{{name: "page", kind: kindInt, doc: bi{"第几页", "Page number"}}},
 		run: func(s *Server, c *apiCall) (any, error) {
-			rows, more, err := s.svc.AppCards(c.ctx, c.app, c.num("page", 1))
+			rows, more, err := s.svc.AppCards(c.ctx, c.app, clampPage(c.num("page", 1)))
 			if err != nil {
 				return nil, err
 			}

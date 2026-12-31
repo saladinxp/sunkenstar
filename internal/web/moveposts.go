@@ -106,7 +106,7 @@ func (s *Server) movePage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	d := views.MoveData{Thread: t, BoardID: t.BoardID, Page: max(atoi(r.URL.Query().Get("page"), 1), 1)}
+	d := views.MoveData{Thread: t, BoardID: t.BoardID, Page: pageNo(r.URL.Query())}
 	if f := atoi(r.URL.Query().Get("floors"), 0); f > 1 && f <= t.ReplyCount+1 {
 		d.Floors, d.Picked = strconv.Itoa(f), map[int]bool{f: true}
 		d.Page = s.svc.MovePageOf(f)
