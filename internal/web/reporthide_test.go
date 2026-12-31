@@ -25,13 +25,15 @@ func TestReportHidePage(t *testing.T) {
 
 	res, html := e.do(admin, "GET", "/admin/report-hide", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "设置页", html, "多人举报", `name="people" type="number" inputmode="numeric" min="0" max="100" value="0"`, `name="days" type="number" inputmode="numeric" min="0" max="365" value="3"`,
+	contains(t, "设置页", html, "多人举报", `name="people" value="0" checked`, `name="people" value="3" aria-label="3 人"`, `name="people" value="more" data-rh-more`, `name="people_n" type="number" inputmode="numeric" min="2" max="100" value="10"`, `name="days" type="number" inputmode="numeric" min="0" max="365" value="3"`,
 		`href="/admin/report-hide" class="on" aria-current="page"`, "以下内容不会隐藏", `href="/admin/reports"`)
-	for _, bad := range []string{"1", "101", "abc"} {
-		res, html = e.do(admin, "POST", "/admin/report-hide", url.Values{"people": {bad}, "days": {"400"}}, nil)
+	for _, bad := range []string{"1", "101", "abc", ""} { // 空着的不能当成 0，那是不隐藏
+		res, html = e.do(admin, "POST", "/admin/report-hide", url.Values{"people": {"more"}, "people_n": {bad}, "days": {"400"}}, nil)
 		expect(t, res, http.StatusUnprocessableEntity)
-		contains(t, "填得不对", html, "仅一人举报不能触发隐藏", "天数须在 0 到 365 之间", `value="`+bad+`"`, `value="400"`)
+		contains(t, "填得不对", html, "请填写 0，或 2 到 100", "天数须在 0 到 365 之间", `name="people" value="more" checked`, `max="100" value="`+bad+`"`, `value="400"`)
 	}
+	res, _ = e.do(admin, "POST", "/admin/report-hide", url.Values{"people": {"1"}, "days": {"3"}}, nil)
+	expect(t, res, http.StatusUnprocessableEntity)
 	if h, err := e.svc.ReportHide(context.Background()); err != nil || h.People != 0 {
 		t.Fatalf("没存成 %+v %v", h, err)
 	}
@@ -41,10 +43,14 @@ func TestReportHidePage(t *testing.T) {
 		t.Fatalf("Location = %q", loc)
 	}
 	_, html = e.do(admin, "GET", "/admin/report-hide?saved=1", nil, nil)
-	contains(t, "保存以后", html, "已保存", `value="4"`, `value="7"`)
+	contains(t, "保存以后", html, "已保存", `name="people" value="4" checked`, `value="7"`)
 	if h, err := e.svc.ReportHide(context.Background()); err != nil || h != (forum.ReportHide{People: 4, Days: 7}) {
 		t.Fatalf("存下的设置 %+v %v", h, err)
 	}
+	res, _ = e.do(admin, "POST", "/admin/report-hide", url.Values{"people": {"more"}, "people_n": {" 25 "}, "days": {"7"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	_, html = e.do(admin, "GET", "/admin/report-hide", nil, nil)
+	contains(t, "自己填的人数", html, `name="people" value="more" checked`, `max="100" value="25"`)
 	_, html = e.do(admin, "GET", "/admin/find?q="+url.QueryEscape("自动隐藏"), nil, nil)
 	contains(t, "找设置", html, `href="/admin/report-hide"`)
 	_, html = e.do(admin, "GET", "/admin/report-hide", nil, map[string]string{"Accept-Language": "en"})

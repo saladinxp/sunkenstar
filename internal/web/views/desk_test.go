@@ -35,10 +35,6 @@ func TestDeskNow(t *testing.T) {
 		}
 		return StorageData{Form: ConfForm{V: v}}.now(ctx)
 	}
-	pace := func(v map[string]string) deskNow { return NumbersData{Values: v}.pace(ctx) }
-	hide := func(people, days string) deskNow {
-		return NumbersData{Values: map[string]string{"people": people, "days": days}}.hide(ctx)
-	}
 	for name, c := range map[string]struct {
 		got         deskNow
 		title, text string
@@ -46,17 +42,10 @@ func TestDeskNow(t *testing.T) {
 		"存本机、没开附件": {store("kind", config.StorageLocal, "max", "10", "file", "0"), "图片存储在这台服务器上", "单张图片最大 10 MB。附件已关闭。"},
 		"存桶里":      {store("kind", config.StorageS3, "bucket", "pics", "max", "0", "file", "20"), "图片存储在对象存储的 pics 里", "当前不允许上传图片。单个附件最大 20 MB。"},
 		"桶名没填":     {store("kind", config.StorageS3, "max", "5", "file", "5"), "图片存储在对象存储", "单张图片最大 5 MB。单个附件最大 5 MB。"},
-		"什么都不限":    {pace(map[string]string{"wait": "0", "gap": ""}), i18n.T(ctx, "pace.none"), i18n.T(ctx, "pace.none_text")},
-		"多人举报没开":   {hide("0", "7"), i18n.T(ctx, "rephide.now_off"), i18n.T(ctx, "rephide.now_off_text")},
-		"几天以内的才藏":  {hide("3", "7"), i18n.T(ctx, "rephide.now_on", "3"), i18n.T(ctx, "rephide.now_days", "7")},
-		"多久的都藏":    {hide("3", "0"), i18n.T(ctx, "rephide.now_on", "3"), i18n.T(ctx, "rephide.now_all")},
 	} {
 		if c.got.Title != c.title || c.got.Text != c.text {
 			t.Errorf("%s：得到 %q %q", name, c.got.Title, c.got.Text)
 		}
-	}
-	if n := pace(map[string]string{"wait": "10", "gap": "0", "threads": "5"}); n.Title != i18n.T(ctx, "pace.on", 2) {
-		t.Errorf("限了两样，得到 %q", n.Title)
 	}
 }
 

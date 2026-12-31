@@ -1779,6 +1779,26 @@
       n.parentNode.insertBefore(b, d < 0 ? n : null);
     });
   });
+  // 发帖限制：填的数字当场写到上面的时间线上，填 0 的那一段换成不限制的画法（和 views 的 paceOff 一样算）。
+  document.querySelectorAll("[data-tl-form]").forEach(function (f) {
+    var fig = f.querySelector(".tl"), nums = f.querySelectorAll("input[type=number]");
+    function draw() {
+      nums.forEach(function (n) {
+        var v = Math.max(n.valueAsNumber || 0, 0);
+        fig.classList.toggle("no-" + n.name, !v);
+        fig.querySelectorAll('[data-tl="' + n.name + '"]').forEach(function (el) { el.textContent = v; });
+      });
+    }
+    f.addEventListener("input", draw);
+    draw();
+  });
+  // 多人举报：没选"更多"时那个数字框是藏着的，停用它，免得里面填错的数把整张表单卡住。
+  document.querySelectorAll("[data-rh-more]").forEach(function (more) {
+    var f = more.form, n = f.elements.people_n;
+    function sync() { n.disabled = !more.checked; }
+    f.addEventListener("change", sync);
+    sync();
+  });
   document.querySelectorAll("select#hours").forEach(boardHours);
   // 后台里写了几个字、右边的预览：跟着填的变。
   function seeText(el, v) {

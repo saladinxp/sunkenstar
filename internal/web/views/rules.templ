@@ -56,59 +56,264 @@ templ RegisterRulesPage(p Page, d RegisterRulesData) {
 	}
 }
 
-// PacePage 是后台的"发帖限制"。
+// PacePage 是后台的"发帖限制"：五个设置长在一条时间线上，从注册、发言到发布以后。填 0 的那一段画成不限制的样子，
+// 改了数字，上面的字和线由页面脚本当场跟着变（app.js 的 data-tl-form）；没有脚本时画的是存着的。
 templ PacePage(p Page, d NumbersData) {
 	@deskPage(p, "pace", i18n.T(ctx, "rules.pace"), i18n.T(ctx, "rules.pace_intro"), nil) {
 		if d.Saved {
 			<p class="callout callout-ok" role="status">{ i18n.T(ctx, "rules.saved") }</p>
 		}
 		<section class="card dk-card">
-			if len(d.Errors) == 0 {
-				{{ now := d.pace(ctx) }}
-				@deskLead(now.Icon, now.Tone, now.Title, now.Text)
-			}
-			<form method="post" action="/admin/pace">
-				for _, name := range PaceFields {
-					@deskNum(numTiles[name][0], numTiles[name][1], "n-"+name, name, d.Values[name], i18n.T(ctx, "rules."+name), i18n.T(ctx, "rules."+name+"_hint"), i18n.T(ctx, "rules."+name+"_unit"), errText(ctx, d.Errors, name), forum.MaxRuleNumber, false)
-				}
+			<form method="post" action="/admin/pace" data-tl-form>
+				<div class={ "fig", "tl", d.paceOff() }>
+					<h2 class="tl-sum">
+						<span class="tl-none">{ i18n.T(ctx, "pace.none") }</span>
+						<span class="tl-some">
+							<span class="if-wait">@paceSay(d, "pace.say_wait", "wait")<span>{ i18n.T(ctx, "pace.comma") }</span></span><span class="un-wait">{ i18n.T(ctx, "pace.say_wait_no") }{ i18n.T(ctx, "pace.comma") }</span><span class="if-gap">@paceSay(d, "pace.say_gap", "gap")</span><span class="un-gap">{ i18n.T(ctx, "pace.say_gap_no") }</span>
+						</span>
+					</h2>
+					<div class="tl-row">
+						<section class="is-new">
+							<div class="tl-draw" aria-hidden="true">
+								<i class="tl-line"></i>
+								<span class="tl-dot">
+									@lineIcon("M12 11.500a3.700 3.700 0 1 0 0-7.400 3.700 3.700 0 0 0 0 7.400zM4.800 20c.7-4 3.500-6 7.200-6s6.500 2 7.200 6", 30)
+								</span>
+								<b class="tl-over"><span class="if-wait">@paceSay(d, "pace.wait_for", "wait")</span><span class="un-wait">{ i18n.T(ctx, "pace.wait_no") }</span></b>
+								<small>{ i18n.T(ctx, "pace.joined") }</small>
+							</div>
+							<h3>{ i18n.T(ctx, "pace.new") }</h3>
+							<p id="pace-new">{ i18n.T(ctx, "pace.new_text") }</p>
+							<div class="tl-nums">
+								@paceNum(d, "wait", "pace-new")
+							</div>
+						</section>
+						<section class="is-talk">
+							<div class="tl-draw" aria-hidden="true">
+								<i class="tl-line"></i>
+								for range 4 {
+									<span class="tl-say">
+										<svg viewBox="0 0 44 28" width="44" height="28" focusable="false"><rect x=".8" y=".8" width="42.4" height="26.400" rx="8"></rect><path d="M10 10.500h24M10 17.500h14"></path></svg>
+									</span>
+								}
+								<span class="tl-moon">
+									@lineIcon("M18.500 15.500A8.500 8.500 0 0 1 8.500 5.500a8.500 8.500 0 1 0 10 10z", 24)
+								</span>
+								<b class="tl-span is-gap"><span class="if-gap">@paceSay(d, "pace.gap_is", "gap")</span><span class="un-gap">{ i18n.T(ctx, "pace.gap_no") }</span></b>
+								{{ before, after := around(ctx, "pace.day") }}
+								<b class="tl-span is-day"><span class="if-day">{ before }<span class="if-threads">@paceSay(d, "pace.day_threads", "threads")</span><span class="tl-sep">{ i18n.T(ctx, "pace.day_sep") }</span><span class="if-replies">@paceSay(d, "pace.day_replies", "replies")</span>{ after }</span><span class="un-day">{ i18n.T(ctx, "pace.day_no") }</span></b>
+							</div>
+							<h3>{ i18n.T(ctx, "pace.talk") }</h3>
+							<p id="pace-talk">{ i18n.T(ctx, "pace.talk_text") }</p>
+							<div class="tl-nums">
+								@paceNum(d, "gap", "pace-talk")
+								@paceNum(d, "threads", "pace-talk")
+								@paceNum(d, "replies", "pace-talk")
+							</div>
+						</section>
+						<section class="is-sent">
+							<div class="tl-draw" aria-hidden="true">
+								<i class="tl-line"></i>
+								<b class="tl-over"><span class="if-edit">@paceSay(d, "pace.edit_for", "edit")</span><span class="un-edit">{ i18n.T(ctx, "pace.edit_no") }</span></b>
+								<span class="tl-doc">
+									<svg viewBox="0 0 54 66" width="54" height="66" focusable="false"><rect x="1" y="1" width="52" height="64" rx="9"></rect><path d="M12 16h30M12 26h30M12 36h17"></path></svg>
+									<i class="if-edit">
+										@lineIcon("M6.500 11h11v8h-11zM8.500 11V8a3.500 3.500 0 0 1 7 0v3", 18)
+									</i>
+									<i class="un-edit">
+										@lineIcon("M5 19l1-4L15.500 5.500l3 3L9 18z", 18)
+									</i>
+								</span>
+								<small><span class="if-edit">{ i18n.T(ctx, "pace.locked") }</span><span class="un-edit">{ i18n.T(ctx, "pace.unlocked") }</span></small>
+							</div>
+							<h3>{ i18n.T(ctx, "pace.sent") }</h3>
+							<p id="pace-sent">{ i18n.T(ctx, "pace.sent_text") }</p>
+							<div class="tl-nums">
+								@paceNum(d, "edit", "pace-sent")
+							</div>
+						</section>
+					</div>
+				</div>
 				@deskSave(i18n.T(ctx, "pace.zero"))
 			</form>
 		</section>
 	}
 }
 
-// ReportHidePage 是后台的"多人举报"：几个人举报就先藏起来。
+// paceSay 是一句带数字的话，数字和单位标出来；key 里的 %s 换成它们。
+templ paceSay(d NumbersData, key, name string) {
+	{{ before, after := around(ctx, key) }}
+	{ before }<em><span data-tl={ name }>{ d.Values[name] }</span>{ i18n.T(ctx, "pace.u_"+name) }</em>{ after }
+}
+
+templ paceNum(d NumbersData, name, about string) {
+	{{ msg := errText(ctx, d.Errors, name) }}
+	<div class={ templ.KV("has-err", msg != "") }>
+		<label for={ "n-" + name }>{ i18n.T(ctx, "rules."+name) }</label>
+		<span class="num-in">
+			<input id={ "n-" + name } name={ name } type="number" inputmode="numeric" min="0" max={ itoa(forum.MaxRuleNumber) } value={ d.Values[name] } required aria-describedby={ about }/>
+			if unit := i18n.T(ctx, "rules."+name+"_unit"); unit != "" {
+				<span>{ unit }</span>
+			}
+		</span>
+		if msg != "" {
+			<p class="field-err">{ msg }</p>
+		}
+	</div>
+}
+
+// ReportHidePage 是后台的"多人举报"：几个人举报就先藏起来。上面画一层楼从看得见到藏起来，下面点小人选人数。
+// 图跟着选的人数变，全靠样式（:has 和计数器），没有脚本也一样。计数器按页面里的先后算，所以小人写在图的前面，
+// 用 order 挪到下面看。
 templ ReportHidePage(p Page, d NumbersData) {
 	@deskPage(p, "rephide", i18n.T(ctx, "rephide.heading"), i18n.T(ctx, "rephide.intro"), deskLink("/admin/reports", "rephide.queue_link")) {
 		if d.Saved {
 			<p class="callout callout-ok" role="status">{ i18n.T(ctx, "rules.saved") }</p>
 		}
-		<section class="card dk-card">
-			if len(d.Errors) == 0 {
-				{{ now := d.hide(ctx) }}
-				@deskLead(now.Icon, now.Tone, now.Title, now.Text)
-			}
-			<form method="post" action="/admin/report-hide">
-				@deskNum("people", "blue", "n-people", "people", d.Values["people"], i18n.T(ctx, "rephide.people"), i18n.T(ctx, "rephide.people_hint"), i18n.T(ctx, "rephide.people_unit"), errText(ctx, d.Errors, "people"), forum.MaxReportHide, false)
-				@deskNum("clock", "plum", "n-days", "days", d.Values["days"], i18n.T(ctx, "rephide.days"), i18n.T(ctx, "rephide.days_hint"), i18n.T(ctx, "rephide.days_unit"), errText(ctx, d.Errors, "days"), forum.MaxReportHideDays, false)
-				@deskRow("flagoff", "warn", "skip", "1", d.Values["skip"] == "1", i18n.T(ctx, "rephide.skip"), i18n.T(ctx, "rephide.skip_hint", forum.WrongMin), false)
-				@deskSave("")
-			</form>
-		</section>
-		<section class="card dk-card">
-			<header>
-				<h2>{ i18n.T(ctx, "rephide.not") }</h2>
-			</header>
-			<ul class="dk-lines">
-				for _, key := range []string{"staff", "kept", "replied", "seen"} {
-					<li>
-						@lineIcon(deskIcons["ok"], 16)
-						{ i18n.T(ctx, "rephide.not_"+key) }
-					</li>
-				}
-			</ul>
-		</section>
+		{{ more := d.morePeople() }}
+		<form method="post" action="/admin/report-hide">
+			<section class="card dk-card rh">
+				<div class="rh-set">
+					<div class="rh-heads" role="radiogroup" aria-label={ i18n.T(ctx, "rephide.people") }>
+						<label class="rh-head rh-zero">
+							<input type="radio" name="people" value="0" checked?={ !more && d.people() == 0 }/>
+							@headIcon("M15 6.500a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM7.500 25.500l15-16")
+							<span>{ i18n.T(ctx, "rephide.never") }</span>
+						</label>
+						<span class="rh-head" title={ i18n.T(ctx, "rephide.one") }>
+							@headIcon(headPath)
+							<span>1</span>
+						</span>
+						for n := forum.MinReportHide; n <= maxHeads; n++ {
+							<label class="rh-head">
+								<input type="radio" name="people" value={ itoa(n) } checked?={ !more && d.people() == n } aria-label={ i18n.T(ctx, "rephide.n_people", n) }/>
+								@headIcon(headPath)
+								<span>{ itoa(n) }</span>
+								switch n {
+									case 3:
+										<em>{ i18n.T(ctx, "rephide.usual") }</em>
+									case 5:
+										<em class="is-dim">{ i18n.T(ctx, "rephide.busy") }</em>
+								}
+							</label>
+						}
+						<label class="rh-head rh-plus">
+							<input type="radio" name="people" value="more" checked?={ more } data-rh-more/>
+							@headIcon("M15 10v15M7.500 17.500h15")
+							<span>{ i18n.T(ctx, "rephide.more") }</span>
+						</label>
+					</div>
+					<div class="rh-big">
+						<b class="rh-n rh-on" aria-hidden="true"></b>
+						<span class="num-in rh-more">
+							<input id="n-people" name="people_n" type="number" inputmode="numeric" min={ itoa(forum.MinReportHide) } max={ itoa(forum.MaxReportHide) } value={ d.typedPeople(more) } aria-label={ i18n.T(ctx, "rephide.people") }/>
+						</span>
+						<span class="rh-on rh-more">{ i18n.T(ctx, "rephide.now_on") }</span>
+						<span class="rh-off">
+							{ i18n.T(ctx, "rephide.now_off") }
+							<small>{ i18n.T(ctx, "rephide.now_off_text") }</small>
+						</span>
+					</div>
+					if msg := errText(ctx, d.Errors, "people"); msg != "" {
+						<p class="field-err" role="alert">{ msg }</p>
+					}
+				</div>
+				<div class="fig rh-flow" aria-hidden="true">
+					<div>
+						@demoPost(false)
+						<p class="rh-cap"><b>{ i18n.T(ctx, "rephide.seen") }</b>{ i18n.T(ctx, "rephide.seen_text") }</p>
+					</div>
+					<div class="rh-mid">
+						<div class="rh-crew">
+							for i, r := range []rune(i18n.T(ctx, "rephide.demo_faces")) {
+								<span>
+									<b>
+										<i class={ "av", "av-" + itoa((i*3+2)%7) }>{ string(r) }</i>
+										@lineIcon("M6 21V4h11l-2 4 2 4H6", 14)
+									</b>
+								</span>
+							}
+						</div>
+						<svg class="rh-way" viewBox="0 0 160 20" preserveAspectRatio="xMaxYMid slice" width="160" height="20" focusable="false"><path d="M4 10h148" stroke-dasharray="1 7"></path><path d="M146 3l8 7-8 7"></path></svg>
+						<p class="rh-cap">
+							<b class="rh-on"><span class="rh-n"></span>{ i18n.T(ctx, "rephide.by_n") }</b>
+							<b class="rh-more">{ i18n.T(ctx, "rephide.by_many") }</b>
+							<b class="rh-off">{ i18n.T(ctx, "rephide.by_any") }</b>
+						</p>
+					</div>
+					<div>
+						@demoPost(true)
+						<p class="rh-cap rh-on rh-more"><b>{ i18n.T(ctx, "rephide.wait") }</b>{ i18n.T(ctx, "rephide.wait_text") }</p>
+						<p class="rh-cap rh-off"><b>{ i18n.T(ctx, "rephide.still") }</b>{ i18n.T(ctx, "rephide.still_text") }</p>
+					</div>
+				</div>
+			</section>
+			<div class="dk-two rh-two">
+				<section class="card dk-card">
+					<h2>{ i18n.T(ctx, "rephide.who") }</h2>
+					{{ msg := errText(ctx, d.Errors, "days") }}
+					<div class={ "dk-num", templ.KV("has-err", msg != "") }>
+						<div>
+							<label for="n-days">{ i18n.T(ctx, "rephide.days") }</label>
+							if msg != "" {
+								<p class="field-err">{ msg }</p>
+							} else {
+								<p>{ i18n.T(ctx, "rephide.days_hint") }</p>
+							}
+						</div>
+						<span class="num-in">
+							<input id="n-days" name="days" type="number" inputmode="numeric" min="0" max={ itoa(forum.MaxReportHideDays) } value={ d.Values["days"] } required/>
+							<span>{ i18n.T(ctx, "rephide.days_unit") }</span>
+						</span>
+					</div>
+					<label class="dk-num">
+						<span>
+							<b>{ i18n.T(ctx, "rephide.skip") }</b>
+							<small>{ i18n.T(ctx, "rephide.skip_hint", forum.WrongMin) }</small>
+						</span>
+						<input class="tgl" type="checkbox" role="switch" name="skip" value="1" checked?={ d.Values["skip"] == "1" }/>
+					</label>
+				</section>
+				<section class="card dk-card">
+					<h2>{ i18n.T(ctx, "rephide.not") }</h2>
+					<ul class="dk-lines">
+						for _, key := range []string{"staff", "kept", "replied", "seen"} {
+							<li>
+								@lineIcon(deskIcons["shield"], 18)
+								{ i18n.T(ctx, "rephide.not_"+key) }
+							</li>
+						}
+					</ul>
+				</section>
+			</div>
+			<div class="rh-save">
+				<p>{ i18n.T(ctx, "rephide.foot") }</p>
+				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+			</div>
+		</form>
 	}
+}
+
+templ headIcon(d string) {
+	<svg viewBox="0 0 30 32" width="30" height="32" aria-hidden="true" focusable="false"><path d={ d }></path></svg>
+}
+
+// demoPost 是图里的那层楼，veiled 是藏起来的样子（选了"不隐藏"时样式里又揭开）。
+templ demoPost(veiled bool) {
+	<div class={ "rh-post", templ.KV("is-veiled", veiled) }>
+		<header>
+			<i class="av av-4">{ initial(i18n.T(ctx, "rephide.demo_name")) }</i>
+			{ i18n.T(ctx, "rephide.demo_name") }
+			<small>{ i18n.T(ctx, "rephide.demo_floor") }</small>
+		</header>
+		<p>{ i18n.T(ctx, "rephide.demo_text") }</p>
+		if veiled {
+			<strong class="rh-on rh-more">
+				@lineIcon("M4 4l16 16M9.500 5.900A9.600 9.600 0 0 1 12 5.500c6 0 9.500 6.500 9.500 6.500a17 17 0 0 1-2.900 3.700M6.300 7.500A16.500 16.500 0 0 0 2.500 12S6 18.500 12 18.500a9.300 9.300 0 0 0 4-.900", 18)
+				{ i18n.T(ctx, "rephide.veiled") }
+			</strong>
+		}
+	</div>
 }
 
 // PointsPage 是后台的"经验和星砂"：左边经验，右边星砂。

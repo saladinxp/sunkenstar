@@ -195,12 +195,17 @@ func (s *Server) reportHideSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	h := forum.ReportHide{People: formNumber(r.PostFormValue("people")), Days: formNumber(r.PostFormValue("days")), SkipWrong: r.PostFormValue("skip") == "1"}
+	v := formValues(r, []string{"people", "days", "skip"})
+	h := forum.ReportHide{People: formNumber(v["people"]), Days: formNumber(v["days"]), SkipWrong: v["skip"] == "1"}
+	if v["people"] == "more" { // 选了"更多"，人数填在另一个框里；空着不能当成 0，那是不隐藏
+		v["people"] = strings.TrimSpace(r.PostFormValue("people_n"))
+		h.People = atoi(v["people"], -1)
+	}
 	err := s.svc.SetReportHide(ctx, currentUser(ctx), h)
 	var fe forum.FormError
 	switch {
 	case errors.As(err, &fe):
-		d := views.NumbersData{Errors: fe, Values: formValues(r, []string{"people", "days", "skip"})}
+		d := views.NumbersData{Errors: fe, Values: v}
 		s.render(w, r, http.StatusUnprocessableEntity, views.ReportHidePage(s.page(r, i18n.T(ctx, "rephide.heading")), d))
 	case err != nil:
 		s.handleErr(w, r, err)

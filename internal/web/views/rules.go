@@ -37,31 +37,44 @@ type NumbersData struct {
 // PaceFields 是发帖限制那几个数字在表单里的名字。
 var PaceFields = []string{"wait", "gap", "threads", "replies", "edit"}
 
-// pace 是"发帖限制"最上面那句：开着几项，各是多少。
-func (d NumbersData) pace(ctx context.Context) deskNow {
-	var on []string
+// paceOff 是没有限制的那几项（填 0、没填、填错的），写成样式名 no-wait、no-gap 这样，图上照着换成不限制的画法。
+// 页面脚本改数字时算法一样（app.js 的 data-tl-form）。
+func (d NumbersData) paceOff() string {
+	var off []string
 	for _, name := range PaceFields {
-		if v := d.Values[name]; v != "" && v != "0" {
-			on = append(on, i18n.T(ctx, "pace.now_"+name, v))
+		if n, err := strconv.Atoi(d.Values[name]); err != nil || n <= 0 {
+			off = append(off, "no-"+name)
 		}
 	}
-	if len(on) == 0 {
-		return deskNow{"minus", "gray", i18n.T(ctx, "pace.none"), i18n.T(ctx, "pace.none_text")}
-	}
-	return deskNow{"shield", "ok", i18n.T(ctx, "pace.on", len(on)), strings.Join(on, i18n.T(ctx, "pace.sep"))}
+	return strings.Join(off, " ")
 }
 
-// hide 是"多人举报"最上面那句：几个人举报就藏，还是没开。
-func (d NumbersData) hide(ctx context.Context) deskNow {
-	n, days := d.Values["people"], d.Values["days"]
-	if n == "" || n == "0" {
-		return deskNow{"minus", "gray", i18n.T(ctx, "rephide.now_off"), i18n.T(ctx, "rephide.now_off_text")}
+// maxHeads 是"多人举报"上排着几个小人，再多的选"更多"自己填。
+const maxHeads = 8
+
+const headPath = "M15 3.200a6 6 0 0 1 3.300 11c5.700 1.300 8.700 5 8.700 10.300v2.500q0 2-2 2H5q-2 0-2-2v-2.500c0-5.300 3-9 8.700-10.300a6 6 0 0 1 3.300-11z"
+
+// people 是选中的人数，不是数字时是 -1。
+func (d NumbersData) people() int {
+	n, err := strconv.Atoi(d.Values["people"])
+	if err != nil {
+		return -1
 	}
-	text := i18n.T(ctx, "rephide.now_all")
-	if days != "0" {
-		text = i18n.T(ctx, "rephide.now_days", days)
+	return n
+}
+
+// morePeople 表示人数不在那排小人里，是自己填的（填错的也算，好把填的原样放回去）。
+func (d NumbersData) morePeople() bool {
+	n := d.people()
+	return n != 0 && (n < forum.MinReportHide || n > maxHeads)
+}
+
+// typedPeople 是"更多"那个框里的数：自己填过的照填的，没填过的先给个 10。
+func (d NumbersData) typedPeople(more bool) string {
+	if more {
+		return d.Values["people"]
 	}
-	return deskNow{"shield", "ok", i18n.T(ctx, "rephide.now_on", n), text}
+	return "10"
 }
 
 // 经验和星砂页上的两组。

@@ -55,7 +55,7 @@ func TestRulesPages(t *testing.T) {
 	res, _ = e.do(admin, "POST", "/admin/pace", url.Values{"wait": {"0"}, "gap": {"600"}, "edit": {"0"}}, nil)
 	expect(t, res, http.StatusSeeOther)
 	_, html = e.do(admin, "GET", "/admin/pace?saved=1", nil, nil)
-	contains(t, "保存好了", html, "已保存，立即生效", `value="600"`)
+	contains(t, "保存好了", html, "已保存，立即生效", `value="600"`, `<span data-tl="gap">600</span> 秒`, "no-wait no-threads no-replies no-edit", "</em>后可发言<span>，</span>", "注册后即可发言，</span>", "两次发言至少间隔")
 	boards, err := e.svc.Boards(t.Context())
 	if err != nil {
 		t.Fatal(err)

@@ -59,8 +59,6 @@ var checkIcons = map[string]string{
 
 // numTiles 是一页都是数字的那几页里，每个数字前面的图标和颜色。
 var numTiles = map[string][2]string{
-	"wait": {"clock", "blue"}, "gap": {"gap", "plum"}, "threads": {"post", "blue"}, "replies": {"reply", "ok"}, "edit": {"pen", "warn"},
-
 	"exp_checkin": {"check", "blue"}, "exp_streak": {"flame", "warn"}, "exp_thread": {"post", "blue"},
 	"exp_reply": {"reply", "ok"}, "exp_comment": {"reply", "ok"}, "exp_cap": {"shield", "gray"},
 	"coin_checkin": {"check", "blue"}, "coin_week": {"flame", "warn"}, "coin_level": {"up", "ok"},
