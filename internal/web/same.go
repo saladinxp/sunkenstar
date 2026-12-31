@@ -132,18 +132,21 @@ func (s *Server) same(w http.ResponseWriter, r *http.Request) {
 
 // sameFaces 找到输入框里填的人，好在名字前面画上头像。没有这个人的不管。
 func (s *Server) sameFaces(ctx context.Context, d *views.SameData) error {
-	for name, to := range map[string]**ent.User{d.A: &d.UserA, d.B: &d.UserB} {
-		if name == "" {
+	for _, x := range []struct {
+		name string
+		to   **ent.User
+	}{{d.A, &d.UserA}, {d.B, &d.UserB}} {
+		if x.name == "" {
 			continue
 		}
-		u, err := s.svc.UserByName(ctx, name)
+		u, err := s.svc.UserByName(ctx, x.name)
 		if errors.Is(err, forum.ErrNotFound) || errors.Is(err, forum.ErrUserGone) {
 			continue
 		}
 		if err != nil {
 			return err
 		}
-		*to = u
+		*x.to = u
 	}
 	return nil
 }
@@ -181,6 +184,9 @@ func (s *Server) renderSameAdmin(w http.ResponseWriter, r *http.Request, d views
 		return
 	}
 	status := http.StatusOK
+	if d.A == "" { // 只填在第二个框里的，当成第一个
+		d.A, d.B = d.B, ""
+	}
 	if d.A != "" && d.B != "" && d.Set.On {
 		if d.Proof, err = s.svc.SameEvidence(ctx, currentUser(ctx), d.A, d.B); err != nil {
 			if d.Errors, err = sameErrors(err); err != nil {
@@ -196,8 +202,14 @@ func (s *Server) renderSameAdmin(w http.ResponseWriter, r *http.Request, d views
 		s.serverError(w, r, err)
 		return
 	}
-	if d.UserA != nil && d.B == "" && forum.CanCheckSame(currentUser(ctx), d.UserA) { // 只填了一个：列出很像他的号
-		d.Alone = true
+	switch {
+	case d.A == "" || d.B != "" || !d.Set.On:
+	case d.UserA == nil:
+		d.Errors, status = map[string]string{"a": "err.same_missing"}, http.StatusUnprocessableEntity
+	case !forum.CanCheckSame(currentUser(ctx), d.UserA):
+		d.Errors, status = map[string]string{"a": "err.same_no_rank"}, http.StatusUnprocessableEntity
+	default: // 只填了一个：列出很像他的号
+		d.Alone, d.A = true, d.UserA.Username
 		if d.Mates, err = s.svc.MatesOf(ctx, currentUser(ctx), d.UserA); err != nil {
 			s.serverError(w, r, err)
 			return
