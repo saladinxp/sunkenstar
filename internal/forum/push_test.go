@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/pushsub"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/webpush"
@@ -187,6 +188,47 @@ func TestPushNews(t *testing.T) {
 		}
 		if n := news(start); n != nil {
 			t.Fatalf("封禁了还推：%+v", n)
+		}
+	})
+}
+
+// 楼中楼里接着说：一层楼对一个人只有一条通知，后来的是改写原来那条，编号不变。刚推过也要再推一次，不然手机只响第一声。
+func TestPushSameFloor(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		r := newNoteRig(t, s)
+		start := r.now
+		op, err := s.DB().Post.Query().Where(post.ThreadID(r.thread.ID)).First(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		say := func(body string) {
+			t.Helper()
+			r.pass(time.Second)
+			if _, err := s.AddComment(ctx, r.dog, op.ID, body, 0); err != nil {
+				t.Fatal(err)
+			}
+		}
+		say("在吗")
+		n, err := s.PushNews(ctx, r.cat.ID, start, forum.PushMark{})
+		if err != nil || n == nil || n.Total != 1 {
+			t.Fatalf("第一句：%+v %v", n, err)
+		}
+		first := n.Items[0].ID
+		if n, err := s.PushNews(ctx, r.cat.ID, start, n.Mark); err != nil || n != nil {
+			t.Fatalf("说过的又说了一遍：%+v %v", n, err)
+		}
+		r.pass(time.Second)
+		r.reply("另外回一层") // 编号更大的先推过了，下面那条的编号还是小的
+		if n, err = s.PushNews(ctx, r.cat.ID, start, n.Mark); err != nil || n == nil || n.Total != 1 {
+			t.Fatalf("另一层：%+v %v", n, err)
+		}
+		say("怎么不理我")
+		if n, err = s.PushNews(ctx, r.cat.ID, start, n.Mark); err != nil || n == nil || n.Total != 1 || n.Items[0].ID != first || n.Items[0].Edges.Comment.Body != "怎么不理我" {
+			t.Fatalf("同一层第二句：%+v %v", n, err)
+		}
+		if n, err := s.PushNews(ctx, r.cat.ID, start, n.Mark); err != nil || n != nil {
+			t.Fatalf("第二句说过了又说：%+v %v", n, err)
 		}
 	})
 }

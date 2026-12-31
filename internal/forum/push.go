@@ -196,8 +196,11 @@ type PushNews struct {
 }
 
 // PushMark 记着上次推到了哪条通知、哪个时间的私信，免得接着又来一条时把刚推过的再说一遍。
+// 通知要记两样：新写的看编号（事务有先后，时间早一点的可能后到）；一层楼对一个人只有一条，楼中楼接着说、打赏、开奖是改写原来那条，
+// 编号不变，只有时间是新的，所以时间也要看。
 type PushMark struct {
 	Note int
+	At   time.Time
 	Chat time.Time
 	App  int
 }
@@ -220,7 +223,8 @@ func (s *Service) PushNews(ctx context.Context, userID int, since time.Time, las
 		return nil, err
 	}
 	out := &PushNews{Mark: last}
-	q := s.db.Notification.Query().Where(notification.UserID(userID), visible(hidden), notification.ReadAtIsNil(), notification.CreatedAtGTE(since), notification.IDGT(last.Note))
+	q := s.db.Notification.Query().Where(notification.UserID(userID), visible(hidden), notification.ReadAtIsNil(), notification.CreatedAtGTE(since),
+		notification.Or(notification.IDGT(last.Note), notification.CreatedAtGT(last.At)))
 	if out.Total, err = q.Clone().Count(ctx); err != nil {
 		return nil, err
 	}
@@ -230,7 +234,9 @@ func (s *Service) PushNews(ctx context.Context, userID int, since time.Time, las
 			return nil, err
 		}
 		for _, x := range out.Items {
-			out.Mark.Note = max(out.Mark.Note, x.ID)
+			if out.Mark.Note = max(out.Mark.Note, x.ID); x.CreatedAt.After(out.Mark.At) {
+				out.Mark.At = x.CreatedAt
+			}
 		}
 	}
 	cs, err := s.db.Conversation.Query().Where(mine(userID), unreadBy(userID), conversation.LastMessageAtGTE(since), conversation.LastMessageAtGT(last.Chat)).
