@@ -55,7 +55,7 @@ templ HeldCardItem(c HeldCard) {
 					</span>
 				}
 			</span>
-			<time class="report-when" datetime={ isoTime(h.CreatedAt) } title={ fullTime(h.CreatedAt) }>{ bakTime(h.CreatedAt) }</time>
+			<time class="report-when" datetime={ isoTime(h.CreatedAt) } title={ fullTime(h.CreatedAt) }>{ bakTime(ctx, h.CreatedAt) }</time>
 		</header>
 		<p class="report-where">
 			if heldIsThread(h) {

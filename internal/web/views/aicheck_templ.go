@@ -210,7 +210,7 @@ func aiNow(d AIData) templ.Component {
 			}
 		} else {
 			if d.LastErr != "" {
-				templ_7745c5c3_Err = deskLead("warn", "warn", i18n.T(ctx, "ai.last_err", bakTime(d.ErrAt)), d.LastErr).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = deskLead("warn", "warn", i18n.T(ctx, "ai.last_err", bakTime(ctx, d.ErrAt)), d.LastErr).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

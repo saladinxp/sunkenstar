@@ -121,7 +121,7 @@ templ InvitesAdminPage(p Page, d InvitesData) {
 													if r.Edges.Creator != nil {
 														{ userName(ctx, r.Edges.Creator) } · 
 													}
-													{ bakTime(r.CreatedAt) }
+													{ bakTime(ctx, r.CreatedAt) }
 												</span>
 											</td>
 											<td><span class={ "tag", "inv-tag", "inv-tag-" + d.status(r) }>{ i18n.T(ctx, "inv.status." + d.status(r)) }</span></td>

@@ -51,10 +51,7 @@ func VIPName(ctx context.Context) string {
 
 // vipDate 是到哪一天。
 func vipDate(ctx context.Context, t time.Time) string {
-	if z := vipLook(ctx).Zone; z != nil {
-		t = t.In(z)
-	}
-	return t.Format("2006-01-02")
+	return dayText(ctx, t)
 }
 
 // VIPUntil 是"到期：哪一天"，或者"一直有效"。

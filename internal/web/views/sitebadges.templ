@@ -83,7 +83,7 @@ templ siteBadgeCard(d SiteBadgesData, b forum.Badge) {
 									</span>
 									<span>{ h.User.Username }</span>
 								</a>
-								<time datetime={ isoTime(h.At) } title={ fullTime(h.At) }>{ h.At.Format("2006-01-02") }</time>
+								<time datetime={ isoTime(h.At) } title={ fullTime(h.At) }>{ dayText(ctx, h.At) }</time>
 								<form method="post" action={ templ.SafeURL(siteBadgeURL(b.Site, "take")) }>
 									<input type="hidden" name="user" value={ itoa(h.User.ID) }/>
 									<button class="sb-take" type="submit" data-arm={ i18n.T(ctx, "sitebadge.take_again") } title={ i18n.T(ctx, "sitebadge.take") } aria-label={ i18n.T(ctx, "sitebadge.take_from", h.User.Username) }>

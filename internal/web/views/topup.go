@@ -197,9 +197,9 @@ func topupFacts(ctx context.Context, r forum.TopupRow) string {
 	if r.By != nil {
 		out = append(out, userName(ctx, r.By))
 	}
-	out = append(out, i18n.T(ctx, "topup.made_at", bakTime(r.CreatedAt)))
+	out = append(out, i18n.T(ctx, "topup.made_at", bakTime(ctx, r.CreatedAt)))
 	if r.ExpiresAt != nil {
-		out = append(out, i18n.T(ctx, "topup.until", bakTime(*r.ExpiresAt)))
+		out = append(out, i18n.T(ctx, "topup.until", bakTime(ctx, *r.ExpiresAt)))
 	}
 	return strings.Join(out, " · ")
 }

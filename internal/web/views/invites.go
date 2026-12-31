@@ -85,7 +85,7 @@ func inviteExpiry(ctx context.Context, r forum.InviteRow, now time.Time) string 
 	left := r.ExpiresAt.Sub(now)
 	switch {
 	case left <= 0:
-		return r.ExpiresAt.Format("2006-01-02")
+		return dayText(ctx, *r.ExpiresAt)
 	case left < 24*time.Hour:
 		if h := int(left.Hours()); h > 1 {
 			return i18n.T(ctx, "inv.hours_left", h)

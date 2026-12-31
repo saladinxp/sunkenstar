@@ -98,7 +98,7 @@ func (d APIData) left(ctx context.Context, x *ent.APIToken) apiLeft {
 	case x.ExpiresAt == nil:
 		return apiLeft{Big: i18n.T(ctx, "api.ever"), Small: i18n.T(ctx, "api.ever_sub")}
 	case forum.APITokenExpired(x, d.Now):
-		return apiLeft{Big: i18n.T(ctx, "inv.status.expired"), Small: x.ExpiresAt.Local().Format("2006-01-02")}
+		return apiLeft{Big: i18n.T(ctx, "inv.status.expired"), Small: dayText(ctx, *x.ExpiresAt)}
 	}
 	h := x.ExpiresAt.Sub(d.Now)
 	if h < 24*time.Hour {
@@ -143,7 +143,7 @@ func (d APIData) handoff(ctx context.Context) string {
 		lines = append(lines, i18n.T(ctx, "api.msg.as", p.Username))
 	}
 	if d.Fresh.ExpiresAt != nil {
-		lines = append(lines, i18n.T(ctx, "api.msg.until", bakTime(*d.Fresh.ExpiresAt)))
+		lines = append(lines, i18n.T(ctx, "api.msg.until", bakTime(ctx, *d.Fresh.ExpiresAt)))
 	}
 	return strings.Join(lines, "\n")
 }

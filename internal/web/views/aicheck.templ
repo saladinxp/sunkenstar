@@ -42,7 +42,7 @@ templ aiNow(d AIData) {
 			@deskLead("robot", "gray", i18n.T(ctx, "ai.off"), i18n.T(ctx, "ai.off_hint"))
 		} else {
 			if d.LastErr != "" {
-				@deskLead("warn", "warn", i18n.T(ctx, "ai.last_err", bakTime(d.ErrAt)), d.LastErr)
+				@deskLead("warn", "warn", i18n.T(ctx, "ai.last_err", bakTime(ctx, d.ErrAt)), d.LastErr)
 				<p class="dk-f dk-note">{ i18n.T(ctx, "ai.on", d.Company, d.Model) }</p>
 			} else {
 				@deskLead("robot", "ok", i18n.T(ctx, "ai.on", d.Company, d.Model), d.usage(ctx)) {

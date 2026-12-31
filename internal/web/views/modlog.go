@@ -379,7 +379,7 @@ func setChangeText(ctx context.Context, c forum.SetChange) logChange {
 				return []string{i18n.T(ctx, v)}
 			case c.Kind == forum.SetTime:
 				if t, err := time.Parse(time.RFC3339, v); err == nil {
-					return []string{bakTime(t)}
+					return []string{bakTime(ctx, t)}
 				}
 			}
 			return []string{v}

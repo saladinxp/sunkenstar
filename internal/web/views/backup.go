@@ -53,9 +53,9 @@ func (d BackupData) now(ctx context.Context) deskNow {
 	return deskNow{"shield", "ok", i18n.T(ctx, "bak.now_at", last), text}
 }
 
-// bakDay 是哪一天几点："今天 03:00""12 月 27 日 16:40"，按服务器的时间，和自动备份的钟点一致。
+// bakDay 是哪一天几点："今天 03:00""12 月 27 日 16:40"，按站点时区。
 func bakDay(ctx context.Context, t time.Time) string {
-	return dmDayLabel(ctx, t, time.Local) + " " + t.Local().Format("15:04")
+	return dmDayLabel(ctx, t, inZone(ctx, t).Location()) + " " + bakClock(ctx, t)
 }
 
 func sizes(files []backup.File) (n int64) {
@@ -74,14 +74,14 @@ func (d BackupData) days(ctx context.Context) []bakDate {
 	var out []bakDate
 	was := ""
 	for _, f := range d.Files { // 从新到旧
-		day := dmDay(f.Time, time.Local)
+		day := dayText(ctx, f.Time)
 		if day == was || !backup.CanRestore(f.Name) {
 			continue
 		}
 		if was = day; len(out) == 7 {
 			break
 		}
-		out = append([]bakDate{{dmDayLabel(ctx, f.Time, time.Local), backup.Size(f.Size)}}, out...)
+		out = append([]bakDate{{dmDayLabel(ctx, f.Time, inZone(ctx, f.Time).Location()), backup.Size(f.Size)}}, out...)
 	}
 	return out
 }

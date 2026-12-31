@@ -157,7 +157,7 @@ templ topupFind(d TopupAdminData) {
 				} else {
 					<p>
 						if f.Use.UsedAt != nil {
-							{ i18n.T(ctx, "topup.find_used", bakTime(*f.Use.UsedAt)) }
+							{ i18n.T(ctx, "topup.find_used", bakTime(ctx, *f.Use.UsedAt)) }
 							@topupUser(*f.Use)
 						} else if topupState(*f.Batch, d.Now) != "" {
 							{ i18n.T(ctx, "topup.find_dead") }
@@ -277,7 +277,7 @@ templ TopupOpen(d TopupBatchData) {
 								@topupUser(u)
 							</b>
 							if u.UsedAt != nil {
-								<time datetime={ isoTime(*u.UsedAt) }>{ bakTime(*u.UsedAt) }</time>
+								<time datetime={ isoTime(*u.UsedAt) }>{ bakTime(ctx, *u.UsedAt) }</time>
 							}
 							<code>{ forum.FormatTopup(u.Code) }</code>
 						</li>

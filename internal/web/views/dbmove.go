@@ -184,9 +184,7 @@ func roughly(ctx context.Context, d time.Duration) string {
 
 // dbmWhen 是什么时候换好的："今天 04:12"，不是今天的写哪一天。
 func dbmWhen(ctx context.Context, at, now time.Time) string {
-	if z := vipLook(ctx).Zone; z != nil {
-		at, now = at.In(z), now.In(z)
-	}
+	at, now = inZone(ctx, at), inZone(ctx, now)
 	if at.Format(time.DateOnly) == now.Format(time.DateOnly) {
 		return i18n.T(ctx, "hours.today", at.Format("15:04"))
 	}

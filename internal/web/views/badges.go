@@ -243,7 +243,7 @@ func holdersText(ctx context.Context, n int) string {
 }
 
 func badgeAt(ctx context.Context, e forum.EarnedBadge) string {
-	return i18n.T(ctx, "badge.earned_on", e.At.Format("2006-01-02"))
+	return i18n.T(ctx, "badge.earned_on", dayText(ctx, e.At))
 }
 
 func progressText(cur, goal int) string { return strconv.Itoa(cur) + " / " + strconv.Itoa(goal) }

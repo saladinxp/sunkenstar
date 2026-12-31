@@ -1921,11 +1921,11 @@ type MoveStatus struct {
 // text 是新服务器正在同步时的一句话。
 func (m MoveStatus) text(ctx context.Context) string {
 	if !m.FrozenUntil.IsZero() {
-		return i18n.T(ctx, "bak.sync_frozen", bakClock(m.FrozenUntil))
+		return i18n.T(ctx, "bak.sync_frozen", bakClock(ctx, m.FrozenUntil))
 	}
 	seen := "—"
 	if !m.LastSeen.IsZero() {
-		seen = m.LastSeen.Local().Format("15:04:05")
+		seen = inZone(ctx, m.LastSeen).Format("15:04:05")
 	}
 	if m.Behind < 0 {
 		return i18n.T(ctx, "bak.sync_active", seen)
@@ -1978,7 +1978,7 @@ func (d BackupData) lastImages() *backup.ImageSync {
 
 // imagesText 是图片都传好了以后的一句话。
 func (d BackupData) imagesText(ctx context.Context, im *backup.ImageSync) string {
-	total, at := strconv.Itoa(im.Total-im.Bad), bakTime(d.Remote.Last.Finished)
+	total, at := strconv.Itoa(im.Total-im.Bad), bakTime(ctx, d.Remote.Last.Finished)
 	if im.Uploaded > 0 {
 		return i18n.T(ctx, "bak.img_new", total, at, strconv.Itoa(im.Uploaded), backup.Size(im.Bytes))
 	}
@@ -2008,13 +2008,26 @@ func (d BackupData) migrateCmd(docker bool) string {
 	return cmd
 }
 
-func bakTime(t time.Time) string { return t.Local().Format("2006-01-02 15:04") }
+// inZone 把 t 换成站点时区的时间，没设过站点时区就是服务器的。数据库里取出来的时间是 UTC，写成哪天、几点以前都要过一遍，
+// 不然北京时间早上八点以前的事会写成前一天；也不能只用 Local，Docker 容器里服务器的时区一般就是 UTC。
+func inZone(ctx context.Context, t time.Time) time.Time {
+	if z := vipLook(ctx).Zone; z != nil {
+		return t.In(z)
+	}
+	return t.Local()
+}
+
+// dayText 是哪一天："2026-12-31"，按站点时区。
+func dayText(ctx context.Context, t time.Time) string { return inZone(ctx, t).Format(time.DateOnly) }
+
+// bakTime 是哪一天几点："2026-12-31 15:04"，按站点时区。
+func bakTime(ctx context.Context, t time.Time) string {
+	return inZone(ctx, t).Format("2006-01-02 15:04")
+}
 
 // NiceDate 是写给人看的哪一天："2027年3月26日"，按站点时区。
 func NiceDate(ctx context.Context, t time.Time) string {
-	if z := vipLook(ctx).Zone; z != nil {
-		t = t.In(z)
-	}
+	t = inZone(ctx, t)
 	if i18n.Chinese(ctx) {
 		return t.Format("2006年1月2日")
 	}
@@ -2030,7 +2043,7 @@ func dateAttrs(ctx context.Context, now time.Time) templ.Attributes {
 	return a
 }
 
-func bakClock(t time.Time) string { return t.Local().Format("15:04") }
+func bakClock(ctx context.Context, t time.Time) string { return inZone(ctx, t).Format("15:04") }
 
 // BackupReadyURL 是确认完身份以后回到后台，放着下载 name 的链接。
 func BackupReadyURL(name string) string { return "/admin/backup?ready=" + url.QueryEscape(name) }
@@ -2731,7 +2744,7 @@ func authorName(u *ent.User) string {
 }
 
 func joinedText(ctx context.Context, t time.Time) string {
-	return i18n.T(ctx, "user.joined", t.Format("2006-01-02"))
+	return i18n.T(ctx, "user.joined", dayText(ctx, t))
 }
 
 func boardOf(t *ent.Thread) *ent.Board { return t.Edges.Board }

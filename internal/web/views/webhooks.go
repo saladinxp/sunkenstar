@@ -330,13 +330,13 @@ func hookLast(ctx context.Context, st HookState) string {
 		if why != st.Err { // 原话也留着，查毛病时用得上
 			why = i18n.T(ctx, "hook.last_why", why, st.Err)
 		}
-		s = i18n.T(ctx, "hook.last_bad", bakTime(st.At), why)
+		s = i18n.T(ctx, "hook.last_bad", bakTime(ctx, st.At), why)
 	case !st.At.IsZero():
-		s = i18n.T(ctx, "hook.last_ok", bakTime(st.At), st.Sent)
+		s = i18n.T(ctx, "hook.last_ok", bakTime(ctx, st.At), st.Sent)
 	}
 	switch {
 	case st.Waiting > 0 && !st.Next.IsZero():
-		s += i18n.T(ctx, "hook.waiting_next", st.Waiting, bakTime(st.Next))
+		s += i18n.T(ctx, "hook.waiting_next", st.Waiting, bakTime(ctx, st.Next))
 	case st.Waiting > 0:
 		s += i18n.T(ctx, "hook.waiting", st.Waiting)
 	}

@@ -403,7 +403,7 @@ templ banSection(d UserData) {
 							@userLink(d.BanBy)
 							{ " " }
 							if d.Ban.At != nil {
-								<span class="muted">· { bakTime(*d.Ban.At) }</span>
+								<span class="muted">· { bakTime(ctx, *d.Ban.At) }</span>
 							}
 						</dd>
 					}

@@ -87,7 +87,7 @@ templ appItem(d AppsData, a forum.AppRow) {
 					if a.LastUsedAt == nil {
 						{ i18n.T(ctx, "app.unused") }
 					} else {
-						{ i18n.T(ctx, "app.used", bakTime(*a.LastUsedAt), a.LastIP) }
+						{ i18n.T(ctx, "app.used", bakTime(ctx, *a.LastUsedAt), a.LastIP) }
 					}
 					if a.Callbacks != "" {
 						{ i18n.T(ctx, "app.members", a.Members) }
