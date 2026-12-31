@@ -82,7 +82,7 @@ templ museList(p Page, d ListData) {
 			</div>
 			@tagBar(d)
 			@helpSwitch(d)
-			@threadRows(d)
+			@threadRows(p, d)
 			@Pager(listPrev(d), listNext(d), "")
 		</section>
 		<aside class="m-side">
@@ -381,7 +381,7 @@ templ nanoList(p Page, d ListData) {
 		@tagBar(d)
 		@helpSwitch(d)
 		if len(d.Threads) == 0 {
-			<p class="empty">{ d.emptyText(ctx) }</p>
+			@listEmpty(p, d, "card", "empty")
 		} else {
 			<ol class="n-cards">
 				for _, t := range d.Threads {
@@ -578,7 +578,7 @@ templ cleanList(p Page, d ListData) {
 			</div>
 			@tagBar(d)
 			@helpSwitch(d)
-			@threadRows(d)
+			@threadRows(p, d)
 			@Pager(listPrev(d), listNext(d), "")
 		</section>
 	</div>
@@ -701,7 +701,7 @@ templ tideList(p Page, d ListData) {
 					@tagBar(d)
 					@helpSwitch(d)
 					if len(d.Threads) == 0 {
-						<p class="tide-empty">{ d.emptyText(ctx) }</p>
+						@listEmpty(p, d, "", "tide-empty")
 					} else {
 						<ol class="tide-rows">
 							for _, t := range d.Threads {
@@ -954,10 +954,27 @@ templ helpSwitch(d ListData) {
 	}
 }
 
+// listEmpty 是列表里一个帖子也没有：这个版块、全站、我的关注真的没有东西，画大的；按标签、精华、求助筛出来没有的，
+// 换个条件就有了，用小的。sea、star 是两种外框的类，跟着各风格的列表走。
+templ listEmpty(p Page, d ListData, sea, star string) {
+	if d.bare() {
+		@emptySea(sea, d.emptyText(ctx)) {
+			if d.Sort != forum.SortFollow && p.canPost() && (d.Denied == nil || d.Denied.Resting) {
+				<a class="btn btn-primary" href={ d.postURL() }>{ i18n.T(ctx, "nav.new") }</a>
+			}
+		}
+	} else {
+		<p class={ star }>
+			@emptyStar()
+			{ d.emptyText(ctx) }
+		</p>
+	}
+}
+
 // threadRows 是一行一个主题的列表，缪斯和简约风格用。
-templ threadRows(d ListData) {
+templ threadRows(p Page, d ListData) {
 	if len(d.Threads) == 0 {
-		<p class="empty">{ d.emptyText(ctx) }</p>
+		@listEmpty(p, d, "empty", "empty")
 	} else {
 		<ol class="threads">
 			for _, t := range d.Threads {

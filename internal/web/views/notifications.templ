@@ -71,9 +71,9 @@ templ NotificationsPage(p Page, d NotificationsData) {
 			@appNotes(d.Apps)
 			{{ days := d.days(ctx) }}
 			if len(days) == 0 && len(d.Site) == 0 && d.Unread {
-				<p class="empty">{ i18n.T(ctx, "notif.empty_unread") }</p>
+				@emptySea("card", i18n.T(ctx, "notif.empty_unread"))
 			} else if len(days) == 0 && len(d.Site) == 0 {
-				<p class="empty">{ i18n.T(ctx, "notif.empty") }</p>
+				@emptySea("card", i18n.T(ctx, "notif.empty"))
 			} else {
 				for _, g := range days {
 					<h2 class="notif-day">{ g.Label }</h2>

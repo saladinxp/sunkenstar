@@ -74,11 +74,15 @@ templ modLogBody(d ModLogData) {
 	if len(d.Logs) == 0 {
 		if d.filtered() || d.Filter.Before > 0 {
 			<p class="card pg-none">
+				@emptyLens()
 				{ i18n.T(ctx, "log.none") }
 				<a href={ templ.SafeURL(ModLogData{}.url(d.Filter.Kind, 0)) }>{ i18n.T(ctx, "log.clear") }</a>
 			</p>
 		} else {
-			<p class="card pg-none">{ i18n.T(ctx, "log.empty") }</p>
+			<p class="card pg-none">
+				@emptyStar()
+				{ i18n.T(ctx, "log.empty") }
+			</p>
 		}
 	}
 	for _, day := range d.days() {

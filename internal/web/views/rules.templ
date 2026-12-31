@@ -210,7 +210,10 @@ templ IPBanPage(p Page, d IPBanData) {
 				}
 			</header>
 			if len(d.Bans) == 0 {
-				<p class="dk-none">{ i18n.T(ctx, "ipban.empty") }</p>
+				<p class="dk-none">
+					@emptyStar()
+					{ i18n.T(ctx, "ipban.empty") }
+				</p>
 			} else {
 				<ul class="dk-care ip-list">
 					for _, b := range d.Bans {

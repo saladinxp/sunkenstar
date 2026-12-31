@@ -21,7 +21,11 @@ templ ReviewPage(p Page, d ReviewData) {
 			</p>
 		}
 		if len(d.Items) == 0 {
-			<p class="empty">{ i18n.T(ctx, "review.empty") }</p>
+			@emptySea("card", i18n.T(ctx, "review.empty")) {
+				if d.Settings.On() && p.IsAdmin() {
+					<a class="btn btn-primary" href="/admin/review/settings">{ i18n.T(ctx, "review.empty_go") }</a>
+				}
+			}
 		} else {
 			<p class="muted mod-intro">{ i18n.T(ctx, "review.intro") }</p>
 			<ol class="report-list held-list">
@@ -287,7 +291,7 @@ templ PendingPage(p Page, d PendingData) {
 				<p class="muted held-intro">{ i18n.T(ctx, "held.intro") }</p>
 			}
 			if len(d.Items)+len(d.Hidden) == 0 {
-				<p class="empty">{ i18n.T(ctx, "held.empty") }</p>
+				@emptySea("card", i18n.T(ctx, "held.empty"))
 			} else {
 				<ol class="held-mine">
 					for _, c := range d.Hidden {

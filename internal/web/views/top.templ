@@ -28,7 +28,10 @@ templ TopPage(p Page, d TopData) {
 				<section class="card rk-card rk-hot" aria-labelledby="top-hot">
 					@topCardHead("top-hot", "top.hot", "HOT THREADS", "M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1-3.7 2.2-4.8.2 1.8 1 2.8 2 3.3C11 9 11 6 12 3z")
 					if len(d.R.Hot) == 0 {
-						<p class="rk-empty">{ i18n.T(ctx, "top.hot_empty") }</p>
+						<p class="rk-empty">
+							@emptyStar()
+							{ i18n.T(ctx, "top.hot_empty") }
+						</p>
 					} else {
 						<ol class="rk-list">
 							for i, e := range d.R.Hot {
@@ -55,7 +58,10 @@ templ TopPage(p Page, d TopData) {
 				<section class="card rk-card rk-experts" aria-labelledby="top-experts">
 					@topCardHead("top-experts", "top.experts", "RISING", "M4 18l5-6 4 3 7-9M15 6h5v5")
 					if len(d.R.Experts) == 0 {
-						<p class="rk-empty">{ i18n.T(ctx, "top.experts_empty") }</p>
+						<p class="rk-empty">
+							@emptyStar()
+							{ i18n.T(ctx, "top.experts_empty") }
+						</p>
 					} else {
 						<ol class="rk-list">
 							for i, e := range d.R.Experts {
@@ -82,7 +88,10 @@ templ TopPage(p Page, d TopData) {
 				<section class="card rk-card rk-best" aria-labelledby="top-best">
 					@topCardHead("top-best", "top.best", "BEST POSTS", "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z")
 					if len(d.R.Best) == 0 {
-						<p class="rk-empty">{ i18n.T(ctx, "top.best_empty") }</p>
+						<p class="rk-empty">
+							@emptyStar()
+							{ i18n.T(ctx, "top.best_empty") }
+						</p>
 					} else {
 						<ol class="best-list">
 							for i, b := range d.R.Best {

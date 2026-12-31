@@ -474,7 +474,7 @@ func TestProfileTabs(t *testing.T) {
 
 	// 还没回过帖：回复标签是空状态。
 	_, html := e.do(c, "GET", profile+"?tab=replies", nil, nil)
-	if !strings.Contains(html, "暂无回复。") {
+	if !strings.Contains(html, "你在帖子中的回复会显示在这里") {
 		t.Fatal("没有回复时应显示空状态")
 	}
 

@@ -163,7 +163,10 @@ templ VIPPage(p Page, d VIPData) {
 				</section>
 			} else {
 				<section class="card">
-					<p class="empty">{ i18n.T(ctx, "vip.no_goods") }</p>
+					<p class="empty">
+						@emptyStar()
+						{ i18n.T(ctx, "vip.no_goods") }
+					</p>
 				</section>
 			}
 		</div>
@@ -345,7 +348,10 @@ templ VIPAdminPage(p Page, d VIPAdminData) {
 			<section id="list" aria-labelledby="vip-list-h">
 				<h2 class="sr-only" id="vip-list-h">{ i18n.T(ctx, "vip.list") }</h2>
 				if len(d.Users) == 0 {
-					<p class="card pg-none">{ i18n.T(ctx, "vip.list_none") }</p>
+					<p class="card pg-none">
+						@emptyStar()
+						{ i18n.T(ctx, "vip.list_none") }
+					</p>
 				} else {
 					<ul class="card vm-list">
 						for _, u := range d.Users {

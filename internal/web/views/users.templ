@@ -54,7 +54,10 @@ templ UsersAdminPage(p Page, d UsersAdminData) {
 						</nav>
 					</div>
 					if len(d.Rows) == 0 {
-						<p class="pg-none">{ i18n.T(ctx, "members.none") }</p>
+						<p class="pg-none">
+							@emptyLens()
+							{ i18n.T(ctx, "members.none") }
+						</p>
 					} else {
 						<form method="post" action={ templ.SafeURL(d.url(d.Filter.Page)) } class="mg">
 							<ul class="um-list">

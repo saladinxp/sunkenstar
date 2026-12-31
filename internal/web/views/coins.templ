@@ -191,7 +191,10 @@ templ WalletPage(p Page, d WalletData) {
 			<section class="card wallet-logs" id="logs">
 				<h2>{ i18n.T(ctx, "wallet.logs") }</h2>
 				if len(d.Logs) == 0 {
-					<p class="empty">{ i18n.T(ctx, "wallet.logs_empty") }</p>
+					<p class="empty">
+						@emptyStar()
+						{ i18n.T(ctx, "wallet.logs_empty") }
+					</p>
 				} else {
 					<ol class="cl-list">
 						for _, l := range d.Logs {

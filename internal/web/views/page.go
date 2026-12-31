@@ -267,6 +267,15 @@ func (d ListData) emptyText(ctx context.Context) string {
 	return i18n.T(ctx, "thread.empty")
 }
 
+// bare 说列表空着是真的没有东西（全站、这个版块、我的关注），不是筛出来没有。
+func (d ListData) bare() bool {
+	switch d.Sort {
+	case forum.SortFeatured, forum.SortHelp, forum.SortSolved:
+		return false
+	}
+	return d.Tag == 0 && d.Page <= 1
+}
+
 // CheckinNote 是侧栏签到卡上刚签完到的提示：Done 表示刚签到成功，ErrKey 不为空时是没签上的原因。
 type CheckinNote struct {
 	Done   bool

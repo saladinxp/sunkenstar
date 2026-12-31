@@ -102,9 +102,13 @@ templ ShopPage(p Page, d ShopData) {
 				<p class="callout callout-warn">{ d.Reason }</p>
 			}
 			if len(d.Rows) == 0 {
-				<section class="card">
-					<p class="empty">{ i18n.T(ctx, "shop.empty") }</p>
-				</section>
+				@emptySea("card", i18n.T(ctx, "shop.empty")) {
+					if p.IsAdmin() {
+						<a class="btn btn-primary" href="/admin/plugins/shop">{ i18n.T(ctx, "shop.new") }</a>
+					} else if p.User != nil {
+						<a class="btn btn-primary" href="/wallet">{ i18n.T(ctx, "wallet.earn") }</a>
+					}
+				}
 			} else {
 				<ul class="sh-grid">
 					for _, r := range d.Rows {
@@ -276,18 +280,21 @@ templ ShopOrdersPage(p Page, d ShopOrdersData) {
 	@Layout(p) {
 		<div class="wallet-page">
 			@shopTop(p, "orders")
-			<section class="card wallet-logs">
-				if len(d.Rows) == 0 {
-					<p class="empty">{ i18n.T(ctx, "shop.none") }</p>
-				} else {
+			if len(d.Rows) == 0 {
+				@emptySea("card", i18n.T(ctx, "shop.none")) {
+					<a class="btn btn-primary" href="/shop">{ i18n.T(ctx, "shop.none_go") }</a>
+				}
+				@Pager(d.prev("/shop/orders"), "", "")
+			} else {
+				<section class="card wallet-logs">
 					<ol class="sh-orders">
 						for _, o := range d.Rows {
 							@shopOrder(o, d.At == o.ID)
 						}
 					</ol>
-				}
-				@Pager(d.prev("/shop/orders"), d.next("/shop/orders"), "")
-			</section>
+					@Pager(d.prev("/shop/orders"), d.next("/shop/orders"), "")
+				</section>
+			}
 		</div>
 	}
 }
@@ -757,6 +764,7 @@ templ ShopOrdersAdminPage(p Page, d ShopOrdersData, waiting int) {
 		if len(d.Rows) == 0 {
 			<section class="card">
 				<p class="empty">
+					@emptyStar()
 					if d.All {
 						{ i18n.T(ctx, "shop.orders_none") }
 					} else {

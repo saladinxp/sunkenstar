@@ -51,18 +51,14 @@ templ InboxPage(p Page, d InboxData) {
 				<p class="callout callout-danger" role="alert">{ i18n.T(ctx, d.Error) }</p>
 			}
 			if len(d.Items) == 0 {
-				<div class="card dm-none">
-					<span class="dm-none-icon" aria-hidden="true">
-						@envelopeIcon(30)
-					</span>
-					<p>{ i18n.T(ctx, "dm.empty") }</p>
+				@emptySea("card", i18n.T(ctx, "dm.empty")) {
 					if d.Page == 1 && !d.Me.DmOpen {
 						<p class="hint">
 							{ i18n.T(ctx, "dm.empty_closed") }
 							<a href="/settings/privacy#privacy">{ i18n.T(ctx, "dm.empty_closed_go") }</a>
 						</p>
 					}
-				</div>
+				}
 			} else {
 				<ol class="card dm-convs">
 					for _, c := range d.Items {

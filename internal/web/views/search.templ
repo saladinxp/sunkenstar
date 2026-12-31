@@ -166,10 +166,10 @@ templ searchPosts(d SearchData) {
 	}
 }
 
-// searchEmpty 是还没搜、或者没搜到时的提示，上面一个放大镜，下面可以带一个按钮。
+// searchEmpty 是还没搜、或者没搜到时的提示，上面一扇拿放大镜的圆窗，下面可以带一个按钮。
 templ searchEmpty(text string) {
 	<div class="empty search-empty">
-		<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"></circle><path d="M15.5 15.5 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>
+		@emptyLens()
 		<p>{ text }</p>
 		{ children... }
 	</div>

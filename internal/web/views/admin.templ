@@ -973,7 +973,7 @@ templ modFrame(p Page, on ModTab) {
 templ ReportsPage(p Page, d ReportsData) {
 	@modFrame(p, TabReports) {
 		if len(d.Groups) == 0 {
-			<p class="empty">{ i18n.T(ctx, "reports.empty") }</p>
+			@emptySea("card", i18n.T(ctx, "reports.empty"))
 		} else {
 			<p class="muted mod-intro">{ d.intro(ctx) }</p>
 			<ol class="report-list">
@@ -1107,7 +1107,11 @@ templ reportCard(p Page, d ReportsData, g forum.ReportGroup) {
 templ BansPage(p Page, d BansData) {
 	@modFrame(p, TabBans) {
 		if len(d.Users) == 0 {
-			<p class="empty">{ i18n.T(ctx, "bans.empty") }</p>
+			@emptySea("card", i18n.T(ctx, "bans.empty")) {
+				if p.IsAdmin() {
+					<a class="btn btn-primary" href="/admin/users">{ i18n.T(ctx, "bans.empty_go") }</a>
+				}
+			}
 		} else {
 			<p class="muted mod-intro">{ i18n.T(ctx, "bans.intro") }</p>
 			<div class="card table-wrap">

@@ -108,7 +108,10 @@ templ AdminFindPage(p Page, q string, found []AdminFound) {
 			<button class="btn" type="submit">{ i18n.T(ctx, "manage.find") }</button>
 		</form>
 		if len(found) == 0 {
-			<p class="empty">{ i18n.T(ctx, "find.none") }</p>
+			<p class="empty">
+				@emptyLens()
+				{ i18n.T(ctx, "find.none") }
+			</p>
 		} else {
 			<div class="find-grid">
 				for _, g := range found {

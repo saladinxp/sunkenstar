@@ -217,7 +217,7 @@ func TestReviewFlow(t *testing.T) {
 	res, html = e.do(admin, "GET", "/admin/log", nil, nil)
 	contains(t, "管理日志", html, "通过审核", "驳回待审核的帖子", "理由和原文", "别灌水 · 我也来回一个")
 	res, html = e.do(admin, "GET", "/admin/review", nil, map[string]string{"Accept-Language": "en"})
-	contains(t, "英文队列", html, "Review", "Nothing waiting for review.")
+	contains(t, "英文队列", html, "Review", "Nothing waiting for review")
 }
 
 // TestReviewCommentFlow 走一遍楼中楼的先审后发：压下来以后接在自己看到的那层楼下面，别人看不到，

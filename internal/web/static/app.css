@@ -614,8 +614,49 @@ a.tag-b { font-weight: 500; }
 a.tag-b:hover { border-color: var(--accent-line); color: var(--accent); }
 .tag-pin { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 
-.empty { padding: 56px 20px; border: 1px dashed var(--line-2); border-radius: var(--r); color: var(--ink-3); text-align: center; }
-.card .empty { border: 0; } /* 已经在卡片里了，不再套一圈虚线 */
+.empty { padding: 40px 20px 44px; border: 1px solid var(--rim); border-radius: var(--r); background: var(--face); box-shadow: var(--lift); color: var(--ink-3); text-align: center; }
+.card .empty { border: 0; background: none; box-shadow: none; } /* 已经在卡片里了，不再套一层 */
+
+/* 没有内容的时候（views/empty.templ）：整页空着的画一幅海底 .es，卡片里空着一小块的用一扇圆窗 .es-port */
+.es, .es-port {
+  --es-air: color-mix(in srgb, var(--accent) 7%, var(--card)); --es-far: color-mix(in srgb, var(--accent-2) 24%, var(--card));
+  --es-sea: color-mix(in srgb, var(--accent-2) 34%, var(--card)); --es-deep: color-mix(in srgb, var(--accent) 62%, var(--card));
+  --es-sand: color-mix(in srgb, var(--accent) 78%, var(--card)); --es-bed: color-mix(in srgb, var(--accent) 92%, var(--card)); --es-leaf: color-mix(in srgb, var(--accent) 66%, var(--card));
+  --es-star: #fff6d2;
+}
+/* 黑夜里强调色是亮的，海底反过来压暗，不然下面比上面还亮 */
+:root[data-mode="dark"] :is(.es, .es-port) {
+  --es-sea: color-mix(in srgb, var(--accent) 34%, var(--card)); --es-deep: color-mix(in srgb, var(--accent) 12%, var(--card));
+  --es-sand: color-mix(in srgb, var(--accent) 24%, var(--card)); --es-bed: color-mix(in srgb, var(--accent) 15%, var(--card)); --es-leaf: color-mix(in srgb, var(--accent) 38%, var(--card));
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-mode="auto"] :is(.es, .es-port) {
+    --es-sea: color-mix(in srgb, var(--accent) 34%, var(--card)); --es-deep: color-mix(in srgb, var(--accent) 12%, var(--card));
+    --es-sand: color-mix(in srgb, var(--accent) 24%, var(--card)); --es-bed: color-mix(in srgb, var(--accent) 15%, var(--card)); --es-leaf: color-mix(in srgb, var(--accent) 38%, var(--card));
+  }
+}
+.es { overflow: hidden; padding: 0; color: var(--ink-2); text-align: center; }
+.es-sea { display: block; width: 100%; height: 264px; }
+.es-air { fill: var(--es-air); } .es-far { fill: var(--es-far); } .es-mid { fill: color-mix(in srgb, var(--es-sea) 45%, var(--es-deep)); } .es-sand { fill: var(--es-sand); } .es-bed { fill: var(--es-bed); }
+.es-c1 { stop-color: var(--es-sea); } .es-c2 { stop-color: var(--es-deep); } .es-c3 { stop-color: var(--es-leaf); } .es-c4 { stop-color: var(--es-bed); }
+.es-star { fill: var(--es-star); } .es-halo { fill: #ffe9a0; fill-opacity: .34; }
+.es-lens { fill: rgb(255 255 255 / .16); stroke: var(--es-star); stroke-width: 3; stroke-linecap: round; }
+.es-air-up circle { fill: none; stroke: #fff; stroke-width: 1.6; stroke-opacity: .6; }
+.es-say { padding: 24px 24px 32px; }
+.es-say h2 { margin: 0; color: var(--ink); font: 700 20px/1.5 var(--sans); letter-spacing: 0; overflow-wrap: anywhere; }
+.es-say p { max-width: 480px; margin: 6px auto 0; font-size: 14px; line-height: 1.75; text-wrap: balance; overflow-wrap: anywhere; }
+.es-say p a { color: var(--accent-ink); font-weight: 600; }
+.es-say .btn { margin-top: 18px; }
+.es-port { display: block; width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 50%; box-shadow: 0 0 0 3px var(--card), 0 0 0 4px var(--line-2); }
+@media (max-width: 720px) { .es-sea { height: 196px; } .es-say { padding: 20px 18px 26px; } .es-say h2 { font-size: 18px; } }
+@media (max-width: 520px) { .es-weed-l { transform: translateX(74px); } .es-weed-r { transform: translateX(-74px); } } /* 窄屏上水草往中间挪，不然只剩边上几个尖 */
+@media (prefers-reduced-motion: no-preference) {
+  .es-glow { animation: es-breathe 5s ease-in-out infinite; }
+  .es-air-up circle { animation: es-rise 7s ease-in infinite; }
+  .es-air-up circle:nth-child(2) { animation-delay: -2.6s; } .es-air-up circle:nth-child(3) { animation-delay: -4.9s; } .es-air-up circle:nth-child(4) { animation-delay: -1.3s; } .es-air-up circle:nth-child(5) { animation-delay: -5.7s; }
+}
+@keyframes es-breathe { 50% { opacity: .72; } }
+@keyframes es-rise { from { opacity: 0; transform: translateY(34px); } 25%, 70% { opacity: 1; } to { opacity: 0; transform: translateY(-34px); } }
 
 .pager { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 20px 0 4px; }
 .pager-text { color: var(--ink-3); font: 12px var(--mono); }
@@ -753,7 +794,7 @@ a.av:hover { color: #fff; }
 .only-link { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--ink-2); font-size: 13px; line-height: 1.4; }
 .only-link:hover { border-color: var(--accent-line); color: var(--accent); }
 .only-link.on { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
-.replies-empty { margin: 0; padding: 30px 20px; border: 1px dashed var(--line-2); border-radius: var(--r); color: var(--ink-3); font-size: 14px; text-align: center; }
+.replies-empty { margin: 0; padding: 28px 20px 30px; border: 1px solid var(--rim); border-radius: var(--r); background: var(--face); box-shadow: var(--lift); color: var(--ink-3); font-size: 14px; text-align: center; }
 .posts:empty { display: none; }
 .replies:has(.post) .replies-empty { display: none; }
 .post > .av { width: 44px; height: 44px; font-size: 17px; }
@@ -1639,8 +1680,6 @@ img.sticker { display: block; width: auto; height: auto; max-width: min(160px, 7
 .post-foot > :is(.bm-box, .bm-form, .bm) + .reactions:has(.rx, .rx-add) { padding-left: 10px; border-left: 1px solid var(--line); }
 .bm-note { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; color: var(--ink-3); font-size: 12.5px; }
 .bm-note .bm-ico { color: var(--p-gold); fill: var(--p-gold); }
-.bm-empty p { margin: 0; }
-.bm-empty .muted { margin-top: 6px; font-size: 13px; }
 
 /* 收藏的提醒：收藏了以后旁边多一个钟，点开挑时间；定了的写着什么时候。个人主页收藏标签最上面列着还没到点的 */
 .bm-box { display: inline-flex; flex-wrap: wrap; gap: 6px; }
@@ -3905,7 +3944,6 @@ label.dk-num { margin: 0; cursor: pointer; }
 .sg-more > summary::-webkit-details-marker { display: none; }
 .sg-more > summary::after { content: " ↓"; }
 .sg-more[open] > summary { display: none; }
-.search-empty svg { display: block; margin: 0 auto 10px; color: var(--ink-3); opacity: .7; }
 .search-empty p { margin: 0; }
 .search-empty .btn { margin-top: 14px; }
 .search-group mark { padding: 0 .1em; border-radius: 3px; background: color-mix(in srgb, var(--accent) 26%, transparent); color: inherit; }
@@ -4130,11 +4168,7 @@ label.dk-num { margin: 0; cursor: pointer; }
 .dm-conv-text { overflow: hidden; color: var(--ink-3); font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; }
 .dm-conv-new .dm-conv-text { color: var(--ink); }
 .dm-conv .notif-dot { align-self: center; margin-top: 0; }
-.dm-none { display: grid; justify-items: center; gap: 8px; padding: 44px 24px; color: var(--ink-2); text-align: center; }
-.dm-none p { max-width: 34em; margin: 0; line-height: 1.75; }
-.dm-none .hint { color: var(--ink-3); font-size: 13px; }
-.dm-none-icon, .dm-start-mark { display: grid; place-items: center; border: 1px dashed var(--accent-line); border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
-.dm-none-icon { width: 64px; height: 64px; margin-bottom: 6px; }
+.dm-start-mark { display: grid; place-items: center; border: 1px dashed var(--accent-line); border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
 
 /* 对话页：上面一张对方的名片，下面一张卡片里是消息和输入框 */
 .dm-room { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-width: 820px; margin: 0 auto; }

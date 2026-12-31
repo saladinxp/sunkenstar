@@ -77,9 +77,15 @@ templ PostsAdminPage(p Page, d PostsAdminData) {
 		</form>
 		if d.empty() {
 			if d.Filter.Deleted {
-				<p class="empty">{ i18n.T(ctx, "posts.none_bin") }</p>
+				<p class="empty">
+					@emptyLens()
+					{ i18n.T(ctx, "posts.none_bin") }
+				</p>
 			} else {
-				<p class="empty">{ i18n.T(ctx, "posts.none") }</p>
+				<p class="empty">
+					@emptyLens()
+					{ i18n.T(ctx, "posts.none") }
+				</p>
 			}
 		} else {
 			<form method="post" action={ templ.SafeURL(d.url(tab, d.Filter.Page)) } class="card mg">

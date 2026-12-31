@@ -179,7 +179,10 @@ templ NotifyPage(p Page, d NotifyData) {
 					}
 				</h2>
 				if len(d.Notes) == 0 {
-					<p class="card pg-none">{ i18n.T(ctx, "note.none") }</p>
+					<p class="card pg-none">
+						@emptyStar()
+						{ i18n.T(ctx, "note.none") }
+					</p>
 				} else {
 					<ul class="card sx-hist">
 						for _, n := range d.Notes {

@@ -108,10 +108,7 @@ templ bookmarkList(d UserData) {
 		@reminderList(d)
 	}
 	if len(d.Bookmarks) == 0 {
-		<div class="empty bm-empty">
-			<p>{ i18n.T(ctx, "bookmark.empty") }</p>
-			<p class="muted">{ i18n.T(ctx, "bookmark.empty_hint") }</p>
-		</div>
+		@emptySea("card", i18n.T(ctx, "bookmark.empty"))
 	} else {
 		<p class="bm-note">
 			@bookmarkStar()

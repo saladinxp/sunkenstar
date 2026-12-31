@@ -92,7 +92,10 @@ templ InvitesAdminPage(p Page, d InvitesData) {
 						}
 					</div>
 					if len(d.Rows) == 0 {
-						<p class="empty">{ i18n.T(ctx, "inv.empty") }</p>
+						<p class="empty">
+							@emptyStar()
+							{ i18n.T(ctx, "inv.empty") }
+						</p>
 					} else {
 						<div class="card table-wrap">
 							<table class="table inv-table">

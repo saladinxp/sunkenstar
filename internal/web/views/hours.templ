@@ -178,7 +178,10 @@ templ HoursAdminPage(p Page, d HoursAdminData) {
 		</h2>
 		<section class="card dk-card">
 			if len(d.Boards) == 0 {
-				<p class="dk-none">{ i18n.T(ctx, "hours.boards_none") }</p>
+				<p class="dk-none">
+					@emptyStar()
+					{ i18n.T(ctx, "hours.boards_none") }
+				</p>
 			} else {
 				<ul class="hr-boards">
 					for _, b := range d.Boards {

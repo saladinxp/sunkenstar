@@ -8,10 +8,7 @@ import (
 // draftList 是个人主页的"草稿"标签：没发出去的新帖、回帖和编辑，点标题回到原来的地方接着写。只有看自己的主页才有。
 templ draftList(d UserData) {
 	if len(d.Drafts) == 0 {
-		<div class="empty bm-empty">
-			<p>{ i18n.T(ctx, "draft.empty") }</p>
-			<p class="muted">{ i18n.T(ctx, "draft.empty_hint") }</p>
-		</div>
+		@emptySea("card", i18n.T(ctx, "draft.empty"))
 	} else {
 		<p class="bm-note">
 			<svg class="draft-ico" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="m4.5 19.5 1-4.2L16.6 4.2a1.6 1.6 0 0 1 2.3 0l.9.9a1.6 1.6 0 0 1 0 2.3L8.7 18.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path></svg>

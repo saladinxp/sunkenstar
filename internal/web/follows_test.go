@@ -146,7 +146,7 @@ func TestFollowPages(t *testing.T) {
 	_, html = e.do(bob, "GET", "/?sort=follow", nil, nil)
 	contains(t, "bob 的关注标签", html, "alice 的主题")
 	_, html = e.do(reg("dave"), "GET", "/?sort=follow", nil, nil)
-	contains(t, "空的关注标签", html, "此处显示你关注的用户发布的主题")
+	contains(t, "空的关注标签", html, "暂无关注的内容", "你关注的用户发布的主题")
 
 	// ---- 屏蔽 ----
 	// 管理员不能屏蔽：没有菜单，硬提交 403。不能屏蔽自己。

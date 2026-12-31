@@ -83,7 +83,10 @@ templ sunkRecent(list []forum.Salvaged) {
 		</header>
 		<p class="sunk-lead">{ i18n.T(ctx, "sunk.lead", forum.SalvageSunkDays, forum.SalvageLooseDays) }</p>
 		if len(list) == 0 {
-			<p class="rk-empty">{ i18n.T(ctx, "sunk.empty") }</p>
+			<p class="rk-empty">
+				@emptyStar()
+				{ i18n.T(ctx, "sunk.empty") }
+			</p>
 		} else {
 			<ol class="sunk-list">
 				for _, sv := range list {

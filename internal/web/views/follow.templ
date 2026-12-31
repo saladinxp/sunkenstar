@@ -109,7 +109,7 @@ templ blockedNote(d UserData) {
 templ peopleList(d UserData) {
 	<h2 class="people-head">{ d.peopleHeading(ctx) }</h2>
 	if len(d.People) == 0 {
-		<p class="empty">{ d.peopleEmpty(ctx) }</p>
+		@emptySea("card", d.peopleEmpty(ctx))
 	} else {
 		@peopleRows(d.People, nil)
 	}
