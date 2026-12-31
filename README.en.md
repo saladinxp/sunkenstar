@@ -322,6 +322,8 @@ With Docker Compose the database settings are in `docker-compose.yml`, which the
 | The binary on its own | Use the "Upgrade" page in the admin panel. The forum's user needs write access to the program's directory |
 | Docker, Compose or a panel | Use the "Upgrade" page in the admin panel, or pull a new image: `docker compose pull && docker compose up -d` |
 
+When you click upgrade, the forum checks for updates once more. If something newer is out within the same major version, you get the newest. If the update server can't be reached, it installs the version it already found. If the newest one is a different major version, or the one you clicked has been withdrawn, it stops and tells you why.
+
 An upgrade from the admin panel checks the release's ed25519 signature, backs up the database, and restarts in place within a second or two. If the new version fails to start, the old one comes back by itself. Database changes are applied when the new version starts.
 
 The backup can take as long as it needs, and the site keeps working meanwhile. On PostgreSQL, expect about 12 seconds per million posts. If you run a large forum and have backups of your own (cloud database snapshots, PostgreSQL incremental backups), you can turn off "Back up the whole database first" on the "Upgrade" page, or set `SUNKENSTAR_UPDATE_BACKUP=false`. Make sure that your backup is recent and that you can restore it.
