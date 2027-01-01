@@ -323,7 +323,7 @@ func RegisterRulesPage(p Page, d RegisterRulesData) templ.Component {
 }
 
 // PacePage 是后台的"发帖限制"：五个设置长在一条时间线上，从注册、发言到发布以后。填 0 的那一段画成不限制的样子，
-// 改了数字，上面的字和线由页面脚本当场跟着变（app.js 的 data-tl-form）；没有脚本时画的是存着的。
+// 改了数字，上面的字和线由页面脚本当场跟着变（app.js 的 data-nums）；没有脚本时画的是存着的。
 func PacePage(p Page, d NumbersData) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -372,7 +372,7 @@ func PacePage(p Page, d NumbersData) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, " <section class=\"card dk-card\"><form method=\"post\" action=\"/admin/pace\" data-tl-form>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, " <section class=\"card dk-card\"><form method=\"post\" action=\"/admin/pace\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -398,7 +398,7 @@ func PacePage(p Page, d NumbersData) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\" data-nums")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -2120,7 +2120,7 @@ func demoPost(veiled bool) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = lineIcon("M4 4l16 16M9.500 5.900A9.600 9.600 0 0 1 12 5.500c6 0 9.500 6.500 9.500 6.500a17 17 0 0 1-2.900 3.700M6.300 7.500A16.500 16.500 0 0 0 2.500 12S6 18.500 12 18.500a9.300 9.300 0 0 0 4-.900", 18).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = lineIcon(eyeOff, 18).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

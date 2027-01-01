@@ -45,7 +45,10 @@ func TestReviewSettingsPage(t *testing.T) {
 	contains(t, "篇数天数都没填", html, "篇数和天数至少须填写一项", `name="mode" value="new" checked`)
 	res, html = e.do(admin, "POST", "/admin/review/settings", url.Values{"mode": {"new"}, "posts": {"abc"}, "days": {"999"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "填得不对", html, "篇数须在 0 到 100 之间", "天数须在 0 到 365 之间", `value="abc"`, `value="999"`)
+	contains(t, "填得不对", html, "篇数须在 0 到 100 之间", "天数须在 0 到 365 之间", `value="abc"`, `value="999"`, "no-posts")
+	if n := strings.Count(html, `class="lk-num has-err"`); n != 2 {
+		t.Errorf("两个数字框都标出来：%d", n)
+	}
 
 	res, _ = e.do(admin, "POST", "/admin/review/settings", url.Values{"mode": {"new"}, "posts": {"2"}, "days": {"7"}, "flagged": {"1"}}, nil)
 	expect(t, res, http.StatusSeeOther)

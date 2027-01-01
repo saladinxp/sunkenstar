@@ -2,6 +2,7 @@ package views
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"sunkenstar/internal/forum"
@@ -27,28 +28,20 @@ func captchaKind(kind string) string {
 	return kind
 }
 
-// captchaIcons、captchaTiles 是后台那页上每种验证、每个地方的图标。
-var (
-	captchaIcons = map[string]string{forum.CaptchaAuto: "shield", forum.CaptchaImage: "pic", forum.CaptchaTurnstile: "cloud"}
-	captchaTiles = map[string][2]string{"register": {"people", "blue"}, "forgot": {"mail", "plum"}, "login": {"key", "ok"}, "thread": {"post", "warn"}}
-)
+// kinds 是配好 Turnstile 以后能选的几种验证方式。
+func (d CaptchaAdminData) kinds(ctx context.Context) []figMode {
+	var out []figMode
+	for _, k := range forum.CaptchaKinds {
+		key := "captcha.kind." + captchaKind(k)
+		out = append(out, figMode{k, i18n.T(ctx, key), i18n.T(ctx, key+"_hint")})
+	}
+	return out
+}
 
-// now 是最上面那句：用的哪种，在哪些地方验证。
-func (d CaptchaAdminData) now(ctx context.Context) deskNow {
-	var on []string
-	for _, place := range forum.CaptchaPlaces {
-		if d.Settings.On(place) {
-			on = append(on, i18n.T(ctx, "captcha.place."+place))
-		}
-	}
-	if len(on) == 0 {
-		return deskNow{"warn", "warn", i18n.T(ctx, "captcha.now_none"), i18n.T(ctx, "captcha.now_none_text")}
-	}
-	kind := "image"
-	if d.Configured {
-		kind = captchaKind(d.Settings.Kind)
-	}
-	return deskNow{"shield", "ok", i18n.T(ctx, "captcha.now_"+kind), i18n.T(ctx, "captcha.now_at", strings.Join(on, i18n.T(ctx, "captcha.now_sep")))}
+// wobble 是第 i 个扭曲的数字放在哪、歪多少（见 wobbly）。
+func wobble(x, y, size, i int) string {
+	dy, turn := [5]int{0, -2, 2, -1, 2}[i], [5]int{-14, 9, -6, 15, -10}[i]
+	return fmt.Sprintf("translate(%d %d) rotate(%d)", x+i*size*3/4, y-size/3+dy*size/18, turn)
 }
 
 // captchaLang 是验证框用的语言：跟着页面走。

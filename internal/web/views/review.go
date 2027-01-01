@@ -73,6 +73,15 @@ type ReviewSettingsData struct {
 	Errors  map[string]string
 }
 
+// modes 是上面那一排三种方式。
+func (d ReviewSettingsData) modes(ctx context.Context) []figMode {
+	var out []figMode
+	for _, m := range forum.ReviewModes {
+		out = append(out, figMode{m, i18n.T(ctx, "review.mode."+m), i18n.T(ctx, "review.mode."+m+"_desc")})
+	}
+	return out
+}
+
 func (d ReviewData) prevURL() string {
 	if d.Page <= 1 {
 		return ""

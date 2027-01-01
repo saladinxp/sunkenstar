@@ -58,7 +58,7 @@ func TestRegisterModesWeb(t *testing.T) {
 	// 生成：填错了原样放回去。
 	res, page = e.do(admin, "POST", "/admin/invites", url.Values{"count": {"0"}, "max_uses": {"2"}, "days": {"0"}, "note": {"留着"}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "生成数量不对", page, "每次可生成 1 到 50 个", `name="count" type="number" inputmode="numeric" min="1" max="50" value="0"`, `value="留着"`, `name="days" type="number" inputmode="numeric" min="0" max="365" value="0"`)
+	contains(t, "生成数量不对", page, `class="has-err"`, "每次可生成 1 到 50 个", `name="count" type="number" inputmode="numeric" min="1" max="50" value="0"`, `value="留着"`, `name="days" type="number" inputmode="numeric" min="0" max="365" value="0"`)
 	if res, page = e.do(admin, "POST", "/admin/invites", url.Values{"count": {"1"}, "max_uses": {"abc"}}, nil); res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(page, "每个邀请码可使用 1 到 1000 次") {
 		t.Fatalf("次数不是数字：%d", res.StatusCode)
 	}

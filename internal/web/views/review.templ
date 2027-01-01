@@ -188,90 +188,133 @@ templ heldGlyph(kind string) {
 
 // ---- 后台：设置 ----
 
-// ReviewSettingsPage 是后台的"先审后发"：选审核方式，只审新人时填篇数和天数，另外可以让命中标记词的先审。
+// ReviewSettingsPage 是后台的"先审后发"：几条水道通向论坛，闸门放下的要等版主通过，拉起来的直接发布。
+// 选哪种方式、标记词开没开，闸门全靠样式跟着动（:has），没有脚本也一样；两个数字填 0 的画法由页面脚本当场换（data-nums）。
+// 表单不让浏览器先查：只有"只审新人"时看得见那两个数字，填错了由服务器把它们显示出来再说。
 templ ReviewSettingsPage(p Page, d ReviewSettingsData) {
-	@Layout(p) {
-		<div class="admin-wrap">
-			@adminNav(p, "review")
-			<div class="admin-main review-admin">
-				<p class="chip-mono">PRE-MODERATION</p>
-				<h1 class="form-title">{ i18n.T(ctx, "review.heading") }</h1>
-				<p class="inv-intro">{ i18n.T(ctx, "review.admin_intro") }</p>
-				if d.Saved {
-					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "review.saved") }</p>
-				}
-				<form method="post" action="/admin/review/settings" class="card inv-modes review-form">
-					<fieldset class="inv-mode-list">
-						<legend class="sr-only">{ i18n.T(ctx, "review.mode") }</legend>
-						for _, m := range forum.ReviewModes {
-							<label class={ "inv-mode", "review-mode-" + m }>
-								<input type="radio" name="mode" value={ m } checked?={ d.Mode == m }/>
-								<span class="inv-mode-body">
-									<span class="inv-mode-name">
-										@reviewModeGlyph(m)
-										{ i18n.T(ctx, "review.mode."+m) }
-									</span>
-									<span class="inv-mode-desc">{ i18n.T(ctx, "review.mode."+m+"_desc") }</span>
-								</span>
-							</label>
-						}
-					</fieldset>
-					if e := d.Errors["mode"]; e != "" {
-						<p class="field-err">{ i18n.T(ctx, e) }</p>
+	@deskPage(p, "review", i18n.T(ctx, "review.heading"), i18n.T(ctx, "review.admin_intro"), reviewQueueLink(p.HeldOpen)) {
+		if d.Saved {
+			<p class="callout callout-ok" role="status">{ i18n.T(ctx, "review.saved") }</p>
+		}
+		<section class="card dk-card">
+			<form method="post" action="/admin/review/settings" novalidate>
+				<div class={ "fig", "lk", numsOff("posts", d.Posts, "days", d.Days) } data-nums>
+					@figModes("mode", d.Mode, i18n.T(ctx, "review.mode"), d.modes(ctx))
+					if msg := errText(ctx, d.Errors, "mode"); msg != "" {
+						<p class="field-err">{ msg }</p>
 					}
-					<fieldset class="review-new">
-						<legend>{ i18n.T(ctx, "review.new_rule") }</legend>
-						<div class="review-nums">
-							@field("review-posts", i18n.T(ctx, "review.posts_label"), i18n.T(ctx, "review.posts_hint"), errText(ctx, d.Errors, "posts")) {
-								<input id="review-posts" name="posts" type="number" inputmode="numeric" min="0" max={ itoa(forum.MaxReviewPosts) } value={ d.Posts }/>
-							}
-							@field("review-days", i18n.T(ctx, "review.days_label"), i18n.T(ctx, "review.days_hint"), errText(ctx, d.Errors, "days")) {
-								<input id="review-days" name="days" type="number" inputmode="numeric" min="0" max={ itoa(forum.MaxReviewDays) } value={ d.Days }/>
+					<h2 class="fig-say">
+						<span class="if-off">{ i18n.T(ctx, "review.say_off") }</span><span class="if-new">@figSay("review.say_new", i18n.T(ctx, "review.say_pass"))</span><span class="if-all">@figSay("review.say_all", i18n.T(ctx, "review.say_pass"))</span><span class="lk-but">{ i18n.T(ctx, "review.say_but") }</span>
+					</h2>
+					<div class="lk-road">
+						<section class="lk-row is-new">
+							<i class="av av-2" aria-hidden="true">{ i18n.T(ctx, "review.ic_new") }</i>
+							<div>
+								<h3>{ i18n.T(ctx, "review.who_new") }</h3>
+								<small class="un-new">{ i18n.T(ctx, "review.who_same") }</small>
+								<div class={ "if-new", templ.KV("has-err", len(d.Errors) > 0) }>
+									@reviewNum("posts", d.Posts, forum.MaxReviewPosts, errText(ctx, d.Errors, "posts"))
+									@reviewNum("days", d.Days, forum.MaxReviewDays, errText(ctx, d.Errors, "days"))
+								</div>
+							</div>
+							@sluice("new", i18n.T(ctx, "review.to_out"))
+						</section>
+						<section class="lk-row is-rest">
+							<i class="av av-6" aria-hidden="true">{ i18n.T(ctx, "review.ic_rest") }</i>
+							<div>
+								<h3>{ i18n.T(ctx, "review.who_rest") }</h3>
+								<small class="un-new">{ i18n.T(ctx, "review.who_rest_all") }</small>
+								<small class="if-new">{ i18n.T(ctx, "review.who_rest_new") }</small>
+							</div>
+							@sluice("rest", i18n.T(ctx, "review.to_out"))
+						</section>
+						<section class="lk-row is-flag">
+							<i class="av" aria-hidden="true">{ i18n.T(ctx, "review.ic_flag") }</i>
+							<div>
+								<h3>{ i18n.T(ctx, "review.who_flag") }</h3>
+								<small id="review-flag">
+									{ i18n.T(ctx, "review.flagged_hint") }
+									<a href="/admin/words">{ i18n.T(ctx, "review.words_link") }</a>
+								</small>
+								<input class="tgl" type="checkbox" role="switch" aria-label={ i18n.T(ctx, "review.flagged_label") } aria-describedby="review-flag" name="flagged" value="1" checked?={ d.Flagged }/>
+							</div>
+							@sluice("flag", i18n.T(ctx, "review.to_flag"))
+						</section>
+						<section class="lk-row is-staff">
+							<i class="av" aria-hidden="true">
+								@lineIcon(deskIcons["ok"], 20)
+							</i>
+							<div>
+								<h3>{ i18n.T(ctx, "review.who_staff") }</h3>
+								<small>{ i18n.T(ctx, "review.who_staff_text") }</small>
+							</div>
+							@sluice("staff", i18n.T(ctx, "review.to_staff"))
+						</section>
+						<div class="lk-sea" aria-hidden="true">
+							<b>{ i18n.T(ctx, "review.to_forum") }</b>
+							for i := range 7 {
+								<span><i class={ "av", "av-" + itoa((i*3+1)%7) }></i><i></i></span>
 							}
 						</div>
-					</fieldset>
-					<label class="check review-flagged">
-						<input type="checkbox" name="flagged" value="1" checked?={ d.Flagged }/>
-						<span>
-							<b>{ i18n.T(ctx, "review.flagged_label") }</b>
-							<span class="hint">
-								{ i18n.T(ctx, "review.flagged_hint") }
-								<a href="/admin/words">{ i18n.T(ctx, "review.words_link") }</a>
-							</span>
-						</span>
-					</label>
-					<div class="form-actions">
-						<span class="hint">{ i18n.T(ctx, "review.who_hint") }</span>
-						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "review.save") }</button>
 					</div>
-				</form>
-				<p class="review-queue-link">
-					<a href="/admin/review">
-						{ i18n.T(ctx, "review.queue_link") }
-						if p.HeldOpen > 0 {
-							<span class="nav-count">{ itoa(p.HeldOpen) }</span>
-						}
-					</a>
-				</p>
-			</div>
-		</div>
+					<p class="lk-note if-new">{ i18n.T(ctx, "review.posts_hint") }</p>
+					<p class="lk-note if-all">{ i18n.T(ctx, "review.all_hint") }</p>
+				</div>
+				@deskSave(i18n.T(ctx, "review.who_hint"))
+			</form>
+		</section>
 	}
 }
 
-templ reviewModeGlyph(mode string) {
-	<svg class="inv-glyph" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false">
-		switch mode {
-			case forum.ReviewOff:
-				// 直接发：一条直线穿过去
-				<path d="M2 8h10m-3-3 3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path>
-			case forum.ReviewNew:
-				// 新人：一个小芽
-				<path d="M8 14V8m0 0C8 5 6 3.5 3 3.5 3 6.5 5 8 8 8Zm0 0c0-2.5 1.8-4 4.5-4 0 2.7-1.8 4-4.5 4Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"></path>
-			default:
-				// 都审：一道闸
-				<path d="M2 13V5m12 8V5M2 7h12M2 11h12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path>
+// reviewQueueLink 是标题右边去审核队列的按钮，带着还有几条在等。
+templ reviewQueueLink(open int) {
+	<p class="pg-act">
+		<a class="btn btn-ghost btn-sm" href="/admin/review">
+			{ i18n.T(ctx, "review.queue_link") }
+			if open > 0 {
+				<span class="nav-count">{ itoa(open) }</span>
+			}
+		</a>
+	</p>
+}
+
+// reviewNum 是"新用户"那条水道上的一个数字，填 0 时后面写着不检查。
+templ reviewNum(name, value string, max int, errMsg string) {
+	<div class={ "lk-num", templ.KV("has-err", errMsg != "") }>
+		<label for={ "review-" + name }>{ i18n.T(ctx, "review.n_"+name) }</label>
+		<span class="num-in">
+			<input id={ "review-" + name } name={ name } type="number" inputmode="numeric" min="0" max={ itoa(max) } value={ value }/>
+			<span>{ i18n.T(ctx, "review.u_"+name) }</span>
+		</span>
+		if errMsg != "" {
+			<p class="field-err">{ errMsg }</p>
+		} else {
+			<small class={ "un-" + name }>{ i18n.T(ctx, "review.skip") }</small>
 		}
-	</svg>
+	</div>
+}
+
+// sluice 是一条水道：水、漂在上面的帖子、中间的闸门。放没放下由外面那一行的 --shut 决定（app.css 的 .lk-row）。
+templ sluice(id, out string) {
+	<div class="lk-way" aria-hidden="true">
+		for range 4 {
+			<svg class="lk-slip" viewBox="0 0 40 28" width="40" height="28" focusable="false"><rect x="1" y="1" width="38" height="26" rx="6.500"></rect><path d="M9 10h22M9 17.500h14"></path></svg>
+		}
+		<span class="lk-water">
+			<svg width="100%" height="28" focusable="false">
+				<defs>
+					<pattern id={ "lk-" + id } width="28" height="28" patternUnits="userSpaceOnUse"><path class="lk-deep" d="M0 6q7-5 14 0t14 0v22H0z"></path><path class="lk-wave" d="M0 6q7-5 14 0t14 0"></path></pattern>
+				</defs>
+				<rect width="100%" height="28" fill={ "url(#lk-" + id + ")" }></rect>
+			</svg>
+		</span>
+		<svg class="lk-gate" viewBox="0 0 26 76" width="26" height="76" focusable="false"><g><rect x="5.500" y="4" width="15" height="42" rx="2.500"></rect><path d="M9 14h8M9 24h8M9 34h8"></path></g><path class="lk-post" d="M2.500 75V2h21v73"></path></svg>
+		<b class="lk-go">{ out }</b>
+		<b class="lk-hold">
+			@lineIcon(deskIcons["eye"], 17)
+			{ i18n.T(ctx, "review.to_wait") }
+		</b>
+	</div>
 }
 
 // ---- 作者自己 ----

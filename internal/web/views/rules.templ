@@ -57,15 +57,15 @@ templ RegisterRulesPage(p Page, d RegisterRulesData) {
 }
 
 // PacePage 是后台的"发帖限制"：五个设置长在一条时间线上，从注册、发言到发布以后。填 0 的那一段画成不限制的样子，
-// 改了数字，上面的字和线由页面脚本当场跟着变（app.js 的 data-tl-form）；没有脚本时画的是存着的。
+// 改了数字，上面的字和线由页面脚本当场跟着变（app.js 的 data-nums）；没有脚本时画的是存着的。
 templ PacePage(p Page, d NumbersData) {
 	@deskPage(p, "pace", i18n.T(ctx, "rules.pace"), i18n.T(ctx, "rules.pace_intro"), nil) {
 		if d.Saved {
 			<p class="callout callout-ok" role="status">{ i18n.T(ctx, "rules.saved") }</p>
 		}
 		<section class="card dk-card">
-			<form method="post" action="/admin/pace" data-tl-form>
-				<div class={ "fig", "tl", d.paceOff() }>
+			<form method="post" action="/admin/pace">
+				<div class={ "fig", "tl", d.paceOff() } data-nums>
 					<h2 class="tl-sum">
 						<span class="tl-none">{ i18n.T(ctx, "pace.none") }</span>
 						<span class="tl-some">
@@ -309,7 +309,7 @@ templ demoPost(veiled bool) {
 		<p>{ i18n.T(ctx, "rephide.demo_text") }</p>
 		if veiled {
 			<strong class="rh-on rh-more">
-				@lineIcon("M4 4l16 16M9.500 5.900A9.600 9.600 0 0 1 12 5.500c6 0 9.500 6.500 9.500 6.500a17 17 0 0 1-2.900 3.700M6.300 7.500A16.500 16.500 0 0 0 2.500 12S6 18.500 12 18.500a9.300 9.300 0 0 0 4-.900", 18)
+				@lineIcon(eyeOff, 18)
 				{ i18n.T(ctx, "rephide.veiled") }
 			</strong>
 		}

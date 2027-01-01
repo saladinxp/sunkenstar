@@ -192,3 +192,25 @@ templ deskLead(icon, tone, title, text string) {
 		{ children... }
 	</div>
 }
+
+// figModes 是图上面的一排大选项，几个里选一个。选了哪个，图由样式跟着变（:has）。
+templ figModes(name, now, legend string, opts []figMode) {
+	<fieldset class="fig-modes">
+		<legend class="sr-only">{ legend }</legend>
+		for _, o := range opts {
+			<label>
+				<input type="radio" name={ name } value={ o.Value } checked?={ o.Value == now }/>
+				<span>
+					<b>{ o.Title }</b>
+					<small>{ o.Text }</small>
+				</span>
+			</label>
+		}
+	</fieldset>
+}
+
+// figSay 是图上那句结论，要紧的几个字（文案里的 %s）换一种颜色。
+templ figSay(key, word string) {
+	{{ before, after := around(ctx, key) }}
+	{ before }<em>{ word }</em>{ after }
+}

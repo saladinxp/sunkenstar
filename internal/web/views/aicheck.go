@@ -57,12 +57,13 @@ type AITry struct {
 
 // AIData 是后台的"AI 审查"页。
 type AIData struct {
-	On      bool
-	Company string // 帖子发给谁
-	Model   string
-	Locked  []string // 用环境变量或命令行设的，这里不能改
-	File    string   // 设置存在哪个文件里
-	Policy  string   // 站长自己写了隐私政策时，要加进去的那一段
+	On       bool
+	Provider string // 现在接着哪家，ai.Providers 里的一个
+	Company  string // 帖子发给谁
+	Model    string
+	Locked   []string // 用环境变量或命令行设的，这里不能改
+	File     string   // 设置存在哪个文件里
+	Policy   string   // 站长自己写了隐私政策时，要加进去的那一段
 
 	Stats   forum.AIStats
 	Used    int // 今天查了几条
@@ -80,6 +81,37 @@ type AIData struct {
 	Rules    AIRulesForm
 	RuleErrs map[string]string
 	Try      *AITry
+}
+
+// name 是图上写的服务商名字，接的是"其他"时用地址。
+func (d AIData) name(ctx context.Context) string {
+	if d.Provider == ai.Other || d.Provider == "" {
+		return d.Company
+	}
+	return i18n.T(ctx, "ai.p."+d.Provider)
+}
+
+// figClass 是那张图的样式：接上了没有、插头在第几个插座上、上次问成了没有。
+func (d AIData) figClass() string {
+	if !d.On {
+		return "is-off"
+	}
+	s := "is-on"
+	for i, p := range ai.Providers {
+		if p.Key == d.Provider {
+			s += " is-k" + strconv.Itoa(i+1)
+		}
+	}
+	if d.LastErr != "" {
+		s += " is-bad"
+	}
+	return s
+}
+
+// aiWire 是从第 i 个插座到中间那个机器人的一根线，画在 700×90 的格子里。
+func aiWire(i int) string {
+	x := strconv.Itoa((2*i + 1) * 700 / (2 * len(ai.Providers)))
+	return "M" + x + " 26V34C" + x + " 78 350 44 350 90"
 }
 
 func (d AIData) keyHint(ctx context.Context) string {

@@ -77,6 +77,20 @@ func (d InvitesData) formValue(name, def string) string {
 	return d.Form.Get(name)
 }
 
+// inviteHoles 是票上的孔，用掉的是 true。能用的次数多于十次时只画十个，按比例填：
+// 用过一次就至少填一个，没用完就至少空一个。
+func inviteHoles(uses, most int) []bool {
+	n := min(most, 10)
+	if most > n && uses > 0 {
+		uses = max(uses*n/most, 1)
+	}
+	out := make([]bool, max(n, 0))
+	for i := range out {
+		out[i] = i < uses
+	}
+	return out
+}
+
 // inviteExpiry 是"有效期"一栏：不过期、还有几天（几小时）、过期那天的日期。
 func inviteExpiry(ctx context.Context, r forum.InviteRow, now time.Time) string {
 	if r.ExpiresAt == nil {

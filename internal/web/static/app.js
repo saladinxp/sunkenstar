@@ -1779,18 +1779,26 @@
       n.parentNode.insertBefore(b, d < 0 ? n : null);
     });
   });
-  // 发帖限制：填的数字当场写到上面的时间线上，填 0 的那一段换成不限制的画法（和 views 的 paceOff 一样算）。
-  document.querySelectorAll("[data-tl-form]").forEach(function (f) {
-    var fig = f.querySelector(".tl"), nums = f.querySelectorAll("input[type=number]");
+  // 数字长在图上的设置页：改了数字，图当场跟着变。填 0 的加上 no-名字、比 1 大的加上 many-名字（和 views 的 numsOff 一样算），
+  // data-tl 的地方写上填的数。
+  document.querySelectorAll("[data-nums]").forEach(function (fig) {
+    var nums = fig.querySelectorAll("input[type=number]");
     function draw() {
       nums.forEach(function (n) {
         var v = Math.max(n.valueAsNumber || 0, 0);
         fig.classList.toggle("no-" + n.name, !v);
+        fig.classList.toggle("many-" + n.name, v > 1);
         fig.querySelectorAll('[data-tl="' + n.name + '"]').forEach(function (el) { el.textContent = v; });
       });
     }
-    f.addEventListener("input", draw);
+    fig.addEventListener("input", draw);
     draw();
+  });
+  // AI 审查：接上以后在上面选了别的服务商，把下面填密钥的那一块打开。
+  document.querySelectorAll("details[data-open-with]").forEach(function (d) {
+    d.closest("form").addEventListener("change", function (e) {
+      if (e.target.name === d.getAttribute("data-open-with")) d.open = true;
+    });
   });
   // 多人举报：没选"更多"时那个数字框是藏着的，停用它，免得里面填错的数把整张表单卡住。
   document.querySelectorAll("[data-rh-more]").forEach(function (more) {

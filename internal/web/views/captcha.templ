@@ -60,7 +60,8 @@ templ captchaPic(token, action, where string) {
 	</div>
 }
 
-// CaptchaAdminPage 是后台的"人机验证"：现在用的哪种、在哪些地方验证；Turnstile 的 key 配好了能选用哪种。
+// CaptchaAdminPage 是后台的"人机验证"：四扇门，开了验证的机器人被挡在外面，没开的跟着人一起进去；下面两张卡是两种验证方式。
+// 开关一动，门、最上面那句话和下面两张卡都由样式跟着变（:has），没有脚本也一样。
 templ CaptchaAdminPage(p Page, d CaptchaAdminData) {
 	@deskPage(p, "captcha", i18n.T(ctx, "captcha.heading"), i18n.T(ctx, "captcha.intro"), nil) {
 		if d.Saved {
@@ -72,65 +73,150 @@ templ CaptchaAdminPage(p Page, d CaptchaAdminData) {
 			case "off":
 				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "captcha.ts_off") }</p>
 		}
-		<section class="card dk-card">
-			{{ now := d.now(ctx) }}
-			@deskLead(now.Icon, now.Tone, now.Title, now.Text)
-			<form method="post" action="/admin/captcha">
-				if d.Configured {
-					<div class="dk-f">
-						<fieldset>
-							<legend class="dk-l">{ i18n.T(ctx, "captcha.kinds") }</legend>
-							<div class="dk-kinds dk-kinds-1">
-								for _, kind := range forum.CaptchaKinds {
-									@deskKind("kind", kind, d.Settings.Kind, captchaIcons[kind], "blue", i18n.T(ctx, "captcha.kind."+captchaKind(kind)), i18n.T(ctx, "captcha.kind."+captchaKind(kind)+"_hint"))
-								}
-							</div>
-						</fieldset>
-						<p class="hint">{ i18n.T(ctx, "captcha.escape") }</p>
-					</div>
-				}
-				<fieldset class="dk-rows">
-					<legend class="sr-only">{ i18n.T(ctx, "captcha.places") }</legend>
-					for _, place := range forum.CaptchaPlaces {
-						@deskRow(captchaTiles[place][0], captchaTiles[place][1], "place", place, d.Settings.On(place), i18n.T(ctx, "captcha.place."+place), i18n.T(ctx, "captcha.place."+place+"_hint"), false)
-					}
-				</fieldset>
-				if d.SMS {
-					<p class="dk-f dk-note">{ i18n.T(ctx, "captcha.sms_note") }</p>
-				}
-				@deskSave("")
-			</form>
-		</section>
-		<section class="card dk-card" id="turnstile">
-			<header>
-				<h2>Cloudflare Turnstile</h2>
-				if d.Configured {
-					<span class="dk-chip is-ok">{ i18n.T(ctx, "captcha.on") }</span>
-				} else {
-					<span class="dk-chip is-gray">{ i18n.T(ctx, "captcha.off") }</span>
-				}
-			</header>
-			<div class="dk-go">
-				@deskTile("cloud", "warn")
-				<div>
-					if d.Configured {
-						<p>{ i18n.T(ctx, "captcha.site_key") }<code>{ d.SiteKey }</code></p>
-						<p class="hint">{ i18n.T(ctx, "captcha.privacy_hint") }</p>
-					} else {
-						<p>{ i18n.T(ctx, "captcha.setup_hint") }</p>
-					}
-					<details open?={ d.Turnstile.broken() }>
-						<summary class="btn btn-ghost btn-sm">
-							if d.Configured {
-								{ i18n.T(ctx, "captcha.ts_change") }
-							} else {
-								{ i18n.T(ctx, "captcha.ts_set") }
+		<div class="cd-page">
+			<section class="card dk-card">
+				<form method="post" action="/admin/captcha">
+					<div class="fig cd">
+						<h2 class="fig-say">
+							{{ before, after := around(ctx, "captcha.say") }}
+							<span class="cd-some">{ before }@captchaAt("register")@captchaAt("forgot")@captchaAt("login")@captchaAt("thread")<span>{ after }</span></span>
+							<span class="cd-none">
+								{ i18n.T(ctx, "captcha.now_none") }
+								<small>{ i18n.T(ctx, "captcha.now_none_text") }</small>
+							</span>
+						</h2>
+						<fieldset class="cd-doors">
+							<legend class="sr-only">{ i18n.T(ctx, "captcha.places") }</legend>
+							for _, place := range forum.CaptchaPlaces {
+								<label>
+									@captchaDoor()
+									<b>{ i18n.T(ctx, "captcha.place."+place) }</b>
+									<small>{ i18n.T(ctx, "captcha.place."+place+"_hint") }</small>
+									<input class="tgl" type="checkbox" role="switch" name="place" value={ place } checked?={ d.Settings.On(place) }/>
+								</label>
 							}
-						</summary>
-						@turnstileConf(d.Turnstile)
-					</details>
-				</div>
+						</fieldset>
+						if d.Configured {
+							@figModes("kind", d.Settings.Kind, i18n.T(ctx, "captcha.kinds"), d.kinds(ctx))
+							<p class="cd-escape">{ i18n.T(ctx, "captcha.escape") }</p>
+						}
+					</div>
+					if d.SMS {
+						@deskSave(i18n.T(ctx, "captcha.sms_note"))
+					} else {
+						@deskSave(i18n.T(ctx, "captcha.save_hint"))
+					}
+				</form>
+			</section>
+			<div class="dk-two cd-kinds">
+				<section class="card dk-card is-pic">
+					<header>
+						<h2>{ i18n.T(ctx, "captcha.pic") }</h2>
+						@captchaTags()
+					</header>
+					<div class="cd-kind">
+						<div class="cd-look" aria-hidden="true">
+							<svg viewBox="0 0 170 56" width="170" height="56" focusable="false">
+								<rect width="170" height="56" rx="8"></rect>
+								<path d="M6 36q38-34 76-8t82-14M10 16q40 30 80 12t74 16"></path>
+								@wobbly(40, 39, 31)
+							</svg>
+							<span>{ i18n.T(ctx, "captcha.pic_label") }</span>
+						</div>
+						<p>{ i18n.T(ctx, "captcha.pic_hint") }</p>
+					</div>
+				</section>
+				<section class="card dk-card is-ts" id="turnstile">
+					<header>
+						<h2>Cloudflare Turnstile</h2>
+						if d.Configured {
+							@captchaTags()
+						} else {
+							<span class="dk-chip is-gray">{ i18n.T(ctx, "captcha.off") }</span>
+						}
+					</header>
+					<div class="cd-kind">
+						<div class="cd-look" aria-hidden="true">
+							<i></i>
+							<b>{ i18n.T(ctx, "captcha.ts_look") }</b>
+							@lineIcon(deskIcons["cloud"], 32)
+						</div>
+						if d.Configured {
+							<p>{ i18n.T(ctx, "captcha.site_key") }<code>{ d.SiteKey }</code></p>
+							<p>{ i18n.T(ctx, "captcha.privacy_hint") }</p>
+						} else {
+							<p>{ i18n.T(ctx, "captcha.setup_hint") }</p>
+						}
+						<details open?={ d.Turnstile.broken() }>
+							<summary class="btn btn-ghost btn-sm">
+								if d.Configured {
+									{ i18n.T(ctx, "captcha.ts_change") }
+								} else {
+									{ i18n.T(ctx, "captcha.ts_set") }
+								}
+							</summary>
+							@turnstileConf(d.Turnstile)
+						</details>
+					</div>
+				</section>
 			</div>
-		</section>
+		</div>
 	}
+}
+
+// captchaAt 是那句话里的一个地方，勾上了才显示；前面已经有勾上的，样式在前面补一个顿号。
+templ captchaAt(place string) {
+	<em class={ "cd-at", "is-" + place } data-sep={ i18n.T(ctx, "captcha.sep") }>{ i18n.T(ctx, "captcha.place."+place) }</em>
+}
+
+// captchaTags 是一种验证方式现在用不用，三个里样式按上面选的显示一个。
+templ captchaTags() {
+	<span class="dk-chip is-ok cd-use">{ i18n.T(ctx, "captcha.use") }</span>
+	<span class="dk-chip is-gray cd-spare">{ i18n.T(ctx, "captcha.spare") }</span>
+	<span class="dk-chip is-gray cd-idle">{ i18n.T(ctx, "captcha.idle") }</span>
+}
+
+// wobbly 是几个歪歪扭扭的数字，和图形验证码的样子差不多。
+templ wobbly(x, y, size int) {
+	<g class="cd-digits" font-size={ itoa(size) } text-anchor="middle">
+		for i, d := range "38270" {
+			<text dy=".34em" transform={ wobble(x, y, size, i) }>{ string(d) }</text>
+		}
+	</g>
+}
+
+// captchaDoor 是一扇门：开了验证的挂着牌子，人进去、机器人在外面；没开的两个都进去了。
+templ captchaDoor() {
+	<svg class="cd-door" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+		<path class="cd-arch" d="M62 192V92a45 45 0 0 1 90 0v100z"></path>
+		<path class="cd-in" d="M72 192V94a35 35 0 0 1 70 0v98z"></path>
+		<path class="cd-floor" d="M4 192H196"></path>
+		<g class="cd-on">
+			<path class="cd-rope" d="M94 30V46M120 30V46"></path>
+			<rect class="cd-sign" x="66" y="4" width="82" height="34" rx="8"></rect>
+			<path class="cd-wave" d="M72 28q17-12 34-3t36-5"></path>
+			@wobbly(77, 28, 20)
+		</g>
+		<g class="cd-off">
+			<rect class="cd-sign" x="66" y="4" width="82" height="34" rx="8"></rect>
+			<text x="107" y="26" font-size="13" text-anchor="middle">{ i18n.T(ctx, "captcha.door_off") }</text>
+		</g>
+		<g class="cd-man">
+			<circle cy="-47" r="11"></circle>
+			<path d="M-17 0v-14c0-10 7-17 17-17s17 7 17 17v14z"></path>
+		</g>
+		<g class="cd-bot">
+			<path d="M0-52v-7M-12-19l-7 7M12-19l7 7M-6-7v7M6-7v7"></path>
+			<rect x="-16" y="-52" width="32" height="24" rx="7"></rect>
+			<rect x="-12" y="-24" width="24" height="17" rx="4"></rect>
+			<circle cy="-62" r="2.600"></circle>
+			<circle cx="-6" cy="-40" r="2.200"></circle>
+			<circle cx="6" cy="-40" r="2.200"></circle>
+		</g>
+		<g class="cd-on">
+			<circle class="cd-yes" cx="128" cy="140" r="10"></circle>
+			<circle class="cd-no" cx="46" cy="132" r="10"></circle>
+			<path class="cd-mark" d="M123.500 140l3.200 3.300 6-6.300M42.500 128.500l7 7M49.500 128.500l-7 7"></path>
+		</g>
+	</svg>
 }

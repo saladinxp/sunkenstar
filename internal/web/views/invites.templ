@@ -5,173 +5,196 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// InvitesAdminPage 是后台的"注册和邀请"：选注册方式、生成邀请码、看谁用哪个邀请码注册的。
+// InvitesAdminPage 是后台的"注册和邀请"：三扇门选注册方式，填一张票生成邀请码，下面是已经发出去的，看得到谁用哪个注册的。
 templ InvitesAdminPage(p Page, d InvitesData) {
-	@Layout(p) {
-		<div class="admin-wrap">
-			@adminNav(p, "invites")
-			<div class="admin-main inv-admin">
-				<p class="chip-mono">INVITES</p>
-				<h1 class="form-title">{ i18n.T(ctx, "inv.heading") }</h1>
-				<p class="inv-intro">{ i18n.T(ctx, "inv.intro") }</p>
-				if d.Msg != "" {
-					<p class="callout callout-ok" role="status">{ d.Msg }</p>
-				}
-				if rows := d.FreshRows(); len(rows) > 0 {
-					<section class="card inv-fresh" aria-labelledby="inv-fresh-title">
-						<div class="inv-fresh-head">
-							<h2 id="inv-fresh-title">{ i18n.T(ctx, "inv.fresh") }</h2>
-							<button type="button" class="btn btn-ghost btn-sm inv-copy" data-copy="#inv-fresh-links" hidden>
-								@copyGlyph()
-								<span class="inv-copy-label">{ i18n.T(ctx, "inv.copy_all") }</span>
-								<span class="inv-copy-done">{ i18n.T(ctx, "inv.copied") }</span>
-							</button>
-						</div>
-						<textarea id="inv-fresh-links" class="inv-fresh-links" rows={ itoa(min(len(rows), 6)) } readonly data-select spellcheck="false" aria-label={ i18n.T(ctx, "inv.fresh_label") }>{ d.freshLinks() }</textarea>
-						<p class="hint">{ i18n.T(ctx, "inv.fresh_hint") }</p>
-					</section>
-				}
-				<section id="mode">
-					<div class="section-title">
-						@label("inv.mode", "REGISTRATION")
-					</div>
-					<form method="post" action="/admin/invites/mode" class="card inv-modes">
-						<fieldset class="inv-mode-list">
-							<legend class="sr-only">{ i18n.T(ctx, "inv.mode") }</legend>
-							for _, m := range forum.RegisterModes {
-								<label class={ "inv-mode", "inv-mode-" + m }>
-									<input type="radio" name="mode" value={ m } checked?={ d.Mode == m }/>
-									<span class="inv-mode-body">
-										<span class="inv-mode-name">
-											@inviteModeGlyph(m)
-											{ i18n.T(ctx, "inv.mode." + m) }
-										</span>
-										<span class="inv-mode-desc">{ i18n.T(ctx, "inv.mode." + m + "_desc") }</span>
-									</span>
-								</label>
-							}
-						</fieldset>
-						if e := d.Errors["mode"]; e != "" {
-							<p class="field-err">{ i18n.T(ctx, e) }</p>
-						}
-						<div class="form-actions">
-							<span class="hint">{ i18n.T(ctx, "inv.mode_hint") }</span>
-							<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "inv.mode_save") }</button>
-						</div>
-					</form>
-				</section>
-				<section id="new">
-					<div class="section-title">
-						@label("inv.new", "NEW INVITES")
-					</div>
-					<form method="post" action="/admin/invites" class="card inv-new">
-						<div class="inv-new-nums">
-							@field("inv-count", i18n.T(ctx, "inv.count"), i18n.T(ctx, "inv.count_hint", forum.MaxInviteBatch), errText(ctx, d.Errors, "count")) {
-								<input id="inv-count" name="count" type="number" inputmode="numeric" min="1" max={ itoa(forum.MaxInviteBatch) } value={ d.formValue("count", "1") } required/>
-							}
-							@field("inv-uses", i18n.T(ctx, "inv.uses"), i18n.T(ctx, "inv.uses_hint"), errText(ctx, d.Errors, "max_uses")) {
-								<input id="inv-uses" name="max_uses" type="number" inputmode="numeric" min="1" max={ itoa(forum.MaxInviteUses) } value={ d.formValue("max_uses", "1") } required/>
-							}
-							@field("inv-days", i18n.T(ctx, "inv.days"), i18n.T(ctx, "inv.days_hint"), errText(ctx, d.Errors, "days")) {
-								<input id="inv-days" name="days" type="number" inputmode="numeric" min="0" max={ itoa(forum.MaxInviteDays) } value={ d.formValue("days", "7") }/>
-							}
-						</div>
-						@field("inv-note", i18n.T(ctx, "inv.note"), i18n.T(ctx, "inv.note_hint"), errText(ctx, d.Errors, "note")) {
-							<input id="inv-note" name="note" type="text" maxlength={ itoa(forum.MaxInviteNote) } value={ d.formValue("note", "") } autocomplete="off"/>
-						}
-						<div class="form-actions">
-							<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "inv.create") }</button>
-						</div>
-					</form>
-				</section>
-				<section id="list">
-					<div class="section-title">
-						@label("inv.list", "ALL INVITES")
-						if d.Total > 0 {
-							<span class="inv-total">{ itoa(d.Total) }</span>
-						}
-					</div>
-					if len(d.Rows) == 0 {
-						<p class="empty">
-							@emptyStar()
-							{ i18n.T(ctx, "inv.empty") }
-						</p>
-					} else {
-						<div class="card table-wrap">
-							<table class="table inv-table">
-								<thead>
-									<tr>
-										<th>{ i18n.T(ctx, "inv.col.code") }</th>
-										<th>{ i18n.T(ctx, "inv.col.status") }</th>
-										<th class="num">{ i18n.T(ctx, "inv.col.uses") }</th>
-										<th>{ i18n.T(ctx, "inv.col.expiry") }</th>
-										<th>{ i18n.T(ctx, "inv.col.users") }</th>
-										<th></th>
-									</tr>
-								</thead>
-								<tbody>
-									for i, r := range d.Rows {
-										<tr class={ "inv-" + d.status(r), templ.KV("inv-new-row", d.Page == 1 && i < d.Fresh) }>
-											<td class="inv-code-cell">
-												<code class="inv-code">{ forum.FormatInvite(r.Code) }</code>
-												<button type="button" class="inv-copy inv-copy-one" data-copy-text={ d.InviteLink(r.Code) } title={ i18n.T(ctx, "inv.copy_link") } aria-label={ i18n.T(ctx, "inv.copy_link") } hidden>
-													@copyGlyph()
-												</button>
-												if r.Note != "" {
-													<span class="inv-note">{ r.Note }</span>
-												}
-												<span class="inv-meta">
-													if r.Edges.Creator != nil {
-														{ userName(ctx, r.Edges.Creator) } · 
-													}
-													{ bakTime(ctx, r.CreatedAt) }
-												</span>
-											</td>
-											<td><span class={ "tag", "inv-tag", "inv-tag-" + d.status(r) }>{ i18n.T(ctx, "inv.status." + d.status(r)) }</span></td>
-											<td class="num inv-uses"><b>{ itoa(r.Uses) }</b><span>/{ itoa(r.MaxUses) }</span></td>
-											<td class="bak-nowrap inv-expiry">{ inviteExpiry(ctx, r, d.Now) }</td>
-											<td class="inv-users">
-												if len(r.Users) == 0 {
-													<span class="muted">—</span>
-												}
-												for j, u := range r.Users {
-													if j < 6 && forum.IsDeleted(u) {
-														<span class="inv-user" title={ userName(ctx, u) }>
-															<span class={ userAv(u) + " av-sm" } aria-hidden="true"></span>
-															<span class="inv-user-name gone-name">{ userName(ctx, u) }</span>
-														</span>
-													} else if j < 6 {
-														<a href={ userURL(u.Username) } class="inv-user" title={ u.Username }>
-															<span class={ userAv(u) + " av-sm" } aria-hidden="true">
-																@face(u)
-															</span>
-															<span class="inv-user-name">{ u.Username }</span>
-														</a>
-													}
-												}
-												if len(r.Users) > 6 {
-													<span class="inv-more">+{ itoa(len(r.Users) - 6) }</span>
-												}
-											</td>
-											<td>
-												if d.status(r) == forum.InviteActive {
-													<form method="post" action={ templ.SafeURL(revokeInviteURL(r.ID)) } hx-post={ revokeInviteURL(r.ID) } hx-confirm={ i18n.T(ctx, "inv.revoke_confirm", forum.FormatInvite(r.Code)) } hx-disabled-elt="find button" class="bak-act">
-														<input type="hidden" name="page" value={ itoa(d.Page) }/>
-														<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "inv.revoke") }</button>
-													</form>
-												}
-											</td>
-										</tr>
-									}
-								</tbody>
-							</table>
-						</div>
-						@Pager(d.prevURL(), d.nextURL(), i18n.T(ctx, "pager.page", d.Page, d.pages()))
+	@deskPage(p, "invites", i18n.T(ctx, "inv.heading"), i18n.T(ctx, "inv.intro"), deskLink("/admin/register", "rules.register")) {
+		if d.Msg != "" {
+			<p class="callout callout-ok" role="status">{ d.Msg }</p>
+		}
+		if rows := d.FreshRows(); len(rows) > 0 {
+			<section class="card inv-fresh" aria-labelledby="inv-fresh-title">
+				<div class="inv-fresh-head">
+					<h2 id="inv-fresh-title">{ i18n.T(ctx, "inv.fresh") }</h2>
+					<button type="button" class="btn btn-ghost btn-sm inv-copy" data-copy="#inv-fresh-links" hidden>
+						@copyGlyph()
+						<span class="inv-copy-label">{ i18n.T(ctx, "inv.copy_all") }</span>
+						<span class="inv-copy-done">{ i18n.T(ctx, "inv.copied") }</span>
+					</button>
+				</div>
+				<textarea id="inv-fresh-links" class="inv-fresh-links" rows={ itoa(min(len(rows), 6)) } readonly data-select spellcheck="false" aria-label={ i18n.T(ctx, "inv.fresh_label") }>{ d.freshLinks() }</textarea>
+				<p class="hint">{ i18n.T(ctx, "inv.fresh_hint") }</p>
+			</section>
+		}
+		<section class="card dk-card" id="mode">
+			<form method="post" action="/admin/invites/mode">
+				<fieldset class="fig gd">
+					<legend class="sr-only">{ i18n.T(ctx, "inv.mode") }</legend>
+					for _, m := range forum.RegisterModes {
+						<label class={ "is-" + m }>
+							@gateArt(m)
+							<b><input type="radio" name="mode" value={ m } checked?={ d.Mode == m }/>{ i18n.T(ctx, "inv.mode."+m) }</b>
+							<small>{ i18n.T(ctx, "inv.mode."+m+"_desc") }</small>
+						</label>
 					}
-				</section>
+				</fieldset>
+				if e := d.Errors["mode"]; e != "" {
+					<p class="field-err gd-err">{ i18n.T(ctx, e) }</p>
+				}
+				@deskSave(i18n.T(ctx, "inv.mode_hint"))
+			</form>
+		</section>
+		<form method="post" action="/admin/invites" class={ "iv-new", numsOff("days", d.formValue("days", "7")) } id="new" data-nums>
+			<div class="iv-main">
+				<h2>{ i18n.T(ctx, "inv.ticket", p.SiteName) }</h2>
+				<p class="iv-code"><span aria-hidden="true">XXXXX-XXXXX</span><small>{ i18n.T(ctx, "inv.code_later") }</small></p>
+				<div class="iv-nums">
+					@inviteNum(d, "inv-uses", "max_uses", "1", 1, forum.MaxInviteUses)
+					@inviteNum(d, "inv-days", "days", "7", 0, forum.MaxInviteDays)
+				</div>
+				<input id="inv-note" name="note" type="text" maxlength={ itoa(forum.MaxInviteNote) } value={ d.formValue("note", "") } placeholder={ i18n.T(ctx, "inv.note_ph") } aria-label={ i18n.T(ctx, "inv.note") } autocomplete="off"/>
+				if msg := errText(ctx, d.Errors, "note"); msg != "" {
+					<p class="field-err">{ msg }</p>
+				}
+				<p class="iv-hint">{ i18n.T(ctx, "inv.uses_hint") }</p>
 			</div>
-		</div>
+			<div class="iv-stub">
+				@inviteNum(d, "inv-count", "count", "1", 1, forum.MaxInviteBatch)
+				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "inv.create") }</button>
+				<small>{ i18n.T(ctx, "inv.count_hint", forum.MaxInviteBatch) }</small>
+			</div>
+		</form>
+		<section id="list" class="iv-list">
+			<h2>
+				{ i18n.T(ctx, "inv.list") }
+				if d.Total > 0 {
+					<small>{ itoa(d.Total) }</small>
+				}
+			</h2>
+			if len(d.Rows) == 0 {
+				@emptySea("card", i18n.T(ctx, "inv.empty"))
+			} else {
+				<ul>
+					for i, r := range d.Rows {
+						@inviteStub(d, r, d.Page == 1 && i < d.Fresh)
+					}
+				</ul>
+				@Pager(d.prevURL(), d.nextURL(), i18n.T(ctx, "pager.page", d.Page, d.pages()))
+			}
+		</section>
 	}
+}
+
+// inviteNum 是票上的一个数字。有效天数填 0 时后面写着不过期。
+templ inviteNum(d InvitesData, id, name, def string, min, max int) {
+	<div class={ templ.KV("has-err", d.Errors[name] != "") }>
+		<label for={ id }>{ i18n.T(ctx, "inv.n_"+name) }</label>
+		<span class="num-in">
+			<input id={ id } name={ name } type="number" inputmode="numeric" min={ itoa(min) } max={ itoa(max) } value={ d.formValue(name, def) } required/>
+			<span>{ i18n.T(ctx, "inv.u_"+name) }</span>
+		</span>
+		if msg := errText(ctx, d.Errors, name); msg != "" {
+			<p class="field-err">{ msg }</p>
+		} else if name == "days" {
+			<small class="un-days">{ i18n.T(ctx, "inv.never") }</small>
+		}
+	</div>
+}
+
+// inviteStub 是一个已经生成的邀请码：用掉一次填上一个孔，下面是谁用它注册的。
+templ inviteStub(d InvitesData, r forum.InviteRow, fresh bool) {
+	{{ st := d.status(r) }}
+	<li class={ "inv-" + st, templ.KV("inv-new-row", fresh) }>
+		<header>
+			<code class="inv-code">{ forum.FormatInvite(r.Code) }</code>
+			<button type="button" class="inv-copy inv-copy-one" data-copy-text={ d.InviteLink(r.Code) } title={ i18n.T(ctx, "inv.copy_link") } aria-label={ i18n.T(ctx, "inv.copy_link") } hidden>
+				@copyGlyph()
+			</button>
+			<span class={ "tag", "inv-tag", "inv-tag-" + st }>{ i18n.T(ctx, "inv.status."+st) }</span>
+			if st == forum.InviteActive || st == forum.InviteExpired {
+				<span class="inv-expiry">{ inviteExpiry(ctx, r, d.Now) }</span>
+			}
+		</header>
+		if r.Note != "" {
+			<p class="inv-note">{ r.Note }</p>
+		}
+		<p class="inv-uses">
+			<span class="iv-holes" aria-hidden="true">
+				for _, used := range inviteHoles(r.Uses, r.MaxUses) {
+					<i class={ templ.KV("is-used", used) }></i>
+				}
+			</span>
+			<span class="sr-only">{ i18n.T(ctx, "inv.col.uses") }</span>
+			<span><b>{ itoa(r.Uses) }</b><span>/{ itoa(r.MaxUses) }</span></span>
+		</p>
+		if len(r.Users) > 0 {
+			<p class="inv-users">
+				for j, u := range r.Users {
+					if j < 6 && forum.IsDeleted(u) {
+						<span class="inv-user" title={ userName(ctx, u) }>
+							<span class={ userAv(u) + " av-sm" } aria-hidden="true"></span>
+							<span class="inv-user-name gone-name">{ userName(ctx, u) }</span>
+						</span>
+					} else if j < 6 {
+						<a href={ userURL(u.Username) } class="inv-user" title={ u.Username }>
+							<span class={ userAv(u) + " av-sm" } aria-hidden="true">
+								@face(u)
+							</span>
+							<span class="inv-user-name">{ u.Username }</span>
+						</a>
+					}
+				}
+				if len(r.Users) > 6 {
+					<span class="inv-more">+{ itoa(len(r.Users) - 6) }</span>
+				}
+			</p>
+		}
+		<footer>
+			<span class="inv-meta">
+				if r.Edges.Creator != nil {
+					{ userName(ctx, r.Edges.Creator) } · 
+				}
+				{ bakTime(ctx, r.CreatedAt) }
+			</span>
+			if st == forum.InviteActive {
+				<form method="post" action={ templ.SafeURL(revokeInviteURL(r.ID)) } hx-post={ revokeInviteURL(r.ID) } hx-confirm={ i18n.T(ctx, "inv.revoke_confirm", forum.FormatInvite(r.Code)) } hx-disabled-elt="find button">
+					<input type="hidden" name="page" value={ itoa(d.Page) }/>
+					<button class="iv-revoke" type="submit">{ i18n.T(ctx, "inv.revoke") }</button>
+				</form>
+			}
+		</footer>
+	</li>
+}
+
+// gateArt 是三种注册方式的三扇门：开着的、要验票的、锁上的。
+templ gateArt(mode string) {
+	<svg class="gd-art" viewBox="0 0 220 160" aria-hidden="true" focusable="false">
+		switch mode {
+			case forum.RegisterOpen:
+				<path class="gd-light" d="M76 150 38 158h144l-38-8z"></path>
+				<path class="gd-floor" d="M10 150h200"></path>
+				<path class="gd-frame is-lit" d="M72 150V28q0-8 8-8h60q8 0 8 8v122z"></path>
+				<path class="gd-leaf" d="M72 21 44 33v124l28-7z"></path>
+				<circle class="gd-fill" cx="51" cy="93" r="2.800"></circle>
+				<path class="gd-fill" d="M112 92a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM95 150v-14c0-10 7-17 17-17s17 7 17 17v14z"></path>
+				<path class="gd-next" d="M178 92a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM161 150v-14c0-10 7-17 17-17s17 7 17 17v14z"></path>
+			case forum.RegisterInvite:
+				<path class="gd-floor" d="M10 150h200"></path>
+				<path class="gd-frame" d="M72 150V28q0-8 8-8h60q8 0 8 8v122z"></path>
+				<path class="gd-panel" d="M86 30h48q4 0 4 4v34q0 4-4 4H86q-4 0-4-4V34q0-4 4-4zM86 108h48q4 0 4 4v24q0 4-4 4H86q-4 0-4-4v-24q0-4 4-4z"></path>
+				<rect class="gd-fill" x="88" y="86" width="44" height="7" rx="3.500"></rect>
+				<g transform="rotate(-8 150 88)">
+					<path class="gd-card" d="M112 74h66a4 4 0 0 1 4 4v5a5 5 0 0 0 0 10v5a4 4 0 0 1-4 4h-66z"></path>
+					<text x="146" y="93" font-size="13" text-anchor="middle">XXXXX</text>
+				</g>
+			default:
+				<path class="gd-floor" d="M10 150h200"></path>
+				<path class="gd-frame" d="M72 150V28q0-8 8-8h60q8 0 8 8v122z"></path>
+				<path class="gd-bars" d="M66 74l88 30M154 74l-88 30"></path>
+				<rect class="gd-lock" x="94" y="80" width="32" height="26" rx="6"></rect>
+				<path class="gd-hook" d="M101 80v-7a9 9 0 0 1 18 0v7"></path>
+				<circle class="gd-hole" cx="110" cy="92" r="3.200"></circle>
+		}
+	</svg>
 }
 
 // inviteModeGlyph 是注册方式的小图标：开着的门、一把钥匙、一把锁。

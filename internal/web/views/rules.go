@@ -3,7 +3,6 @@ package views
 import (
 	"context"
 	"strconv"
-	"strings"
 	"time"
 
 	"sunkenstar/internal/forum"
@@ -37,16 +36,13 @@ type NumbersData struct {
 // PaceFields 是发帖限制那几个数字在表单里的名字。
 var PaceFields = []string{"wait", "gap", "threads", "replies", "edit"}
 
-// paceOff 是没有限制的那几项（填 0、没填、填错的），写成样式名 no-wait、no-gap 这样，图上照着换成不限制的画法。
-// 页面脚本改数字时算法一样（app.js 的 data-tl-form）。
+// paceOff 是没有限制的那几项（见 numsOff）。
 func (d NumbersData) paceOff() string {
-	var off []string
+	var all []string
 	for _, name := range PaceFields {
-		if n, err := strconv.Atoi(d.Values[name]); err != nil || n <= 0 {
-			off = append(off, "no-"+name)
-		}
+		all = append(all, name, d.Values[name])
 	}
-	return strings.Join(off, " ")
+	return numsOff(all...)
 }
 
 // maxHeads 是"多人举报"上排着几个小人，再多的选"更多"自己填。

@@ -1,5 +1,25 @@
 package views
 
+import (
+	"strconv"
+	"strings"
+)
+
+// figMode 是图上面那排里的一个选项（见 figModes）。
+type figMode struct{ Value, Title, Text string }
+
+// numsOff 是填了 0（没填、填错也算）的那几项，写成样式名 no-wait、no-gap 这样，图上照着换成不限制的画法。
+// pairs 是名字和填的字一对一对排着。页面脚本改数字时算法一样（app.js 的 data-nums）。
+func numsOff(pairs ...string) string {
+	var off []string
+	for i := 0; i+1 < len(pairs); i += 2 {
+		if n, err := strconv.Atoi(pairs[i+1]); err != nil || n <= 0 {
+			off = append(off, "no-"+pairs[i])
+		}
+	}
+	return strings.Join(off, " ")
+}
+
 // deskNow 是一页最上面那句结论（见 deskLead）。
 type deskNow struct{ Icon, Tone, Title, Text string }
 
@@ -48,6 +68,9 @@ var deskIcons = map[string]string{
 	"brush":   "M19.500 4.500 10 14M10 14a3 3 0 0 0-4.200 1.800C5.500 17.500 4.500 18.500 3.500 19c3 1.500 8 .8 8.500-2.700.1-.9-.4-1.700-2-2.300z",
 	"tool":    "M14.500 6.500a4 4 0 0 1 5-1l-2.600 2.600 1 2 2 1 .1-.1a4 4 0 0 1-5.300 3.300L8 21l-3.500-3.500 6.700-6.700a4 4 0 0 1 3.300-4.300z",
 }
+
+// eyeOff 是划掉的眼睛：藏起来了。
+const eyeOff = "M4 4l16 16M9.500 5.900A9.600 9.600 0 0 1 12 5.500c6 0 9.500 6.500 9.500 6.500a17 17 0 0 1-2.900 3.700M6.300 7.500A16.500 16.500 0 0 0 2.500 12S6 18.500 12 18.500a9.300 9.300 0 0 0 4-.900"
 
 // dbmArrow 是换数据库时两边对照中间的箭头。
 const dbmArrow = "M4 12h15M13 6l6 6-6 6"

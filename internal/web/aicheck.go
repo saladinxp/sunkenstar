@@ -253,7 +253,7 @@ func (s *Server) renderAIAdmin(w http.ResponseWriter, r *http.Request, status in
 	ctx := r.Context()
 	now := s.aiNow.Load()
 	d := views.AIData{
-		On: now.client != nil, Company: aiCompany(ctx, now.set), Locked: s.cfg.AILocked(), File: s.configFile(),
+		On: now.client != nil, Provider: now.set.Provider, Company: aiCompany(ctx, now.set), Locked: s.cfg.AILocked(), File: s.configFile(),
 		Form: views.NewAIForm(now.set, i18n.Lang(ctx) == i18n.EN), HasKey: now.set.Key != "",
 	}
 	set, err := s.svc.AISettings(ctx)
