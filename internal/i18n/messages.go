@@ -8461,7 +8461,7 @@ var en = map[string]string{
 	"vip.mine_to":         "Valid until %s",
 	"vip.ended_on":        "Ended on %s",
 	"vip.from_start":      "Starts the day you get it",
-	"vip.see_how":         "See how to get it",
+	"vip.see_how":         "How to get it",
 	"vip.renew":           "Renew",
 	"vip.mine_long":       "You have it, and it never ends.",
 	"vip.mine_over":       "Your %s ended on %s.",
