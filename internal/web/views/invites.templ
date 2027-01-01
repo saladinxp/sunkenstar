@@ -5,7 +5,7 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// InvitesAdminPage 是后台的"注册和邀请"：三扇门选注册方式，填一张票生成邀请码，下面是已经发出去的，看得到谁用哪个注册的。
+// InvitesAdminPage 是后台的"注册和邀请"：三枚贝壳选注册方式，填一张票生成邀请码，下面是已经发出去的，看得到谁用哪个注册的。
 templ InvitesAdminPage(p Page, d InvitesData) {
 	@deskPage(p, "invites", i18n.T(ctx, "inv.heading"), i18n.T(ctx, "inv.intro"), deskLink("/admin/register", "rules.register")) {
 		if d.Msg != "" {
@@ -27,15 +27,22 @@ templ InvitesAdminPage(p Page, d InvitesData) {
 		}
 		<section class="card dk-card" id="mode">
 			<form method="post" action="/admin/invites/mode">
-				<fieldset class="fig gd">
+				<fieldset class="fig sc gd">
 					<legend class="sr-only">{ i18n.T(ctx, "inv.mode") }</legend>
-					for _, m := range forum.RegisterModes {
-						<label class={ "is-" + m }>
-							@gateArt(m)
-							<b><input type="radio" name="mode" value={ m } checked?={ d.Mode == m }/>{ i18n.T(ctx, "inv.mode."+m) }</b>
-							<small>{ i18n.T(ctx, "inv.mode."+m+"_desc") }</small>
-						</label>
-					}
+					<div class="gd-row">
+						@seaBed(276, false, true, gateWeeds) {
+							@gateInks()
+						}
+						for _, m := range forum.RegisterModes {
+							<label class={ "is-" + m }>
+								@gateArt(m)
+								<span>
+									<b><input type="radio" name="mode" value={ m } checked?={ d.Mode == m }/>{ i18n.T(ctx, "inv.mode."+m) }</b>
+									<small>{ i18n.T(ctx, "inv.mode."+m+"_desc") }</small>
+								</span>
+							</label>
+						}
+					</div>
 				</fieldset>
 				if e := d.Errors["mode"]; e != "" {
 					<p class="field-err gd-err">{ i18n.T(ctx, e) }</p>
@@ -45,6 +52,7 @@ templ InvitesAdminPage(p Page, d InvitesData) {
 		</section>
 		<form method="post" action="/admin/invites" class={ "iv-new", numsOff("days", d.formValue("days", "7")) } id="new" data-nums>
 			<div class="iv-main">
+				@ticketNight()
 				<h2>{ i18n.T(ctx, "inv.ticket", p.SiteName) }</h2>
 				<p class="iv-code"><span aria-hidden="true">XXXXX-XXXXX</span><small>{ i18n.T(ctx, "inv.code_later") }</small></p>
 				<div class="iv-nums">
@@ -165,35 +173,78 @@ templ inviteStub(d InvitesData, r forum.InviteRow, fresh bool) {
 	</li>
 }
 
-// gateArt 是三种注册方式的三扇门：开着的、要验票的、锁上的。
+// gateWeeds 是水草长在哪里：贝壳之间。
+var gateWeeds = []seaWeed{{30, -14, .8}, {288, -10, -.6}, {574, -10, .62}, {834, -14, -.85}}
+
+// gateInks 是贝壳用的几种渐变：浅的（开着、留一道缝的）、深的（合上的）、张开的里面、缝里的光。
+templ gateInks() {
+	<linearGradient id="gd-a" x1=".2" y1="0" x2=".6" y2="1"><stop class="gd-c1" offset="0"></stop><stop class="gd-c2" offset=".55"></stop><stop class="gd-c3" offset="1"></stop></linearGradient>
+	<linearGradient id="gd-b" x1=".2" y1="0" x2=".6" y2="1"><stop class="gd-c2" offset="0"></stop><stop class="gd-c3" offset=".55"></stop><stop class="gd-c4" offset="1"></stop></linearGradient>
+	<linearGradient id="gd-i" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf3"></stop><stop class="gd-c2" offset="1"></stop></linearGradient>
+	<linearGradient id="gd-s"><stop offset=".1" stop-color="#d98a3a"></stop><stop offset=".55" stop-color="#ffd36b"></stop><stop offset="1" stop-color="#fff3c4"></stop></linearGradient>
+}
+
+// gateArt 是三种注册方式的三枚贝壳：张开的里面一颗亮着的星，留一道缝的夹着一张邀请码，合上的什么也看不见。
 templ gateArt(mode string) {
-	<svg class="gd-art" viewBox="0 0 220 160" aria-hidden="true" focusable="false">
+	<svg class="gd-art" viewBox="0 0 260 210" aria-hidden="true" focusable="false">
+		<ellipse class="gd-shade" cx="130" cy="194" rx="88" ry="8"></ellipse>
 		switch mode {
 			case forum.RegisterOpen:
-				<path class="gd-light" d="M76 150 38 158h144l-38-8z"></path>
-				<path class="gd-floor" d="M10 150h200"></path>
-				<path class="gd-frame is-lit" d="M72 150V28q0-8 8-8h60q8 0 8 8v122z"></path>
-				<path class="gd-leaf" d="M72 21 44 33v124l28-7z"></path>
-				<circle class="gd-fill" cx="51" cy="93" r="2.800"></circle>
-				<path class="gd-fill" d="M112 92a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM95 150v-14c0-10 7-17 17-17s17 7 17 17v14z"></path>
-				<path class="gd-next" d="M178 92a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM161 150v-14c0-10 7-17 17-17s17 7 17 17v14z"></path>
+				<circle class="sc-glow" cx="130" cy="104" r="122" fill="url(#sc-h)" opacity=".6"></circle>
+				<path fill="url(#gd-i)" d={ shellFan }></path>
+				<path class="gd-rib" d={ shellFanRibs }></path>
+				<ellipse class="gd-lip" cx="130" cy="147" rx="82" ry="15"></ellipse>
+				<ellipse cx="130" cy="150" rx="74" ry="11" fill="#ffd9a0" opacity=".55"></ellipse>
+				@seaStar(130, 112, 3, 17, -9, false)
+				@shellHalf(false, false)
+				<g class="sc-bub"><circle cx="214" cy="70" r="4"></circle><circle cx="226" cy="48" r="6"></circle><circle cx="218" cy="24" r="3"></circle><circle cx="40" cy="62" r="3.5"></circle><circle cx="32" cy="38" r="5"></circle></g>
 			case forum.RegisterInvite:
-				<path class="gd-floor" d="M10 150h200"></path>
-				<path class="gd-frame" d="M72 150V28q0-8 8-8h60q8 0 8 8v122z"></path>
-				<path class="gd-panel" d="M86 30h48q4 0 4 4v34q0 4-4 4H86q-4 0-4-4V34q0-4 4-4zM86 108h48q4 0 4 4v24q0 4-4 4H86q-4 0-4-4v-24q0-4 4-4z"></path>
-				<rect class="gd-fill" x="88" y="86" width="44" height="7" rx="3.500"></rect>
-				<g transform="rotate(-8 150 88)">
-					<path class="gd-card" d="M112 74h66a4 4 0 0 1 4 4v5a5 5 0 0 0 0 10v5a4 4 0 0 1-4 4h-66z"></path>
-					<text x="146" y="93" font-size="13" text-anchor="middle">XXXXX</text>
+				<circle class="sc-glow" cx="196" cy="122" r="84" fill="url(#sc-h)" opacity=".8"></circle>
+				<path fill="#8f4450" d="M48 146 206 92Q226 118 214 150L130 166z"></path>
+				<path fill="url(#gd-s)" d="M62 146 204 100Q218 122 208 150L130 162z"></path>
+				<g transform="rotate(-19 48 146)">
+					@shellHalf(true, false)
 				</g>
+				<g transform="translate(6 -22) rotate(-16 190 142)">
+					<path fill="#ffe3a0" d="M150 120h80a5 5 0 0 1 5 5v7a7 7 0 0 0 0 14v7a5 5 0 0 1-5 5h-80a5 5 0 0 1-5-5v-7a7 7 0 0 0 0-14v-7a5 5 0 0 1 5-5z"></path>
+					<path fill="#fff" opacity=".7" d="M150 120h80a5 5 0 0 1 5 5v1.500H145V125a5 5 0 0 1 5-5z"></path>
+					<text x="190" y="145" font-size="15" text-anchor="middle">XXXXX</text>
+				</g>
+				@shellHalf(false, false)
 			default:
-				<path class="gd-floor" d="M10 150h200"></path>
-				<path class="gd-frame" d="M72 150V28q0-8 8-8h60q8 0 8 8v122z"></path>
-				<path class="gd-bars" d="M66 74l88 30M154 74l-88 30"></path>
-				<rect class="gd-lock" x="94" y="80" width="32" height="26" rx="6"></rect>
-				<path class="gd-hook" d="M101 80v-7a9 9 0 0 1 18 0v7"></path>
-				<circle class="gd-hole" cx="110" cy="92" r="3.200"></circle>
+				@shellHalf(false, true)
+				@shellHalf(true, true)
+				<path class="gd-seam" d={ shellSeam }></path>
+				<g class="sc-bub"><circle cx="178" cy="72" r="3"></circle><circle cx="186" cy="54" r="2.2"></circle></g>
 		}
+	</svg>
+}
+
+// shellHalf 是贝壳的一片：top 是上面那片，deep 是合上的那种深颜色。
+templ shellHalf(top, deep bool) {
+	{{ ink, shape, ribs := "url(#gd-a)", shellLow, shellLowRibs }}
+	if top {
+		{{ shape, ribs = shellTop, shellTopRibs }}
+	}
+	if deep {
+		{{ ink = "url(#gd-b)" }}
+	}
+	<path fill={ ink } d={ shape }></path>
+	<path class={ "gd-rib", templ.KV("is-deep", deep) } d={ ribs }></path>
+	if top {
+		<path class="gd-gleam" d="M78 110Q92 96 112 92"></path>
+	}
+}
+
+// ticketNight 是票面上的夜空：右上角一颗亮着的星，远处几点，下面是海面。
+templ ticketNight() {
+	<svg class="iv-night" viewBox="0 0 620 220" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false">
+		<defs><radialGradient id="iv-g"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".6"></stop><stop offset="1" stop-color="#ffe9a0" stop-opacity="0"></stop></radialGradient></defs>
+		<circle class="sc-glow" cx="540" cy="58" r="50" fill="url(#iv-g)"></circle>
+		<path class="sc-star" transform={ starAt(540, 58, 2.4, -9) } d={ logoStar }></path>
+		<g class="sc-star" opacity=".8"><circle cx="470" cy="34" r="1.3"></circle><circle cx="590" cy="120" r="1.6"></circle><circle cx="430" cy="96" r="1"></circle><circle cx="500" cy="140" r="1.4"></circle><circle cx="380" cy="40" r="1.2"></circle><circle cx="560" cy="176" r="1"></circle><circle cx="330" cy="120" r=".9"></circle></g>
+		<path fill="#fff" opacity=".07" d={ seaWave(188, 9, 92) + "V220H-800z" }></path>
+		<path fill="#fff" opacity=".08" d={ seaWave(202, 9, 120) + "V220H-800z" }></path>
 	</svg>
 }
 

@@ -173,7 +173,7 @@ func TestAISettings(t *testing.T) {
 	contains(t, "配置文件", e.configFile(), "SUNKENSTAR_AI_PROVIDER=other", "SUNKENSTAR_AI_KEY=sk-secret-1", "SUNKENSTAR_AI_URL="+fs.URL+"/v1", "SUNKENSTAR_AI_MODEL=small")
 	res, html = e.do(admin, "GET", "/admin/ai?done=tested", nil, nil)
 	expect(t, res, 200)
-	contains(t, "接上以后", html, `class="fig rb is-on is-k`, "已暂时隐藏", "正在使用 127.0.0.1 · small", "能够正确区分广告和普通帖子", `action="/admin/ai/rules#rules"`, `action="/admin/ai/off"`, "今天已检查 0 条，上限 300 条", "隐私政策中已自动写明")
+	contains(t, "接上以后", html, `class="fig sc rb is-on is-k`, "已暂时隐藏", "正在使用 127.0.0.1 · small", "能够正确区分广告和普通帖子", `action="/admin/ai/rules#rules"`, `action="/admin/ai/off"`, "今天已检查 0 条，上限 300 条", "隐私政策中已自动写明")
 	notContains(t, "接上以后", html, "sk-secret-1")
 
 	// 密钥留空：没换地方就接着用存着的，换了地址、换了一家要重新填（不能把存着的密钥发给别人）。
@@ -383,8 +383,8 @@ func TestAIFlow(t *testing.T) {
 	res, _ = e.do(guest, "GET", late, nil, nil)
 	expect(t, res, 200)
 	_, html = e.do(admin, "GET", "/admin/ai", nil, nil)
-	contains(t, "出错以后的设置页", html, " 请求失败，稍后会自动重试", "对方当前繁忙", "503 &lt;b&gt;nope&lt;/b&gt;", "正在排队的有 1 条", " is-bad", "暂停检查")
-	notContains(t, "出错时图上不画成照常隐藏", html, "已暂时隐藏")
+	contains(t, "出错以后的设置页", html, " 请求失败，稍后会自动重试", "对方当前繁忙", "503 &lt;b&gt;nope&lt;/b&gt;", "正在排队的有 1 条", " is-bad", "帖子正常显示，不受影响")
+	notContains(t, "出错时图上不画成照常隐藏", html, "已暂时隐藏", `class="rb-ok"`, `id="rb-beam"`)
 	fs.set(0, false)
 	res, _ = e.do(admin, "POST", "/admin/ai", fs.form("model", "small-2"), nil)
 	expect(t, res, 303)

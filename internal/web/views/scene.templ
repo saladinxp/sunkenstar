@@ -1,0 +1,51 @@
+package views
+
+// seaBed 是几页设置共用的海底，铺在图的最底下，和"没有内容"的那幅（emptySea）是同一个地方。一页只放一个，渐变按 id 找。
+// high 是水有多深；open 时露出水面，上面是天，不然一直到顶都是水；rays 是要不要从上面照下来的光。
+// children 放这一页自己的渐变，图里别的 svg 都能用。画法：不描线，亮着的是开着的、通过了的，暗的是关着的。
+templ seaBed(high int, open, rays bool, weeds []seaWeed) {
+	<svg class="sc-sea" viewBox="330 -760 200 760" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
+		<defs>
+			<linearGradient id="sc-w" gradientUnits="userSpaceOnUse" x1="0" y1={ itoa(-high) } x2="0" y2="0"><stop class="sc-c1" offset="0"></stop><stop class="sc-c2" offset=".5"></stop><stop class="sc-c3" offset="1"></stop></linearGradient>
+			<linearGradient id="sc-k" x1="0" y1="0" x2="0" y2="1"><stop class="sc-c4" offset="0"></stop><stop class="sc-c5" offset="1"></stop></linearGradient>
+			<linearGradient id="sc-r" gradientUnits="userSpaceOnUse" x1="0" y1={ itoa(-high) } x2="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".26"></stop><stop offset="1" stop-color="#fff" stop-opacity="0"></stop></linearGradient>
+			<radialGradient id="sc-g"><stop offset="0" stop-color="#fff3c4" stop-opacity=".95"></stop><stop offset=".42" stop-color="#ffe9a0" stop-opacity=".36"></stop><stop offset="1" stop-color="#ffe9a0" stop-opacity="0"></stop></radialGradient>
+			<radialGradient id="sc-h"><stop offset="0" stop-color="#ffd873" stop-opacity=".95"></stop><stop offset=".42" stop-color="#ffca4d" stop-opacity=".36"></stop><stop offset="1" stop-color="#ffca4d" stop-opacity="0"></stop></radialGradient>
+			{ children... }
+		</defs>
+		<g id="sc-sea">
+			if open {
+				<rect class="sc-air" x="-800" y="-760" width="2500" height="760"></rect>
+				<path class="sc-far" d={ seaWave(-high-12, 13, 108) + "V0H-800z" }></path>
+				<path fill="url(#sc-w)" d={ seaWave(-high, 11, 144) + "V0H-800z" }></path>
+				<path class="sc-foam" d={ seaWave(1-high, 11, 144) }></path>
+			} else {
+				<rect x="-800" y="-760" width="2500" height="760" fill="url(#sc-w)"></rect>
+			}
+			if rays {
+				<g fill="url(#sc-r)"><path d={ seaRay(high, 60, -70) }></path><path d={ seaRay(high, 300, 220) }></path><path d={ seaRay(high, 560, 570) }></path><path d={ seaRay(high, 800, 850) }></path></g>
+			}
+			<path class="sc-sand" d="M-800-46Q-160 12 0-28 120-56 260-38T520-42 860-50 1240-44 1700-40V0H-800z"></path>
+			for _, w := range weeds {
+				<g fill="url(#sc-k)" transform={ w.place() }><path d="M-22 0C-31-20-44-35-38-58C-43-36-11-17-15 0z"></path><path d="M-8 0C-17-32-6-55 0-92C10-57 3-28-1 0z"></path><path d="M8 0C-1-24 24-42 30-70C26-43 19-21 15 0z"></path><path d="M26 0C17-14 50-24 56-40C49-25 37-12 33 0z"></path></g>
+			}
+			<path class="sc-bed" d="M-800-20Q-180 8 0-12 180-34 400-22T860-28 1240-26 1700-22V0H-800z"></path>
+		</g>
+	</svg>
+}
+
+// seaAgain 是同一片海底再来一条：窄的地方四栏排成两排，第二排用它。宽的时候不显示。
+templ seaAgain(high int) {
+	<svg class="sc-sea is-2" viewBox={ "330 " + itoa(-high) + " 200 " + itoa(high) } preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false"><use href="#sc-sea"></use></svg>
+}
+
+// seaStar 是一颗发光的星，glow 是光晕有星的几倍大。gold 是金色的：在等的、要凭证的。
+templ seaStar(x, y, size, glow float64, turn int, gold bool) {
+	if gold {
+		<circle class="sc-glow" cx={ ftoa(x) } cy={ ftoa(y) } r={ ftoa(glow * size) } fill="url(#sc-h)"></circle>
+		<path class="sc-star is-gold" transform={ starAt(x, y, size, turn) } d={ logoStar }></path>
+	} else {
+		<circle class="sc-glow" cx={ ftoa(x) } cy={ ftoa(y) } r={ ftoa(glow * size) } fill="url(#sc-g)"></circle>
+		<path class="sc-star" transform={ starAt(x, y, size, turn) } d={ logoStar }></path>
+	}
+}

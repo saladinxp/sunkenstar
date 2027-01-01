@@ -188,8 +188,8 @@ templ heldGlyph(kind string) {
 
 // ---- 后台：设置 ----
 
-// ReviewSettingsPage 是后台的"先审后发"：几条水道通向论坛，闸门放下的要等版主通过，拉起来的直接发布。
-// 选哪种方式、标记词开没开，闸门全靠样式跟着动（:has），没有脚本也一样；两个数字填 0 的画法由页面脚本当场换（data-nums）。
+// ReviewSettingsPage 是后台的"先审后发"：帖子是水底的星，浮到水面就是发布了，要审的停在一层金色的水膜下面。
+// 选哪种方式、标记词开没开，帖子去哪里全靠样式跟着动（:has），没有脚本也一样；两个数字填 0 的画法由页面脚本当场换（data-nums）。
 // 表单不让浏览器先查：只有"只审新人"时看得见那两个数字，填错了由服务器把它们显示出来再说。
 templ ReviewSettingsPage(p Page, d ReviewSettingsData) {
 	@deskPage(p, "review", i18n.T(ctx, "review.heading"), i18n.T(ctx, "review.admin_intro"), reviewQueueLink(p.HeldOpen)) {
@@ -198,7 +198,7 @@ templ ReviewSettingsPage(p Page, d ReviewSettingsData) {
 		}
 		<section class="card dk-card">
 			<form method="post" action="/admin/review/settings" novalidate>
-				<div class={ "fig", "lk", numsOff("posts", d.Posts, "days", d.Days) } data-nums>
+				<div class={ "fig", "sc", "lk", numsOff("posts", d.Posts, "days", d.Days) } data-nums>
 					@figModes("mode", d.Mode, i18n.T(ctx, "review.mode"), d.modes(ctx))
 					if msg := errText(ctx, d.Errors, "mode"); msg != "" {
 						<p class="field-err">{ msg }</p>
@@ -207,7 +207,15 @@ templ ReviewSettingsPage(p Page, d ReviewSettingsData) {
 						<span class="if-off">{ i18n.T(ctx, "review.say_off") }</span><span class="if-new">@figSay("review.say_new", i18n.T(ctx, "review.say_pass"))</span><span class="if-all">@figSay("review.say_all", i18n.T(ctx, "review.say_pass"))</span><span class="lk-but">{ i18n.T(ctx, "review.say_but") }</span>
 					</h2>
 					<div class="lk-road">
+						@seaBed(266, true, false, reviewWeeds) {
+							<linearGradient id="lk-u" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6d2" stop-opacity=".62"></stop><stop offset="1" stop-color="#fff6d2" stop-opacity="0"></stop></linearGradient>
+							<linearGradient id="lk-m"><stop offset="0" stop-color="#f3c65a" stop-opacity="0"></stop><stop offset=".5" stop-color="#ffd873" stop-opacity=".95"></stop><stop offset="1" stop-color="#f3c65a" stop-opacity="0"></stop></linearGradient>
+							<radialGradient id="lk-d" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="112" gradientTransform="translate(100 128) scale(1 .82)"><stop offset="0" stop-color="#ffd873" stop-opacity=".5"></stop><stop offset="1" stop-color="#ffd873" stop-opacity="0"></stop></radialGradient>
+						}
+						@seaAgain(300)
+						<b class="lk-sky" aria-hidden="true">{ i18n.T(ctx, "review.to_forum") }</b>
 						<section class="lk-row is-new">
+							@rising(i18n.T(ctx, "review.to_out"), true)
 							<i class="av av-2" aria-hidden="true">{ i18n.T(ctx, "review.ic_new") }</i>
 							<div>
 								<h3>{ i18n.T(ctx, "review.who_new") }</h3>
@@ -217,18 +225,18 @@ templ ReviewSettingsPage(p Page, d ReviewSettingsData) {
 									@reviewNum("days", d.Days, forum.MaxReviewDays, errText(ctx, d.Errors, "days"))
 								</div>
 							</div>
-							@sluice("new", i18n.T(ctx, "review.to_out"))
 						</section>
 						<section class="lk-row is-rest">
+							@rising(i18n.T(ctx, "review.to_out"), true)
 							<i class="av av-6" aria-hidden="true">{ i18n.T(ctx, "review.ic_rest") }</i>
 							<div>
 								<h3>{ i18n.T(ctx, "review.who_rest") }</h3>
 								<small class="un-new">{ i18n.T(ctx, "review.who_rest_all") }</small>
 								<small class="if-new">{ i18n.T(ctx, "review.who_rest_new") }</small>
 							</div>
-							@sluice("rest", i18n.T(ctx, "review.to_out"))
 						</section>
 						<section class="lk-row is-flag">
+							@rising(i18n.T(ctx, "review.to_flag"), true)
 							<i class="av" aria-hidden="true">{ i18n.T(ctx, "review.ic_flag") }</i>
 							<div>
 								<h3>{ i18n.T(ctx, "review.who_flag") }</h3>
@@ -238,9 +246,9 @@ templ ReviewSettingsPage(p Page, d ReviewSettingsData) {
 								</small>
 								<input class="tgl" type="checkbox" role="switch" aria-label={ i18n.T(ctx, "review.flagged_label") } aria-describedby="review-flag" name="flagged" value="1" checked?={ d.Flagged }/>
 							</div>
-							@sluice("flag", i18n.T(ctx, "review.to_flag"))
 						</section>
 						<section class="lk-row is-staff">
+							@rising(i18n.T(ctx, "review.to_staff"), false)
 							<i class="av" aria-hidden="true">
 								@lineIcon(deskIcons["ok"], 20)
 							</i>
@@ -248,14 +256,7 @@ templ ReviewSettingsPage(p Page, d ReviewSettingsData) {
 								<h3>{ i18n.T(ctx, "review.who_staff") }</h3>
 								<small>{ i18n.T(ctx, "review.who_staff_text") }</small>
 							</div>
-							@sluice("staff", i18n.T(ctx, "review.to_staff"))
 						</section>
-						<div class="lk-sea" aria-hidden="true">
-							<b>{ i18n.T(ctx, "review.to_forum") }</b>
-							for i := range 7 {
-								<span><i class={ "av", "av-" + itoa((i*3+1)%7) }></i><i></i></span>
-							}
-						</div>
 					</div>
 					<p class="lk-note if-new">{ i18n.T(ctx, "review.posts_hint") }</p>
 					<p class="lk-note if-all">{ i18n.T(ctx, "review.all_hint") }</p>
@@ -278,7 +279,7 @@ templ reviewQueueLink(open int) {
 	</p>
 }
 
-// reviewNum 是"新用户"那条水道上的一个数字，填 0 时后面写着不检查。
+// reviewNum 是"新用户"那一栏的一个数字，填 0 时后面写着不检查。
 templ reviewNum(name, value string, max int, errMsg string) {
 	<div class={ "lk-num", templ.KV("has-err", errMsg != "") }>
 		<label for={ "review-" + name }>{ i18n.T(ctx, "review.n_"+name) }</label>
@@ -294,27 +295,40 @@ templ reviewNum(name, value string, max int, errMsg string) {
 	</div>
 }
 
-// sluice 是一条水道：水、漂在上面的帖子、中间的闸门。放没放下由外面那一行的 --shut 决定（app.css 的 .lk-row）。
-templ sluice(id, out string) {
-	<div class="lk-way" aria-hidden="true">
-		for range 4 {
-			<svg class="lk-slip" viewBox="0 0 40 28" width="40" height="28" focusable="false"><rect x="1" y="1" width="38" height="26" rx="6.500"></rect><path d="M9 10h22M9 17.500h14"></path></svg>
+// reviewWeeds 是水草长在哪里：在几栏的中间，不挡头像。
+var reviewWeeds = []seaWeed{{40, -16, .8}, {216, -10, -.62}, {432, -12, .9}, {640, -10, -.66}, {828, -16, .85}}
+
+// rising 是一栏的帖子去了哪里：一颗星浮上水面，out 写直接发布；can 是这一栏能不能设成先审，能的再画一份停在水膜下面的。
+// 显示哪一份由外面那一栏的 --shut 决定（app.css 的 .lk-row）。
+templ rising(out string, can bool) {
+	<svg class="lk-art" viewBox="0 0 200 288" width="208" height="300" aria-hidden="true" focusable="false">
+		<g class="lk-up">
+			<path fill="url(#lk-u)" d="M84 40 62 236h76L116 40z"></path>
+			<ellipse class="sc-foam" cx="100" cy="46" rx="62" ry="7"></ellipse>
+			<ellipse class="sc-foam" cx="100" cy="46" rx="36" ry="4"></ellipse>
+			@seaStar(100, 32, 2.15, 17, -9, false)
+			@seaStar(112, 150, .95, 13, 16, false)
+			<g class="sc-bub"><circle cx="92" cy="92" r="4.5"></circle><circle cx="108" cy="112" r="3"></circle><circle cx="96" cy="182" r="3.5"></circle><circle cx="106" cy="204" r="2.4"></circle><circle cx="90" cy="128" r="2.4"></circle></g>
+		</g>
+		if can {
+			<g class="lk-held">
+				<path fill="url(#lk-d)" d="M-10 107q27-7 55 0t55 0 55 0 55 0V262H-10z"></path>
+				<path fill="url(#lk-m)" d="M-10 107q27-7 55 0t55 0 55 0 55 0v5q-27 7-55 0t-55 0-55 0-55 0z"></path>
+				<path class="lk-film" d="M14 105q16-3 31 1t55 0 55 0 30-2"></path>
+				@seaStar(54, 170, 1.25, 13, 12, true)
+				@seaStar(148, 164, 1.1, 13, -22, true)
+				@seaStar(101, 146, 2.15, 15, -9, true)
+				<g class="sc-bub"><circle cx="124" cy="190" r="3"></circle><circle cx="78" cy="204" r="2.4"></circle><circle cx="116" cy="212" r="4"></circle></g>
+			</g>
 		}
-		<span class="lk-water">
-			<svg width="100%" height="28" focusable="false">
-				<defs>
-					<pattern id={ "lk-" + id } width="28" height="28" patternUnits="userSpaceOnUse"><path class="lk-deep" d="M0 6q7-5 14 0t14 0v22H0z"></path><path class="lk-wave" d="M0 6q7-5 14 0t14 0"></path></pattern>
-				</defs>
-				<rect width="100%" height="28" fill={ "url(#lk-" + id + ")" }></rect>
-			</svg>
-		</span>
-		<svg class="lk-gate" viewBox="0 0 26 76" width="26" height="76" focusable="false"><g><rect x="5.500" y="4" width="15" height="42" rx="2.500"></rect><path d="M9 14h8M9 24h8M9 34h8"></path></g><path class="lk-post" d="M2.500 75V2h21v73"></path></svg>
-		<b class="lk-go">{ out }</b>
-		<b class="lk-hold">
-			@lineIcon(deskIcons["eye"], 17)
+	</svg>
+	<b class="lk-tell lk-go" aria-hidden="true">{ out }</b>
+	if can {
+		<b class="lk-tell lk-hold" aria-hidden="true">
+			@lineIcon(deskIcons["eye"], 15)
 			{ i18n.T(ctx, "review.to_wait") }
 		</b>
-	</div>
+	}
 }
 
 // ---- 作者自己 ----

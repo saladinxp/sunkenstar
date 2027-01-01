@@ -60,8 +60,8 @@ templ captchaPic(token, action, where string) {
 	</div>
 }
 
-// CaptchaAdminPage 是后台的"人机验证"：四扇门，开了验证的机器人被挡在外面，没开的跟着人一起进去；下面两张卡是两种验证方式。
-// 开关一动，门、最上面那句话和下面两张卡都由样式跟着变（:has），没有脚本也一样。
+// CaptchaAdminPage 是后台的"人机验证"：四个位置，开了验证的有气泡罩着，机器人（水雷）碰到就停住，没开的围了上来；下面两张卡是两种验证方式。
+// 开关一动，图、最上面那句话和下面两张卡都由样式跟着变（:has），没有脚本也一样。
 templ CaptchaAdminPage(p Page, d CaptchaAdminData) {
 	@deskPage(p, "captcha", i18n.T(ctx, "captcha.heading"), i18n.T(ctx, "captcha.intro"), nil) {
 		if d.Saved {
@@ -76,7 +76,7 @@ templ CaptchaAdminPage(p Page, d CaptchaAdminData) {
 		<div class="cd-page">
 			<section class="card dk-card">
 				<form method="post" action="/admin/captcha">
-					<div class="fig cd">
+					<div class="fig sc cd">
 						<h2 class="fig-say">
 							{{ before, after := around(ctx, "captcha.say") }}
 							<span class="cd-some">{ before }@captchaAt("register")@captchaAt("forgot")@captchaAt("login")@captchaAt("thread")<span>{ after }</span></span>
@@ -85,16 +85,24 @@ templ CaptchaAdminPage(p Page, d CaptchaAdminData) {
 								<small>{ i18n.T(ctx, "captcha.now_none_text") }</small>
 							</span>
 						</h2>
-						<fieldset class="cd-doors">
+						<fieldset>
 							<legend class="sr-only">{ i18n.T(ctx, "captcha.places") }</legend>
-							for _, place := range forum.CaptchaPlaces {
-								<label>
-									@captchaDoor()
-									<b>{ i18n.T(ctx, "captcha.place."+place) }</b>
-									<small>{ i18n.T(ctx, "captcha.place."+place+"_hint") }</small>
-									<input class="tgl" type="checkbox" role="switch" name="place" value={ place } checked?={ d.Settings.On(place) }/>
-								</label>
-							}
+							<div class="cd-row">
+								@seaBed(330, false, true, captchaWeeds) {
+									<radialGradient id="cd-b"><stop offset="0" stop-color="#fff" stop-opacity=".06"></stop><stop offset=".72" stop-color="#fff" stop-opacity=".13"></stop><stop offset=".93" stop-color="#fff" stop-opacity=".42"></stop><stop offset="1" stop-color="#fff" stop-opacity=".85"></stop></radialGradient>
+									<radialGradient id="cd-s" cx=".36" cy=".3" r=".8"><stop class="cd-c1" offset="0"></stop><stop class="cd-c2" offset="1"></stop></radialGradient>
+									@captchaMine()
+								}
+								@seaAgain(230)
+								for _, place := range forum.CaptchaPlaces {
+									<label>
+										@captchaDome()
+										<b>{ i18n.T(ctx, "captcha.place."+place) }</b>
+										<small>{ i18n.T(ctx, "captcha.place."+place+"_hint") }</small>
+										<input class="tgl" type="checkbox" role="switch" name="place" value={ place } checked?={ d.Settings.On(place) }/>
+									</label>
+								}
+							</div>
 						</fieldset>
 						if d.Configured {
 							@figModes("kind", d.Settings.Kind, i18n.T(ctx, "captcha.kinds"), d.kinds(ctx))
@@ -185,38 +193,39 @@ templ wobbly(x, y, size int) {
 	</g>
 }
 
-// captchaDoor 是一扇门：开了验证的挂着牌子，人进去、机器人在外面；没开的两个都进去了。
-templ captchaDoor() {
-	<svg class="cd-door" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
-		<path class="cd-arch" d="M62 192V92a45 45 0 0 1 90 0v100z"></path>
-		<path class="cd-in" d="M72 192V94a35 35 0 0 1 70 0v98z"></path>
-		<path class="cd-floor" d="M4 192H196"></path>
-		<g class="cd-on">
-			<path class="cd-rope" d="M94 30V46M120 30V46"></path>
-			<rect class="cd-sign" x="66" y="4" width="82" height="34" rx="8"></rect>
-			<path class="cd-wave" d="M72 28q17-12 34-3t36-5"></path>
-			@wobbly(77, 28, 20)
+// captchaWeeds 是水草长在哪里。
+var captchaWeeds = []seaWeed{{20, -14, .9}, {214, -8, -.7}, {430, -10, .85}, {646, -8, .7}, {846, -14, -.95}}
+
+// captchaMine 是一颗水雷，代表机器人：画在原点上，半径 10，每个位置用 use 摆几颗。
+templ captchaMine() {
+	<g id="cd-mine">
+		<path class="cd-spike" d="M8.2 2.5 12.8 4M5.2 6.9 8 10.7M.1 8.6.2 13.4M-5 7-7.7 11M-8.1 2.8-12.7 4.3M-8.2-2.5-12.8-4M-5.2-6.9-8-10.7M-.1-8.6-.2-13.4M5-7 7.7-11M8.1-2.8 12.7-4.3"></path>
+		<circle r="10" fill="url(#cd-s)"></circle>
+		<circle cx="1.2" cy=".5" r="6.2" fill="#ff5b4d" opacity=".28"></circle>
+		<circle cx="1.2" cy=".5" r="3" fill="#ff7a66"></circle>
+		<circle cx=".5" cy="-.5" r="1" fill="#fff"></circle>
+		<path class="cd-gleam" d="M-6.2-3A7.2 7.2 0 0 1-1-7"></path>
+	</g>
+}
+
+// captchaDome 是一个位置：开了验证的，气泡罩护着一颗亮着的星，水雷被弹开；没开的没有罩子，星是暗的，水雷围着它。
+// 两种样子是同一份，水雷和星的位置由样式挪（app.css 的 .cd-m1 到 .cd-m5）。
+templ captchaDome() {
+	<svg class="cd-dome" viewBox="0 0 210 220" aria-hidden="true" focusable="false">
+		<ellipse class="cd-shade" cx="105" cy="199" rx="62" ry="8"></ellipse>
+		<ellipse class="cd-lit cd-pool" cx="105" cy="199" rx="72" ry="10"></ellipse>
+		<circle class="cd-lit sc-glow" cx="105" cy="128" r="53" fill="url(#sc-g)"></circle>
+		<g class="cd-star"><path transform="rotate(-9) translate(-15.7 -14.9)" d={ logoStar }></path></g>
+		<g class="cd-lit cd-bubble">
+			<circle cx="105" cy="118" r="80" fill="url(#cd-b)"></circle>
+			<path d="M46 92A66 66 0 0 1 84 56" stroke-width="6"></path>
+			<path d="M97 50.500h0" stroke-width="6.4"></path>
+			<path d="M166 142A66 66 0 0 1 142 174" stroke-width="3" opacity=".6"></path>
 		</g>
-		<g class="cd-off">
-			<rect class="cd-sign" x="66" y="4" width="82" height="34" rx="8"></rect>
-			<text x="107" y="26" font-size="13" text-anchor="middle">{ i18n.T(ctx, "captcha.door_off") }</text>
-		</g>
-		<g class="cd-man">
-			<circle cy="-47" r="11"></circle>
-			<path d="M-17 0v-14c0-10 7-17 17-17s17 7 17 17v14z"></path>
-		</g>
-		<g class="cd-bot">
-			<path d="M0-52v-7M-12-19l-7 7M12-19l7 7M-6-7v7M6-7v7"></path>
-			<rect x="-16" y="-52" width="32" height="24" rx="7"></rect>
-			<rect x="-12" y="-24" width="24" height="17" rx="4"></rect>
-			<circle cy="-62" r="2.600"></circle>
-			<circle cx="-6" cy="-40" r="2.200"></circle>
-			<circle cx="6" cy="-40" r="2.200"></circle>
-		</g>
-		<g class="cd-on">
-			<circle class="cd-yes" cx="128" cy="140" r="10"></circle>
-			<circle class="cd-no" cx="46" cy="132" r="10"></circle>
-			<path class="cd-mark" d="M123.500 140l3.200 3.300 6-6.300M42.500 128.500l7 7M49.500 128.500l-7 7"></path>
-		</g>
+		for i := range 5 {
+			<g class={ "cd-m" + itoa(i+1) }><use href="#cd-mine"></use></g>
+		}
+		<path class="cd-lit cd-spark" d="M35 59l3 3M44 70l3 4M33 69l4-1M45 63l4-2M165 69l4 3M174 80l3 4M163 79l4-2M175 73l4-1M36 161l4 4M48 172l3 3M38 173l3-3M46 165l4-3"></path>
+		<g class="cd-off sc-bub"><circle cx="126" cy="54" r="3"></circle><circle cx="88" cy="48" r="2"></circle></g>
 	</svg>
 }

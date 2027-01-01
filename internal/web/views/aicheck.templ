@@ -7,7 +7,7 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// AIAdminPage 是后台的"AI 审查"：上面一排插座是服务商，插上了机器人就醒着看帖子。选一家、填密钥，试过两条编的帖子才存；
+// AIAdminPage 是后台的"AI 审查"：上面一排插座是服务商，接上了潜水钟就亮着灯照着帖子看。选一家、填密钥，试过两条编的帖子才存；
 // 接上以后能改查哪些人、怎么处理，能试一段文字。
 templ AIAdminPage(p Page, d AIData) {
 	@deskPage(p, "ai", i18n.T(ctx, "ai.heading"), i18n.T(ctx, "ai.intro"), aiState(d.On)) {
@@ -72,72 +72,60 @@ templ aiState(on bool) {
 	</p>
 }
 
-// aiFig 是最上面的图：一排插座、一根线、一个机器人，左边是刚发出来的帖子，右边是看过以后的样子。
+// aiWeeds 是水草长在哪里：只在两边和帖子后面露出一点。
+var aiWeeds = []seaWeed{{10, -16, 1.2}, {250, -10, -.7}, {610, -10, .75}, {852, -16, -1.2}}
+
+// aiFig 是最上面的图：一排插座、一根电缆吊着一口潜水钟，接上就亮灯，照着下面刚发出来的几条帖子，广告的那条盖住。
 // 没接入时插头跟着选的那家走（七根线都画着，样式按选的那家显示一根）；接上了就停在现在这家。
+// 上次没问成时灯是橙色的、照不下来，帖子都照常显示。
 templ aiFig(d AIData) {
-	<div class={ "fig", "rb", d.figClass() }>
-		<fieldset class="rb-strip">
-			<legend class="sr-only">{ i18n.T(ctx, "ai.provider") }</legend>
-			for _, x := range ai.Providers {
-				<label class={ templ.KV("is-now", d.On && x.Key == d.Provider) }>
-					if len(d.Locked) == 0 {
-						<input type="radio" name="provider" value={ x.Key } checked?={ x.Key == d.Form.Provider }/>
-					}
-					<svg viewBox="0 0 30 22" width="30" height="22" aria-hidden="true" focusable="false"><rect x="1" y="1" width="28" height="20" rx="7"></rect><path d="M11 7v8M19 7v8"></path></svg>
-					<span>{ i18n.T(ctx, "ai.p."+x.Key) }</span>
-				</label>
-			}
-		</fieldset>
-		@fieldErr(d.Errors, "provider")
-		<div class="rb-wires" aria-hidden="true">
-			<svg viewBox="0 0 700 90" width="100%" height="90" preserveAspectRatio="none" focusable="false">
-				for i := range ai.Providers {
-					<path d={ aiWire(i) }></path>
-				}
-			</svg>
-			<svg class="rb-plug" viewBox="0 0 30 36" width="30" height="36" focusable="false"><path d="M10 2v10M20 2v10"></path><path d="M4 11h22v8a11 11 0 0 1-22 0z"></path></svg>
-		</div>
-		<div class="rb-flow" aria-hidden="true">
-			<div>
-				@aiPost(true)
-				@aiPost(false)
-				<p class="rh-cap"><b>{ i18n.T(ctx, "ai.fig_sent") }</b>{ i18n.T(ctx, "ai.fig_sent_text") }</p>
-			</div>
-			@aiRobot(d.On, d.LastErr != "")
-			if d.On && d.LastErr == "" {
-				<div>
-					@aiPost(true) {
-						<strong>
-							@lineIcon(eyeOff, 18)
-							{ i18n.T(ctx, "ai.fig_hidden") }
-						</strong>
-						<em class="rb-bell">
-							@lineIcon(deskIcons["bell"], 14)
-							{ i18n.T(ctx, "ai.fig_flagged") }
-						</em>
-					}
-					@aiPost(false) {
-						<em class="rb-ok">
-							@lineIcon(deskIcons["ok"], 15)
-						</em>
-					}
-					<p class="rh-cap rb-hide"><b>{ i18n.T(ctx, "ai.fig_hide") }</b>{ i18n.T(ctx, "ai.fig_hide_text") }</p>
-					<p class="rh-cap rb-flag"><b>{ i18n.T(ctx, "ai.fig_flag") }</b>{ i18n.T(ctx, "ai.fig_flag_text") }</p>
-				</div>
-			} else {
-				<div class="is-dim">
-					@aiPost(true)
-					@aiPost(false)
-					<p class="rh-cap">
-						if d.On {
-							<b>{ i18n.T(ctx, "ai.fig_wait") }</b>
-						} else {
-							<b>{ i18n.T(ctx, "ai.fig_none") }</b>
+	<div class={ "fig", "sc", "rb", d.figClass() }>
+		<div class="rb-scene">
+			@seaBed(500, false, false, aiWeeds)
+			<fieldset class="rb-strip">
+				<legend class="sr-only">{ i18n.T(ctx, "ai.provider") }</legend>
+				for _, x := range ai.Providers {
+					<label class={ templ.KV("is-now", d.On && x.Key == d.Provider) }>
+						if len(d.Locked) == 0 {
+							<input type="radio" name="provider" value={ x.Key } checked?={ x.Key == d.Form.Provider }/>
 						}
-						{ i18n.T(ctx, "ai.fig_none_text") }
-					</p>
+						<svg viewBox="0 0 30 20" width="30" height="20" aria-hidden="true" focusable="false"><rect width="30" height="20" rx="8"></rect><path d="M10.5 7.500v5M19.5 7.500v5"></path></svg>
+						<span>{ i18n.T(ctx, "ai.p."+x.Key) }</span>
+					</label>
+				}
+			</fieldset>
+			@fieldErr(d.Errors, "provider")
+			<div class="rb-wires" aria-hidden="true">
+				<svg viewBox="0 0 700 90" width="100%" height="90" preserveAspectRatio="none" focusable="false">
+					for i := range ai.Providers {
+						<path d={ aiWire(i) }></path>
+					}
+				</svg>
+				<svg class="rb-plug" viewBox="0 0 30 36" width="30" height="36" focusable="false"><path d="M10 2v10M20 2v10"></path><path d="M4 11h22v8a11 11 0 0 1-22 0z"></path></svg>
+			</div>
+			<div class="rb-deep" aria-hidden="true">
+				@aiBell(d.On, d.LastErr != "")
+				<div class="rb-posts">
+					@aiPost("ok") {
+						@aiFine(d)
+					}
+					@aiPost("ad") {
+						if d.On && d.LastErr == "" {
+							<strong>
+								@lineIcon(eyeOff, 18)
+								{ i18n.T(ctx, "ai.fig_hidden") }
+							</strong>
+							<em class="rb-bell">
+								@lineIcon(deskIcons["bell"], 14)
+								{ i18n.T(ctx, "ai.fig_flagged") }
+							</em>
+						}
+					}
+					@aiPost("sell") {
+						@aiFine(d)
+					}
 				</div>
-			}
+			</div>
 		</div>
 		if d.LastErr != "" {
 			<h2 class="fig-say is-bad" role="status">{ i18n.T(ctx, "ai.last_err", bakTime(ctx, d.ErrAt)) }</h2>
@@ -148,6 +136,8 @@ templ aiFig(d AIData) {
 				@figSay("ai.say_on", d.name(ctx))
 			</h2>
 			<p class="rb-sub">{ i18n.T(ctx, "ai.on", d.Company, d.Model) }</p>
+			<p class="rb-sub rb-hide">{ i18n.T(ctx, "ai.fig_hide") }</p>
+			<p class="rb-sub rb-flag">{ i18n.T(ctx, "ai.fig_flag") }</p>
 		} else {
 			<h2 class="fig-say">{ i18n.T(ctx, "ai.say_off") }</h2>
 			<p class="rb-sub">{ i18n.T(ctx, "ai.off_hint") }</p>
@@ -158,15 +148,11 @@ templ aiFig(d AIData) {
 	</div>
 }
 
-// aiPost 是图里的一条帖子：ad 是一条广告，不是的话是一条普通的。
-templ aiPost(ad bool) {
-	{{ kind, av := "ok", "av-5" }}
-	if ad {
-		{{ kind, av = "ad", "av-4" }}
-	}
+// aiPost 是图里的一条帖子：ad 是广告，ok、sell 是普通的。
+templ aiPost(kind string) {
 	<div class={ "rh-post", "is-" + kind }>
 		<header>
-			<i class={ "av", av }>{ initial(i18n.T(ctx, "ai.demo_"+kind+"_name")) }</i>
+			<i class={ "av", aiPostAv(kind) }>{ initial(i18n.T(ctx, "ai.demo_"+kind+"_name")) }</i>
 			{ i18n.T(ctx, "ai.demo_"+kind+"_name") }
 		</header>
 		<p>{ i18n.T(ctx, "ai.demo_"+kind) }</p>
@@ -174,30 +160,51 @@ templ aiPost(ad bool) {
 	</div>
 }
 
-// aiRobot 是中间的机器人：没接入时闭着眼，接上了照着一条帖子看，上次没问成时眼睛是两个叉。
-templ aiRobot(on, bad bool) {
-	<svg class="rb-bot" viewBox="0 0 220 200" focusable="false">
-		<path class="rb-l" d="M110 0V14"></path>
+// aiFine 是"看过了，没问题"的勾。没接上、没问成时没有。
+templ aiFine(d AIData) {
+	if d.On && d.LastErr == "" {
+		<em class="rb-ok">
+			@lineIcon(deskIcons["ok"], 15)
+		</em>
+	}
+}
+
+// aiBell 是潜水钟：接上了亮着灯往下照，没接时睡着，上次没问成时灯是橙色的、两个叉。灯的颜色在样式里（--g1 到 --g3）。
+templ aiBell(on, bad bool) {
+	<svg class="rb-bot" viewBox="0 0 320 340" width="400" height="425" focusable="false">
+		<defs>
+			<radialGradient id="rb-body" cx=".34" cy=".26" r=".9"><stop class="rb-c1" offset="0"></stop><stop class="rb-c2" offset=".55"></stop><stop class="rb-c3" offset="1"></stop></radialGradient>
+			<radialGradient id="rb-glass" cy=".45" r=".6"><stop class="rb-g1" offset="0"></stop><stop class="rb-g2" offset=".6"></stop><stop class="rb-g3" offset="1"></stop></radialGradient>
+			<radialGradient id="rb-halo"><stop class="rb-g2" offset="0" stop-opacity=".55"></stop><stop class="rb-g2" offset="1" stop-opacity="0"></stop></radialGradient>
+			if on && !bad {
+				<linearGradient id="rb-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0bd" stop-opacity=".95"></stop><stop offset=".5" stop-color="#ffe9a0" stop-opacity=".42"></stop><stop offset="1" stop-color="#ffe9a0" stop-opacity="0"></stop></linearGradient>
+				<filter id="rb-soft" x="-20%" y="-10%" width="140%" height="120%"><feGaussianBlur stdDeviation="7"></feGaussianBlur></filter>
+			}
+		</defs>
 		if on && !bad {
-			<path class="rb-ray" d="M74 96 26 188h168L146 96z"></path>
-			<path class="rb-l" d="M40 162H180"></path>
+			<g fill="url(#rb-beam)" filter="url(#rb-soft)"><path d="M148 130-190 350H510L172 130z"></path><path opacity=".5" d="M150 130 40 350H280L170 130z"></path></g>
 		}
-		<path class="rb-l" d="M44 48h-9v18h9M176 48h9v18h-9"></path>
-		<rect class="rb-box" x="44" y="14" width="132" height="86" rx="26"></rect>
-		<rect class="rb-face" x="60" y="32" width="100" height="48" rx="16"></rect>
+		if on {
+			<circle class="sc-glow" cx="160" cy="76" r="118" fill="url(#rb-halo)"></circle>
+		}
+		<path class="rb-dark" d="M146 2h28v22h-28zM104 73h-10v14h10zM216 73h10v14h-10zM140 130h40l-6 12h-28z"></path>
+		<rect class="rb-ring" x="134" y="18" width="52" height="12" rx="6"></rect>
+		<circle cx="160" cy="80" r="56" fill="url(#rb-body)"></circle>
+		<path class="rb-shine" d="M106 66a56 56 0 0 1 30-35"></path>
+		<circle class="rb-dark" cx="160" cy="80" r="35"></circle>
+		<path class="rb-bolts" d="M189.1 92h0M172.1 109.100h0M148 109.100h0M130.9 92.100h0M130.9 68h0M147.9 50.900h0M172 50.900h0M189.1 67.900h0"></path>
+		<circle cx="160" cy="80" r="28" fill="url(#rb-glass)"></circle>
+		<ellipse class="rb-lamp" cx="160" cy="142" rx="14" ry="3.5"></ellipse>
 		switch  {
 			case bad:
-				<path class="rb-eye" d="M84 50l12 12M96 50 84 62M124 50l12 12M136 50l-12 12"></path>
+				<path class="rb-eye" d="M145 75l9 9M154 75l-9 9M166 75l9 9M175 75l-9 9"></path>
 			case on:
-				<circle class="rb-dot" cx="90" cy="56" r="8"></circle>
-				<circle class="rb-dot" cx="130" cy="56" r="8"></circle>
-				<path class="rb-eye" d="M103 67q7 5 14 0"></path>
+				<path class="rb-shine is-glass" d="M141 72a22 22 0 0 1 14-13"></path>
+				<g class="sc-bub"><circle cx="226" cy="40" r="4"></circle><circle cx="236" cy="22" r="2.6"></circle><circle cx="218" cy="58" r="2.4"></circle></g>
 			default:
-				<path class="rb-eye" d="M80 57q9 7 18 0M122 57q9 7 18 0"></path>
-				<path class="rb-z" d="M186 14h11l-11 13h11M203 0h7l-7 8h7"></path>
+				<path class="rb-eye" d="M144 80q6 5 12 0M164 80q6 5 12 0"></path>
+				<path class="rb-z" d="M220 26h11l-11 13h11M236 12h8l-8 9h8"></path>
 		}
-		<rect class="rb-doc" x="66" y="138" width="88" height="52" rx="10"></rect>
-		<path class="rb-text" d="M80 154h38M80 164h60M80 174h30"></path>
 	</svg>
 }
 

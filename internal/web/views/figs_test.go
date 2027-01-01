@@ -1,7 +1,9 @@
 package views
 
 import (
+	"context"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -66,6 +68,49 @@ func TestAIFigClass(t *testing.T) {
 	} {
 		if got := c.d.figClass(); got != c.want {
 			t.Errorf("%q，应该是 %q", got, c.want)
+		}
+	}
+}
+
+// 潜水钟的三种样子：没接上、接上了、上次没问成。打勾和"已暂时隐藏"只有接上了、问得成时才有，不然会让人以为还在查。
+func TestAIFig(t *testing.T) {
+	ref := regexp.MustCompile(`url\(#([\w-]+)\)`)
+	for _, c := range []struct {
+		name      string
+		d         AIData
+		beam, tag bool
+	}{
+		{"没接上", AIData{}, false, false},
+		{"接上了", AIData{On: true, Provider: ai.Providers[0].Key}, true, true},
+		{"没问成", AIData{On: true, Provider: ai.Providers[0].Key, LastErr: "连不上"}, false, false},
+	} {
+		var b strings.Builder
+		if err := aiFig(c.d).Render(context.Background(), &b); err != nil {
+			t.Fatal(err)
+		}
+		html := b.String()
+		if got := strings.Contains(html, `id="rb-beam"`); got != c.beam {
+			t.Errorf("%s：有没有照下来的光：%v", c.name, got)
+		}
+		if got := strings.Count(html, `class="rb-ok"`); (got == 2) != c.tag || got%2 != 0 {
+			t.Errorf("%s：打了 %d 个勾", c.name, got)
+		}
+		if got := strings.Contains(html, `class="rb-bell"`); got != c.tag {
+			t.Errorf("%s：广告那条标没标：%v", c.name, got)
+		}
+		for _, m := range ref.FindAllStringSubmatch(html, -1) {
+			if n := strings.Count(html, ` id="`+m[1]+`"`); n != 1 {
+				t.Errorf("%s：图里用到 #%s，有 %d 个", c.name, m[1], n)
+			}
+		}
+	}
+}
+
+// 波浪要从画布最左边一直画到最右边，不然宽屏上会断。
+func TestSeaWave(t *testing.T) {
+	for _, step := range []int{92, 108, 120, 144} {
+		if x := -800 + step*(1+strings.Count(seaWave(0, 9, step), "t")); x < 1700 {
+			t.Errorf("半个波长 %d 的只画到 %d", step, x)
 		}
 	}
 }

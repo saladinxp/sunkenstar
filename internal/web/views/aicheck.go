@@ -108,7 +108,12 @@ func (d AIData) figClass() string {
 	return s
 }
 
-// aiWire 是从第 i 个插座到中间那个机器人的一根线，画在 700×90 的格子里。
+// aiPostAv 是图里那条帖子的头像颜色。
+func aiPostAv(kind string) string {
+	return map[string]string{"ok": "av-5", "ad": "av-4", "sell": "av-6"}[kind]
+}
+
+// aiWire 是从第 i 个插座到中间那口潜水钟的一根电缆，画在 700×90 的格子里。
 func aiWire(i int) string {
 	x := strconv.Itoa((2*i + 1) * 700 / (2 * len(ai.Providers)))
 	return "M" + x + " 26V34C" + x + " 78 350 44 350 90"
