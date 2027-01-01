@@ -1,6 +1,6 @@
 // 每一页都打开看看：顺着页面上的链接走遍全站，新加的页面不用来这里登记。
 // 看的是：打得开、脚本不出错、不往右撑开、有标题、没有漏填的字。
-const { test, expect, BOSS, DOG } = require('./site.js');
+const { test, expect, startSite, login, BOSS, DOG, OWL } = require('./site.js');
 
 const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 const small = { viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true };
@@ -120,3 +120,77 @@ for (const skin of ['clean', 'muse', 'nano', 'tide']) {
     expect(bad).toEqual([]);
   });
 }
+
+// 名字、标题、简介写到最长，中间又没有空格时，页面也不能被撑宽
+test('一长串不带空格的字撑不宽页面', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const site = await startSite(); // 单开一个站，别的检查看不到这些长名字
+  try {
+    const options = { baseURL: site.url, locale: 'zh-CN' };
+    const signed = {};
+    for (const who of [BOSS, DOG, OWL]) {
+      const c = await browser.newContext(options);
+      await login(await c.newPage(), who);
+      signed[who] = c;
+    }
+    const send = async (who, path, form) => {
+      const r = await signed[who].request.post(path, { form });
+      expect(r.ok(), `${path} ${r.status()}`).toBe(true);
+      return new URL(r.url()).pathname;
+    };
+    const long = n => 'W'.repeat(n);
+    await send(BOSS, '/admin/boards', { slug: 'long', name: long(30), description: long(200), color: 'blue', icon: 'cup' });
+    const page = await signed[BOSS].newPage();
+    await send(BOSS, '/u/' + encodeURIComponent('小狗子') + '/rename', { username: long(20) });
+    await page.goto('/new?board=long');
+    const board = await page.locator('select[name=board] option').evaluateAll(os => os.find(o => o.textContent.includes('WWWW'))?.value);
+    const thread = await send(DOG, '/new', { board, title: long(120), body: '正文' });
+    await send(DOG, thread + '/reply', { body: '第二层' });
+    await page.goto(thread);
+    const me = '/u/' + long(20);
+    const first = (await page.locator('[id^=cm]').first().getAttribute('id')).slice(2);
+    await send(OWL, `/p/${first}/report`, { reason: 'spam' });
+
+    const bad = [];
+    for (const skin of ['tide', 'clean', 'muse', 'nano']) {
+      await signed[BOSS].addCookies([{ name: 'skin', value: skin, url: site.url }]);
+      for (const path of ['/', '/b/long', thread, me, '/top', '/admin/boards', '/admin/reports']) {
+        for (const width of [360, 390, 820, 1100, 1400]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.goto(path);
+          for (const w of await page.evaluate(look)) bad.push(`${skin} ${path} ${width} 宽 ${w}`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  } finally {
+    await site.stop();
+  }
+});
+
+// 手机浏览器遇到伸出屏幕的东西会把整页缩小，脚本再挪回来也不会放大回去，所以一开始就不能伸出去
+test('手机上点开表态，整页不缩小', async ({ open }) => {
+  for (const options of [phone, small]) {
+    const page = await open(OWL, options);
+    await page.goto('/');
+    const threads = await page.$$eval('a[href^="/t/"]', as => [...new Set(as.map(a => new URL(a.href).pathname))].filter(p => /^\/t\/\d+$/.test(p)).slice(0, 4));
+    let n = 0;
+    for (const path of threads) {
+      await page.goto(path);
+      const width = await page.evaluate(() => innerWidth);
+      expect(width).toBe(options.viewport.width);
+      for (const plus of (await page.locator('.rx-add > summary').all()).slice(0, 5)) {
+        await plus.tap();
+        await expect(page.locator('.rx-add[open] .rx-menu')).toBeVisible();
+        await page.waitForTimeout(80);
+        expect(await page.evaluate(() => innerWidth), path).toBe(width);
+        const box = await page.locator('.rx-add[open] .rx-menu').boundingBox();
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+        await plus.tap();
+        n++;
+      }
+    }
+    expect(n).toBeGreaterThan(3);
+  }
+});

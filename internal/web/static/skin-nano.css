@@ -202,7 +202,7 @@ body::after, .hud::after { display: none; }
 .n-card-title a:focus-visible { outline: 0; }
 
 .n-card-top { grid-area: 1 / 2; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 9px; min-width: 0; font-size: 12.5px; line-height: 1.6; }
-.n-board { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: color-mix(in srgb, var(--bc) 66%, var(--ink)); font-weight: 600; }
+.n-board { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: color-mix(in srgb, var(--bc) 66%, var(--ink)); font-weight: 600; overflow-wrap: anywhere; }
 .n-board::before { content: ""; flex: none; width: 8px; height: 8px; margin-left: 3px; border-radius: 50%; background: var(--bc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bc) 13%, transparent); }
 .n-board:hover { text-decoration: underline; text-underline-offset: 3px; }
 .n-card-top .tag { max-width: 100%; margin: 0; padding: 0 6px; overflow: hidden; border: 0; border-radius: 5px; font-size: 11px; font-weight: 500; line-height: 1.75; text-overflow: ellipsis; white-space: nowrap; }
@@ -394,6 +394,7 @@ a.n-who:hover { color: var(--accent-ink); }
   .n-stats dd { font-size: 18px; }
   .n-card:not(.pinned) .n-views { display: none; } /* 作者、时间和三个数字一行放不下 */
   .n-card > .n-card-sub { padding-right: 84px; }
+  .n-card:has(.rd-n) > .n-card-sub { padding-right: 130px; } /* 右边多一个“几条未读” */
 }
 
 /* ---------- 排行榜 ---------- */

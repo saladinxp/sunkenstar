@@ -128,13 +128,17 @@ templ aiFig(d AIData) {
 			</div>
 		</div>
 		if d.LastErr != "" {
-			<h2 class="fig-say is-bad" role="status">{ i18n.T(ctx, "ai.last_err", bakTime(ctx, d.ErrAt)) }</h2>
+			<div role="status">
+				<h2 class="fig-say is-bad">{ i18n.T(ctx, "ai.last_err", bakTime(ctx, d.ErrAt)) }</h2>
+			</div>
 			<p class="rb-sub">{ d.LastErr }</p>
 			<p class="rb-sub">{ i18n.T(ctx, "ai.on", d.Company, d.Model) }</p>
 		} else if d.On {
-			<h2 class="fig-say" role="status">
-				@figSay("ai.say_on", d.name(ctx))
-			</h2>
+			<div role="status">
+				<h2 class="fig-say">
+					@figSay("ai.say_on", d.name(ctx))
+				</h2>
+			</div>
 			<p class="rb-sub">{ i18n.T(ctx, "ai.on", d.Company, d.Model) }</p>
 			<p class="rb-sub rb-hide">{ i18n.T(ctx, "ai.fig_hide") }</p>
 			<p class="rb-sub rb-flag">{ i18n.T(ctx, "ai.fig_flag") }</p>

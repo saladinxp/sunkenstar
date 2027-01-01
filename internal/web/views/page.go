@@ -509,6 +509,15 @@ func searchNext(d SearchData) string {
 	return searchURL(d, d.Page+1)
 }
 
+// searchSegs 是命中楼层的摘要。只有图片、表情的楼层没有文字，换成个人主页上那种带标记的摘要，
+// 免得留下一个没有字的链接。
+func searchSegs(ctx context.Context, p *ent.Post, terms []string) []forum.Seg {
+	if segs := forum.SearchExcerpt(p.BodyHTML, terms); len(segs) > 0 {
+		return segs
+	}
+	return forum.Highlight(replyExcerpt(ctx, p), terms)
+}
+
 // segHTML 把切好的文字拼成 HTML，命中的关键词包在 <mark> 里。直接拼字符串，
 // 免得模板在 <mark> 前后插空格。
 func segHTML(segs []forum.Seg) string {

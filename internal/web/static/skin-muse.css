@@ -91,6 +91,7 @@ body::after {
 .topic-hero { padding: 26px 34px 22px; border-top: 1px solid var(--rim); background: var(--card); text-align: left; }
 .topic-hero::before { content: ""; position: absolute; top: -1px; left: 34px; width: 120px; height: 2px; background: var(--bc); box-shadow: 0 0 10px var(--bc); }
 .topic-kicker, .topic-meta-row { justify-content: flex-start; }
+.topic-hero:has(> .mod-bar) .topic-kicker { padding-left: 0; }
 .topic-id { font-family: var(--orb); font-size: 9.5px; letter-spacing: .24em; }
 .topic-title { max-width: none; margin: 12px 0 8px; font-size: 30px; font-weight: 700; line-height: 1.4; letter-spacing: .018em; text-wrap: pretty; }
 .error-code {

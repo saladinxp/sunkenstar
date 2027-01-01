@@ -139,7 +139,7 @@ templ ovDo(url, icon, key string) {
 
 // ovDays 是四个数字和下面的图。数字是单选框的标签，点哪个下面就是哪个的图，没有脚本也能换。
 templ ovDays(ms []ovMetric) {
-	<section class="card dk-card ov-days" role="radiogroup" aria-label={ i18n.T(ctx, "ov.days") }>
+	<div class="card dk-card ov-days" role="radiogroup" aria-label={ i18n.T(ctx, "ov.days") }>
 		for i := range ms {
 			<input type="radio" class="sr-only" name="ov-day" id={ "ov-day-" + itoa(i) } checked?={ i == 0 }/>
 		}
@@ -165,7 +165,7 @@ templ ovDays(ms []ovMetric) {
 				</div>
 			}
 		</div>
-	</section>
+	</div>
 }
 
 // ovChecks 是运行状况：要去弄一下的带按钮，排在前面；好着的收成下面几行。

@@ -188,11 +188,11 @@ a.av:hover { color: var(--accent); }
 .depth-4 .t-title a { color: var(--ink-2); }
 
 /* 侧栏有签到卡和本周热议以后比一屏高，不再粘在顶上 */
-.tide-side { display: grid; gap: 18px; min-width: 0; }
+.tide-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; min-width: 0; }
 .tide-side-sec { padding: 18px 15px 14px; }
 .tide-side-sec h2 { display: flex; align-items: center; gap: 9px; margin: 0 0 10px 8px; font-size: 16px; font-weight: 700; }
 .tide-side-sec h2::before { content: ""; flex: none; width: 15px; height: 17px; background: var(--accent); clip-path: var(--star); }
-.tide-boards { display: grid; gap: 2px; }
+.tide-boards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .tide-boards a { display: flex; align-items: center; gap: 11px; padding: 7px 12px; border-radius: 9px; color: var(--ink-2); font-size: 14px; }
 .tide-boards a:hover { background: var(--hover); color: var(--ink); }
 .tide-boards a.on { background: var(--accent-soft); box-shadow: var(--well); color: var(--accent-ink); font-weight: 600; }
@@ -262,6 +262,8 @@ a.av:hover { color: var(--accent); }
 .tide-crumbs ol { display: flex; align-items: center; min-width: 0; margin: 0; padding: 0 2px; list-style: none; color: var(--ink-2); }
 .tide-crumbs li { flex: none; white-space: nowrap; }
 .tide-crumbs li + li::before { content: "›"; margin: 0 9px; color: var(--ink-3); opacity: .7; }
+.tide-crumbs li:nth-child(2):not(:last-child) { max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+.tide-crumbs li:nth-child(2) > a { display: inline; }
 .tide-crumbs li:last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tide-crumbs a { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
 .tide-crumbs a:hover { color: var(--accent); }
@@ -357,6 +359,7 @@ a.av:hover { color: var(--accent); }
 
 .tbc-head { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: 15.5px; }
 .tbc-head .tb-ico { width: 32px; height: 32px; }
+.tbc-head b { min-width: 0; overflow-wrap: anywhere; }
 .tbc-desc { margin: -4px 0 0; color: var(--ink-2); font-size: 13px; }
 .tbc-links { display: grid; margin: -4px 0 -8px; padding-top: 4px; border-top: 1px solid var(--line); }
 .tbc-links a { display: flex; align-items: center; justify-content: space-between; padding: 9px 2px; color: var(--ink-2); font-size: 13.5px; }
@@ -550,6 +553,7 @@ a.av:hover { color: var(--accent); }
 .tide-side-more:hover { color: var(--accent); }
 /* 话题帖：标题上面那行（版块和编号在面包屑里有了）只留"今日话题"小标 */
 .tide-op .topic-kicker:has(.topic-chip) { display: flex; justify-content: flex-start; margin: 0 0 8px; }
+.tide-op .topic-hero:has(> .mod-bar) .topic-kicker { padding-left: 0; }
 .tide-op .topic-kicker:has(.topic-chip) > :not(.topic-chip) { display: none; }
 
 @media (max-width: 760px) {

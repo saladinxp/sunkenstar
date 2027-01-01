@@ -89,7 +89,7 @@ templ inboxRow(d InboxData, c *ent.Conversation) {
 					<span class="dm-conv-text">{ inboxExcerpt(ctx, d.Last[c.ID], d.Me.ID) }</span>
 				</span>
 				if forum.ConvUnread(c, d.Me.ID) {
-					<span class="notif-dot" aria-label={ i18n.T(ctx, "dm.unread") }></span>
+					<span class="notif-dot" title={ i18n.T(ctx, "dm.unread") }><span class="sr-only">{ i18n.T(ctx, "dm.unread") }</span></span>
 				}
 			</a>
 		</li>
@@ -135,7 +135,7 @@ templ DMPage(p Page, d DMData) {
 				}
 			</header>
 			<section class="card dm-box">
-				<div class="dm-scroll" data-dm-scroll>
+				<div class="dm-scroll" data-dm-scroll tabindex="0" role="region" aria-label={ i18n.T(ctx, "dm.title", userName(ctx, d.Peer)) }>
 					<ol
 						class="dm-list"
 						id="dm-list"

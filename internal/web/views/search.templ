@@ -218,9 +218,11 @@ templ searchHit(r *ent.Post, terms []string) {
 	<li class="search-item">
 		<a class="sg-floor" href={ floorURL(r.ThreadID, r.Floor) }>{ floorLabel(ctx, r.Floor) }</a>
 		<div class="sg-body">
-			<a class="search-excerpt" href={ floorURL(r.ThreadID, r.Floor) } tabindex="-1">
-				@templ.Raw(segHTML(forum.SearchExcerpt(r.BodyHTML, terms)))
-			</a>
+			if segs := searchSegs(ctx, r, terms); len(segs) > 0 {
+				<a class="search-excerpt" href={ floorURL(r.ThreadID, r.Floor) } tabindex="-1">
+					@templ.Raw(segHTML(segs))
+				</a>
+			}
 			<p class="search-meta">
 				@whoName(who(ctx, r.Edges.Thread, r.Edges.Author), "")
 				<span class="sep">·</span>

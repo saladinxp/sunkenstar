@@ -163,6 +163,7 @@ body::before { background: none; }
 /* 标题不装在卡片里，直接写在页面上，正文少往下推一截 */
 .topic-hero { padding: 6px 4px 0; border: 0; background: none; box-shadow: none; text-align: left; }
 .topic-kicker, .topic-meta-row { justify-content: flex-start; }
+.topic-hero:has(> .mod-bar) .topic-kicker { padding-left: 0; }
 .topic-id { display: none; }
 .topic-title { max-width: none; margin: 10px 0 8px; font-size: clamp(22px, 2.3vw, 29px); font-weight: 700; line-height: 1.42; letter-spacing: 0; text-wrap: pretty; }
 .topic-hero:has(.mod-bar) .topic-title { padding-right: 88px; }

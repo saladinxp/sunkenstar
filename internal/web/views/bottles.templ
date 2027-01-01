@@ -98,13 +98,15 @@ templ bottleSwitch(key, form, name string, on bool) {
 // mailFig 是"邮件"页最上面那幅图：四种邮件现在寄不寄得出去。
 templ mailFig(d MailData) {
 	<div class="fig sc lk bt">
-		<h2 class="fig-say" role="status">
-			if d.On {
-				@figSay("mail.say_on", d.by(ctx))
-			} else {
-				@figSay("mail.say_off", i18n.T(ctx, "mail.say_off_em"))
-			}
-		</h2>
+		<div role="status">
+			<h2 class="fig-say">
+				if d.On {
+					@figSay("mail.say_on", d.by(ctx))
+				} else {
+					@figSay("mail.say_off", i18n.T(ctx, "mail.say_off_em"))
+				}
+			</h2>
+		</div>
 		<div class="lk-road">
 			@seaBed(266, true, false, bottleWeeds) {
 				@bottleInks()
