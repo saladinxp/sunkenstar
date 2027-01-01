@@ -1823,6 +1823,25 @@
       t.getAttribute("data-see-in").split(" ").forEach(function (id) { seeText(document.getElementById(id), t.value); });
     });
   });
+  // 做勋章：左边大的那枚跟着选的图案、选的图片变。没选新图时是原来的图，勾了"恢复为图案"就是图案
+  document.querySelectorAll("[data-badge-see]").forEach(function (see) {
+    var f = see.closest("form"), img = see.querySelector("img"), was = img.getAttribute("src"), file = f.elements.image, off = f.elements.image_off;
+    function show(src) { img.hidden = !src; if (src) img.src = src; }
+    f.addEventListener("change", function (e) {
+      if (e.target.name === "glyph") {
+        var svg = e.target.parentNode.querySelector("svg").cloneNode(true);
+        svg.setAttribute("width", 148);
+        svg.setAttribute("height", 148);
+        see.replaceChild(svg, see.querySelector("svg"));
+      } else if (e.target === file || e.target === off) {
+        var pic = file.files[0], r;
+        if (!pic || !/^image\//.test(pic.type)) return show(off && off.checked ? "" : was);
+        r = new FileReader();
+        r.onload = function () { if (file.files[0] === pic) show(r.result); };
+        r.readAsDataURL(pic);
+      }
+    });
+  });
   // 导航和页脚：每行竖线前面的是名字（和 views.linkNames 一样）
   document.querySelectorAll("[data-links-form]").forEach(function (f) {
     f.addEventListener("input", function (e) {
@@ -3206,14 +3225,19 @@
     var t = $(n.getAttribute("data-word-count"));
     if (!t) return;
     t.addEventListener("input", function () {
-      var seen = {}, c = 0;
+      var seen = {}, c = 0, sel = n.getAttribute("data-word-count"), from = $('[data-word-first="' + sel + '"]'), to = $('[data-word-to="' + sel + '"]');
+      if (from) from.textContent = "";
+      if (to) to.textContent = "";
       t.value.split("\n").forEach(function (line) {
-        var w = line.trim();
+        var all = line.trim(), w = all, at = t.name === "replace" ? all.indexOf("=") : -1;
         if (!w || w.charAt(0) === "#") return;
-        if (t.name === "replace") w = w.split("=")[0];
-        w = w.replace(/\s+/g, " ").trim().toLowerCase();
-        if (!w || seen[w]) return;
-        seen[w] = true;
+        if (at >= 0) w = w.slice(0, at);
+        w = w.replace(/\s+/g, " ").trim();
+        if (!w || seen[w.toLowerCase()]) return;
+        // 图上画的是第一个词，替换的还有换成什么（没写就是一个字一个"＊"，和 forum.WordSub.Shown 一样）
+        if (!c && from) from.textContent = w;
+        if (!c && to) to.textContent = at >= 0 && all.slice(at + 1).replace(/\s+/g, " ").trim() || "＊".repeat(Array.from(w).length);
+        seen[w.toLowerCase()] = true;
         c++;
       });
       n.textContent = c === 0 ? n.getAttribute("data-zero") : c === 1 ? n.getAttribute("data-one") : n.getAttribute("data-many").replace("%d", c);

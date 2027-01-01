@@ -277,7 +277,10 @@ func (s *Server) mailNotes(w http.ResponseWriter, r *http.Request) {
 	if r.PostFormValue("digest") == "1" {
 		days = atoi(r.PostFormValue("days"), forum.DigestDaysDefault)
 	}
-	err := s.svc.SetMailNotes(ctx, u, on, limit)
+	was, err := s.svc.MailNotes(ctx)
+	if err == nil {
+		err = s.svc.SetMailNotes(ctx, u, on, limit)
+	}
 	if err == nil {
 		err = s.svc.SetDigest(ctx, u, days)
 	}
@@ -294,5 +297,9 @@ func (s *Server) mailNotes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("管理员改了提醒邮件", "user", u.Username, "on", on, "limit", limit, "digest_days", days)
+	if was.On != on { // 拨的是最上面图里的开关，回到图那里
+		redirect(w, r, "/admin/mail?done=saved#mail-top")
+		return
+	}
 	redirect(w, r, "/admin/mail?done=notes#notes")
 }

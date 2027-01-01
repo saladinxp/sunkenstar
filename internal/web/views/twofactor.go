@@ -2,6 +2,8 @@ package views
 
 import (
 	"context"
+	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -148,4 +150,28 @@ func (d SettingsData) codeErr(ctx context.Context, form string) string {
 		return ""
 	}
 	return d.secErr(ctx, "twofactor", "code")
+}
+
+// ports 把登录着的设备分成两份：画成舷窗的（最多三台，正在用的这台在最前面）和剩下的。
+func (d SettingsData) ports() (top, more []*ent.Session) {
+	all := make([]*ent.Session, 0, len(d.Devices))
+	for _, x := range d.Devices {
+		if x.ID == d.Device {
+			all = append([]*ent.Session{x}, all...)
+		} else {
+			all = append(all, x)
+		}
+	}
+	n := min(len(all), 3)
+	return all[:n], all[n:]
+}
+
+// mineSpikes 是水雷（bubbles.templ）四周的十根刺。
+func mineSpikes(x, y, r float64) string {
+	var b strings.Builder
+	for i := range 10 {
+		s, c := math.Sincos(float64(i)/5*math.Pi + .3)
+		fmt.Fprintf(&b, "M%.1f %.1fL%.1f %.1f", x+c*r*.86, y+s*r*.86, x+c*r*1.34, y+s*r*1.34)
+	}
+	return b.String()
 }

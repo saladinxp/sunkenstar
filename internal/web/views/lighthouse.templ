@@ -1,0 +1,162 @@
+package views
+
+import "sunkenstar/internal/i18n"
+
+// nightArt 是"会员"页的夜海：船是今天，灯塔是到期那天。灯塔亮着就是会员，没开通、到期了的灯是灭的，帆也暗下来；
+// 最后一天船到了灯塔跟前，到期了的停在塔下，永久有效的在海中间，不画往灯塔去的那条路。
+// 这两页没有海底（seaBed），星和小图用的光也放在这里。
+templ nightArt(k vipSky) {
+	{{ lit := k.lit() }}
+	<svg class="vp-night" viewBox="0 0 760 330" aria-hidden="true" focusable="false">
+		<defs>
+			<linearGradient id="nv-s" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="330"><stop class="nv-c1" offset="0"></stop><stop class="nv-c2" offset=".62"></stop><stop class="nv-c3" offset=".72"></stop></linearGradient>
+			<linearGradient id="nv-w" x1="0" y1="0" x2="0" y2="1"><stop class="nv-c4" offset="0"></stop><stop class="nv-c5" offset="1"></stop></linearGradient>
+			<linearGradient id="nv-b"><stop offset="0" stop-color="#ffe9a0" stop-opacity="0"></stop><stop offset="1" stop-color="#ffe9a0" stop-opacity=".8"></stop></linearGradient>
+			<linearGradient id="nv-t" gradientUnits="userSpaceOnUse" x1={ itoa(k.ship()) } y1="0" x2="586" y2="0"><stop offset="0" stop-color="#ffe3a0" stop-opacity=".2"></stop><stop offset="1" stop-color="#ffe3a0"></stop></linearGradient>
+			<linearGradient id="nv-l"><stop offset="0" stop-color="#fff"></stop><stop offset=".5" stop-color="#e6eef5"></stop><stop offset="1" stop-color="#9fb4c6"></stop></linearGradient>
+			<linearGradient id="nv-h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c98a52"></stop><stop offset="1" stop-color="#6b3d22"></stop></linearGradient>
+			<radialGradient id="sc-g"><stop offset="0" stop-color="#fff3c4" stop-opacity=".95"></stop><stop offset=".42" stop-color="#ffe9a0" stop-opacity=".36"></stop><stop offset="1" stop-color="#ffe9a0" stop-opacity="0"></stop></radialGradient>
+			<filter id="nv-f"><feGaussianBlur stdDeviation="5"></feGaussianBlur></filter>
+		</defs>
+		<rect x="-800" y="-900" width="2400" height="1230" fill="url(#nv-s)"></rect>
+		<g class="nv-stars">
+			for _, s := range nightStars {
+				<circle cx={ ftoa(s[0]) } cy={ ftoa(s[1]) } r={ ftoa(s[2]) }></circle>
+			}
+		</g>
+		if lit {
+			<path class="nv-beam" d="M606 130 240 88V196L606 142z" fill="url(#nv-b)" filter="url(#nv-f)"></path>
+		}
+		<path d={ seaWave(232, 8, 120) + "V330H-800z" } fill="url(#nv-w)"></path>
+		<path d={ seaWave(233, 8, 120) } fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="1.6"></path>
+		<path class="nv-rock" d="M560 236q12-22 40-20 14-14 40-8 34-4 44 28z"></path>
+		<path d="M592 214 599 142h26l7 72z" fill="url(#nv-l)"></path>
+		<path d="M596.7 166 598.5 148h27.2l1.6 18zM593.9 196l1.5-15h33.1l1.5 15z" fill="#e2574c"></path>
+		<path class="nv-rock" d="M594 142h36v-6h-36z"></path>
+		<path class={ "nv-lamp", templ.KV("is-lit", lit) } d="M600 136v-16h24v16z"></path>
+		<path d="M596 120q16-20 32 0z" fill="#e2574c"></path>
+		if lit {
+			<circle class="sc-glow" cx="612" cy="128" r="56" fill="url(#sc-g)"></circle>
+		}
+		if d := k.route(); d != "" {
+			<path d={ d } fill="none" stroke="url(#nv-t)" stroke-width="4" stroke-linecap="round"></path>
+		}
+		<g transform={ "translate(" + itoa(k.ship()) + " 233)" }>
+			<g class="nv-ship">
+				<path d="M-44 2H44L32 24Q30 27 26 27H-24Q-29 27-31 23z" fill="url(#nv-h)"></path>
+				<path d="M-44 2H44L41 8H-41z" fill="#ffe3a0"></path>
+				<path d="M0 0V-76" stroke="#8a5a34" stroke-width="4" stroke-linecap="round"></path>
+				if lit {
+					<path d="M4-74Q44-48 38-8H4z" fill="#fff6dd"></path>
+					<path d="M-4-62Q-32-38-30-8H-4z" fill="#ffe3a0"></path>
+					<path transform={ starAt(19, -30, .9, -9) } d={ logoStar } fill="#eebb4b"></path>
+				} else {
+					<path d="M4-74Q44-48 38-8H4z" fill="#93a8ba"></path>
+					<path d="M-4-62Q-32-38-30-8H-4z" fill="#7c91a4"></path>
+				}
+			</g>
+		</g>
+		<path class="nv-near" d={ seaWave(258, 7, 96) + "V330H-800z" }></path>
+		<path class="nv-rock is-sea" d={ seaWave(284, 8, 140) + "V330H-800z" }></path>
+	</svg>
+}
+
+// vipCard 是我的会员卡，画成夜里的海：是谁、到哪一天、还有几天。没开通的写怎么回事。
+templ vipCard(p Page, d VIPData) {
+	{{ k := d.sky(ctx, p.User) }}
+	<section class={ "card", "vp-sea", "is-" + string(k) }>
+		@nightArt(k)
+		<div class="vp-me">
+			if p.User == nil {
+				<span class="vp-seal" aria-hidden="true">
+					@vipGlyph("26")
+				</span>
+				<p>{ i18n.T(ctx, "vip.guest") }</p>
+			} else {
+				<span class={ userAv(p.User) + " vp-av" } aria-hidden="true">
+					@face(p.User)
+				</span>
+				<div>
+					<p class="vp-name">
+						{ p.User.Username }
+						if k.lit() {
+							<span class="vip-tag">
+								@vipGlyph("10")
+								{ VIPName(ctx) }
+							</span>
+						}
+					</p>
+					<p>
+						switch k {
+							case skyLong:
+								{ i18n.T(ctx, "vip.mine_long") }
+							case skyOn, skyLast:
+								{ i18n.T(ctx, "vip.mine_to", vipDate(ctx, *p.User.VipUntil)) }
+							case skyOver:
+								{ i18n.T(ctx, "vip.mine_over", VIPName(ctx), vipDate(ctx, *p.User.VipUntil)) }
+							default:
+								{ i18n.T(ctx, "vip.mine_none", VIPName(ctx)) }
+						}
+					</p>
+				</div>
+			}
+		</div>
+		if p.User == nil {
+			<a class="btn vp-go" href={ loginURL("/vip") }>{ i18n.T(ctx, "nav.login") }</a>
+		} else if to := d.how(); to != "" && k != skyLong {
+			<a class="btn vp-go" href={ templ.SafeURL(to) }>
+				if k == skyNone {
+					{ i18n.T(ctx, "vip.see_how") }
+				} else {
+					{ i18n.T(ctx, "vip.renew") }
+				}
+			</a>
+		}
+		switch k {
+			case skyOn:
+				<p class="vp-left">{ i18n.T(ctx, "vip.left_a") } <b>{ itoa(vipDays(ctx, *p.User.VipUntil, d.Now)) }</b> { i18n.T(ctx, "vip.left_b") }</p>
+				<span class="vp-at is-now">{ i18n.T(ctx, "vip.today") }</span>
+				<span class="vp-at is-end">{ i18n.T(ctx, "vip.mine", vipDate(ctx, *p.User.VipUntil)) }</span>
+			case skyLast:
+				<p class="vp-left is-word"><b>{ i18n.T(ctx, "vip.left_today") }</b></p>
+				<span class="vp-at is-end">{ i18n.T(ctx, "vip.mine", vipDate(ctx, *p.User.VipUntil)) }</span>
+			case skyLong:
+				<p class="vp-left is-word"><b>{ i18n.T(ctx, "vip.forever") }</b></p>
+			case skyOver:
+				<span class="vp-at is-end">{ i18n.T(ctx, "vip.ended_on", vipDate(ctx, *p.User.VipUntil)) }</span>
+			default:
+				<span class="vp-at is-end">{ i18n.T(ctx, "vip.from_start") }</span>
+		}
+	</section>
+}
+
+// perkArt 是会员有什么用的三张小图：贝壳是专属版块，皇冠是名字旁边的标志，沙漏是续期。
+templ perkArt(name string) {
+	switch name {
+		case "board":
+			<svg viewBox="30 30 200 170" width="92" height="78" aria-hidden="true" focusable="false">
+				<defs><linearGradient id="nv-p" x1=".2" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#ffe6d6"></stop><stop offset=".55" stop-color="#f9bfa4"></stop><stop offset="1" stop-color="#e58e78"></stop></linearGradient></defs>
+				<circle class="sc-glow" cx="130" cy="108" r="92" fill="url(#sc-g)"></circle>
+				<path d={ shellFan } fill="url(#nv-p)"></path>
+				<path d={ shellFanRibs } stroke="#c76a5c" stroke-opacity=".6" stroke-width="3" stroke-linecap="round"></path>
+				<ellipse cx="130" cy="147" rx="82" ry="15" fill="#b9646a"></ellipse>
+				<path transform={ starAt(130, 112, 3, -9) } d={ logoStar } fill="#fff6d2" stroke="#d99a2b" stroke-width=".7"></path>
+				<path d={ shellLow } fill="url(#nv-p)"></path>
+			</svg>
+		case "tag":
+			<svg viewBox="0 0 100 84" width="92" height="78" aria-hidden="true" focusable="false">
+				<circle class="sc-glow" cx="50" cy="44" r="42" fill="url(#sc-g)"></circle>
+				<path d="M18 62 12 26l20 14L50 14l18 26 20-14-6 36z" fill="#eebb4b"></path>
+				<path d="M18 62 12 26l20 14L50 14V62z" fill="#ffe08a"></path>
+				<path d="M18 64h64v8q0 3-3 3H21q-3 0-3-3z" fill="#b97f22"></path>
+				<g fill="#ffe9a0"><circle cx="50" cy="12" r="5"></circle><circle cx="12" cy="25" r="4"></circle><circle cx="88" cy="25" r="4"></circle></g>
+			</svg>
+		default:
+			<svg viewBox="0 0 100 84" width="92" height="78" aria-hidden="true" focusable="false">
+				<circle class="sc-glow" cx="50" cy="42" r="42" fill="url(#sc-g)"></circle>
+				<path class="nv-glass" d="M30 12h40q0 20-14 30 14 10 14 30H30q0-20 14-30-14-10-14-30z"></path>
+				<path d="M36 24h28q-3 8-14 16-11-8-14-16zM34 70q2-10 16-14 14 4 16 14zM49 38h2v20h-2z" fill="#eebb4b"></path>
+				<g fill="#b97f22"><rect x="25" y="6" width="50" height="8" rx="4"></rect><rect x="25" y="70" width="50" height="8" rx="4"></rect></g>
+			</svg>
+	}
+}

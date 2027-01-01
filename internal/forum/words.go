@@ -57,6 +57,14 @@ type WordSub struct {
 	To   string `json:"to,omitempty"`
 }
 
+// Shown 是 From 换完以后看到的字。
+func (s WordSub) Shown() string {
+	if s.To == "" {
+		return strings.Repeat(wordMask, utf8.RuneCountInString(s.From))
+	}
+	return s.To
+}
+
 // Empty 说明三张表都是空的。
 func (r WordRules) Empty() bool { return len(r.Block) == 0 && len(r.Flag) == 0 && len(r.Replace) == 0 }
 

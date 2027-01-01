@@ -113,26 +113,20 @@ type IPBanData struct {
 	Done                string // ban、unban：刚做完的事
 }
 
-// now 是最上面那句：现在拦着几个。
-func (d IPBanData) now(ctx context.Context) deskNow {
-	n := 0
-	for _, b := range d.Bans {
-		if !b.Expired(d.Now) {
-			n++
-		}
-	}
-	if n == 0 {
-		return deskNow{"ok", "ok", i18n.T(ctx, "ipban.now_none"), i18n.T(ctx, "ipban.now_text")}
-	}
-	return deskNow{"ban", "red", i18n.T(ctx, "ipban.now_on", n), i18n.T(ctx, "ipban.now_text")}
-}
-
 // kind 是表单里选的哪一种。
 func (d IPBanData) kind() string {
 	if d.Read {
 		return "read"
 	}
 	return "all"
+}
+
+// kinds 是图上面两个大选项。
+func (d IPBanData) kinds(ctx context.Context) []figMode {
+	return []figMode{
+		{"all", i18n.T(ctx, "ipban.kind_all"), i18n.T(ctx, "ipban.kind_all_hint")},
+		{"read", i18n.T(ctx, "ipban.kind_read"), i18n.T(ctx, "ipban.kind_read_hint")},
+	}
 }
 
 // ipUntil 是到什么时候。

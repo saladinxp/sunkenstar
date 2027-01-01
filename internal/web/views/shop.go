@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/a-h/templ"
 
@@ -56,6 +57,8 @@ func (d ShopData) shopLock(ctx context.Context, u *ent.User, r forum.ShopRow) st
 		return ""
 	case d.Have[r.ID]:
 		return i18n.T(ctx, "frame.owned")
+	case vipEnough(u, r):
+		return i18n.T(ctx, "vip.forever")
 	case r.PerUser > 0 && d.Owned[r.ID] >= r.PerUser:
 		return i18n.T(ctx, "shop.enough")
 	case forum.UserLevel(u).N < r.MinLevel:
@@ -66,6 +69,12 @@ func (d ShopData) shopLock(ctx context.Context, u *ent.User, r forum.ShopRow) st
 	return ""
 }
 
+// vipEnough 表示这一件是开通会员的，而他的会员一直有效，不用再换。
+func vipEnough(u *ent.User, r forum.ShopRow) bool {
+	now := time.Now()
+	return string(r.Kind) == forum.ShopVIP && forum.IsVIP(u, now) && forum.VIPForever(*u.VipUntil, now)
+}
+
 // canBuy 表示他现在就能换这一件。
 func (d ShopData) canBuy(ctx context.Context, u *ent.User, r forum.ShopRow) bool {
 	return u != nil && d.Reason == "" && d.shopLock(ctx, u, r) == ""
@@ -73,7 +82,7 @@ func (d ShopData) canBuy(ctx context.Context, u *ent.User, r forum.ShopRow) bool
 
 // short 是只差星砂时还差多少，别的原因换不了的是 0。
 func (d ShopData) short(u *ent.User, r forum.ShopRow) int {
-	if u == nil || r.Lost || r.Left == 0 || d.Have[r.ID] || r.PerUser > 0 && d.Owned[r.ID] >= r.PerUser || forum.UserLevel(u).N < r.MinLevel {
+	if u == nil || r.Lost || r.Left == 0 || d.Have[r.ID] || vipEnough(u, r) || r.PerUser > 0 && d.Owned[r.ID] >= r.PerUser || forum.UserLevel(u).N < r.MinLevel {
 		return 0
 	}
 	return max(r.Price-u.Coins, 0)

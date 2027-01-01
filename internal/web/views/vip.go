@@ -86,42 +86,48 @@ func vipLeft(ctx context.Context, t, now time.Time) string {
 	return i18n.T(ctx, "vip.left_today")
 }
 
-// vipGaugeData 是会员卡上那把尺：全长 Span 天，星星停在第 Days 天。
-type vipGaugeData struct {
-	Days, Span int
-	Pct        float64
-	Date       string // 到期那天，一年以内的不写年份
+// vipSky 是会员页上那幅夜海画成哪一种（lighthouse.templ）。
+type vipSky string
+
+const (
+	skyNone vipSky = "none" // 没开通、没登录
+	skyOn   vipSky = "on"
+	skyLast vipSky = "last" // 今天到期
+	skyLong vipSky = "long" // 永久有效
+	skyOver vipSky = "over" // 已经到期
+)
+
+// lit 说明灯塔亮不亮：现在是会员的亮。
+func (k vipSky) lit() bool { return k == skyOn || k == skyLast || k == skyLong }
+
+// ship 是船在哪里。
+func (k vipSky) ship() int {
+	switch k {
+	case skyLast:
+		return 470
+	case skyOver:
+		return 506
+	case skyLong:
+		return 380
+	}
+	return 150
 }
 
-func vipGaugeOf(ctx context.Context, until, now time.Time) vipGaugeData {
-	g := vipGaugeData{Days: vipDays(ctx, until, now), Date: vipDate(ctx, until)}
-	for _, g.Span = range []int{30, 90, 180, 365, 730, 1095, 1825, 3650, g.Days} {
-		if g.Days <= g.Span {
-			break
-		}
+// route 是船往灯塔去的那条路，不用画的时候是空的。
+func (k vipSky) route() string {
+	switch k {
+	case skyOn:
+		return "M158 250Q380 264 586 246"
+	case skyLast:
+		return "M478 250Q536 256 586 246"
 	}
-	if g.Days < 365 {
-		g.Date = g.Date[len("2006-"):]
-	}
-	g.Pct = max(float64(g.Days)*100/float64(max(g.Span, 1)), 2)
-	return g
+	return ""
 }
 
-func svgPct(n float64) string { return strconv.FormatFloat(n, 'f', 2, 64) + "%" }
-
-func (vipGaugeData) tick(i int) string { return svgPct(float64(i) * 100 / 30) }
-
-func (g vipGaugeData) at() string { return svgPct(g.Pct) }
-
-// anchor 让星星底下的字不伸到卡片外面去。
-func (g vipGaugeData) anchor() string {
-	switch {
-	case g.Pct > 86:
-		return "end"
-	case g.Pct < 14:
-		return "start"
-	}
-	return "middle"
+// nightStars 是天上的星：横、竖、多大。
+var nightStars = [][3]float64{
+	{60, 40, 1.4}, {130, 84, 1}, {214, 30, 1.2}, {300, 70, 1.6}, {372, 26, 1}, {440, 92, 1.2}, {520, 40, 1.5}, {590, 76, 1}, {700, 44, 1.3},
+	{250, 120, .9}, {486, 128, 1}, {90, 130, 1.1}, {180, -30, 1.6}, {330, -54, 1.2}, {470, -26, 1.5}, {620, -60, 1.3}, {264, -110, 1.4}, {540, -120, 1.6},
 }
 
 // VIPNoteText 是通知页顶上那条提醒，没有要说的时是空的。app 是哪个外接应用做的（见 forum.VIPNoteApp）。
@@ -251,6 +257,32 @@ type VIPData struct {
 	Boards []*ent.Board // 会员版块
 	Shop   ShopData     // 只有会员那几件；商城没开时是空的
 	Now    time.Time
+}
+
+// sky 是 u 的会员卡画成哪一种。
+func (d VIPData) sky(ctx context.Context, u *ent.User) vipSky {
+	switch {
+	case u == nil || u.VipUntil == nil:
+		return skyNone
+	case !forum.IsVIP(u, d.Now):
+		return skyOver
+	case forum.VIPForever(*u.VipUntil, d.Now):
+		return skyLong
+	case vipDays(ctx, *u.VipUntil, d.Now) < 1:
+		return skyLast
+	}
+	return skyOn
+}
+
+// how 是"查看开通方式"跳到哪里：能用星砂兑换的去那几档，不能的看站长写的说明，都没有时是空的。
+func (d VIPData) how() string {
+	switch {
+	case len(d.Shop.Rows) > 0:
+		return "#get"
+	case d.Set.About != "":
+		return "#about"
+	}
+	return ""
 }
 
 // vipNext 是现在换最便宜的一档，会从哪天算到哪天。

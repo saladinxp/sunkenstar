@@ -1,0 +1,250 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+var (
+	safeWeeds = []seaWeed{{196, -12, .8}, {300, -10, -.6}, {610, -12, .7}, {680, -16, -.9}}
+	portWeeds = []seaWeed{{200, -14, .7}, {420, -10, -.5}, {670, -14, -.8}}
+)
+
+// safeInks 是账号安全这一页的渐变：sf-m 水雷，sf-a、sf-b 里外两层气泡，sf-r、sf-q 舷窗的框（这台和别的），sf-l、sf-d 玻璃后面亮着和暗着。
+// 一页只有一个海底，登录设备那张卡用的也是这一份。
+templ safeInks() {
+	<radialGradient id="sf-m" cx=".36" cy=".3" r=".8"><stop class="cd-c1" offset="0"></stop><stop class="cd-c2" offset="1"></stop></radialGradient>
+	<radialGradient id="sf-a"><stop offset="0" stop-color="#fff" stop-opacity=".06"></stop><stop offset=".72" stop-color="#fff" stop-opacity=".13"></stop><stop offset=".93" stop-color="#fff" stop-opacity=".42"></stop><stop offset="1" stop-color="#fff" stop-opacity=".85"></stop></radialGradient>
+	<radialGradient id="sf-b"><stop offset=".6" stop-color="#ffe9a0" stop-opacity="0"></stop><stop offset=".9" stop-color="#ffe08a" stop-opacity=".34"></stop><stop offset="1" stop-color="#fff3c4" stop-opacity=".95"></stop></radialGradient>
+	<linearGradient id="sf-r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9b0"></stop><stop offset=".5" stop-color="#d3a04a"></stop><stop offset="1" stop-color="#8a5f20"></stop></linearGradient>
+	<linearGradient id="sf-q" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dbe5ee"></stop><stop offset=".5" stop-color="#93a8ba"></stop><stop offset="1" stop-color="#56697b"></stop></linearGradient>
+	<radialGradient id="sf-l" cy=".55"><stop offset="0" stop-color="#fff8dc"></stop><stop offset=".6" stop-color="#ffdc86"></stop><stop offset="1" stop-color="#e9aa3e"></stop></radialGradient>
+	<radialGradient id="sf-d" cy=".4"><stop offset="0" stop-color="#7fa9c8"></stop><stop offset="1" stop-color="#2b5273"></stop></radialGradient>
+}
+
+// safeArt 是被气泡护着的星：一层是密码，开了两步验证外面再多一层金色的。拿着钥匙的水雷是知道密码的人：
+// 只有一层时钥匙已经捅进来了，两层时挡在外面。
+templ safeArt(on bool) {
+	<svg class="sf-art" viewBox="0 0 680 290" aria-hidden="true" focusable="false">
+		if on {
+			<ellipse cx="340" cy="272" rx="130" ry="10" fill="#fff6d2" opacity=".3"></ellipse>
+			<circle cx="340" cy="142" r="128" fill="url(#sf-b)"></circle>
+			<path d="M240 96A112 112 0 0 1 290 44" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".85"></path>
+			@seaStar(340, 146, 3.1, 16, -9, false)
+			<circle cx="340" cy="142" r="80" fill="url(#sf-a)"></circle>
+			<path d="M281 116A66 66 0 0 1 319 80" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".85"></path>
+			@seaMine(178, 112, 15)
+			@mineKey("translate(204 118) rotate(10)")
+			@seaMine(512, 92, 12)
+			@seaMine(520, 208, 13)
+			<path d="M226 84l8 5M218 146l10-3M468 100l-9 4M470 200l-9-4" stroke="#fff" stroke-width="2.2" stroke-linecap="round"></path>
+		} else {
+			<ellipse cx="340" cy="272" rx="84" ry="10" fill="#fff6d2" opacity=".3"></ellipse>
+			@seaStar(340, 156, 3.1, 16, -9, false)
+			<circle cx="340" cy="152" r="80" fill="url(#sf-a)"></circle>
+			<path d="M281 126A66 66 0 0 1 319 90" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".85"></path>
+			@seaMine(262, 104, 15)
+			@mineKey("translate(284 112) rotate(26)")
+			@seaMine(470, 86, 12)
+			@seaMine(500, 214, 13)
+		}
+		<g class="sc-bub"><circle cx="120" cy="190" r="4"></circle><circle cx="110" cy="168" r="3"></circle><circle cx="570" cy="150" r="4"></circle><circle cx="580" cy="128" r="2.6"></circle></g>
+	</svg>
+}
+
+// seaMine 是一颗水雷，r 是它的半径。
+templ seaMine(x, y, r float64) {
+	<path class="sf-spike" d={ mineSpikes(x, y, r) } stroke-width={ ftoa(r * .26) } stroke-linecap="round"></path>
+	<circle cx={ ftoa(x) } cy={ ftoa(y) } r={ ftoa(r) } fill="url(#sf-m)"></circle>
+	<circle cx={ ftoa(x + r*.12) } cy={ ftoa(y + r*.05) } r={ ftoa(r * .62) } fill="#ff5b4d" opacity=".28"></circle>
+	<circle cx={ ftoa(x + r*.12) } cy={ ftoa(y + r*.05) } r={ ftoa(r * .3) } fill="#ff7a66"></circle>
+	<circle cx={ ftoa(x + r*.05) } cy={ ftoa(y - r*.05) } r={ ftoa(r * .1) } fill="#fff"></circle>
+}
+
+templ mineKey(at string) {
+	<path transform={ at } d="M0-9a9 9 0 1 1-.1 0zM0-4a4 4 0 1 0 .1 0zM8-2.5h26V9h-5V2.5h-4V7h-5V2.5H8z" fill="#ffd36b" fill-rule="evenodd"></path>
+}
+
+// porthole 是一台登录着的设备：一扇舷窗，正在用的这台亮着灯。
+templ porthole(phone, here bool) {
+	<svg class="sf-port" viewBox="0 0 120 120" width="112" height="112" aria-hidden="true" focusable="false">
+		if here {
+			<circle class="sc-glow" cx="60" cy="60" r="60" fill="url(#sc-h)"></circle>
+			<circle cx="60" cy="60" r="46" fill="url(#sf-r)"></circle>
+			<circle cx="60" cy="60" r="36" fill="url(#sf-l)"></circle>
+		} else {
+			<circle cx="60" cy="60" r="46" fill="url(#sf-q)"></circle>
+			<circle cx="60" cy="60" r="36" fill="url(#sf-d)"></circle>
+		}
+		<path class="sf-nuts" d="M97.9 75.7v0M75.7 97.9v0M44.3 97.9v0M22.1 75.7v0M22.1 44.3v0M44.3 22.1v0M75.7 22.1v0M97.9 44.3v0" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"></path>
+		<g class={ templ.KV("sf-lit", here), templ.KV("sf-dim", !here) }>
+			if phone {
+				<rect x="48" y="40" width="24" height="42" rx="5"></rect>
+				<rect class="sf-scr" x="51.5" y="45" width="17" height="29" rx="2"></rect>
+			} else {
+				<path d="M43 43h34a4 4 0 0 1 4 4v24H39V47a4 4 0 0 1 4-4zM32 74h56l-4 6H36z"></path>
+				<rect class="sf-scr" x="42.5" y="46.5" width="35" height="21" rx="1.5"></rect>
+			}
+		</g>
+		<path d="M36 48A28 28 0 0 1 50 34" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"></path>
+	</svg>
+}
+
+// settingsTwoFactor 是账号设置里的"两步验证"一节。
+templ settingsTwoFactor(d SettingsData) {
+	{{ on := d.TwoFactor != nil }}
+	<section class="card settings-sec sf-card" id="twofactor" aria-labelledby="twofactor-h">
+		<div class="fig sc sf">
+			@seaBed(290, false, true, safeWeeds) {
+				@safeInks()
+			}
+			@safeArt(on)
+			<b class={ "lk-tell sf-in", templ.KV("is-on", on) }>
+				if d.HasPassword {
+					{ i18n.T(ctx, "2fa.fig_pass") }
+				} else {
+					{ i18n.T(ctx, "2fa.fig_login") }
+				}
+			</b>
+			if on {
+				<b class="lk-tell sf-out">{ i18n.T(ctx, "2fa.fig_code") }</b>
+			}
+		</div>
+		<div class="sf-text">
+			@settingsMsgs(d, "twofactor")
+			<h2 id="twofactor-h">
+				if on {
+					{ i18n.T(ctx, "2fa.say_on") }
+				} else if d.HasPassword {
+					@figSay("2fa.say_off", i18n.T(ctx, "2fa.say_off_em"))
+				} else {
+					{ i18n.T(ctx, "2fa.say_none") }
+				}
+			</h2>
+			if on {
+				<p>{ i18n.T(ctx, "2fa.on_text") }</p>
+				<p class={ "tf-state", templ.KV("tf-low", d.TwoFactor.Recovery <= 2) }>
+					<span>{ i18n.T(ctx, "2fa.since", i18n.RelTime(ctx, d.TwoFactor.Since)) }</span>
+					<span class="sep">·</span>
+					<span>{ i18n.T(ctx, "2fa.left", d.TwoFactor.Recovery) }</span>
+				</p>
+				<div class="sf-acts">
+					@twoFactorAct(d, "recovery", "2fa.renew", "2fa.renew_hint", "2fa.renew_btn")
+					@twoFactorAct(d, "off", "2fa.turn_off", "2fa.off_hint", "2fa.off_btn")
+				</div>
+			} else {
+				<p>{ i18n.T(ctx, "2fa.intro") }</p>
+				<form method="post" action="/settings/2fa/setup" class="sf-go">
+					if d.HasPassword {
+						{{ e := d.secErr(ctx, "twofactor", "password") }}
+						<div class={ templ.KV("has-err", e != "") }>
+							<input id="tf-password" name="password" type="password" required autocomplete="current-password" aria-label={ i18n.T(ctx, "passkey.password") } placeholder={ i18n.T(ctx, "2fa.pass_ph") }/>
+							if e != "" {
+								<p class="field-err">{ e }</p>
+							}
+						</div>
+					}
+					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "2fa.start") }</button>
+				</form>
+			}
+		</div>
+	</section>
+}
+
+// settingsDevices 是"登录设备"一节：还登录着的浏览器，可以退出其中一个，或者只留这一个。
+// 前三台画成舷窗（这台在最前面），再多的在下面一行一台。
+templ settingsDevices(d SettingsData) {
+	{{ top, more := d.ports() }}
+	<section class="card settings-sec sf-card" id="devices" aria-labelledby="devices-h">
+		<header class="sf-head">
+			<h2 id="devices-h">{ i18n.T(ctx, "device.heading") }</h2>
+			@settingsMsgs(d, "devices")
+		</header>
+		if len(top) > 0 {
+			<div class={ "fig sc sf-ports", "is-" + itoa(len(top)) }>
+				<svg class="sc-sea" viewBox="330 -200 200 200" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false"><use href="#sc-sea"></use></svg>
+				<ul>
+					for _, x := range top {
+						@portItem(x, x.ID == d.Device)
+					}
+				</ul>
+			</div>
+		}
+		if len(more) > 0 {
+			<ul class="pk-list sf-more">
+				for _, x := range more {
+					@deviceRow(x)
+				}
+			</ul>
+		}
+		if d.MoreDevices > 0 {
+			<p class="hint sf-rest">{ i18n.T(ctx, "device.more", d.MoreDevices) }</p>
+		}
+		<div class="sf-foot">
+			<p>{ i18n.T(ctx, "device.intro", int(forum.SessionTTL.Hours()/24)) }</p>
+			if len(d.Devices) > 1 {
+				<form method="post" action="/settings/devices/others">
+					<button class="btn btn-ghost" type="submit">{ i18n.T(ctx, "device.others") }</button>
+				</form>
+			}
+		</div>
+	</section>
+}
+
+templ portItem(x *ent.Session, here bool) {
+	<li class="sf-dev">
+		@porthole(isPhone(x.UserAgent), here)
+		<b title={ x.UserAgent }>{ deviceName(ctx, x.UserAgent) }</b>
+		<span class="sf-tag">
+			if here {
+				<span class="tag tag-on">{ i18n.T(ctx, "device.this") }</span>
+			}
+		</span>
+		<small>
+			if here {
+				@deviceSince(x)
+			} else {
+				@deviceSeen(x)
+			}
+			if x.IP != "" {
+				<span>{ x.IP }</span>
+			}
+		</small>
+		@deviceOut(x)
+	</li>
+}
+
+templ deviceSince(x *ent.Session) {
+	<time datetime={ isoTime(x.CreatedAt) } title={ fullTime(x.CreatedAt) }>{ i18n.T(ctx, "device.since", i18n.RelTime(ctx, x.CreatedAt)) }</time>
+}
+
+templ deviceSeen(x *ent.Session) {
+	<time datetime={ isoTime(forum.LastSeen(x)) } title={ fullTime(forum.LastSeen(x)) + " · " + i18n.T(ctx, "device.since", i18n.RelTime(ctx, x.CreatedAt)) }>{ i18n.T(ctx, "device.seen", i18n.RelTime(ctx, forum.LastSeen(x))) }</time>
+}
+
+templ deviceOut(x *ent.Session) {
+	<form method="post" action={ templ.SafeURL("/settings/devices/" + itoa(x.ID) + "/delete") }>
+		<button class="btn btn-ghost btn-sm" type="submit" aria-label={ i18n.T(ctx, "device.out_named", deviceName(ctx, x.UserAgent)) }>{ i18n.T(ctx, "device.out") }</button>
+	</form>
+}
+
+// deviceRow 是舷窗放不下的，一行一台。这台总在最前面，不会排到这里。
+templ deviceRow(x *ent.Session) {
+	<li class="pk-item">
+		<span class="pk-ico" aria-hidden="true">
+			@deviceIcon(isPhone(x.UserAgent), 18)
+		</span>
+		<span class="pk-text">
+			<span class="dev-name"><b title={ x.UserAgent }>{ deviceName(ctx, x.UserAgent) }</b></span>
+			<span class="pk-meta">
+				@deviceSeen(x)
+				if x.IP != "" {
+					<span class="sep">·</span>
+					<span>{ x.IP }</span>
+				}
+			</span>
+		</span>
+		@deviceOut(x)
+	</li>
+}

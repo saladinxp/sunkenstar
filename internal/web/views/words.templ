@@ -5,98 +5,102 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// WordsAdminPage 是后台的"敏感词"：三张词表并排（窄屏上一张一张往下排），下面是怎么算命中和"试一试"。
+// WordsAdminPage 是后台的"敏感词"：图上三条路，下面各接着那张词表（窄屏上一张一张往下排），再下面是"试一试"。
 // "试一试"在同一个表单里，按的是表单里还没保存的词表：有脚本时 HTMX 只换结果那一块，没有时整页提交。
 templ WordsAdminPage(p Page, d WordsData) {
-	@Layout(p) {
-		<div class="admin-wrap">
-			@adminNav(p, "words")
-			<div class="admin-main words-admin">
-				<p class="chip-mono">WATCHED WORDS</p>
-				<h1 class="form-title">{ i18n.T(ctx, "words.heading") }</h1>
-				<p class="inv-intro">{ i18n.T(ctx, "words.intro") }</p>
-				if d.Saved {
-					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "words.saved") }</p>
-				}
-				<form method="post" action="/admin/words" class="words-form">
-					<div class="words-lists">
+	@deskPage(p, "words", i18n.T(ctx, "words.heading"), i18n.T(ctx, "words.intro"), nil) {
+		if d.Saved {
+			<p class="callout callout-ok" role="status">{ i18n.T(ctx, "words.saved") }</p>
+		}
+		<form method="post" action="/admin/words" class="wd-form">
+			<section class="card dk-card">
+				<div class="fig sc wd">
+					<div class="wd-road">
+						@seaBed(266, true, false, laneWeeds) {
+							@laneInks()
+						}
+						@seaAgain(290)
+						@seaAgain(290)
+						<b class="wd-sky">{ i18n.T(ctx, "words.sky") }</b>
 						for _, l := range d.wordsLists() {
-							<div class={ "card", "words-list", "words-" + l.Name, templ.KV("has-err", d.Errors[l.Name] != "") }>
-								<div class="words-list-head">
-									<label for={ "words-" + l.Name }>
-										@wordsGlyph(l.Name)
-										{ i18n.T(ctx, "words."+l.Name) }
-									</label>
+							<div class={ "wd-row", "is-" + l.Name, templ.KV("has-err", d.Errors[l.Name] != "") }>
+								<div class="wd-lane">
+									@laneArt(l.Name)
+									@laneSay(l)
+									<b class="lk-tell">{ i18n.T(ctx, "words.to_"+l.Name) }</b>
+								</div>
+								<div class="wd-head">
+									<label for={ "words-" + l.Name }>{ i18n.T(ctx, "words."+l.Name) }</label>
 									<span
-										class="words-n"
 										data-word-count={ "#words-" + l.Name }
 										data-zero={ i18n.T(ctx, "words.count_zero") }
 										data-one={ i18n.T(ctx, "words.count_one") }
 										data-many={ i18n.T(ctx, "words.count") }
 									>{ wordsCount(ctx, l.Count) }</span>
+									<p id={ "words-" + l.Name + "-desc" }>{ i18n.T(ctx, "words."+l.Name+"_desc") }</p>
 								</div>
-								<p class="words-desc" id={ "words-" + l.Name + "-desc" }>{ i18n.T(ctx, "words."+l.Name+"_desc") }</p>
-								<textarea
-									id={ "words-" + l.Name }
-									name={ l.Name }
-									rows="12"
-									data-fixed
-									spellcheck="false"
-									autocomplete="off"
-									placeholder={ i18n.T(ctx, "words."+l.Name+"_ph") }
-									aria-describedby={ "words-" + l.Name + "-desc" }
-									if d.Errors[l.Name] != "" {
-										aria-invalid="true"
+								<div class="wd-list">
+									<textarea
+										id={ "words-" + l.Name }
+										name={ l.Name }
+										rows="8"
+										data-fixed
+										spellcheck="false"
+										autocomplete="off"
+										placeholder={ i18n.T(ctx, "words."+l.Name+"_ph") }
+										aria-describedby={ "words-" + l.Name + "-desc" }
+										if d.Errors[l.Name] != "" {
+											aria-invalid="true"
+										}
+									>{ l.Text }</textarea>
+									if msg := errText(ctx, d.Errors, l.Name); msg != "" {
+										<p class="field-err" role="alert">{ msg }</p>
 									}
-								>{ l.Text }</textarea>
-								if msg := errText(ctx, d.Errors, l.Name); msg != "" {
-									<p class="field-err" role="alert">{ msg }</p>
-								}
+								</div>
 							</div>
 						}
 					</div>
-					<div class="words-foot">
-						<details class="words-rules">
-							<summary>{ i18n.T(ctx, "words.rules") }</summary>
-							<ul>
-								<li>{ i18n.T(ctx, "words.rule_case") }</li>
-								<li>{ i18n.T(ctx, "words.rule_cjk") }</li>
-								<li>{ i18n.T(ctx, "words.rule_ascii") }</li>
-								<li>{ i18n.T(ctx, "words.rule_order") }</li>
-								<li>{ i18n.T(ctx, "words.limits") }</li>
-							</ul>
-						</details>
-						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "words.save") }</button>
+				</div>
+				<div class="dk-foot dk-save">
+					<details class="wd-rules">
+						<summary>{ i18n.T(ctx, "words.rules") }</summary>
+						<ul>
+							<li>{ i18n.T(ctx, "words.rule_case") }</li>
+							<li>{ i18n.T(ctx, "words.rule_cjk") }</li>
+							<li>{ i18n.T(ctx, "words.rule_ascii") }</li>
+							<li>{ i18n.T(ctx, "words.rule_order") }</li>
+							<li>{ i18n.T(ctx, "words.limits") }</li>
+						</ul>
+					</details>
+					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "words.save") }</button>
+				</div>
+			</section>
+			<section id="try" class="card dk-card">
+				<header>
+					<h2><label for="words-sample">{ i18n.T(ctx, "words.try") }</label></h2>
+				</header>
+				<div class="dk-f wd-try">
+					<textarea id="words-sample" name="sample" rows="3" maxlength={ itoa(WordSampleMax) } placeholder={ i18n.T(ctx, "words.try_ph") }>{ d.Sample }</textarea>
+					<div id="words-result" class="words-result" aria-live="polite">
+						if d.Result != nil {
+							@WordsResult(*d.Result)
+						}
 					</div>
-					<section id="try" class="words-try">
-						<div class="section-title">
-							@label("words.try", "TRY IT")
-						</div>
-						<div class="card words-try-card">
-							<label class="sr-only" for="words-sample">{ i18n.T(ctx, "words.try") }</label>
-							<textarea id="words-sample" name="sample" rows="4" maxlength={ itoa(WordSampleMax) } placeholder={ i18n.T(ctx, "words.try_ph") }>{ d.Sample }</textarea>
-							<div class="words-try-bar">
-								<span class="hint">{ i18n.T(ctx, "words.try_hint") }</span>
-								<button
-									class="btn btn-ghost"
-									type="submit"
-									formaction="/admin/words/test#try"
-									hx-post="/admin/words/test"
-									hx-target="#words-result"
-									hx-swap="innerHTML"
-									hx-disabled-elt="this"
-								>{ i18n.T(ctx, "words.try_btn") }</button>
-							</div>
-							<div id="words-result" class="words-result" aria-live="polite">
-								if d.Result != nil {
-									@WordsResult(*d.Result)
-								}
-							</div>
-						</div>
-					</section>
-				</form>
-			</div>
-		</div>
+				</div>
+				<div class="dk-foot dk-save">
+					<p>{ i18n.T(ctx, "words.try_hint") }</p>
+					<button
+						class="btn btn-primary"
+						type="submit"
+						formaction="/admin/words/test#try"
+						hx-post="/admin/words/test"
+						hx-target="#words-result"
+						hx-swap="innerHTML"
+						hx-disabled-elt="this"
+					>{ i18n.T(ctx, "words.try_btn") }</button>
+				</div>
+			</section>
+		</form>
 	}
 }
 

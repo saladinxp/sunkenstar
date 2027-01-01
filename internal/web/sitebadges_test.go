@@ -59,7 +59,7 @@ func TestSiteBadgePages(t *testing.T) {
 	}
 	res, html := e.do(admin, "GET", "/admin/badges", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "还没有时，做新的表单是打开的", html, `id="new-badge" open`, "论坛自带 17 枚勋章", `value="anchor"`, `title="船锚"`)
+	contains(t, "还没有时，做新的表单是打开的", html, `id="new-badge"`, "还没有自己的勋章", "论坛自带 17 枚勋章", `value="anchor"`, `title="船锚"`)
 	_, html = e.do(alice, "GET", "/u/alice?tab=badges", nil, nil)
 	contains(t, "没做过时", html, "共 17 枚")
 	lacksText(t, "没做过时没有本站那一组", html, "本站</h2>")
@@ -75,10 +75,17 @@ func TestSiteBadgePages(t *testing.T) {
 		t.Fatalf("做出来的：%+v", bs)
 	}
 	id := strconv.Itoa(bs[0].Site)
-	goesTo(t, "做好以后跳回来", res, "/admin/badges?at="+id+"&done=new#badge-"+id)
+	goesTo(t, "做好以后跳回来", res, "/admin/badges?at="+id+"&done=new")
 	_, html = e.do(admin, "GET", res.Header.Get("Location"), nil, nil)
 	contains(t, "做好以后", html, "已创建。填写用户名后即可发放。", `id="badge-`+id+`"`, "内测功臣")
-	lacksText(t, "有了以后，做新的收着", html, `id="new-badge" open`)
+	lacksText(t, "有了以后先看宝箱", html, `id="new-badge"`, "还没有自己的勋章")
+	_, html = e.do(admin, "GET", "/admin/badges?new=1", nil, nil)
+	contains(t, "再做一枚", html, `id="new-badge"`, `name="name"`, `href="/admin/badges"`)
+	_, html = e.do(admin, "GET", "/admin/badges?open="+id+"&edit=1", nil, nil)
+	contains(t, "改一枚", html, `id="badge-`+id+`"`, `value="内测功臣"`, `value="silver" checked`, `value="rocket" checked`, `href="/admin/badges?open=`+id+`"`)
+	lacksText(t, "改的时候没有发放", html, `/give"`)
+	_, html = e.do(admin, "GET", "/admin/badges?open=999", nil, nil)
+	contains(t, "没有这一枚时是第一枚", html, `id="badge-`+id+`"`)
 
 	// 从 alice 的主页过来，名字已经填好；发给她。
 	_, html = e.do(admin, "GET", "/u/alice", nil, nil)
@@ -150,5 +157,5 @@ func TestSiteBadgePages(t *testing.T) {
 	// 英文界面
 	e.do(admin, "GET", "/lang/en", nil, nil)
 	_, html = e.do(admin, "GET", "/admin/badges", nil, nil)
-	contains(t, "英文", html, "Make a badge", "Gold and silver show next to names in threads.")
+	contains(t, "英文", html, "No badges of your own yet", "Gold and silver show next to names in threads.")
 }

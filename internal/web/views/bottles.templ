@@ -1,0 +1,123 @@
+package views
+
+import "sunkenstar/internal/i18n"
+
+var bottleWeeds = []seaWeed{{48, -16, .8}, {230, -10, -.6}, {428, -12, .85}, {628, -10, -.62}, {822, -16, .85}}
+
+// bottleInks 是漂流瓶的渐变：bt-g 玻璃，bt-p、bt-q 里面的信（寄得出去的和寄不出去的），bt-c 木塞，bt-u 浮上去的那道光。
+templ bottleInks() {
+	<linearGradient id="bt-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9fbff" stop-opacity=".9"></stop><stop offset=".3" stop-color="#8fd3dc" stop-opacity=".42"></stop><stop offset="1" stop-color="#2f8f9f" stop-opacity=".72"></stop></linearGradient>
+	<linearGradient id="bt-p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffdf2"></stop><stop offset=".6" stop-color="#fbe9bd"></stop><stop offset="1" stop-color="#e5c27c"></stop></linearGradient>
+	<linearGradient id="bt-q" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5dee5"></stop><stop offset="1" stop-color="#8fa3b3"></stop></linearGradient>
+	<linearGradient id="bt-c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9a673"></stop><stop offset="1" stop-color="#8a5a34"></stop></linearGradient>
+	<linearGradient id="bt-u" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6d2" stop-opacity=".5"></stop><stop offset="1" stop-color="#fff6d2" stop-opacity="0"></stop></linearGradient>
+}
+
+// bottle 是一只装着信的瓶子，中心在 (x, y)，转 turn 度。on 是寄得出去的。
+templ bottle(x, y, turn int, size float64, on bool) {
+	<g transform={ bottleAt(x, y, turn, size) }>
+		<path d="M50-7h15q4 0 4 4v6q0 4-4 4H50z" fill="url(#bt-c)"></path>
+		<path d="M-38-20H14C29-20 30-9 42-9H53q3 0 3 3V6q0 3-3 3H42C30 9 29 20 14 20H-38Q-54 20-54 4V-4Q-54-20-38-20z" fill="url(#bt-g)"></path>
+		if on {
+			<path d="M-36-11H14q6 0 6 6V5q0 6-6 6h-50q-5 0-5-11t5-11z" fill="url(#bt-p)"></path>
+			<ellipse cx="-36" cy="0" rx="5" ry="11" fill="#fff8e0"></ellipse>
+			<path d="M-36-6q4 1 3 6t-4 4" fill="none" stroke="#c9a25a" stroke-width="1.6" stroke-linecap="round"></path>
+			<path d="M-14-11h9V11h-9z" fill="#e2574c"></path>
+			<circle cx="-9.5" cy="0" r="6" fill="#c23a33"></circle>
+		} else {
+			<path d="M-36-11H14q6 0 6 6V5q0 6-6 6h-50q-5 0-5-11t5-11z" fill="url(#bt-q)"></path>
+			<ellipse cx="-36" cy="0" rx="5" ry="11" fill="#b9c7d2"></ellipse>
+			<path d="M-36-6q4 1 3 6t-4 4" fill="none" stroke="#7f93a3" stroke-width="1.6" stroke-linecap="round"></path>
+			<path d="M-14-11h9V11h-9z" fill="#8a97a3"></path>
+			<circle cx="-9.5" cy="0" r="6" fill="#76848f"></circle>
+		}
+		<rect x="48" y="-11" width="9" height="22" rx="4" fill="#fff" opacity=".55"></rect>
+		<g fill="none" stroke="#fff" stroke-linecap="round"><path d="M-42-13Q-36-16-28-15.5H8" stroke-width="3.5" opacity=".92"></path><path d="M-46 9Q-43 14-36 14.5" stroke-width="2.2" opacity=".6"></path></g>
+	</g>
+}
+
+// bottleArt 是一种邮件的漂流瓶：寄得出去的浮在水面上，寄不出去的沉在海底。k 是第几只，每只歪得不一样。
+// flip 是这种邮件有自己的开关，两样都画着，由样式跟着开关切换。
+templ bottleArt(k int, on, flip bool) {
+	<svg class="lk-art" viewBox="0 0 200 288" width="208" height="300" aria-hidden="true" focusable="false">
+		if on {
+			<g class="bt-up">
+				<path d="M84 52 58 288H142L116 52z" fill="url(#bt-u)"></path>
+				<circle class="sc-glow" cx="100" cy="22" r="78" fill="url(#sc-h)" opacity=".75"></circle>
+				@bottle(97, 24, []int{-16, 13, -10, 17}[k], 1.18, true)
+				<path class="bt-wet" d="M26 44q18 7 37 0t37 0 37 0 37 0q-10 22-74 22T26 44z"></path>
+				<path d="M30 45q16 5 33 0t37 0 37 0 33 0" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="2" stroke-linecap="round"></path>
+				<g class="sc-bub"><circle cx="92" cy="96" r="4.5"></circle><circle cx="108" cy="118" r="3"></circle><circle cx="96" cy="160" r="3.5"></circle><circle cx="104" cy="196" r="2.4"></circle></g>
+			</g>
+		}
+		if !on || flip {
+			<g class="bt-low">
+				<ellipse cx="100" cy="232" rx="60" ry="7" fill="#00101f" opacity=".2"></ellipse>
+				@bottle([]int{96, 104, 98, 102}[k], 210, []int{-9, 171, 7, 188}[k], 1.1, false)
+				<path class="sc-sand" d="M36 236Q66 222 100 231T168 230Q160 244 100 244T36 236z"></path>
+				if k%2 == 0 {
+					<g class="sc-bub"><circle cx="70" cy="184" r="2.6"></circle><circle cx="64" cy="166" r="3.6"></circle><circle cx="70" cy="148" r="2"></circle></g>
+				} else {
+					<g class="sc-bub"><circle cx="132" cy="182" r="3"></circle><circle cx="138" cy="164" r="2"></circle></g>
+				}
+			</g>
+		}
+	</svg>
+}
+
+// bottleRow 是图上的一种邮件：瓶子、能不能寄出、名字和说明。children 是它的开关，没有开关的留空。
+templ bottleRow(k int, key string, on, flip bool) {
+	<section class={ "lk-row", "bt-" + key, templ.KV("bt-flip", flip) }>
+		@bottleArt(k, on, flip)
+		if on {
+			<b class="lk-tell bt-yes">{ i18n.T(ctx, "mail.fig_yes") }</b>
+		}
+		if !on {
+			<b class="lk-tell bt-dim">{ i18n.T(ctx, "mail.fig_no") }</b>
+		} else if flip {
+			<b class="lk-tell bt-dim bt-no">{ i18n.T(ctx, "mail.fig_shut") }</b>
+		}
+		<div>
+			<h3 id={ "bt-h-" + key }>{ i18n.T(ctx, "mail.fig_"+key) }</h3>
+			<small>{ i18n.T(ctx, "mail.fig_"+key+"_text") }</small>
+			{ children... }
+		</div>
+	</section>
+}
+
+// bottleSwitch 是瓶子下面的开关，管的是下面 form 那张表单里的 name。有脚本时一点就存，没有脚本时跟着那张表单的"保存"。
+// form 是空的时候只是画着，点不了。
+templ bottleSwitch(key, form, name string, on bool) {
+	if form == "" {
+		<input class="tgl" type="checkbox" role="switch" name={ name } value="1" disabled checked?={ on } aria-labelledby={ "bt-h-" + key }/>
+	} else {
+		<input class="tgl" type="checkbox" role="switch" name={ name } value="1" checked?={ on } form={ form } aria-labelledby={ "bt-h-" + key } data-auto-submit/>
+	}
+}
+
+// mailFig 是"邮件"页最上面那幅图：四种邮件现在寄不寄得出去。
+templ mailFig(d MailData) {
+	<div class="fig sc lk bt">
+		<h2 class="fig-say" role="status">
+			if d.On {
+				@figSay("mail.say_on", d.by(ctx))
+			} else {
+				@figSay("mail.say_off", i18n.T(ctx, "mail.say_off_em"))
+			}
+		</h2>
+		<div class="lk-road">
+			@seaBed(266, true, false, bottleWeeds) {
+				@bottleInks()
+			}
+			@seaAgain(290)
+			@bottleRow(0, "reset", d.On, false)
+			@bottleRow(1, "link", d.On, false)
+			@bottleRow(2, "verify", d.On, d.On) {
+				@bottleSwitch("verify", d.verifyForm(), "verify", d.On && d.Form.Verify)
+			}
+			@bottleRow(3, "note", d.On, d.On) {
+				@bottleSwitch("note", d.noteForm(), "on", d.On && d.Notes.On)
+			}
+		</div>
+	</div>
+}

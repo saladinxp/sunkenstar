@@ -36,6 +36,20 @@ func (d WordsData) wordsLists() []wordList {
 	}
 }
 
+// first 是画在图上的那个词：词表里的第一个，替换表还有换成什么。词表空着时都是空的。
+func (l wordList) first() (from, to string) {
+	if l.Name == "replace" {
+		if subs := forum.WordSubLines(l.Text); len(subs) > 0 {
+			return subs[0].From, subs[0].Shown()
+		}
+		return "", ""
+	}
+	if words := forum.WordLines(l.Text); len(words) > 0 {
+		return words[0], ""
+	}
+	return "", ""
+}
+
 // wordsCount 是词表标题旁边的"12 个"。
 func wordsCount(ctx context.Context, n int) string {
 	switch n {

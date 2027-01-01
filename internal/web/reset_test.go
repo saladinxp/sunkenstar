@@ -262,7 +262,7 @@ func TestResetWithoutMail(t *testing.T) {
 		t.Fatal("没配邮件时不应该生成令牌")
 	}
 	_, html := e.do(admin, "GET", "/admin/mail", nil, nil)
-	if !strings.Contains(html, "用户目前无法自行找回密码、用邮件登录") || strings.Contains(html, "/admin/mail/test") {
+	if !strings.Contains(html, "有用户忘记密码时，可以在其个人主页生成重置链接") || strings.Contains(html, "/admin/mail/test") {
 		t.Fatal("后台应该说明怎么配置邮件")
 	}
 

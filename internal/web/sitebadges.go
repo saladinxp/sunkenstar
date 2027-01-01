@@ -14,12 +14,14 @@ import (
 	"sunkenstar/internal/web/views"
 )
 
-// siteBadgesAdmin 是后台的"勋章"页 GET /admin/badges。?open=ID 看那一枚都有谁；?to=用户名 是从他的主页过来的，发给谁先填上。
+// siteBadgesAdmin 是后台的"勋章"页 GET /admin/badges。?open=ID 选中那一枚（加 &edit=1 是改它），
+// ?new=1 做一枚新的；?to=用户名 是从他的主页过来的，发给谁先填上。
 // 做完一件事跳回来时地址里带着 at（哪一枚）和 done（什么事），页面上说一声。
 func (s *Server) siteBadgesAdmin(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	s.renderSiteBadges(w, r, http.StatusOK, func(d *views.SiteBadgesData) {
 		d.Open, _ = strconv.Atoi(q.Get("open"))
+		d.New, d.Edit = q.Get("new") == "1", q.Get("edit") == "1"
 		d.To = q.Get("to")
 		d.At, _ = strconv.Atoi(q.Get("at"))
 		ctx := r.Context()
@@ -55,7 +57,7 @@ func (s *Server) renderSiteBadges(w http.ResponseWriter, r *http.Request, status
 		return
 	}
 	fill(&d)
-	if d.Open > 0 {
+	if d.Pick(); d.Open > 0 {
 		if d.People, err = s.svc.SiteBadgeHolders(ctx, d.Open); err != nil {
 			s.serverError(w, r, err)
 			return
@@ -64,16 +66,12 @@ func (s *Server) renderSiteBadges(w http.ResponseWriter, r *http.Request, status
 	s.render(w, r, status, views.SiteBadgesPage(s.page(r, i18n.T(ctx, "sitebadge.heading")), d))
 }
 
-// siteBadgeDone 跳回那一枚勋章，说一声做完了什么。
+// siteBadgeDone 跳回那一枚勋章，说一声做完了什么。不带 #：那句话在最上面，宝箱紧跟着。
 func siteBadgeDone(w http.ResponseWriter, r *http.Request, id int, q url.Values) {
 	if id > 0 {
 		q.Set("at", strconv.Itoa(id))
 	}
-	to := "/admin/badges?" + q.Encode()
-	if id > 0 {
-		to += "#badge-" + strconv.Itoa(id)
-	}
-	http.Redirect(w, r, to, http.StatusSeeOther)
+	http.Redirect(w, r, "/admin/badges?"+q.Encode(), http.StatusSeeOther)
 }
 
 // siteBadgeSave 做一枚新勋章 POST /admin/badges，或者改一枚 POST /admin/badges/{id}。
@@ -122,6 +120,7 @@ func (s *Server) siteBadgeSave(w http.ResponseWriter, r *http.Request) {
 			// 刚传的图没存进勋章，重新选一次；原来的图还在。
 			in.Image = old.Image
 			d.At, d.In, d.Errors, d.PicErr = id, in, errs, pic
+			d.Open, d.New, d.Edit = id, id == 0, id > 0
 		})
 	}
 	image, vals := "", map[string]string{}
@@ -207,12 +206,12 @@ func (s *Server) siteBadgeGive(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.As(err, &fe):
 		s.renderSiteBadges(w, r, http.StatusUnprocessableEntity, func(d *views.SiteBadgesData) {
-			d.At, d.Give, d.Errors = id, to, fe
+			d.At, d.Open, d.Give, d.Errors = id, id, to, fe
 		})
 	case err != nil:
 		s.handleErr(w, r, err)
 	default:
-		siteBadgeDone(w, r, id, url.Values{"done": {"give"}, "n": {strconv.Itoa(n)}, "open": {strconv.Itoa(id)}})
+		siteBadgeDone(w, r, id, url.Values{"done": {"give"}, "n": {strconv.Itoa(n)}})
 	}
 }
 
@@ -232,7 +231,7 @@ func (s *Server) siteBadgeTake(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
-	siteBadgeDone(w, r, id, url.Values{"done": {"take"}, "open": {strconv.Itoa(id)}})
+	siteBadgeDone(w, r, id, url.Values{"done": {"take"}})
 }
 
 // siteBadgeDelete 删掉一枚勋章 POST /admin/badges/{id}/delete，发出去的也没有了。

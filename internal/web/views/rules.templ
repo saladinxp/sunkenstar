@@ -365,41 +365,49 @@ templ IPBanPage(p Page, d IPBanData) {
 			</p>
 		}
 		<section class="card dk-card">
-			{{ now := d.now(ctx) }}
-			@deskLead(now.Icon, now.Tone, now.Title, now.Text)
 			<form method="post" action="/admin/ip">
+				<div class="fig sc su">
+					@figModes("kind", d.kind(), i18n.T(ctx, "ipban.kind"), d.kinds(ctx))
+					<h2 class="fig-say">
+						<span class="if-all">
+							@figSay("ipban.say_all", i18n.T(ctx, "ipban.say_all_em"))
+						</span>
+						<span class="if-read">
+							@figSay("ipban.say_read", i18n.T(ctx, "ipban.say_read_em"))
+						</span>
+					</h2>
+					<div class="su-sea">
+						@seaBed(330, false, true, subWeeds) {
+							@subInks()
+						}
+						@subArt()
+						<label class={ "su-plate", templ.KV("has-err", d.Errors["net"] != "") }>
+							<small>{ i18n.T(ctx, "ipban.net") }</small>
+							<input id="ip-net" name="net" type="text" maxlength="60" value={ d.Net } placeholder="203.0.113.7" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="ip-hint" required/>
+						</label>
+					</div>
+				</div>
+				<div class="dk-f su-hint">
+					@fieldErr(d.Errors, "net")
+					<p class="hint" id="ip-hint">{ i18n.T(ctx, "ipban.net_hint") }</p>
+				</div>
 				<div class="dk-f dk-pair">
 					<div>
-						<label class="dk-l" for="ip-net">{ i18n.T(ctx, "ipban.net") }</label>
-						<input id="ip-net" name="net" type="text" maxlength="60" value={ d.Net } placeholder="203.0.113.7" spellcheck="false" autocomplete="off" required/>
-						@fieldErr(d.Errors, "net")
-						<p class="hint">{ i18n.T(ctx, "ipban.net_hint") }</p>
+						<fieldset>
+							<legend class="dk-l">{ i18n.T(ctx, "ipban.duration") }</legend>
+							<div class="dk-pick">
+								for _, dur := range forum.BanDurations {
+									@pickRadio("duration", dur, d.Duration, i18n.T(ctx, "ban.dur."+dur))
+								}
+							</div>
+							@fieldErr(d.Errors, "duration")
+						</fieldset>
 					</div>
 					<div>
 						<label class="dk-l" for="ip-note">{ i18n.T(ctx, "ipban.note") }<small>{ i18n.T(ctx, "ipban.note_hint") }</small></label>
 						<input id="ip-note" name="note" type="text" maxlength="100" value={ d.Note } autocomplete="off"/>
 						@fieldErr(d.Errors, "note")
 					</div>
-				</div>
-				<div class="dk-f">
-					<fieldset>
-						<legend class="dk-l">{ i18n.T(ctx, "ipban.duration") }</legend>
-						<div class="dk-pick">
-							for _, dur := range forum.BanDurations {
-								@pickRadio("duration", dur, d.Duration, i18n.T(ctx, "ban.dur."+dur))
-							}
-						</div>
-						@fieldErr(d.Errors, "duration")
-					</fieldset>
-				</div>
-				<div class="dk-f">
-					<fieldset>
-						<legend class="dk-l">{ i18n.T(ctx, "ipban.kind") }</legend>
-						<div class="dk-kinds">
-							@deskKind("kind", "all", d.kind(), "ban", "red", i18n.T(ctx, "ipban.kind_all"), i18n.T(ctx, "ipban.kind_all_hint"))
-							@deskKind("kind", "read", d.kind(), "eye", "warn", i18n.T(ctx, "ipban.kind_read"), i18n.T(ctx, "ipban.kind_read_hint"))
-						</div>
-					</fieldset>
 				</div>
 				<div class="dk-foot dk-save">
 					<p>{ i18n.T(ctx, "ipban.mine", d.Mine) }</p>
@@ -423,11 +431,7 @@ templ IPBanPage(p Page, d IPBanData) {
 				<ul class="dk-care ip-list">
 					for _, b := range d.Bans {
 						<li class={ templ.KV("is-past", b.Expired(d.Now)) }>
-							if b.Read {
-								@deskTile("eye", "warn")
-							} else {
-								@deskTile("ban", "red")
-							}
+							@subMini(b, b.Expired(d.Now))
 							<div>
 								<b class="ip-net">{ b.Net }</b>
 								<p>

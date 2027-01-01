@@ -2,6 +2,8 @@ package views
 
 import (
 	"context"
+	"net/url"
+	"slices"
 
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
@@ -58,13 +60,15 @@ var siteGlyphs = map[string]medalGlyph{
 type SiteBadgesData struct {
 	Items   []forum.Badge
 	Holders map[string]int
-	Open    int                 // 展开看都有谁的那一枚
-	People  []forum.BadgeHolder // 那一枚都发给了谁
+	Open    int                 // 选中的是哪一枚，没说、说错了时是刚动过的那枚，再没有就是第一枚
+	New     bool                // 做一枚新的
+	Edit    bool                // 改选中的这一枚
+	People  []forum.BadgeHolder // 选中的那一枚都发给了谁
 	To      string              // 从某个人的主页过来时，发给谁先填上
 	Upload  bool                // 能不能传图
 	MaxMB   int
 
-	At     int                  // 出错的、刚动过的是哪一枚，0 是最下面新做的
+	At     int                  // 出错的、刚动过的是哪一枚，0 是新做的
 	In     forum.SiteBadgeInput // 出错时原样留着填的
 	Give   string               // 发勋章出错时留着填的名字
 	Errors map[string]string
@@ -126,11 +130,64 @@ func siteBadgeURL(id int, act string) string {
 	return u
 }
 
-// SiteBadgeURL 是后台"勋章"页上的一枚，open 为真时展开看都有谁。
-func SiteBadgeURL(id int, open bool) string {
-	u := "/admin/badges"
-	if open {
-		u += "?open=" + itoa(id)
+// SiteBadgeURL 是后台"勋章"页上选中了那一枚。to 是从谁的主页过来的，换一枚时还留着。
+func SiteBadgeURL(id int, to string) string {
+	u := "/admin/badges?open=" + itoa(id)
+	if to != "" {
+		u += "&to=" + url.QueryEscape(to)
 	}
-	return u + "#badge-" + itoa(id)
+	return u
+}
+
+// siteBadgeBack 是表单下面的"返回"：改的回到那一枚，新做的回到宝箱。
+func siteBadgeBack(b forum.Badge) string {
+	if b.Site == 0 {
+		return "/admin/badges"
+	}
+	return SiteBadgeURL(b.Site, "")
+}
+
+// Pick 定下选中的是哪一枚，一枚都没有时是 0。
+func (d *SiteBadgesData) Pick() {
+	has := func(id int) bool {
+		return slices.ContainsFunc(d.Items, func(b forum.Badge) bool { return b.Site == id })
+	}
+	switch {
+	case has(d.Open):
+	case has(d.At):
+		d.Open = d.At
+	case len(d.Items) > 0:
+		d.Open = d.Items[0].Site
+	default:
+		d.Open = 0
+	}
+}
+
+// now 是选中的那一枚。
+func (d SiteBadgesData) now() forum.Badge {
+	for _, b := range d.Items {
+		if b.Site == d.Open {
+			return b
+		}
+	}
+	return forum.Badge{}
+}
+
+// view 是这一页正在做什么：new 做新的（一枚都没有时也是），edit 改选中的那枚，空的是看宝箱。
+func (d SiteBadgesData) view() string {
+	switch {
+	case len(d.Items) == 0 || d.New:
+		return "new"
+	case d.Edit:
+		return "edit"
+	}
+	return ""
+}
+
+// formID 是表单的 id：新做的是 new-badge，改的和那一枚一样。
+func (d SiteBadgesData) formID(b forum.Badge) string {
+	if b.Site == 0 {
+		return "new-badge"
+	}
+	return siteBadgeID(b)
 }

@@ -1,0 +1,52 @@
+package views
+
+var laneWeeds = []seaWeed{{30, -16, .85}, {286, -10, -.6}, {566, -12, .7}, {832, -16, -.85}}
+
+// laneInks 是敏感词这幅图的渐变：浮上水面的那道光。
+templ laneInks() {
+	<linearGradient id="wd-u" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6d2" stop-opacity=".62"></stop><stop offset="1" stop-color="#fff6d2" stop-opacity="0"></stop></linearGradient>
+}
+
+// laneArt 是一张词表管的那条路：禁止的被渔网兜住，标记的浮上去、插一面旗，替换的穿过金环。字不画在里面，由页面叠上去。
+templ laneArt(name string) {
+	<svg class="wd-art" viewBox="0 0 270 290" width="270" height="290" aria-hidden="true" focusable="false">
+		switch name {
+			case "block":
+				<path d="M62 34C66 150 92 214 135 214S204 150 208 34" fill="#fff" opacity=".1"></path>
+				<g fill="none" stroke="#f3e3c3" stroke-linecap="round" stroke-width="2.6" opacity=".86"><path d="M62 34C66 150 92 214 135 214S204 150 208 34" stroke-width="4"></path><path d="M84 42C88 130 108 196 135 214M110 46C112 130 124 190 135 214M135 47V214M160 46C158 130 146 190 135 214M186 42C182 130 162 196 135 214M62 34Q135 62 208 34M64 74Q135 104 206 74M70 112Q135 144 200 112M82 150Q135 180 188 150M102 186Q135 206 168 186"></path></g>
+				<path class="wd-star" transform={ starAt(135, 132, 2.3, 12) } d={ logoStar }></path>
+				<g fill="#e2574c"><circle cx="62" cy="32" r="13"></circle><circle cx="208" cy="32" r="13"></circle></g>
+				<path d="M49 32a13 13 0 0 1 26 0zM195 32a13 13 0 0 1 26 0z" fill="#fff"></path>
+				<g class="sc-bub"><circle cx="176" cy="226" r="3"></circle><circle cx="170" cy="244" r="2.2"></circle></g>
+			case "flag":
+				<path d="M118 40 92 262h86L152 40z" fill="url(#wd-u)"></path>
+				<ellipse class="sc-foam" cx="135" cy="42" rx="66" ry="7"></ellipse>
+				@seaStar(122, 26, 2.3, 16, -9, false)
+				<path d="M166 50V-30" stroke="#8a5a34" stroke-width="5" stroke-linecap="round"></path>
+				<path d="M168-30C188-40 198-20 220-30V2C198 12 188-8 168 2z" fill="#ef8d47"></path>
+				<path d="M168-30C188-40 198-20 220-30V-22C198-12 188-32 168-22z" fill="#fff" opacity=".28"></path>
+				<circle cx="166" cy="48" r="9" fill="#ef8d47"></circle>
+				<g class="sc-bub"><circle cx="126" cy="118" r="4.5"></circle><circle cx="142" cy="140" r="3"></circle><circle cx="130" cy="176" r="3.5"></circle></g>
+			default:
+				<path d="M118 40 92 262h86L152 40z" fill="url(#wd-u)"></path>
+				<ellipse class="sc-foam" cx="135" cy="42" rx="66" ry="7"></ellipse>
+				@seaStar(135, 26, 2.3, 16, -9, false)
+				<ellipse cx="135" cy="148" rx="52" ry="15" fill="none" stroke="#b97f22" stroke-width="9"></ellipse>
+				<circle class="sc-glow" cx="135" cy="148" r="66" fill="url(#sc-h)" opacity=".7"></circle>
+				<path d="M83 148A52 15 0 0 0 187 148" fill="none" stroke="#ffe08a" stroke-width="9"></path>
+				<path d="M96 156A52 15 0 0 0 128 162" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"></path>
+				<g class="sc-bub"><circle cx="120" cy="72" r="3.5"></circle><circle cx="150" cy="64" r="2.6"></circle></g>
+		}
+	</svg>
+}
+
+// laneSay 是路上的字：词表里的第一个词，改了词表脚本跟着换（app.js 的 data-word-count）。词表空着时是空的，不显示。
+templ laneSay(l wordList) {
+	{{ from, to := l.first() }}
+	if l.Name == "replace" {
+		<span class="wd-say is-to" data-word-to={ "#words-" + l.Name } aria-hidden="true">{ to }</span>
+		<span class="wd-say is-from" data-word-first={ "#words-" + l.Name } aria-hidden="true">{ from }</span>
+	} else {
+		<span class={ "wd-say", templ.KV("is-net", l.Name == "block") } data-word-first={ "#words-" + l.Name } aria-hidden="true">{ from }</span>
+	}
+}

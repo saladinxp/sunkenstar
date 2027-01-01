@@ -484,6 +484,9 @@ func (s *Service) BuyShopItem(ctx context.Context, u *ent.User, id int, input, k
 			}
 			code = c.Code
 		case shopitem.KindVip:
+			if IsVIP(cur, now) && VIPForever(*cur.VipUntil, now) { // 一直有效的再加也没有用，不收这份星砂
+				return ErrVIPEnough
+			}
 			to, err := s.extendVIP(ctx, tx, cur, it.Days, "", now)
 			if err != nil {
 				return err

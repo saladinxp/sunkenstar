@@ -2,9 +2,6 @@ package views
 
 import (
 	"net/url"
-	"strconv"
-	"sunkenstar/internal/ent"
-	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 )
 
@@ -141,45 +138,6 @@ templ RecoveryCodesPage(p Page, codes []string, fresh bool) {
 	}
 }
 
-// settingsTwoFactor 是账号设置里的"两步验证"一节。
-templ settingsTwoFactor(d SettingsData) {
-	<section class="card settings-sec" id="twofactor">
-		<header class="settings-head">
-			<h2>
-				@phoneLockIcon()
-				{ i18n.T(ctx, "2fa.heading") }
-				if d.TwoFactor != nil {
-					<span class="tag tag-on">{ i18n.T(ctx, "2fa.on") }</span>
-				}
-			</h2>
-			<p>{ i18n.T(ctx, "2fa.intro") }</p>
-		</header>
-		@settingsMsgs(d, "twofactor")
-		if d.TwoFactor == nil {
-			<form method="post" action="/settings/2fa/setup">
-				if d.HasPassword {
-					<div class="pk-fields">
-						@field("tf-password", i18n.T(ctx, "passkey.password"), i18n.T(ctx, "passkey.password_hint"), d.secErr(ctx, "twofactor", "password")) {
-							<input id="tf-password" name="password" type="password" required autocomplete="current-password"/>
-						}
-					</div>
-				}
-				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "2fa.start") }</button>
-			</form>
-		} else {
-			<p class={ "tf-state", templ.KV("tf-low", d.TwoFactor.Recovery <= 2) }>
-				<span>{ i18n.T(ctx, "2fa.since", i18n.RelTime(ctx, d.TwoFactor.Since)) }</span>
-				<span class="sep">·</span>
-				<span>{ i18n.T(ctx, "2fa.left", d.TwoFactor.Recovery) }</span>
-			</p>
-			<div class="tf-forms">
-				@twoFactorAct(d, "recovery", "2fa.renew", "2fa.renew_hint", "2fa.renew_btn")
-				@twoFactorAct(d, "off", "2fa.turn_off", "2fa.off_hint", "2fa.off_btn")
-			</div>
-		}
-	</section>
-}
-
 // twoFactorAct 是要输验证码才能做的一件事，平时收着。填错了回来时展开着。
 templ twoFactorAct(d SettingsData, form, title, hint, btn string) {
 	<details class="tf-more" open?={ d.At == "twofactor" && d.TwoFactorForm == form }>
@@ -194,63 +152,6 @@ templ twoFactorAct(d SettingsData, form, title, hint, btn string) {
 			</div>
 		</form>
 	</details>
-}
-
-// settingsDevices 是"登录设备"一节：还登录着的浏览器，可以退出其中一个，或者只留这一个。
-templ settingsDevices(d SettingsData) {
-	<section class="card settings-sec" id="devices">
-		<header class="settings-head">
-			<h2>
-				@deviceIcon(false, 18)
-				{ i18n.T(ctx, "device.heading") }
-			</h2>
-			<p>{ i18n.T(ctx, "device.intro", int(forum.SessionTTL.Hours()/24)) }</p>
-		</header>
-		@settingsMsgs(d, "devices")
-		<ul class="pk-list">
-			for _, x := range d.Devices {
-				@deviceRow(x, x.ID == d.Device)
-			}
-		</ul>
-		if d.MoreDevices > 0 {
-			<p class="hint tf-more-dev">{ i18n.T(ctx, "device.more", d.MoreDevices) }</p>
-		}
-		if len(d.Devices) > 1 {
-			<form method="post" action="/settings/devices/others">
-				<button class="btn btn-ghost" type="submit">{ i18n.T(ctx, "device.others") }</button>
-			</form>
-		}
-	</section>
-}
-
-templ deviceRow(x *ent.Session, here bool) {
-	<li class="pk-item">
-		<span class="pk-ico" aria-hidden="true">
-			@deviceIcon(isPhone(x.UserAgent), 18)
-		</span>
-		<span class="pk-text">
-			<span class="dev-name">
-				<b title={ x.UserAgent }>{ deviceName(ctx, x.UserAgent) }</b>
-				if here {
-					<span class="tag tag-on">{ i18n.T(ctx, "device.this") }</span>
-				}
-			</span>
-			<span class="pk-meta">
-				if !here {
-					<time datetime={ isoTime(forum.LastSeen(x)) } title={ fullTime(forum.LastSeen(x)) }>{ i18n.T(ctx, "device.seen", i18n.RelTime(ctx, forum.LastSeen(x))) }</time>
-					<span class="sep">·</span>
-				}
-				<time datetime={ isoTime(x.CreatedAt) } title={ fullTime(x.CreatedAt) }>{ i18n.T(ctx, "device.since", i18n.RelTime(ctx, x.CreatedAt)) }</time>
-				if x.IP != "" {
-					<span class="sep">·</span>
-					<span>{ x.IP }</span>
-				}
-			</span>
-		</span>
-		<form method="post" action={ templ.SafeURL("/settings/devices/" + strconv.Itoa(x.ID) + "/delete") }>
-			<button class="btn btn-ghost btn-sm" type="submit" aria-label={ i18n.T(ctx, "device.out_named", deviceName(ctx, x.UserAgent)) }>{ i18n.T(ctx, "device.out") }</button>
-		</form>
-	</li>
 }
 
 // phoneLockIcon 是"两步验证"的小图：手机上一个钩。

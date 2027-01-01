@@ -2,6 +2,7 @@ package views
 
 import (
 	"context"
+	"fmt"
 	netmail "net/mail"
 	"strconv"
 	"strings"
@@ -153,6 +154,40 @@ func (f MailNotesForm) days() int {
 }
 
 func (d MailData) locked() string { return strings.Join(d.Locked, "、") }
+
+// by 是图上那句"谁在寄邮件"：认得的服务器写那一家的名字，不认得的写服务器。看的是存着的，不是表单里正在填的。
+func (d MailData) by(ctx context.Context) string {
+	host := d.Server
+	if i := strings.LastIndexByte(host, ':'); i >= 0 {
+		host = host[:i]
+	}
+	for _, p := range MailPresets {
+		if p.Host != "" && strings.EqualFold(p.Host, host) {
+			return i18n.T(ctx, "mail.p."+p.Key)
+		}
+	}
+	return host
+}
+
+// verifyForm、noteForm 是图上两个开关各属于哪张表单，没配好、不能改的时候是空的。
+func (d MailData) verifyForm() string {
+	if !d.On || d.NoBase || d.VerifyLocked != "" {
+		return ""
+	}
+	return "mail-form"
+}
+
+func (d MailData) noteForm() string {
+	if !d.On {
+		return ""
+	}
+	return "notes-form"
+}
+
+// bottleAt 是漂流瓶（bottles.templ）的 transform。
+func bottleAt(x, y, turn int, size float64) string {
+	return fmt.Sprintf("translate(%d %d) rotate(%d) scale(%g)", x, y, turn, size)
+}
 
 func (d MailData) passHint(ctx context.Context) string {
 	if d.HasPass {

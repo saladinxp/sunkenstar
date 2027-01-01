@@ -236,6 +236,11 @@ func TestVIPShop(t *testing.T) {
 		_, err = e.buy(cat, it, "")
 		wantErr(t, err, forum.ErrVIPEnough)
 		e.want("没换成", cat, 200)
+		// 过了一阵，离一百年又有余地了，还是一直有效，也不收。
+		e.now = e.now.Add(40 * vipDay)
+		_, err = e.buy(cat, it, "")
+		wantErr(t, err, forum.ErrVIPEnough)
+		e.want("一直有效的没换成", cat, 200)
 		e.must(s.TakeVIP(e.ctx, e.admin, cat))
 
 		// 插件关着：前台没有，换不了，后台看得到、标着睡着。

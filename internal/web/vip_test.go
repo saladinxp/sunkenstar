@@ -95,7 +95,7 @@ func TestVIPPages(t *testing.T) {
 	// 会员页：还没开通、没有能换的。
 	res, html = e.do(cat, "GET", "/vip", nil, nil)
 	expect(t, res, 200)
-	contains(t, "会员页", html, "星友", "你尚未开通星友。", "闲聊灌水", "&lt;b&gt;找站长买&lt;/b&gt;", "当前无法自行兑换")
+	contains(t, "会员页", html, `class="card vp-sea is-none"`, "有效期从开通当天算起", `href="#about"`, "星友", "你尚未开通星友。", "闲聊灌水", "&lt;b&gt;找站长买&lt;/b&gt;", "当前无法自行兑换")
 	_, html = e.do(guest, "GET", "/vip", nil, nil)
 	contains(t, "游客看会员页", html, "登录后可以查看到期时间", "/login?next=%2Fvip")
 	for _, skin := range []string{"muse", "nano", "clean", "tide"} {
@@ -114,7 +114,7 @@ func TestVIPPages(t *testing.T) {
 	_, html = e.do(cat, "GET", "/notifications", nil, nil)
 	notContains(t, "看过一次就没了", html, "星友已开通")
 	_, html = e.do(cat, "GET", "/vip", nil, nil)
-	contains(t, "会员页写到什么时候", html, " 到期</p>", `<b>30</b> 天`, `<svg class="vp-gauge"`)
+	contains(t, "会员页写到什么时候", html, "有效期至 20", " 到期</span>", `<b>30</b> 天`, `class="card vp-sea is-on"`, "续期")
 	_, html = e.do(guest, "GET", "/u/"+url.PathEscape("阿猫"), nil, nil)
 	contains(t, "名字旁边的标志", html, `class="vip-tag"`)
 	notContains(t, "什么时候到期不给别人看", html, "到期")
@@ -167,7 +167,9 @@ func TestVIPPages(t *testing.T) {
 	// 一直有效。
 	giveVIP(t, e, "阿猫", forum.MaxVIPDays)
 	_, html = e.do(cat, "GET", "/vip", nil, nil)
-	contains(t, "一直有效", html, "你已开通，永久有效。")
+	contains(t, "一直有效", html, "你已开通，永久有效。", `class="card vp-sea is-long"`)
+	notContains(t, "一直有效的不用续期", html, `class="btn vp-go"`, `class="vp-at`, `<details class="sh-buy"`)
+	contains(t, "能换的那几件写着不用换", html, `<span class="fr-lock">永久有效</span>`)
 
 	// 关掉：入口没了，商城里也没了；后台说清楚。
 	res, _ = e.do(admin, "POST", "/admin/plugins/vip/toggle", url.Values{"on": {"0"}}, nil)
