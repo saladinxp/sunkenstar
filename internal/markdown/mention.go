@@ -107,7 +107,7 @@ func (mentionParser) Parse(_ ast.Node, block text.Reader, pc parser.Context) ast
 	return nil
 }
 
-// mentionTransformer 把链接文字里的提及换回普通文字，并记下真正生效的提及（引用块里的不算）。
+// mentionTransformer 把链接文字、图片说明里的提及换回普通文字，并记下真正生效的提及（引用块里的不算）。
 type mentionTransformer struct{}
 
 func (mentionTransformer) Transform(doc *ast.Document, _ text.Reader, pc parser.Context) {
@@ -138,10 +138,11 @@ func (mentionTransformer) Transform(doc *ast.Document, _ text.Reader, pc parser.
 	}
 }
 
+// inLink 表示 n 在链接文字或者图片说明里。
 func inLink(n ast.Node) bool {
 	for p := n.Parent(); p != nil; p = p.Parent() {
 		switch p.(type) {
-		case *ast.Link, *ast.AutoLink:
+		case *ast.Link, *ast.AutoLink, *ast.Image:
 			return true
 		}
 	}

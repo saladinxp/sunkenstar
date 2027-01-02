@@ -77,6 +77,7 @@ test('编辑框写出来的 Markdown', async ({ open, problems }) => {
     ['行内代码里放图片', async () => { await k.type('见'); await tool('code'); await k.type('a'); await page.evaluate(() => document.querySelector('#body')._ve.drop([{ t: 'line', r: [{ img: '/static/favicon.svg', alt: '图', ti: '', m: {} }] }], false, true)); }, '见`a`![图](/static/favicon.svg)'],
     ['粗体里最后两段空格', () => paste('<b>甲 <span><font> </font></span></b><p>乙</p>', ''), '**甲**\n\n乙'],
     ['往上选到折叠块的标题再粘贴、回车', async () => { await page.evaluate(() => document.querySelector('#body')._ve.spoiler(true, '', '')); await press('Shift+ArrowUp'); await paste('<p>题</p>', '题'); await press('Enter'); await k.type('正文'); }, ':::spoiler 题\n正文\n:::'],
+    ['居中里选中一行按回车再粘贴', async () => { await k.type('一'); await press('Shift+Enter', 'Shift+Enter'); await k.type('二'); await page.evaluate(() => document.querySelector('#body')._ve.cmd('center')); await press('Shift+ArrowUp', 'Enter'); await k.type('三'); await paste('<div>四</div><div>五</div>', '四五'); }, ':::center\n一\n:::\n\n:::center\n三四\n五\n:::'],
     ['字里的星号原样留着', () => k.type('2*3*4 和 _下划线_'), null],
   ];
   for (const [name, run, want] of cases) {
@@ -100,6 +101,8 @@ test('编辑框写出来的 Markdown', async ({ open, problems }) => {
     ['空开的列表里有换行', '1. 第一步\n   点这里\n\n2. 第二步\n   点那里'],
     ['项目里放代码', '- 第一步\n  ```\n  go build\n  ```\n- 第二步\n  > 说明\n- 第三步'],
     ['网址最后的下划线', '- <https://a.com/_me_>\n- <https://a.com/{id}>'],
+    ['光看字认不出的链接', '<http://localhost:8080/> 和 <http://10.0.0.1/a_b>，<https://a.com/x?>，<https://a.com/x>2，<a@b.com>c'],
+    ['链接的标题', '[https://a.com/x](https://a.com/x "题目")'],
   ];
   for (const [name, md] of keeps) {
     const got = await page.evaluate(

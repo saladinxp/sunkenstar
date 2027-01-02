@@ -21,7 +21,7 @@ import (
 
 var md = goldmark.New(
 	withListLimit(),
-	goldmark.WithExtensions(extension.Strikethrough, extension.Linkify, tables{}),
+	goldmark.WithExtensions(extension.Strikethrough, bareURLs{}, tables{}),
 	goldmark.WithParserOptions(
 		parser.WithBlockParsers(util.Prioritized(spoilerBlockParser{}, 750)),
 		parser.WithInlineParsers(util.Prioritized(fxParser{}, 150), util.Prioritized(markParser{}, 450), util.Prioritized(mentionParser{}, 500), util.Prioritized(emojiParser{}, 600), util.Prioritized(spoilerParser{}, 700)),
@@ -42,7 +42,7 @@ var inline = goldmark.New(
 		parser.WithInlineParsers(parser.DefaultInlineParsers()...),
 		parser.WithParagraphTransformers(parser.DefaultParagraphTransformers()...),
 	)),
-	goldmark.WithExtensions(extension.Strikethrough, extension.Linkify),
+	goldmark.WithExtensions(extension.Strikethrough, bareURLs{}),
 	goldmark.WithParserOptions(
 		parser.WithInlineParsers(util.Prioritized(fxParser{}, 150), util.Prioritized(markParser{}, 450), util.Prioritized(mentionParser{}, 500), util.Prioritized(emojiParser{}, 600), util.Prioritized(spoilerParser{}, 700)),
 		parser.WithASTTransformers(util.Prioritized(noImages{}, 50), util.Prioritized(linkAttrs{}, 100), util.Prioritized(mentionTransformer{}, 200)),

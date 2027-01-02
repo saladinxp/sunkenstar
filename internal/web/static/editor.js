@@ -84,9 +84,13 @@
       if (has(n, "spoiler") || has(n, "ve-sp")) add.p = 1;
     } else if (t === "A") {
       var href = n.getAttribute("href") || "", text = n.textContent.trim();
-      // @ 提及、点开看原图的外套、直接贴的网址：都由服务器自己加，这里只留里面的
-      if (has(n, "mention") || has(n, "img-link") || sameURL(text, href)) return m;
-      if (o.strict || /^(https?:|mailto:|\/(?!\/)|#)/i.test(href)) { add.a = unbase(href); add.at = n.getAttribute("title") || ""; }
+      // @ 提及、点开看原图的外套：都由服务器自己加，这里只留里面的
+      if (has(n, "mention") || has(n, "img-link")) return m;
+      if (o.strict || /^(https?:|mailto:|\/(?!\/)|#)/i.test(href)) {
+        add.a = unbase(href);
+        add.at = n.getAttribute("title") || "";
+        if (!add.at && sameURL(text, href)) add.au = ++autos; // 见 unlink
+      }
     } else if (o.strict && t !== "IMG" && t !== "BR") throw new Unsupported();
     if (o.paste) {
       var css = n.getAttribute("style") || "";
@@ -122,9 +126,34 @@
     kidsOf(n).forEach(function (c) { inline(c, inner, out, o); });
   }
 
+  // 直接贴的网址、邮箱（au）只留下字，服务器会自己加上链接。可是光看字认不出同一个链接的得照链接留着：
+  // 前后紧挨着的字会连进去的、结尾的标点不算在里面的、localhost 和 IP 地址。
+  var autos = 0;
+  function unlink(r) {
+    var bare = function (x) { return key(mix(x.m, { a: 0, at: 0, au: 0 })); };
+    var near = function (x, k, re) { return x && x.x !== undefined && !x.m.a === !x.m.au && bare(x) === k ? re.exec(x.x)[0] : ""; };
+    for (var i = 0, j; i < r.length; i = j) {
+      j = i + 1;
+      var m = r[i].m;
+      if (!m || !m.au) continue;
+      for (var t = r[i].x; j < r.length && r[j].m && r[j].m.au === m.au; j++) t = bare(r[j]) === bare(r[i]) ? t + r[j].x : undefined;
+      var ok = false, k = bare(r[i]), p = near(r[i - 1], k, /\S*$/);
+      if (t && !m.k) (p + t + near(r[j], k, /^\S*/)).replace(TOKEN, function (u, at, s) {
+        if (at !== p.length) return "";
+        var url = /^https?:/i.test(u), web = url || /^www\./i.test(u), v = web ? trimURL(u) : u, last = p.charAt(p.length - 1);
+        if (!url && stuck(last)) return "";
+        if (!web || isSelf(v)) ok = v === t;
+        else ok = !(url && p) && !GLUE.test(last) && (!url || u.length === s.length) && (SITE.exec(u) || [])[0] === t; // www.a.com---：服务器只认前半截
+        return "";
+      });
+      for (var q = i; q < j; q++) r[q].m = mix(r[q].m, ok ? { a: 0, at: 0, au: 0 } : { au: 0 });
+    }
+  }
+
   // 去掉两头的空白；连着的空格在网页上只显示一个，编辑器里打了几个就用不换行的空格留住。
   function tidy(r, o) {
     r = r.filter(function (x) { return x.x !== ""; });
+    unlink(r);
     var before = " ";
     r.forEach(function (x) {
       if (x.x === undefined) { before = "x"; return; }
@@ -337,23 +366,31 @@
   var GLUE = /[[\]*~`|_#<>\\]/;
   // 前后是空白时服务器自己认得的网址：域名最后一截是小写字母（IP 地址不认）。
   var SELF = /^https?:\/\/[-\w@:%.+~#=]{1,256}\.[a-z]+(?::\d+)?(?:[/#?]|$)/;
+  // 服务器不算在网址里的结尾标点。
+  function trimURL(t) {
+    t = t.replace(/[?!.,:;'~&^]+$/, "");
+    while (/\)$/.test(t) && t.split(")").length > t.split("(").length) t = t.slice(0, -1).replace(/[?!.,:;'~&^]+$/, "");
+    return t;
+  }
+  // www. 开头的和邮箱，前面是字母、斜杠这些时服务器不认（https:// 开头的挨着字时写成 <网址>，不用管）。
+  var stuck = function (c) { return /[!-~]/.test(c) && !GLUE.test(c) && !/[:,;"(]/.test(c); };
+  var isSelf = function (t) { return SELF.test(t.replace(/^www/i, "http://$&")); };
+  var SITE = /^(?:https?:\/\/|www\.)[-\w@:%.+~#=]{1,256}\.[a-z]+/;
   function textMd(s, p, n, br, link) {
     var out = "", at = 0, last = function () { return out ? out.charAt(out.length - 1) : p; };
     s.replace(TOKEN, function (t, i) {
       var url = /^https?:/i.test(t), www = /^www\./i.test(t), mail = /^[^@:]+@/.test(t) && !www;
-      if (url || www) {
-        t = t.replace(/[?!.,:;'~&^]+$/, "");
-        while (/\)$/.test(t) && t.split(")").length > t.split("(").length) t = t.slice(0, -1).replace(/[?!.,:;'~&^]+$/, "");
-      }
+      if (url || www) t = trimURL(t);
       if (link && (url || www || mail)) return "";
+      var a = i > at ? s.charAt(i - 1) : last(), to = i + t.length, z = to < s.length ? s.charAt(to) : n;
+      var mark = url && (!isSpace(a) || !isSpace(z) && !CJK.test(z) || /&[#\da-z]+(;|$)|[[\]{}]|_$/i.test(t)); // 结尾的下划线服务器不算在网址里
+      if ((url || www) && !mark && !isSelf(t) || (www || mail) && stuck(a)) return ""; // 当普通的字写
       out += plain(s.slice(at, i), last(), www ? "[" : t.charAt(0), br);
-      at = i + t.length;
+      at = to;
       if (www) t = t.replace(/&(?=[#\da-z]+(;|$))/gi, "&amp;");
-      var z = at < s.length ? s.charAt(at) : n;
       var y = s.slice(at).replace(/^[?!.,:;'"~&()=-]+/, "").charAt(0) || n; // 隔着标点的下一个字
       var glue = [last(), z, y].some(function (c) { return GLUE.test(c); }) || (z === "!" && at >= s.length);
-      if (url && (!isSpace(last()) || !isSpace(z) && !CJK.test(z) || /&[#\da-z]+(;|$)|[[\]{}]|_$/i.test(t))) out += "<" + t + ">"; // 结尾的下划线服务器不算在网址里
-      else if (url && !SELF.test(t)) out += plain(t, last(), z, br);
+      if (mark) out += "<" + t + ">";
       else if (mail && glue) out += "<" + t + ">";
       else if (www && (glue || /[[\]{}]|_$/.test(t))) out += "[" + t.replace(/[_*~`[\]]/g, "\\$&") + "](<http://" + t + ">)";
       else out += t;
@@ -426,6 +463,8 @@
       var pad = /^`|`$|^ .* $/.test(s) ? " " : "";
       return s ? t + pad + s + pad + t : "";
     }
+    if (lv === 1 && !r[0].m.at && /^[!-;=?-~]+$/.test(text) && (/^https?:/.test(text) ? text : /^[\w.+-]+@[\w.-]+$/.test(text) && "mailto:" + text) === r[0].m.a &&
+      r.every(function (x) { return x.x !== undefined && LEVELS.slice(2).every(function (f) { return !f(x.m); }); })) return "<" + text + ">"; // 见 unlink
     if (lv === 1) return "[" + runsMd(r, lv + 1, "[", "]", br || !balanced(r), true) + "](" + urlMd(r[0].m.a) + titleMd(r[0].m.at) + ")";
     if (lv === 2) return "[" + runsMd(r, lv + 1, "[", "]", br || !balanced(r), link) + "]{" + g.v + "}";
     // 剩下的几种记号要紧挨着字：两头的空格挪到外面
@@ -871,8 +910,10 @@
       if (!k.firstChild) k.appendChild(line());
     });
     var nested = Array.prototype.filter.call(e.querySelectorAll("div:not([class]), p"), function (d) { return kidsOf(d).some(isBlock); });
-    var loose = !e.firstChild || kidsOf(e).some(function (n) { return !isBlock(n); });
-    if (nested.length || loose) {
+    var bare = function (b) { return b === e && !b.firstChild || kidsOf(b).some(function (n) { return !isBlock(n); }); };
+    // 引用、居中、折叠块里选中几个字再按回车，浏览器会把里面那层行拆掉，只剩字：也补回来
+    var loose = [e].concat(Array.prototype.slice.call(e.querySelectorAll("blockquote, .fx-center, .ve-bb"))).filter(bare);
+    if (nested.length || loose.length) {
       v.keep(function () {
         var lay = function (from, before) {
           var d = null;
@@ -884,7 +925,7 @@
           });
         };
         nested.forEach(function (d) { lay(d, d); d.remove(); });
-        lay(e, null);
+        loose.forEach(function (b) { lay(b, null); });
       });
     }
     v.tail();
@@ -892,7 +933,7 @@
     if (!r) return;
     if (r.collapsed) {
       var at = r.startContainer, i = r.startOffset;
-      if (at === e) v.caret(e.childNodes[Math.min(i, e.childNodes.length - 1)], false);
+      if (at.nodeType === 1 && isBox(at) && at.firstChild && !has(at, "ve-box")) v.caret(at.childNodes[Math.min(i, at.childNodes.length - 1)], false);
       else if (/^[UO]L$/.test(at.tagName) && at.firstChild) v.caret(at.childNodes[Math.max(i - 1, 0)], i > 0); // 火狐退掉空的一项，光标留在列表上，接着打的字会掉到外面
       return;
     }
