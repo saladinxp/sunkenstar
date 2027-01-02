@@ -546,6 +546,17 @@ func (s *Server) pagePath(r *http.Request) string {
 	return "/"
 }
 
+// countMod 把待处理的举报、待审核的帖子各有几条填进 p。
+func (s *Server) countMod(r *http.Request, p *views.Page) {
+	var err error
+	if p.OpenReports, err = s.svc.OpenReportCount(r.Context(), p.User); err != nil {
+		s.log.Warn("统计待处理举报失败", "err", err)
+	}
+	if p.HeldOpen, err = s.svc.HeldCount(r.Context(), p.User); err != nil {
+		s.log.Warn("统计待审核的帖子失败", "err", err)
+	}
+}
+
 // page 组装每个页面都要的公共数据。
 func (s *Server) page(r *http.Request, title string) views.Page {
 	p := views.Page{
@@ -575,14 +586,7 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 	}
 	p.Unverified = s.svc.NeedsVerify(p.User)
 	if p.CanMod() {
-		n, err := s.svc.OpenReportCount(r.Context(), p.User)
-		if err != nil {
-			s.log.Warn("统计待处理举报失败", "err", err)
-		}
-		p.OpenReports = n
-		if p.HeldOpen, err = s.svc.HeldCount(r.Context(), p.User); err != nil {
-			s.log.Warn("统计待审核的帖子失败", "err", err)
-		}
+		s.countMod(r, &p)
 	}
 	if p.User != nil {
 		var err error

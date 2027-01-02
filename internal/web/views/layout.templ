@@ -125,7 +125,9 @@ templ Layout(p Page) {
 							if p.CanMod() {
 								<a href="/admin/reports" class={ "nav-staff", templ.KV("on", navKey(p) == "mod") }>
 									{ i18n.T(ctx, "nav.mod") }
-									@reportCount(p)
+									<span class="n-mod">
+										@reportCount(p)
+									</span>
 								</a>
 							}
 							if p.IsAdmin() {
@@ -148,7 +150,9 @@ templ Layout(p Page) {
 									@navAdminIcon()
 									<span class="nav-admin-text">{ i18n.T(ctx, "nav.admin") }</span>
 									if p.modCount() > 0 {
-										@reportCount(p)
+										<span class="n-mod">
+											@reportCount(p)
+										</span>
 									} else {
 										@updateDot(p)
 									}
@@ -157,7 +161,9 @@ templ Layout(p Page) {
 								<a class="nav-admin" href="/admin/reports" title={ i18n.T(ctx, "nav.mod") }>
 									@navAdminIcon()
 									<span class="nav-admin-text">{ i18n.T(ctx, "nav.mod") }</span>
-									@reportCount(p)
+									<span class="n-mod">
+										@reportCount(p)
+									</span>
 								</a>
 							}
 							if p.canPost() {

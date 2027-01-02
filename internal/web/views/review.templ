@@ -149,7 +149,7 @@ templ heldTo(t *ent.Thread, to *forum.HeldTarget) {
 }
 
 // HeldDone 是处理完以后换上的一行字。
-templ HeldDone(c HeldCard) {
+templ HeldDone(p Page, c HeldCard) {
 	<li class={ "card held-card held-done", "held-done-" + c.Done } id={ heldID(c.Item) } role="status">
 		switch c.Done {
 			case HeldApproved:
@@ -169,6 +169,22 @@ templ HeldDone(c HeldCard) {
 				<span class="muted">{ i18n.T(ctx, "review.done_gone") }</span>
 		}
 	</li>
+	@countNow("n-mod") {
+		@reportCount(p)
+	}
+	// 管理员那边是后台的菜单，没有这排标签
+	if !p.IsAdmin() {
+		@countNow("n-held") {
+			@heldOpen(p)
+		}
+	}
+}
+
+// countNow 把页面上 class 是 name 的几处数字换成里面的，就地处理完一条以后用。没有了换成空的。
+templ countNow(name string) {
+	<span class={ name } hx-swap-oob={ "innerHTML:." + name }>
+		{ children... }
+	</span>
 }
 
 templ heldGlyph(kind string) {

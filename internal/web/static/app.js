@@ -2754,6 +2754,30 @@
     });
   });
 
+  // 打赏、押注花掉了星砂：换上来的那一块写着新的余额，同一页上别的打赏框、竞猜、加悬赏里的余额和能点的数额跟着变。
+  document.addEventListener("htmx:load", function (e) {
+    var n = e.detail.elt, from = n !== document.body && n.matches && (n.matches("[data-have]") ? n : n.querySelector("[data-have]"));
+    if (!from) return;
+    var have = +from.getAttribute("data-have"), left = from.getAttribute("data-tips");
+    document.querySelectorAll("[data-have]").forEach(function (b) {
+      if (b === from) return;
+      var say = function (kind, v) {
+        b.querySelectorAll('[data-sand="' + kind + '"]').forEach(function (x) { x.textContent = v; });
+      };
+      b.setAttribute("data-have", have);
+      say("have", have);
+      if (b.hasAttribute("data-tips")) {
+        if (left !== null) { b.setAttribute("data-tips", left); say("left", left); }
+        var most = Math.min(have, +b.getAttribute("data-tips"));
+        b.querySelectorAll(".tip-amt").forEach(function (x) { x.disabled = +x.value > most; });
+      }
+      b.querySelectorAll("[data-room]").forEach(function (i) {
+        i.max = Math.min(have, +i.getAttribute("data-room"));
+        say("most", i.max);
+      });
+    });
+  });
+
   // 按键盘点的按钮（收藏、表情、投票……）换掉以后，光标还在新的那个上，不会掉回页面最前面。
   var wasOn = "";
   function sameButton(b) {

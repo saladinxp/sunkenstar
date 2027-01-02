@@ -210,6 +210,45 @@ test('回帖、点表情、评论不刷新整页，改了和删了都对', async
   await expect(page.locator('main')).not.toContainText('二楼来了');
 });
 
+test('打赏以后，同一页上别的楼层和竞猜里的余额、能点的数额跟着变', async ({ open }) => {
+  const page = await open(DOG);
+  await page.goto('/');
+  // 找一个竞猜帖：自己能押，也能给两层楼打赏
+  let found = false;
+  for (let id = 1; id <= 40 && !found; id++) {
+    const res = await page.request.get(`/t/${id}`);
+    const html = res.ok() ? await res.text() : '';
+    if (!/class="wager-form"/.test(html) || (html.match(/act-tip/g) || []).length < 2) continue;
+    found = true;
+    await page.goto(`/t/${id}`);
+  }
+  expect(found, '演示数据里有竞猜帖').toBe(true);
+  const boxes = page.locator('details.act-tip');
+  const num = async (of, kind) => +(await of.locator(`[data-sand="${kind}"]`).first().textContent());
+  const have = await num(boxes.nth(1), 'have'), left = await num(boxes.nth(1), 'left');
+  expect(have).toBeGreaterThan(5);
+
+  await boxes.first().locator('summary').click();
+  await boxes.first().locator('.tip-amt[value="5"]').click();
+  await expect(boxes.first().locator('.tip-note')).toContainText('5');
+  for (const b of [boxes.first(), boxes.nth(1)]) {
+    await expect(b.locator('[data-sand="have"]')).toHaveText(String(have - 5));
+    await expect(b.locator('[data-sand="left"]')).toHaveText(String(left - 5));
+    for (const amt of await b.locator('.tip-amt').all()) {
+      const n = +(await amt.getAttribute('value'));
+      expect(await amt.isDisabled(), `还能不能点 ${n}`).toBe(n > have - 5 || n > left - 5);
+    }
+  }
+  await expect(page.locator('#wager [data-sand="have"]')).toHaveText(String(have - 5));
+
+  // 反过来，押注以后打赏框里的也变；今天还能打赏多少不变
+  await page.locator('#wager input[type=radio]:enabled').first().check({ force: true });
+  const bet = +(await page.inputValue('#wager input[name=amount]'));
+  await page.click('#wager .wager-go');
+  await expect(boxes.nth(1).locator('[data-sand="have"]')).toHaveText(String(have - 5 - bet));
+  await expect(boxes.nth(1).locator('[data-sand="left"]')).toHaveText(String(left - 5));
+});
+
 test('别人回了帖，开着的那页会说有新的', async ({ open }) => {
   const dog = await open(DOG);
   const live = dog.waitForResponse(/\/live\?/); // 推送的连接接上了

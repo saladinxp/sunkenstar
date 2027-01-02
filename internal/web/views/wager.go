@@ -73,6 +73,14 @@ func wagerPickable(wv *forum.WagerView, o *ent.WagerOption) bool {
 // wagerDefault 是下注框里默认填的数：押过就是 10（加注），没押过也是 10，余额或上限不够时是能押的最多。
 func wagerDefault(wv *forum.WagerView) int { return max(min(10, wv.MaxBet), 1) }
 
+// wagerRoom 是不管余额，看的人这个竞猜还能押多少。
+func wagerRoom(wv *forum.WagerView) int {
+	if wv.Mine == nil {
+		return forum.WagerMaxBet
+	}
+	return forum.WagerMaxBet - wv.Mine.Amount
+}
+
 // wagerOptionText 是看的人押的那个选项的文字。
 func wagerOptionText(wv *forum.WagerView) string {
 	if wv.Mine == nil {

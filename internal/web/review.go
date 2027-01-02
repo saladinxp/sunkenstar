@@ -268,10 +268,17 @@ func (s *Server) reviewFailed(w http.ResponseWriter, r *http.Request, id int, ms
 	s.render(w, r, status, views.ReviewPage(s.page(r, i18n.T(ctx, "mod.tab.review")), d))
 }
 
+// heldDone 是就地处理完一条：卡片换成一行字，导航和标签上还有几条跟着变。
+func (s *Server) heldDone(w http.ResponseWriter, r *http.Request, c views.HeldCard) {
+	p := views.Page{User: currentUser(r.Context())}
+	s.countMod(r, &p)
+	s.render(w, r, http.StatusOK, views.HeldDone(p, c))
+}
+
 // reviewGone 是这一条已经没有了（别人处理了、作者撤回了）：HTMX 请求把卡片换成一行字，否则回到队列。
 func (s *Server) reviewGone(w http.ResponseWriter, r *http.Request, id int) {
 	if isHTMX(r) {
-		s.render(w, r, http.StatusOK, views.HeldDone(views.HeldCard{Item: &ent.HeldPost{ID: id}, Done: views.HeldGone}))
+		s.heldDone(w, r, views.HeldCard{Item: &ent.HeldPost{ID: id}, Done: views.HeldGone})
 		return
 	}
 	redirect(w, r, "/admin/review?done=gone")
@@ -352,10 +359,10 @@ func (s *Server) reviewApprove(w http.ResponseWriter, r *http.Request) {
 		if res.CommentID > 0 {
 			at = views.CommentURL(res.ThreadID, res.Floor, res.CommentID)
 		}
-		s.render(w, r, http.StatusOK, views.HeldDone(views.HeldCard{
+		s.heldDone(w, r, views.HeldCard{
 			Item: &ent.HeldPost{ID: id}, Done: views.HeldApproved, URL: at,
 			Note: views.BountyShort(ctx, "review", res.BountyWant, res.BountyGot),
-		}))
+		})
 		return
 	}
 	redirect(w, r, "/admin/review?done=approved")
@@ -386,7 +393,7 @@ func (s *Server) reviewReject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if isHTMX(r) {
-		s.render(w, r, http.StatusOK, views.HeldDone(views.HeldCard{Item: h, Done: views.HeldRejected}))
+		s.heldDone(w, r, views.HeldCard{Item: h, Done: views.HeldRejected})
 		return
 	}
 	redirect(w, r, "/admin/review?done=rejected")

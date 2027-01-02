@@ -1905,6 +1905,7 @@ a.mod-item { display: block; }
 .notice-warn p a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 
 /* 导航上待处理举报的数字 */
+.n-mod, .n-held { display: contents; } /* 就地处理完一条，里面的数字单独换；空着时不占地方 */
 .nav-count { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: #c93b42; color: #fff; font: 600 11px/1 var(--sans); letter-spacing: 0; }
 
 /* 版务页：标签、举报队列、封禁名单 */

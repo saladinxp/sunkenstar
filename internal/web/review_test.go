@@ -149,6 +149,9 @@ func TestReviewFlow(t *testing.T) {
 	res, html = e.do(admin, "POST", "/admin/review/"+strconv.Itoa(thID)+"/approve", url.Values{}, hx)
 	expect(t, res, http.StatusOK)
 	contains(t, "通过以后", html, "已通过并发布", `href="/t/`)
+	// 导航上的数字跟着变：三条剩两条。管理员没有版主那排标签。
+	contains(t, "还有几条", html, `hx-swap-oob="innerHTML:.n-mod"`, `>2</span>`)
+	notContains(t, "管理员", html, "n-held")
 	res, html = e.do(alice, "GET", "/notifications", nil, nil)
 	contains(t, "通过的通知", html, "你的帖子已通过审核并发布", "新人报到", "notif-ok")
 	notContains(t, "不说是谁通过的", html, "站长")

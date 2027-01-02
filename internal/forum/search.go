@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
 
 	"sunkenstar/internal/ent"
@@ -235,14 +236,56 @@ func searchWhere(terms []string, o SearchOptions, hidden []int) []predicate.Post
 	}
 	where = append(where, post.HasThreadWith(live...))
 	for _, t := range terms {
-		inTitle := post.And(post.Floor(1), post.HasThreadWith(thread.TitleContainsFold(t)))
+		inTitle := post.And(post.Floor(1), post.HasThreadWith(predicate.Thread(containsFold(thread.FieldTitle, t))))
 		if o.TitleOnly {
 			where = append(where, inTitle)
 		} else {
-			where = append(where, post.Or(post.BodyContainsFold(t), inTitle))
+			where = append(where, post.Or(predicate.Post(containsFold(post.FieldBody, t)), inTitle))
 		}
 	}
 	return where
+}
+
+// containsFold 是 field 里有没有 sub，不分大小写。
+//
+// SQLite 的 LIKE 和 LOWER 只管英文字母，关键词却是按全部文字转的小写：帖子里写着 ＡＢＣ、ПРИВЕТ，原样去搜也搜不到。
+// 关键词里有这种字母时换成 GLOB，把每个字母的大小写都列出来（*[Ａａ][Ｂｂ][Ｃｃ]*）；没有的（几乎都是）照旧。
+func containsFold(field, sub string) func(*entsql.Selector) {
+	return func(s *entsql.Selector) {
+		if glob := foldGlob(sub); glob != "" && s.Dialect() == dialect.SQLite {
+			s.Where(entsql.P(func(b *entsql.Builder) { b.Ident(s.C(field)).WriteString(" GLOB ").Arg(glob) }))
+			return
+		}
+		s.Where(entsql.ContainsFold(s.C(field), sub))
+	}
+}
+
+// foldGlob 把 sub 写成不分大小写的 GLOB。里面没有英文以外分大小写的字母时返回空字符串。
+func foldGlob(sub string) string {
+	var b strings.Builder
+	wide := false
+	b.WriteByte('*')
+	for _, r := range sub {
+		set := []rune{r}
+		if low := unicode.ToLower(r); low != r { // İ 的小写是 i，下面那一圈里没有它
+			set = append(set, low)
+		}
+		for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+			if unicode.ToLower(f) == unicode.ToLower(r) && !slices.Contains(set, f) { // 和高亮时比的一样
+				set = append(set, f)
+			}
+		}
+		wide = wide || r > unicode.MaxASCII && len(set) > 1
+		if len(set) == 1 && !strings.ContainsRune("*?[", r) {
+			b.WriteRune(r)
+			continue
+		}
+		b.WriteString("[" + string(set) + "]")
+	}
+	if !wide {
+		return ""
+	}
+	return b.String() + "*"
 }
 
 // Seg 是一段文字，Hit 表示它是命中的关键词（页面上高亮）。

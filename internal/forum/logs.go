@@ -165,7 +165,7 @@ func (f LogFilter) where() []predicate.ModLog {
 		ps = append(ps, modlog.CreatedAtGTE(f.Since))
 	}
 	if q := strings.TrimSpace(f.Query); q != "" {
-		or := []predicate.ModLog{modlog.SubjectContainsFold(q), modlog.DetailContainsFold(q)}
+		or := []predicate.ModLog{containsFold(modlog.FieldSubject, q), containsFold(modlog.FieldDetail, q)}
 		if len(f.Pages) > 0 {
 			or = append(or, modlog.And(modlog.ActionEQ(modlog.ActionSetting), modlog.SubjectIn(f.Pages...)))
 		}

@@ -842,7 +842,8 @@ func (s *Server) localeSave(w http.ResponseWriter, r *http.Request) {
 	in := map[string]string{"lang": formText(r, "lang"), "timezone": formText(r, "timezone")}
 	var set []config.Setting
 	c := s.ext().cfg
-	for name, key := range map[string]string{"lang": config.KeyLang, "timezone": config.KeyTimezone} {
+	for _, x := range [][2]string{{"lang", config.KeyLang}, {"timezone", config.KeyTimezone}} { // 先后固定：管理日志照这个顺序写
+		name, key := x[0], x[1]
 		if s.lockedText(key) != "" {
 			in[name] = c.Value(key)
 			continue

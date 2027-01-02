@@ -4,6 +4,9 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
+
+	"github.com/a-h/templ"
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/coinlog"
@@ -41,6 +44,41 @@ type TipState struct {
 	Tippers []forum.Tipper
 	Note    string // 刚做完的事或者出错的原因（i18n 已经翻好的文字）
 	Err     bool
+}
+
+// sand 是一句话里花掉星砂以后会变的数，交给 i18n.T，再用 sandText 显示。Kind：have 余额，left 今天还能打赏多少，
+// most 这次最多能押（加）多少。一页上有好几处，在一处花掉以后脚本照 data-have、data-tips、data-room 把别处的也改过来。
+type sand struct {
+	Kind string
+	N    int
+}
+
+// Format 不管语言包里写的是什么，都写成"␀哪一种␀数␀"，sandParts 照着拆开。
+func (x sand) Format(f fmt.State, _ rune) { fmt.Fprintf(f, "\x00%s\x00%d\x00", x.Kind, x.N) }
+
+type sandPart struct{ Kind, Text string } // Kind 是空的就是普通的字
+
+func sandParts(text string) []sandPart {
+	var out []sandPart
+	xs := strings.Split(text, "\x00")
+	for i := 0; i < len(xs); i++ {
+		switch {
+		case i%3 == 1 && i+1 < len(xs):
+			out = append(out, sandPart{xs[i], xs[i+1]})
+			i++
+		case xs[i] != "":
+			out = append(out, sandPart{"", xs[i]})
+		}
+	}
+	return out
+}
+
+// haveAttr 是写着 u 余额的属性，没登录的没有。
+func haveAttr(u *ent.User) templ.Attributes {
+	if u == nil {
+		return nil
+	}
+	return templ.Attributes{"data-have": itoa(u.Coins)}
 }
 
 // tipOff 表示这个数额现在点不了：余额不够或者超过了今天剩下的额度。

@@ -14,7 +14,7 @@ templ coinGlyph(size string) {
 // TipBox 是楼层操作栏里的"打赏"：点开选数额，下面列出打赏过的人。用 HTMX 提交，换掉整个按钮
 // （打开着，带上"打赏了 N 星砂"或者出错的原因）；没开 JS 时提交以后回到这层楼。
 templ TipBox(t *ent.Thread, p *ent.Post, st TipState) {
-	<details class="act-menu act-tip" id={ "tip" + itoa(p.ID) } open?={ st.Note != "" }>
+	<details class="act-menu act-tip" id={ "tip" + itoa(p.ID) } open?={ st.Note != "" } data-have={ itoa(st.Balance) } data-tips={ itoa(st.Left) }>
 		<summary class={ "act", "tip-sum", templ.KV("on", p.TipTotal > 0) } title={ i18n.T(ctx, "tip.title") }>
 			@coinGlyph("13")
 			{ i18n.T(ctx, "tip.act") }
@@ -27,7 +27,7 @@ templ TipBox(t *ent.Thread, p *ent.Post, st TipState) {
 				<b>{ i18n.T(ctx, "tip.pick") }</b>
 				<a href="/wallet" class="tip-bal">
 					@coinGlyph("12")
-					{ i18n.T(ctx, "tip.balance", st.Balance) }
+					@sandText(i18n.T(ctx, "tip.balance", sand{"have", st.Balance}))
 				</a>
 			</p>
 			<form method="post" action={ templ.SafeURL(tipURL(p.ID)) } hx-post={ tipURL(p.ID) } hx-target={ "#tip" + itoa(p.ID) } hx-swap="outerHTML" hx-sync="this:drop" class="tip-amts">
@@ -35,7 +35,9 @@ templ TipBox(t *ent.Thread, p *ent.Post, st TipState) {
 					<button class="tip-amt" type="submit" name="amount" value={ itoa(a) } disabled?={ st.tipOff(a) }>{ itoa(a) }</button>
 				}
 			</form>
-			<p class="tip-left">{ i18n.T(ctx, "tip.left", st.Left) }</p>
+			<p class="tip-left">
+				@sandText(i18n.T(ctx, "tip.left", sand{"left", st.Left}))
+			</p>
 			if st.Note != "" {
 				<p class={ "tip-note", templ.KV("tip-note-err", st.Err) } role="status">{ st.Note }</p>
 			}
@@ -44,6 +46,17 @@ templ TipBox(t *ent.Thread, p *ent.Post, st TipState) {
 			}
 		</div>
 	</details>
+}
+
+// sandText 是带着 sand 的一句话，里面的数各包一层。
+templ sandText(text string) {
+	for _, x := range sandParts(text) {
+		if x.Kind != "" {
+			<span data-sand={ x.Kind }>{ x.Text }</span>
+		} else {
+			{ x.Text }
+		}
+	}
 }
 
 // tipPeople 是打赏过这层楼的人，打赏多的在前。匿名主题里也显示成代号（没在帖子里说过话的是"匿名路人"）。

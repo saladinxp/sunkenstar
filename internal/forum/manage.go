@@ -381,7 +381,7 @@ func (s *Service) FindThreads(ctx context.Context, actor *ent.User, f PostFilter
 		where = append(where, thread.AuthorID(author))
 	}
 	if q := strings.TrimSpace(f.Query); q != "" {
-		where = append(where, thread.TitleContainsFold(q))
+		where = append(where, predicate.Thread(containsFold(thread.FieldTitle, q)))
 	}
 	if f.Board > 0 {
 		where = append(where, thread.BoardID(f.Board))
@@ -430,7 +430,7 @@ func (s *Service) FindReplies(ctx context.Context, actor *ent.User, f PostFilter
 		where = append(where, post.AuthorID(author))
 	}
 	if q := strings.TrimSpace(f.Query); q != "" {
-		where = append(where, post.BodyContainsFold(q))
+		where = append(where, predicate.Post(containsFold(post.FieldBody, q)))
 	}
 	if !f.From.IsZero() {
 		where = append(where, post.CreatedAtGTE(f.From))

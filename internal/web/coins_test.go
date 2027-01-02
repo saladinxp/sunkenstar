@@ -74,7 +74,7 @@ func TestCoinPages(t *testing.T) {
 
 	// 帖子页：别人的楼层有打赏按钮，自己的没有；游客没有按钮，也没有数字。
 	_, html = e.do(bob, "GET", path, nil, nil)
-	if !strings.Contains(html, `id="tip`+strconv.Itoa(op)+`"`) || !strings.Contains(html, `action="`+opTip+`"`) || !strings.Contains(html, "余额 100") {
+	if !strings.Contains(html, `id="tip`+strconv.Itoa(op)+`"`) || !strings.Contains(html, `action="`+opTip+`"`) || !strings.Contains(html, `余额 <span data-sand="have">100</span>`) {
 		t.Fatal("bob 应能给 1 楼打赏")
 	}
 	if strings.Contains(html, `id="tip`+strconv.Itoa(reply.ID)+`"`) {
@@ -91,7 +91,7 @@ func TestCoinPages(t *testing.T) {
 	expect(t, res, http.StatusOK)
 	for _, s := range []string{
 		`id="tip` + strconv.Itoa(op) + `" open`, "已打赏 10 星砂，感谢你的支持", `<span class="tip-n">10</span>`,
-		"余额 90", "今日还可打赏 190", `<span class="tip-name">bob</span>`, "1 人打赏",
+		`余额 <span data-sand="have">90</span>`, `今日还可打赏 <span data-sand="left">190</span>`, `<span class="tip-name">bob</span>`, "1 人打赏",
 	} {
 		if !strings.Contains(html, s) {
 			t.Fatalf("打赏以后的菜单应有 %q：%s", s, html)

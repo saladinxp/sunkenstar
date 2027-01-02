@@ -98,14 +98,16 @@ templ HelpCard(t *ent.Thread, h *forum.HelpView, v Viewer) {
 						if h.RaiseMax > 0 {
 							<details class="act-menu">
 								<summary class="act">{ i18n.T(ctx, helpRaiseKey(h)) }</summary>
-								<form method="post" action={ templ.SafeURL(helpURL(t.ID)) } class="act-pop help-raise">
+								<form method="post" action={ templ.SafeURL(helpURL(t.ID)) } class="act-pop help-raise" { haveAttr(v.User)... }>
 									<input type="hidden" name="action" value="bounty"/>
 									<p>{ i18n.T(ctx, "help.raise_note", forum.BountyDays) }</p>
 									<label class="help-amt">
 										<span>{ i18n.T(ctx, helpRaiseKey(h)) }</span>
-										<input type="number" name="amount" min="1" max={ itoa(h.RaiseMax) } step="1" value={ itoa(min(10, h.RaiseMax)) } required inputmode="numeric"/>
+										<input type="number" name="amount" min="1" max={ itoa(h.RaiseMax) } data-room={ itoa(forum.BountyMax - t.Bounty) } step="1" value={ itoa(min(10, h.RaiseMax)) } required inputmode="numeric"/>
 									</label>
-									<p class="hint">{ i18n.T(ctx, "help.raise_hint", h.RaiseMax, v.User.Coins) }</p>
+									<p class="hint">
+										@sandText(i18n.T(ctx, "help.raise_hint", sand{"most", h.RaiseMax}, sand{"have", v.User.Coins}))
+									</p>
 									<button class="btn btn-sm btn-primary" type="submit">{ i18n.T(ctx, "help.raise_do") }</button>
 								</form>
 							</details>

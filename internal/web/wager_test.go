@@ -70,7 +70,7 @@ func TestWagerPages(t *testing.T) {
 	expect(t, res, http.StatusOK)
 	path := res.Request.URL.Path
 	tid := mustAtoi(t, strings.TrimPrefix(path, "/t/"))
-	if !strings.Contains(html, `<section class="wager" id="wager" aria-labelledby="wager-q">`) || !strings.Contains(html, `<h2 class="wager-q" id="wager-q">谁赢</h2>`) ||
+	if !strings.Contains(html, `<section class="wager" id="wager" aria-labelledby="wager-q" data-have="`) || !strings.Contains(html, `<h2 class="wager-q" id="wager-q">谁赢</h2>`) ||
 		!strings.Contains(html, "0 人下注") || !strings.Contains(html, "封盘") {
 		t.Fatal("帖子页应有竞猜卡")
 	}
@@ -102,7 +102,7 @@ func TestWagerPages(t *testing.T) {
 
 	// bob：能押，表单上是两个选项和余额。
 	_, html = e.do(bob, "GET", path, nil, nil)
-	if !strings.Contains(html, `action="`+bet+`"`) || strings.Count(html, `type="radio" name="o"`) != 2 || !strings.Contains(html, "最多还可押 200，余额 200") ||
+	if !strings.Contains(html, `action="`+bet+`"`) || strings.Count(html, `type="radio" name="o"`) != 2 || !strings.Contains(html, `最多还可押 <span data-sand="most">200</span>，余额 <span data-sand="have">200</span>`) ||
 		strings.Contains(html, "提前封盘") {
 		t.Fatal("bob 的竞猜卡应是下注表单")
 	}
@@ -124,7 +124,7 @@ func TestWagerPages(t *testing.T) {
 	res, html = e.do(bob, "POST", bet, url.Values{"o": {red}, "amount": {"50"}}, hx)
 	expect(t, res, http.StatusOK)
 	if !strings.Contains(html, "押注成功：“红队” 50 星砂") || !strings.Contains(html, "你押了“红队” 50 星砂") || !strings.Contains(html, "加注") ||
-		!strings.Contains(html, "1 人下注") || !strings.Contains(html, "最多还可押 150，余额 150") {
+		!strings.Contains(html, "1 人下注") || !strings.Contains(html, `最多还可押 <span data-sand="most">150</span>，余额 <span data-sand="have">150</span>`) {
 		t.Fatalf("押好以后的卡片：%s", html)
 	}
 	res, html = e.do(bob, "POST", bet, url.Values{"o": {blue}, "amount": {"10"}}, nil)

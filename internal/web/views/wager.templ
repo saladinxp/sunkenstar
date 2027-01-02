@@ -16,7 +16,7 @@ templ wagerGlyph(size string) {
 // 占彩池多少），下面是下注（撕开线下面）和楼主、版主的封盘、开奖、作废。用 HTMX 提交，换掉整张卡；
 // msg 是刚做完的事或者出错的原因（isErr）。
 templ WagerCard(t *ent.Thread, wv *forum.WagerView, v Viewer, msg string, isErr bool) {
-	<section class={ "wager", templ.KV("wager-closed", !wv.Taking), templ.KV("wager-done", wv.Wager.Status != wager.StatusOpen) } id="wager" aria-labelledby="wager-q">
+	<section class={ "wager", templ.KV("wager-closed", !wv.Taking), templ.KV("wager-done", wv.Wager.Status != wager.StatusOpen) } id="wager" aria-labelledby="wager-q" { haveAttr(v.User)... }>
 		<header class="wager-head">
 			<span class="wager-icon">
 				@wagerGlyph("18")
@@ -45,7 +45,7 @@ templ WagerCard(t *ent.Thread, wv *forum.WagerView, v Viewer, msg string, isErr 
 				<div class="wager-slip">
 					<label class="wager-amt">
 						<span>{ i18n.T(ctx, "wager.amount") }</span>
-						<input type="number" name="amount" min="1" max={ itoa(wv.MaxBet) } step="1" value={ itoa(wagerDefault(wv)) } required inputmode="numeric"/>
+						<input type="number" name="amount" min="1" max={ itoa(wv.MaxBet) } data-room={ itoa(wagerRoom(wv)) } step="1" value={ itoa(wagerDefault(wv)) } required inputmode="numeric"/>
 					</label>
 					<button class="btn btn-primary btn-sm wager-go" type="submit">
 						@coinGlyph("12")
@@ -55,7 +55,9 @@ templ WagerCard(t *ent.Thread, wv *forum.WagerView, v Viewer, msg string, isErr 
 							{ i18n.T(ctx, "wager.bet") }
 						}
 					</button>
-					<span class="hint">{ i18n.T(ctx, "wager.amount_hint", wv.MaxBet, v.User.Coins) }</span>
+					<span class="hint">
+						@sandText(i18n.T(ctx, "wager.amount_hint", sand{"most", wv.MaxBet}, sand{"have", v.User.Coins}))
+					</span>
 				</div>
 				@wagerMsg(msg, isErr)
 			</form>

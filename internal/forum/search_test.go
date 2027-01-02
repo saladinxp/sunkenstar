@@ -104,6 +104,48 @@ func TestSearch(t *testing.T) {
 	})
 }
 
+// TestSearchWideCase 测英文以外的字母也不分大小写：全角、俄文、带重音的。SQLite 自己的 LIKE 只管英文字母。
+func TestSearchWideCase(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		cat := register(t, s, "阿猫") // 第一个注册的是管理员
+		if err := s.EnsureDefaultBoards(ctx, "zh-CN"); err != nil {
+			t.Fatal(err)
+		}
+		boards, _ := s.Boards(ctx)
+		th, err := s.CreateThread(ctx, cat, boards[0].ID, "ＡＢＣ 教程 ÉCLAIR", "正文 ПРИВЕТ [*?] ÅNGSTRÖM ß")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.CreateThread(ctx, cat, boards[0].ID, "别的", "ＡＣ ПРИВЕ eclair"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Reply(ctx, cat, th.ID, "回复 ЖУК", 0); err != nil {
+			t.Fatal(err)
+		}
+		for _, q := range []string{"ＡＢＣ", "ａｂｃ", "ＡbＣ", "ÉCLAIR", "éclair", "Éclair", "ПРИВЕТ", "привет", "Привет [*?]", "ångström", "ÅNGSTRÖM", "ａｂｃ 教程 привет"} {
+			ps, _, _, err := s.Search(ctx, forum.SearchOptions{Query: q})
+			want := 1
+			if q == "ＡbＣ" { // 夹着半角的不是同一个字
+				want = 0
+			}
+			if err != nil || len(ps) != want || want == 1 && ps[0].ThreadID != th.ID {
+				t.Errorf("搜 %q：%d 条，应该是 %d（%v）", q, len(ps), want, err)
+			}
+		}
+		for _, q := range []string{"ａｂｃ", "ＡＢＣ", "éclair"} {
+			if ts, _, err := s.FindThreads(ctx, cat, forum.PostFilter{Query: q}); err != nil || len(ts) != 1 {
+				t.Errorf("后台找主题 %q：%d 条（%v）", q, len(ts), err)
+			}
+		}
+		for _, q := range []string{"ЖУК", "жук"} {
+			if ps, _, err := s.FindReplies(ctx, cat, forum.PostFilter{Replies: true, Query: q}); err != nil || len(ps) != 1 {
+				t.Errorf("后台找楼层 %q：%d 条（%v）", q, len(ps), err)
+			}
+		}
+	})
+}
+
 // TestSearchSpan 测时间范围：内容按楼层的时间，只搜标题按主题的时间；和页面上能选的几项。
 // 只在回复可见的内容里命中的楼层拿掉以后要往后补：第一页照样是满的，最后一页不会是空的，
 // 也看不出藏起来的内容里有那个词。
