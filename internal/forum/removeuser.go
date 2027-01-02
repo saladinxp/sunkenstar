@@ -19,7 +19,6 @@ import (
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/conversation"
 	"sunkenstar/internal/ent/draw"
-	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/invite"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
@@ -268,16 +267,12 @@ func (s *Service) RemoveUsers(ctx context.Context, actor *ent.User, ids []int) (
 }
 
 func (s *Service) removeUser(ctx context.Context, actor *ent.User, id int) (name string, files []string, err error) {
-	err = s.tx(ctx, func(tx *ent.Tx) error {
+	err = s.txAgain(ctx, func(tx *ent.Tx) error {
 		if err := s.lockAdmins(ctx, tx); err != nil {
 			return err
 		}
-		// 和注销一样，待审核的先删，再锁住这个人（见 locks.go）。
-		if _, err := tx.HeldPost.Delete().Where(heldpost.AuthorID(id)).Exec(ctx); err != nil {
-			return err
-		}
 		// 锁住以后他发不了东西了（帖子、私信都要引用这一行），下面查到没有就是真的没有。
-		if err := s.lockRows(ctx, tx, user.Table, forUpdate, id); err != nil {
+		if err := s.lockLeaving(ctx, tx, id); err != nil {
 			return err
 		}
 		if still, err := tx.User.Query().Where(user.ID(actor.ID), user.RoleEQ(user.RoleAdmin), user.DeletedAtIsNil()).Exist(ctx); err != nil {

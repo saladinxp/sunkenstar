@@ -357,6 +357,9 @@ func (s *Service) Topup(ctx context.Context, u *ent.User, code string) (int, err
 	}
 	got := 0
 	err := s.tx(ctx, func(tx *ent.Tx) error {
+		if _, err := s.lockSelf(ctx, tx, u); err != nil { // 正好在注销：码不能白白用掉
+			return err
+		}
 		c, err := tx.TopupCode.Query().Where(topupcode.Code(code)).WithBatch().Only(ctx)
 		if ent.IsNotFound(err) {
 			return ErrTopupCode

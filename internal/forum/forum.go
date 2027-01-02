@@ -301,6 +301,19 @@ func (s *Service) tx(ctx context.Context, fn func(tx *ent.Tx) error) (err error)
 	return tx.Commit()
 }
 
+// errAgain 让 txAgain 从头再来：锁住人以后，发现要动的东西比先前锁住的多了。
+var errAgain = errors.New("forum: try again")
+
+// txAgain 和 tx 一样，只是 fn 返回 errAgain 时回滚、从头再来，最多 10 回。
+// fn 可能跑好几遍：外面的变量只能整个重新赋值，不能累加。
+func (s *Service) txAgain(ctx context.Context, fn func(tx *ent.Tx) error) error {
+	for i := 1; ; i++ {
+		if err := s.tx(ctx, fn); i == 10 || !errors.Is(err, errAgain) {
+			return err
+		}
+	}
+}
+
 // HotGravity 是热度公式里的重力系数，越大旧帖沉得越快。
 const HotGravity = 1.2
 

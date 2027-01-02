@@ -1609,7 +1609,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	to, err := s.signIn(w, r, u, d.Next, "")
 	if err != nil {
-		s.serverError(w, r, err)
+		s.startErr(w, r, err)
 		return
 	}
 	http.Redirect(w, r, to, http.StatusSeeOther)
@@ -1693,7 +1693,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 	s.regDone(r)
 	forgetInvite(w, r)
 	if err := s.startSession(w, r, u); err != nil {
-		s.serverError(w, r, err)
+		s.startErr(w, r, err)
 		return
 	}
 	// 要验证邮箱时发验证邮件。发信失败不影响注册：页头的提示里能重发。
@@ -1704,10 +1704,19 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, d.Next, http.StatusSeeOther)
 }
 
+// startErr 是 signIn、startSession 没登录成时的回应：登录的这会儿里刚好改了密码、被封禁的，回登录页从头来。
+func (s *Server) startErr(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, forum.ErrLogin) {
+		s.restartLogin(w, r, "/", "2fa")
+		return
+	}
+	s.serverError(w, r, err)
+}
+
 // startSession 真的登录：建会话，写 Cookie。登录的第一步过了以后用 signIn，它会看要不要先填验证码。
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u *ent.User) error {
 	c := client(r.Context())
-	token, exp, err := s.svc.CreateSession(r.Context(), u.ID, c.ip, r.UserAgent())
+	token, exp, err := s.svc.SignIn(r.Context(), u, c.ip, r.UserAgent())
 	if err != nil {
 		return err
 	}

@@ -120,7 +120,7 @@ func (s *Service) Restrict(ctx context.Context, actor *ent.User, userID int, in 
 	}
 	var u *ent.User
 	purged := 0
-	err := s.tx(ctx, func(tx *ent.Tx) error {
+	err := s.txAgain(ctx, func(tx *ent.Tx) error {
 		now := s.Now()
 		if in.Purge {
 			if err := s.lockPurge(ctx, tx, userID, now.Add(-PurgeWindow)); err != nil {
@@ -341,6 +341,13 @@ func (s *Service) Report(ctx context.Context, reporter *ent.User, postID int, re
 		}
 		if p.AuthorID == reporter.ID {
 			return ErrForbidden
+		}
+		// 举报的人够多时会把它藏起来、扣楼主的经验，两个人一起按先后锁住（见 locks.go）。
+		if err := s.lockUser(ctx, tx, reporter.ID, p.AuthorID); err != nil {
+			return err
+		}
+		if err := s.lockAuthor(ctx, tx, reporter); err != nil {
+			return err
 		}
 		r, err = tx.Report.Query().
 			Where(report.PostID(p.ID), report.ReporterID(reporter.ID), report.StatusEQ(report.StatusOpen)).

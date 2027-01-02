@@ -347,6 +347,15 @@ func (s *Service) SetPassword(ctx context.Context, u *ent.User, current, passwor
 	}
 	var out *ent.User
 	err = s.tx(ctx, func(tx *ent.Tx) error {
+		cur, err := s.lockSelf(ctx, tx, u) // 要在退出别的登录之前：正在登录的那个排在后面，会看到密码变了（见 SignIn）
+		if err != nil {
+			return err
+		}
+		if cur.PasswordHash != u.PasswordHash {
+			if err := s.CheckPassword(cur, current); err != nil { // 别的地方刚改过：填的得是现在这个
+				return err
+			}
+		}
 		if _, err := tx.Session.Delete().Where(session.UserID(u.ID)).Exec(ctx); err != nil {
 			return err
 		}

@@ -186,7 +186,7 @@ func (s *Service) SaveDraft(ctx context.Context, u *ent.User, key, rev string, b
 	}
 	var out *DraftState
 	err = s.tx(ctx, func(tx *ent.Tx) error {
-		if err := s.lockUser(ctx, tx, u.ID); err != nil { // 两台设备同时存，一个一个来
+		if _, err := s.lockSelf(ctx, tx, u); err != nil { // 两台设备同时存，一个一个来
 			return err
 		}
 		cur, err := tx.Draft.Query().Where(draft.Key(key), draft.UserID(u.ID)).Only(ctx)

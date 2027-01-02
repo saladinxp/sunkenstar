@@ -175,7 +175,7 @@ func (s *Service) rename(ctx context.Context, id int, name string, can func(cur 
 	var out *ent.User
 	key := strings.ToLower(name)
 	err := s.tx(ctx, func(tx *ent.Tx) error {
-		if err := s.lockRows(ctx, tx, user.Table, forNoKeyUpdate, id); err != nil {
+		if err := s.lockRows(ctx, tx, user.Table, forUpdate, id); err != nil {
 			return err
 		}
 		cur, err := tx.User.Get(ctx, id)

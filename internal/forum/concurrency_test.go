@@ -2,6 +2,7 @@ package forum_test
 
 import (
 	"context"
+	"crypto/md5"
 	"errors"
 	"fmt"
 	"slices"
@@ -11,11 +12,14 @@ import (
 	"time"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/changelog"
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/explog"
+	"sunkenstar/internal/ent/follow"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
@@ -578,6 +582,252 @@ func TestConcurrentPurge(t *testing.T) {
 					t.Fatalf("帖子都清理了，经验还有 %d", got)
 				}
 			}
+		}
+	})
+}
+
+// 发着帖子的时候注销、被删、被封禁、改名：要么发出去了、要么没发，不能注销以后还留下东西，也不能互相卡住。
+func TestConcurrentLeave(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		admin, b := setup(t, s)
+		th, err := s.CreateThread(ctx, admin, b.ID, "大家来聊", "正文")
+		if err != nil {
+			t.Fatal(err)
+		}
+		op, err := s.PostAt(ctx, th.ID, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		write := func(u *ent.User) []func() error {
+			return []func() error{
+				func() error { _, err := s.CreateThread(ctx, u, b.ID, "我的主题", "正文"); return err },
+				func() error { _, err := s.CreateThread(ctx, u, b.ID, "又一个主题", "正文"); return err },
+				func() error { _, err := s.Reply(ctx, u, th.ID, "回一句", 0); return err },
+				func() error { _, err := s.AddComment(ctx, u, op.ID, "说一句", 0); return err },
+				func() error { _, err := s.SetBookmark(ctx, u, th.ID, true); return err },
+				func() error { _, err := s.Checkin(ctx, u); return err },
+				func() error { return s.SetFollow(ctx, u, admin, true) },
+			}
+		}
+		for i := range 10 {
+			u := register(t, s, fmt.Sprintf("writer%d", i))
+			fns := write(u)
+			switch i % 3 {
+			case 0:
+				fns = append(fns, func() error { return s.DeleteAccount(ctx, u, u.Username, "password123") })
+			case 1:
+				fns = append(fns, func() error {
+					_, _, err := s.Restrict(ctx, admin, u.ID, forum.RestrictInput{Kind: user.BanKindBan, Duration: "forever", Purge: true})
+					return err
+				})
+			case 2:
+				fns = append(fns, func() error { _, err := s.AdminRename(ctx, admin, u.ID, u.Username+"x"); return err })
+			}
+			noErrs(t, together(fns...), forum.ErrLogin, forum.ErrMuted)
+			cur := reload(t, s, u)
+			marks := s.DB().Bookmark.Query().Where(bookmark.UserID(u.ID)).CountX(ctx)
+			switch i % 3 {
+			case 0:
+				left := s.DB().ExpLog.Query().Where(explog.UserID(u.ID)).CountX(ctx) + s.DB().CoinLog.Query().Where(coinlog.UserID(u.ID)).CountX(ctx) +
+					s.DB().Follow.Query().Where(follow.FollowerID(u.ID)).CountX(ctx) + marks
+				if !forum.IsDeleted(cur) || cur.Exp != 0 || cur.Coins != 0 || left != 0 {
+					t.Fatalf("第 %d 次：注销以后还留着 %d 条，经验 %d，星砂 %d", i, left, cur.Exp, cur.Coins)
+				}
+				if n := s.DB().Post.Query().Where(post.AuthorID(u.ID), post.CreatedAtGT(*cur.DeletedAt)).CountX(ctx); n != 0 {
+					t.Fatalf("第 %d 次：注销以后又发了 %d 帖", i, n)
+				}
+			case 1:
+				if n := s.DB().Post.Query().Where(post.AuthorID(u.ID), post.DeletedAtIsNil(), post.HasThreadWith(thread.DeletedAtIsNil())).CountX(ctx); n != 0 {
+					t.Fatalf("第 %d 次：封禁清理以后还有 %d 帖", i, n)
+				}
+			}
+			if got, all := s.DB().Thread.GetX(ctx, th.ID).BookmarkCount, s.DB().Bookmark.Query().Where(bookmark.ThreadID(th.ID)).CountX(ctx); got != all {
+				t.Fatalf("第 %d 次：收藏数 %d，实际 %d", i, got, all)
+			}
+		}
+		checkBoardCounts(t, s)
+	})
+}
+
+// 两个管理员把两个版块互相并过去，同时还有人往里发、版主往里移：不出错，主题一个不少。
+func TestConcurrentBoardDelete(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		admin, keep := setup(t, s)
+		u := register(t, s, "author")
+		gone := forum.FormError{}
+		for i := range 8 {
+			var bs [2]*ent.Board
+			for k := range bs {
+				b, err := s.CreateBoard(ctx, fmt.Sprintf("tmp%d-%d", i, k), "临时", "", "melon", 9)
+				if err != nil {
+					t.Fatal(err)
+				}
+				bs[k] = b
+				if _, err := s.CreateThread(ctx, u, b.ID, "原来就在的", "正文"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			th, err := s.CreateThread(ctx, u, keep.ID, "要移过去的", "正文")
+			if err != nil {
+				t.Fatal(err)
+			}
+			errs := together(
+				func() error { _, err := s.DeleteBoard(ctx, admin, bs[0].ID, bs[1].ID); return err },
+				func() error { _, err := s.DeleteBoard(ctx, admin, bs[1].ID, bs[0].ID); return err },
+				func() error { _, err := s.CreateThread(ctx, u, bs[0].ID, "刚好在发的", "正文"); return err },
+				func() error { _, err := s.CreateThread(ctx, u, bs[1].ID, "刚好在发的", "正文"); return err },
+				func() error { _, err := s.MoveThread(ctx, admin, th.ID, bs[0].ID); return err },
+			)
+			for k, err := range errs {
+				if err != nil && !errors.As(err, &gone) && !errors.Is(err, forum.ErrNotFound) {
+					t.Fatalf("第 %d 次，第 %d 件：%v", i, k, err)
+				}
+			}
+			checkBoardCounts(t, s)
+		}
+		if n := s.DB().Thread.Query().Where(thread.Title("原来就在的")).CountX(ctx); n != 16 {
+			t.Fatalf("主题少了：%d", n)
+		}
+	})
+}
+
+// 一层楼刚被拆成新主题的 1 楼，同时有人在删它：要么删的是整个新主题，要么拆的时候它已经没了。
+func TestConcurrentSplitDelete(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		admin, b := setup(t, s)
+		u := register(t, s, "author")
+		for i := range 12 {
+			th, err := s.CreateThread(ctx, u, b.ID, "楼很高", "正文")
+			if err != nil {
+				t.Fatal(err)
+			}
+			p, err := s.Reply(ctx, u, th.ID, "要拆的", 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			together(
+				func() error {
+					_, _, err := s.MovePosts(ctx, admin, th.ID, forum.MoveInput{Title: "拆出来的", BoardID: b.ID, Floors: []int{2}})
+					return err
+				},
+				func() error { _, _, err := s.DeletePost(ctx, admin, p.ID, ""); return err },
+			)
+			if n := s.DB().Post.Query().Where(post.Floor(1), post.DeletedAtNotNil(), post.HasThreadWith(thread.DeletedAtIsNil())).CountX(ctx); n != 0 {
+				t.Fatalf("第 %d 次：1 楼删了，主题还在", i)
+			}
+			checkBoardCounts(t, s)
+		}
+	})
+}
+
+// 注销、删空号以后，主题上的收藏数跟着减；注销了的人不能再加星砂、改身份。
+func TestLeaveCounts(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		admin, b := setup(t, s)
+		th, err := s.CreateThread(ctx, admin, b.ID, "值得收藏", "正文")
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := s.DB().Thread.GetX(ctx, th.ID).UpdatedAt
+		a, c, d := register(t, s, "alice"), register(t, s, "carol"), register(t, s, "dave")
+		count := func(want int) {
+			t.Helper()
+			got := s.DB().Thread.GetX(ctx, th.ID)
+			if got.BookmarkCount != want {
+				t.Fatalf("收藏数 %d，应该是 %d", got.BookmarkCount, want)
+			}
+		}
+		for _, u := range []*ent.User{a, c, d} {
+			if _, err := s.SetBookmark(ctx, u, th.ID, true); err != nil {
+				t.Fatal(err)
+			}
+		}
+		count(3)
+		mark := s.DB().Thread.GetX(ctx, th.ID).UpdatedAt
+		if err := s.DeleteAccount(ctx, a, "alice", "password123"); err != nil {
+			t.Fatal(err)
+		}
+		count(2)
+		if out, err := s.RemoveUsers(ctx, admin, []int{c.ID}); err != nil || len(out.Names) != 1 {
+			t.Fatal(out, err)
+		}
+		count(1)
+		if got := s.DB().Thread.GetX(ctx, th.ID).UpdatedAt; !got.Equal(mark) {
+			t.Errorf("注销动了主题的更新时间：%v → %v（建的时候 %v）", mark, got, before)
+		}
+		_, err = s.AdjustCoins(ctx, admin, a.ID, 10, "")
+		wantErr(t, err, forum.ErrUserGone)
+		_, err = s.SetRole(ctx, admin, a.ID, user.RoleModerator)
+		wantErr(t, err, forum.ErrUserGone)
+		_, err = s.SetBoardMod(ctx, admin, b.ID, a, true)
+		wantErr(t, err, forum.ErrUserGone)
+		_, err = s.Checkin(ctx, c)
+		wantErr(t, err, forum.ErrLogin)
+		wantErr(t, s.SetFollow(ctx, d, c, true), forum.ErrUserGone)
+		_, err = s.Reply(ctx, a, th.ID, "还能发吗", 0)
+		wantErr(t, err, forum.ErrLogin)
+	})
+}
+
+// 一边用旧密码登录，一边改密码、被封禁、注销：改完以后不能还有用旧密码进来的登录。旧论坛导入的密码登录时要换一种写法存，
+// 也不能把刚改的新密码盖回去；同时登录两处的，两处都要进得去。
+func TestConcurrentSignIn(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		admin, _ := setup(t, s)
+		const old = "password123"
+		legacy := fmt.Sprintf("%x", md5.Sum([]byte(old)))
+		for i := range 12 {
+			u := register(t, s, fmt.Sprintf("signer%d", i))
+			if i%2 == 1 {
+				u = s.DB().User.UpdateOneID(u.ID).SetPasswordHash(legacy).SaveX(ctx)
+			}
+			login := func() error {
+				got, err := s.Authenticate(ctx, u.Username, old)
+				if err != nil {
+					return err
+				}
+				_, _, err = s.SignIn(ctx, got, "", "")
+				return err
+			}
+			var change func() error
+			switch i % 3 {
+			case 0:
+				change = func() error { _, err := s.SetPassword(ctx, u, old, "brand-new-1"); return err }
+			case 1:
+				change = func() error {
+					_, _, err := s.Restrict(ctx, admin, u.ID, forum.RestrictInput{Kind: user.BanKindBan, Duration: "forever"})
+					return err
+				}
+			case 2:
+				change = func() error { return s.DeleteAccount(ctx, u, u.Username, old) }
+			}
+			if err := together(login, login, change, login)[2]; err != nil {
+				t.Fatalf("第 %d 次：%v", i, err)
+			}
+			if n := s.DB().Session.Query().Where(session.UserID(u.ID)).CountX(ctx); n != 0 {
+				t.Fatalf("第 %d 次：改完以后还有 %d 个旧密码进来的登录", i, n)
+			}
+			if i%3 == 0 {
+				if _, err := s.Authenticate(ctx, u.Username, "brand-new-1"); err != nil {
+					t.Fatalf("第 %d 次：新密码登录不了：%v", i, err)
+				}
+			}
+		}
+		for i := range 4 {
+			u := register(t, s, fmt.Sprintf("twice%d", i))
+			s.DB().User.UpdateOneID(u.ID).SetPasswordHash(legacy).ExecX(ctx)
+			noErrs(t, together(times(3, func(int) error {
+				got, err := s.Authenticate(ctx, u.Username, old)
+				if err == nil {
+					_, _, err = s.SignIn(ctx, got, "", "")
+				}
+				return err
+			})...))
 		}
 	})
 }

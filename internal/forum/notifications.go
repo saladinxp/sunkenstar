@@ -190,7 +190,7 @@ func (s *Service) notifyList(ctx context.Context, tx *ent.Tx, actorID int, t *en
 			return nil, err
 		}
 	}
-	if err := dropDeleted(ctx, tx, to); err != nil {
+	if err := s.dropDeleted(ctx, tx, to); err != nil {
 		return nil, err
 	}
 	if len(to) == 0 {

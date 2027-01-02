@@ -358,6 +358,9 @@ func (s *Service) DeletePost(ctx context.Context, actor *ent.User, postID int, r
 		if p, t, err = s.postAndThread(ctx, tx, postID, actor); err != nil {
 			return err
 		}
+		if p.Floor == 1 {
+			return errFirstNow
+		}
 		mod := CanModerateThread(actor, t)
 		if t.DeletedAt != nil && !mod {
 			return ErrNotFound
@@ -391,8 +394,14 @@ func (s *Service) DeletePost(ctx context.Context, actor *ent.User, postID int, r
 		}
 		return nil
 	})
+	if errors.Is(err, errFirstNow) {
+		return s.DeletePost(ctx, actor, postID, reason)
+	}
 	return p, t, err
 }
+
+// errFirstNow 是锁住以后发现，这层楼刚被拆出去、成了另一个主题的 1 楼（见 moveposts.go）：要按整个主题来做。
+var errFirstNow = errors.New("forum: post became the first floor")
 
 // RestorePost 恢复被删除的楼层（版主）。1 楼转给 RestoreThread。
 func (s *Service) RestorePost(ctx context.Context, actor *ent.User, postID int) (*ent.Post, *ent.Thread, error) {
@@ -414,12 +423,18 @@ func (s *Service) RestorePost(ctx context.Context, actor *ent.User, postID int) 
 		if p, t, err = s.postAndThread(ctx, tx, postID, actor); err != nil {
 			return err
 		}
-		if p.DeletedAt == nil {
+		switch {
+		case p.Floor == 1:
+			return errFirstNow
+		case p.DeletedAt == nil:
 			return nil
 		}
 		p, err = s.restorePost(ctx, tx, actor, t, p)
 		return err
 	})
+	if errors.Is(err, errFirstNow) {
+		return s.RestorePost(ctx, actor, postID)
+	}
 	return p, t, err
 }
 
@@ -628,6 +643,9 @@ func (s *Service) MoveThread(ctx context.Context, actor *ent.User, threadID, boa
 		if t.BoardID == boardID {
 			return nil
 		}
+		if err := s.lockBoard(ctx, tx, t.BoardID, boardID); err != nil {
+			return err
+		}
 		from, err := tx.Board.Get(ctx, t.BoardID)
 		if err != nil {
 			return err
@@ -649,9 +667,6 @@ func (s *Service) MoveThread(ctx context.Context, actor *ent.User, threadID, boa
 			return err
 		}
 		if t.DeletedAt == nil {
-			if err := s.lockBoard(ctx, tx, from.ID, to.ID); err != nil {
-				return err
-			}
 			if err := tx.Board.UpdateOneID(from.ID).AddThreadCount(-1).Exec(ctx); err != nil {
 				return err
 			}
@@ -699,6 +714,9 @@ func (s *Service) SetRole(ctx context.Context, actor *ent.User, userID int, role
 		}
 		if err != nil || u.Role == role {
 			return err
+		}
+		if IsDeleted(u) {
+			return ErrUserGone
 		}
 		old := u.Role
 		up := tx.User.UpdateOneID(u.ID).SetRole(role)

@@ -707,7 +707,10 @@ func (s *Server) loginPasskey(w http.ResponseWriter, r *http.Request) {
 			s.log.Warn("更新 Passkey 失败", "err", err)
 		}
 	}
-	if err := s.startSession(w, r, u); err != nil {
+	if err := s.startSession(w, r, u); errors.Is(err, forum.ErrLogin) {
+		writeJSON(w, http.StatusOK, map[string]string{"redirect": "/login?e=2fa"}) // 和 startErr 一样
+		return
+	} else if err != nil {
 		s.serverError(w, r, err)
 		return
 	}

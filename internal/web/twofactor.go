@@ -178,7 +178,7 @@ func (s *Server) twoFactorLogin(w http.ResponseWriter, r *http.Request) {
 	s.cer.take(key)
 	s.setTFCookie(w, r, "")
 	if err := s.startSession(w, r, u); err != nil {
-		s.serverError(w, r, err)
+		s.startErr(w, r, err)
 		return
 	}
 	if recovery {

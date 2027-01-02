@@ -68,7 +68,7 @@ func (s *Service) RecordFile(ctx context.Context, u *ent.User, key, name string,
 	var a *ent.Attachment
 	err := s.tx(ctx, func(tx *ent.Tx) error {
 		if !CanModerate(u) {
-			if err := s.lockUser(ctx, tx, u.ID); err != nil {
+			if _, err := s.lockSelf(ctx, tx, u); err != nil {
 				return err
 			}
 			if err := s.fileQuota(ctx, tx.Attachment.Query(), u); err != nil {

@@ -455,6 +455,12 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 		if err := ap.claim(ctx, tx); err != nil {
 			return err
 		}
+		if err := s.lockAuthor(ctx, tx, author); err != nil {
+			return err
+		}
+		if err := s.lockBoard(ctx, tx, boardID); err != nil {
+			return err
+		}
 		b, err := s.threadBoard(ctx, tx.Client(), author, boardID, site)
 		if err != nil {
 			return err
@@ -688,6 +694,9 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 					return err
 				}
 			}
+		}
+		if err := s.lockAuthor(ctx, tx, author); err != nil {
+			return err
 		}
 		now := s.Now()
 		b := t.Edges.Board

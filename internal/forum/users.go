@@ -212,8 +212,21 @@ func (s *Service) Authenticate(ctx context.Context, login, password string) (*en
 	// 换不成（比如正在切换服务器、写入冻结）也不影响这次登录，下次再换。
 	if auth.NeedsRehash(u.PasswordHash) {
 		if h, err := auth.HashPassword(password); err == nil {
-			if s.tx(ctx, func(tx *ent.Tx) error { return tx.User.UpdateOneID(u.ID).SetPasswordHash(h).Exec(ctx) }) == nil {
+			n := 0
+			err := s.tx(ctx, func(tx *ent.Tx) (err error) { // 只换刚核对过的那个：这会儿里他改了密码的，不能盖回去
+				n, err = tx.User.Update().Where(user.ID(u.ID), user.PasswordHash(u.PasswordHash)).SetPasswordHash(h).Save(ctx)
+				return err
+			})
+			switch {
+			case err == nil && n > 0:
 				u.PasswordHash = h
+			case err == nil: // 别的地方刚换过（同时登录了两处），或者刚改了密码：照现在的再核对一遍
+				if u, err = s.db.User.Get(ctx, u.ID); err != nil {
+					return nil, err
+				}
+				if ok, err := auth.VerifyPassword(password, u.PasswordHash); err != nil || !ok {
+					return nil, FormError{"login": "err.login_failed"}
+				}
 			}
 		}
 	}
@@ -243,13 +256,41 @@ func (s *Service) userByLogin(ctx context.Context, login string) (*ent.User, err
 
 // CreateSession 创建会话，返回令牌原文（只给 Cookie 用，数据库存哈希）和过期时间。
 func (s *Service) CreateSession(ctx context.Context, userID int, ip, userAgent string) (string, time.Time, error) {
+	token, exp, err := s.newSession(ctx, s.db, userID, ip, userAgent)
+	if err == nil {
+		_ = s.digestVisit(ctx, userID)
+	}
+	return token, exp, err
+}
+
+// SignIn 给刚核对过身份的 u 建一个登录会话。核对的这会儿里他改了密码、被封禁、注销了的，返回 ErrLogin：
+// 那几样都会让所有的登录失效，不能漏掉正在登录的这一个。
+func (s *Service) SignIn(ctx context.Context, u *ent.User, ip, userAgent string) (token string, exp time.Time, err error) {
+	err = s.tx(ctx, func(tx *ent.Tx) error {
+		cur, err := s.lockSelf(ctx, tx, u)
+		if err != nil {
+			return err
+		}
+		if cur.PasswordHash != u.PasswordHash || s.Restriction(cur).Ban() {
+			return ErrLogin
+		}
+		token, exp, err = s.newSession(ctx, tx.Client(), u.ID, ip, userAgent)
+		return err
+	})
+	if err == nil {
+		_ = s.digestVisit(ctx, u.ID) // 没记上不要紧，别耽误登录；过一会儿翻页时还会记
+	}
+	return token, exp, err
+}
+
+func (s *Service) newSession(ctx context.Context, db *ent.Client, userID int, ip, userAgent string) (string, time.Time, error) {
 	token, err := auth.NewToken()
 	if err != nil {
 		return "", time.Time{}, err
 	}
 	now := s.Now()
 	exp := now.Add(SessionTTL)
-	_, err = s.db.Session.Create().
+	_, err = db.Session.Create().
 		SetTokenHash(auth.HashToken(token)).
 		SetUserID(userID).
 		SetExpiresAt(exp).
@@ -261,7 +302,6 @@ func (s *Service) CreateSession(ctx context.Context, userID int, ip, userAgent s
 	if err != nil {
 		return "", time.Time{}, err
 	}
-	_ = s.digestVisit(ctx, userID) // 没记上不要紧，别耽误登录；过一会儿翻页时还会记
 	return token, exp, nil
 }
 

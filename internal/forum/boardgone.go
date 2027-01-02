@@ -142,6 +142,12 @@ func (s *Service) DeleteBoard(ctx context.Context, actor *ent.User, id, to int) 
 	if actor == nil || actor.Role != user.RoleAdmin {
 		return 0, ErrForbidden
 	}
+	// 一次只删一个：两个人同时把两个版块互相并过去的话，帖子会来回挪，谁也删不掉。排到后面的那个，到时要挪去的已经没了。
+	done, err := s.turns.wait(ctx, turnKey{board.Table, 0})
+	if err != nil {
+		return 0, err
+	}
+	defer done()
 	from, err := s.Board(ctx, id)
 	if err != nil {
 		return 0, err
@@ -203,6 +209,10 @@ func (s *Service) moveThreads(ctx context.Context, from, to int) (all, live int,
 			return err
 		}
 		all = len(ids)
+		// 先锁住两个版块再往里挪：两个管理员同时把两个版块互相并过去时，一个一个来，后一个看得到那边已经没有了。
+		if err := s.lockBoard(ctx, tx, from, to); err != nil {
+			return err
+		}
 		a, err := tx.Board.Get(ctx, from)
 		if ent.IsNotFound(err) {
 			return ErrNotFound
@@ -234,7 +244,7 @@ func (s *Service) moveThreads(ctx context.Context, from, to int) (all, live int,
 		for tag, ids := range byTag {
 			// 换个地方不算改过：更新时间不动。
 			if err := tx.Thread.Update().Where(thread.IDIn(ids...)).SetBoardID(to).SetTag(tag).
-				Modify(func(u *entsql.UpdateBuilder) { u.Set(thread.FieldUpdatedAt, entsql.Expr(thread.FieldUpdatedAt)) }).Exec(ctx); err != nil {
+				Modify(keepUpdatedAt).Exec(ctx); err != nil {
 				return err
 			}
 			// 图跟着走。重复的图谁放着，每小时补小图时一起理（见 picsof.go）。
@@ -245,15 +255,17 @@ func (s *Service) moveThreads(ctx context.Context, from, to int) (all, live int,
 		if live == 0 {
 			return nil
 		}
-		if err := s.lockBoard(ctx, tx, from, to); err != nil {
-			return err
-		}
 		if err := tx.Board.UpdateOneID(from).AddThreadCount(-live).Exec(ctx); err != nil {
 			return err
 		}
 		return tx.Board.UpdateOneID(to).AddThreadCount(live).Exec(ctx)
 	})
 	return all, live, err
+}
+
+// keepUpdatedAt 让一次改主题不动它的更新时间。
+func keepUpdatedAt(u *entsql.UpdateBuilder) {
+	u.Set(thread.FieldUpdatedAt, entsql.Expr(thread.FieldUpdatedAt))
 }
 
 // dropBoard 删掉已经挪空了的版块。又有新主题了返回 errBoardBusy，什么都不改。
@@ -272,7 +284,12 @@ func (s *Service) dropBoard(ctx context.Context, actor *ent.User, from *ent.Boar
 			return err
 		}
 		// 连外键的引用也挡住：在这以后没有人能再往里发主题，下面查到没有就是真的没有。
-		if err := s.lockRows(ctx, tx, board.Table, forUpdate, from.ID, to); err != nil {
+		if err := s.lockRows(ctx, tx, board.Table, forUpdate, from.ID); err != nil {
+			return err
+		}
+		// 挪去的那个只要保证还在就行。也锁这么重的话，会和正在把楼层从那边拆到这边的版主互相卡住：
+		// 一个事务里把主题改两遍，PostgreSQL 会再去查一次它的版块。
+		if err := s.lockRows(ctx, tx, board.Table, forKeyShare, to); err != nil {
 			return err
 		}
 		b, err := tx.Board.Get(ctx, from.ID)

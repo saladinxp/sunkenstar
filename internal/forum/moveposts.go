@@ -275,6 +275,9 @@ func (s *Service) splitOff(ctx context.Context, tx *ent.Tx, actor *ent.User, tit
 	if n := utf8.RuneCountInString(title); n < minTitle || n > maxTitle {
 		fe["title"] = "err.title_length"
 	}
+	if err := s.lockBoard(ctx, tx, boardID); err != nil {
+		return nil, err
+	}
 	b, err := tx.Board.Get(ctx, boardID)
 	switch {
 	case ent.IsNotFound(err):

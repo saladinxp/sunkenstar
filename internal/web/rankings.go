@@ -151,6 +151,12 @@ func (s *Server) forgetLists() {
 	s.more.forget()
 }
 
+// forgetNames 让写着用户名的那几份下次重算：有人注销了、改名了，排行榜、今日看点和游客看的首页上不能还挂着原来的名字。
+func (s *Server) forgetNames() {
+	s.forgetLists()
+	s.forgetGuest()
+}
+
 // topicForForm 是发帖页带着的话题：只认今天的，别的（过了零点、乱填的）当作没有。
 func (s *Server) topicForForm(ctx context.Context, day string) (forum.Topic, bool) {
 	if day == "" {

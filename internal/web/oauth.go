@@ -390,7 +390,7 @@ func (s *Server) finishIdentity(w http.ResponseWriter, r *http.Request, cer *cer
 	case err == nil:
 		to, err := s.signIn(w, r, lu, cer.next, "")
 		if err != nil {
-			s.serverError(w, r, err)
+			s.startErr(w, r, err)
 			return
 		}
 		http.Redirect(w, r, to, http.StatusSeeOther)
@@ -684,7 +684,7 @@ func (s *Server) oauthSignup(w http.ResponseWriter, r *http.Request) {
 	forgetInvite(w, r)
 	s.log.Info("用第三方账号注册", "user", u.Username, "provider", cer.provider)
 	if err := s.startSession(w, r, u); err != nil {
-		s.serverError(w, r, err)
+		s.startErr(w, r, err)
 		return
 	}
 	if err := s.sendVerifyMail(r, u); err != nil {
@@ -744,7 +744,7 @@ func (s *Server) setPassword(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := s.startSession(w, r, nu); err != nil {
-		s.serverError(w, r, err)
+		s.startErr(w, r, err)
 		return
 	}
 	done := "set"

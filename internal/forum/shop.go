@@ -427,7 +427,7 @@ func (s *Service) BuyShopItem(ctx context.Context, u *ent.User, id int, input, k
 		if it.Off || it.Kind == shopitem.KindVip && !vip || IsProp(string(it.Kind)) {
 			return ErrNotFound
 		}
-		cur, err := tx.User.Get(ctx, u.ID)
+		cur, err := s.lockSelf(ctx, tx, u) // 上面锁住了，这里是看他还在不在
 		if err != nil {
 			return err
 		}

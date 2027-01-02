@@ -161,7 +161,7 @@ func (s *Server) loginLinkUse(w http.ResponseWriter, r *http.Request) {
 	s.greet(r, u.ID) // 点了链接顺便算验证过邮箱
 	to, err := s.signIn(w, r, u, d.Next, "")
 	if err != nil {
-		s.serverError(w, r, err)
+		s.startErr(w, r, err)
 		return
 	}
 	s.log.Info("用邮件里的链接登录了", "user", u.Username, "ip", client(ctx).ip, "need_2fa", to != d.Next)

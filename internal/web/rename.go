@@ -100,6 +100,7 @@ func (s *Server) renameSelf(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
+	s.forgetNames()
 	redirect(w, r, "/settings/username?done=1")
 }
 
@@ -131,5 +132,6 @@ func (s *Server) adminRename(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
+	s.forgetNames()
 	redirect(w, r, "/u/"+url.PathEscape(now.Username)+"#ban")
 }

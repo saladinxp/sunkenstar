@@ -278,7 +278,7 @@ templ modBox(p Page, d UserData) {
 						}
 					</section>
 				}
-				if d.CanRoles || d.Unverified {
+				if d.CanRoles && !d.Profile.Bot || d.Unverified {
 					<section class="mb-col">
 						<h3>{ i18n.T(ctx, "mod.account") }</h3>
 						if d.CanRoles && !d.Profile.Bot {
@@ -301,7 +301,7 @@ templ modBox(p Page, d UserData) {
 							}
 							<p class="hint mb-note" id="mb-verify">{ i18n.T(ctx, "verify.admin_hint") }</p>
 						}
-						if d.CanRoles {
+						if d.CanRoles && !d.Profile.Bot {
 							@modLine(i18n.T(ctx, "auth.password"), i18n.T(ctx, "mod.password"), true) {
 								<form method="post" action={ templ.SafeURL(resetLinkURL(d.Profile.Username)) } hx-post={ resetLinkURL(d.Profile.Username) } hx-target="#reset-link" hx-swap="innerHTML" class="inline">
 									<button class="btn btn-ghost btn-sm" type="submit" title={ i18n.T(ctx, "reset.admin_hint") }>{ i18n.T(ctx, "reset.admin_btn") }</button>

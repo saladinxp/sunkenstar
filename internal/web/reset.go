@@ -184,7 +184,7 @@ func (s *Server) reset(w http.ResponseWriter, r *http.Request) {
 	to := "/reset/done"
 	if !s.svc.Restriction(u).Ban() {
 		if to, err = s.signIn(w, r, u, to, "2fa.after_reset"); err != nil {
-			s.serverError(w, r, err)
+			s.startErr(w, r, err)
 			return
 		}
 	}

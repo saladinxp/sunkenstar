@@ -214,7 +214,7 @@ func (s *Service) UseProp(ctx context.Context, u *ent.User, threadID int, kind s
 		if it.Off {
 			return ErrNotFound
 		}
-		cur, err := tx.User.Get(ctx, u.ID)
+		cur, err := s.lockSelf(ctx, tx, u) // 上面锁住了，这里是看他还在不在
 		if err != nil {
 			return err
 		}

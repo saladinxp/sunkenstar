@@ -89,19 +89,18 @@ func (s *Service) DeleteAccount(ctx context.Context, u *ent.User, confirm, passw
 	if len(fe) > 0 {
 		return fe
 	}
-	return s.tx(ctx, func(tx *ent.Tx) error {
+	return s.txAgain(ctx, func(tx *ent.Tx) error {
 		// 两个管理员同时注销时，后一个要看得到前一个已经注销了。
 		if err := s.lockAdmins(ctx, tx); err != nil {
 			return err
 		}
-		// 待审核的先删一遍，下面锁住这个人以后再删一遍：版主正好在通过它时，先后不能反（见 locks.go）。
-		if _, err := tx.HeldPost.Delete().Where(heldpost.AuthorID(u.ID)).Exec(ctx); err != nil {
-			return err
-		}
-		if err := s.lockRows(ctx, tx, user.Table, forUpdate, u.ID); err != nil {
+		if err := s.lockLeaving(ctx, tx, u.ID); err != nil {
 			return err
 		}
 		cur, err := tx.User.Get(ctx, u.ID)
+		if ent.IsNotFound(err) {
+			return ErrLogin // 刚被管理员删掉了
+		}
 		if err != nil {
 			return err
 		}
@@ -217,27 +216,35 @@ func clearAccount(ctx context.Context, tx *ent.Tx, id int) error {
 	return nil
 }
 
-// deletedUsers 是 ids 里注销了的人。
+// deletedUsers 是 ids 里注销了的人，被管理员删掉了、没有这一行的也算。
 func deletedUsers(ctx context.Context, tx *ent.Tx, ids ...int) (map[int]bool, error) {
 	ids = slices.Clone(ids)
 	slices.Sort(ids)
 	ids = slices.Compact(ids)
 	gone := map[int]bool{}
 	for part := range slices.Chunk(ids, notifyChunk) {
-		got, err := tx.User.Query().Where(user.IDIn(part...), user.DeletedAtNotNil()).IDs(ctx)
+		left, err := tx.User.Query().Where(user.IDIn(part...), user.DeletedAtIsNil()).IDs(ctx)
 		if err != nil {
 			return nil, err
 		}
-		for _, id := range got {
+		for _, id := range part {
 			gone[id] = true
+		}
+		for _, id := range left {
+			delete(gone, id)
 		}
 	}
 	return gone, nil
 }
 
-// dropDeleted 从通知名单里去掉注销了的人（比如回复了一个注销了的人的主题）。
-func dropDeleted(ctx context.Context, tx *ent.Tx, to recipients) error {
-	gone, err := deletedUsers(ctx, tx, slices.Collect(maps.Keys(to))...)
+// dropDeleted 从通知名单里去掉注销了的人（比如回复了一个注销了的人的主题）。先锁住再看：插通知时反正要锁（外键），
+// 先看再锁的话，刚好在这中间被删掉的人会让整条回帖发不出去。
+func (s *Service) dropDeleted(ctx context.Context, tx *ent.Tx, to recipients) error {
+	ids := slices.Collect(maps.Keys(to))
+	if err := s.lockRows(ctx, tx, user.Table, forKeyShare, ids...); err != nil {
+		return err
+	}
+	gone, err := deletedUsers(ctx, tx, ids...)
 	for id := range gone {
 		delete(to, id)
 	}

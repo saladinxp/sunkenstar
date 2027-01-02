@@ -245,6 +245,9 @@ func (s *Service) addComment(ctx context.Context, author *ent.User, postID int, 
 				return err
 			}
 		}
+		if err := s.lockAuthor(ctx, tx, author); err != nil {
+			return err
+		}
 		if _, err := ensureAlias(ctx, tx, t, author.ID); err != nil {
 			return err
 		}

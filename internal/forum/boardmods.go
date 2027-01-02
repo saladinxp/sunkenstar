@@ -147,6 +147,9 @@ func (s *Service) SetBoardMod(ctx context.Context, actor *ent.User, boardID int,
 		} else if err != nil {
 			return err
 		}
+		if IsDeleted(u) {
+			return ErrUserGone
+		}
 		ids := ModBoardIDs(u)
 		has := slices.Contains(ids, boardID)
 		switch {

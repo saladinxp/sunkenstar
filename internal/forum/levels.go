@@ -211,11 +211,8 @@ func (s *Service) Checkin(ctx context.Context, u *ent.User) (CheckinResult, erro
 	now := s.Now()
 	today := s.day(now)
 	err := s.tx(ctx, func(tx *ent.Tx) error {
-		if err := s.lockUser(ctx, tx, u.ID); err != nil {
-			return err
-		}
 		// 在事务里重新读一遍，两个标签页同时点也只算一次（唯一索引兜底）。
-		cur, err := tx.User.Get(ctx, u.ID)
+		cur, err := s.lockSelf(ctx, tx, u)
 		if err != nil {
 			return err
 		}

@@ -62,7 +62,7 @@ func (s *Service) AdminResetToken(ctx context.Context, actor *ent.User, userID i
 		return nil, "", ErrForbidden
 	}
 	u, err := s.db.User.Get(ctx, userID)
-	if ent.IsNotFound(err) {
+	if ent.IsNotFound(err) || err == nil && u.Bot { // 机器人账号没有密码，也不能登录
 		return nil, "", ErrNotFound
 	}
 	if err != nil {
@@ -217,6 +217,9 @@ func (s *Service) ResetPassword(ctx context.Context, token, password string) (*e
 			return err
 		}
 		if err := useToken(ctx, tx, t, ErrResetInvalid); err != nil {
+			return err
+		}
+		if err := s.lockUser(ctx, tx, t.UserID); err != nil { // 要在退出别的登录之前，见 SignIn
 			return err
 		}
 		if _, err := tx.Session.Delete().Where(session.UserID(t.UserID)).Exec(ctx); err != nil {

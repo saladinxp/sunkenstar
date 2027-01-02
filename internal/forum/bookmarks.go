@@ -29,6 +29,9 @@ func (s *Service) SetBookmark(ctx context.Context, u *ent.User, threadID int, on
 		if err != nil {
 			return err
 		}
+		if _, err := s.lockSelf(ctx, tx, u); err != nil {
+			return err
+		}
 		count = t.BookmarkCount
 		mine := bookmark.And(bookmark.UserID(u.ID), bookmark.ThreadID(threadID))
 		has, err := tx.Bookmark.Query().Where(mine).Exist(ctx)

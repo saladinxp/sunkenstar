@@ -255,10 +255,12 @@ func (s *Service) Tip(ctx context.Context, u *ent.User, postID, amount int) (*en
 			return err
 		}
 		// 作者注销了：星砂给不出去（他的余额已经清零，也再不会登录）。
-		if gone, err := deletedUsers(ctx, tx, cur.AuthorID); err != nil {
+		if gone, err := deletedUsers(ctx, tx, u.ID, cur.AuthorID); err != nil {
 			return err
 		} else if gone[cur.AuthorID] {
 			return ErrForbidden
+		} else if gone[u.ID] {
+			return ErrLogin
 		}
 		// 打赏人锁住了：同一个人同时发两次打赏，后一个数今天的打赏记录时已经看得到前一个了。
 		bal, err := s.changeCoins(ctx, tx, u.ID, -amount, coinlog.ReasonTipOut, coinEntry{postID: postID, otherID: cur.AuthorID}, now)
@@ -420,6 +422,9 @@ func (s *Service) AdjustCoins(ctx context.Context, actor *ent.User, userID, amou
 		}
 		if err != nil {
 			return err
+		}
+		if IsDeleted(cur) {
+			return ErrUserGone
 		}
 		delta := max(amount, -cur.Coins)
 		if delta != 0 {

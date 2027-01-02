@@ -232,6 +232,13 @@ func (s *Service) sendMessage(ctx context.Context, tx *ent.Tx, from, to *ent.Use
 	if err := s.lockUser(ctx, tx, from.ID, to.ID); err != nil {
 		return nil, nil, err
 	}
+	if gone, err := deletedUsers(ctx, tx, from.ID, to.ID); err != nil { // 刚好在这会儿注销了
+		return nil, nil, err
+	} else if gone[from.ID] {
+		return nil, nil, ErrLogin
+	} else if gone[to.ID] {
+		return nil, nil, ErrDMGone
+	}
 	if id, err := tx.Conversation.Query().Where(conversation.UserA(a), conversation.UserB(b)).OnlyID(ctx); err == nil {
 		if err := s.lockConversation(ctx, tx, id); err != nil {
 			return nil, nil, err

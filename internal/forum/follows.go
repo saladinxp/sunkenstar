@@ -193,7 +193,7 @@ func (s *Service) SetFollow(ctx context.Context, u, target *ent.User, on bool) e
 	}
 	return s.tx(ctx, func(tx *ent.Tx) error {
 		// 两个人都锁住再查：不然对方正好在屏蔽他，屏蔽时清掉的关注又会被加回来（见 SetBlock）。
-		if err := s.lockUser(ctx, tx, u.ID, target.ID); err != nil {
+		if err := s.lockPair(ctx, tx, u, target); err != nil {
 			return err
 		}
 		blocking, blockedBy, err := blockPair(ctx, tx.Client(), u.ID, target.ID)
@@ -209,6 +209,23 @@ func (s *Service) SetFollow(ctx context.Context, u, target *ent.User, on bool) e
 			OnConflictColumns(follow.FieldFollowerID, follow.FieldFolloweeID).DoNothing().
 			Exec(ctx))
 	})
+}
+
+// lockPair 锁住 u 和 target 两个人，看看都还在不在（见 lockSelf）。
+func (s *Service) lockPair(ctx context.Context, tx *ent.Tx, u, target *ent.User) error {
+	if err := s.lockUser(ctx, tx, u.ID, target.ID); err != nil {
+		return err
+	}
+	gone, err := deletedUsers(ctx, tx, u.ID, target.ID)
+	switch {
+	case err != nil:
+		return err
+	case gone[u.ID]:
+		return ErrLogin
+	case gone[target.ID]:
+		return ErrUserGone
+	}
+	return nil
 }
 
 // IsFollowing 表示 userID 关注了 target 没有。游客总是没有。
@@ -292,7 +309,7 @@ func (s *Service) SetBlock(ctx context.Context, u, target *ent.User, on bool) er
 		return ErrBlockStaff
 	}
 	return s.tx(ctx, func(tx *ent.Tx) error {
-		if err := s.lockUser(ctx, tx, u.ID); err != nil {
+		if err := s.lockPair(ctx, tx, u, target); err != nil {
 			return err
 		}
 		has, err := tx.Block.Query().Where(mine).Exist(ctx)

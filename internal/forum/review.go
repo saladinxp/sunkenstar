@@ -11,6 +11,7 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/modlog"
@@ -223,7 +224,7 @@ func (s *Service) isNew(ctx context.Context, u *ent.User, posts, days int) (bool
 func (s *Service) hold(ctx context.Context, author *ent.User, kind heldpost.Kind, boardID, threadID int, title, body string, extra heldExtra, flagged []string) error {
 	var h *ent.HeldPost
 	err := s.tx(ctx, func(tx *ent.Tx) error {
-		if err := s.lockUser(ctx, tx, author.ID); err != nil {
+		if err := s.lockAuthor(ctx, tx, author); err != nil {
 			return err
 		}
 		n, err := tx.HeldPost.Query().
@@ -234,6 +235,17 @@ func (s *Service) hold(ctx context.Context, author *ent.User, kind heldpost.Kind
 		}
 		if n >= MaxHeldPerUser {
 			return FormError{"body": "err.held_many"}
+		}
+		if kind == heldpost.KindThread {
+			// 管理员正好在删这个版块：等他删完，版块没了就不收（见 boardgone.go）。
+			if err := s.lockBoard(ctx, tx, boardID); err != nil {
+				return err
+			}
+			if has, err := tx.Board.Query().Where(board.ID(boardID)).Exist(ctx); err != nil {
+				return err
+			} else if !has {
+				return FormError{"board": "err.board_missing"}
+			}
 		}
 		c := tx.HeldPost.Create().
 			SetKind(kind).SetAuthorID(author.ID).SetBoardID(boardID).

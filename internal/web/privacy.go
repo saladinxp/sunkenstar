@@ -82,6 +82,7 @@ func (s *Server) deleteAccount(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
+	s.forgetNames()
 	// 日志里只记 ID：名字和邮箱正是他要我们忘掉的东西。
 	s.log.Info("注销账号", "user", u.ID, "ip", client(ctx).ip)
 	s.setKnownCookie(w, r, "", -1)

@@ -111,6 +111,9 @@ func TestResetPassword(t *testing.T) {
 		}
 		_, _, err = s.ResetToken(ctx, "nobody")
 		wantErr(t, err, forum.ErrNotFound)
+		bot := s.DB().User.UpdateOne(register(t, s, "robot")).SetBot(true).SaveX(ctx)
+		_, _, err = s.AdminResetToken(ctx, admin, bot.ID) // 机器人账号不能登录，也就没有密码可以重置
+		wantErr(t, err, forum.ErrNotFound)
 		_, _, err = s.AdminResetToken(ctx, alice, admin.ID)
 		wantErr(t, err, forum.ErrForbidden)
 		_, _, err = s.AdminResetToken(ctx, admin, 99999)

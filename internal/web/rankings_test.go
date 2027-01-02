@@ -285,3 +285,38 @@ func TestDeletedLeavesSlowLists(t *testing.T) {
 		}
 	}
 }
+
+// 改名、注销以后，排行榜和首页（今日看点、游客看的那份）马上不再挂着原来的名字：注销了的人，名字不该还留在公开的页面上，点进去也是 404。
+func TestNamesLeaveSlowLists(t *testing.T) {
+	e := newEnv(t)
+	admin, amy, guest := e.signup(t, "alice"), e.signup(t, "amy"), e.client(false)
+	e.do(admin, "POST", "/admin/topics", url.Values{"topics": {"早餐吃什么"}}, nil)
+	today, _, err := e.svc.TodayTopic(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	boards, _ := e.svc.Boards(t.Context())
+	e.do(amy, "POST", "/new", url.Values{"board": {strconv.Itoa(boards[0].ID)}, "title": {"今天吃面"}, "body": {"热干面"}, "topic": {today.Day}}, nil)
+	see := func(name string, want bool) {
+		t.Helper()
+		for who, c := range map[string]*http.Client{"登录的人": admin, "游客": guest} {
+			for _, p := range []string{"/", "/top"} {
+				if _, html := e.do(c, "GET", p, nil, nil); strings.Contains(html, `/u/`+url.PathEscape(name)+`"`) != want {
+					t.Errorf("%s看 %s：有 %s 是 %v，应该是 %v", who, p, name, !want, want)
+				}
+			}
+		}
+	}
+	see("amy", true)
+	res, _ := e.do(amy, "POST", "/settings/username", url.Values{"username": {"amelia"}}, nil)
+	expect(t, res, http.StatusOK)
+	see("amy", false)
+	see("amelia", true)
+	res, _ = e.do(admin, "POST", "/u/amelia/rename", url.Values{"username": {"mia"}}, nil)
+	expect(t, res, http.StatusOK)
+	see("amelia", false)
+	see("mia", true)
+	res, _ = e.do(amy, "POST", "/settings/delete", url.Values{"confirm": {"mia"}, "password": {"password-amy"}}, nil)
+	expect(t, res, http.StatusOK)
+	see("mia", false)
+}
