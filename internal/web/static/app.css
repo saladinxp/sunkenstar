@@ -657,11 +657,11 @@ a.tag-b:hover { border-color: var(--accent-line); color: var(--accent); }
 @media (max-width: 720px) { .es-sea { height: 196px; } .es-say { padding: 20px 18px 26px; } .es-say h2 { font-size: 18px; } }
 @media (max-width: 520px) { .es-weed-l { transform: translateX(74px); } .es-weed-r { transform: translateX(-74px); } } /* 窄屏上水草往中间挪，不然只剩边上几个尖 */
 @media (prefers-reduced-motion: no-preference) {
-  .es-glow { animation: es-breathe 5s ease-in-out infinite; }
+  .es-glow { animation: es-breathe 5s steps(30) infinite; } /* 慢慢明暗的一秒动 12 下就够，看不出分别，显卡少干八成的活 */
   .es-air-up circle { animation: es-rise 7s ease-in infinite; }
   .es-air-up circle:nth-child(2) { animation-delay: -2.6s; } .es-air-up circle:nth-child(3) { animation-delay: -4.9s; } .es-air-up circle:nth-child(4) { animation-delay: -1.3s; } .es-air-up circle:nth-child(5) { animation-delay: -5.7s; }
 }
-@keyframes es-breathe { 50% { opacity: .72; } }
+@keyframes es-breathe { 50% { opacity: var(--dim, .72); } }
 @keyframes es-rise { from { opacity: 0; transform: translateY(34px); } 25%, 70% { opacity: 1; } to { opacity: 0; transform: translateY(-34px); } }
 
 .pager { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 20px 0 4px; }
@@ -5929,7 +5929,7 @@ a.cl-post:hover { color: var(--accent); }
 .av-xs.fr::before, .av-xs.fr::after { display: none; }
 @keyframes fr-spin { to { transform: rotate(1turn); } }
 @keyframes fr-blink { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
-@keyframes fr-glow { 0%, 100% { box-shadow: 0 0 6px 0 rgb(45 212 191 / .25); } 50% { box-shadow: 0 0 14px 2px rgb(45 212 191 / .5); } }
+@keyframes fr-glow { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 
 /* 浪花：一圈细碎的白浪 */
 .fr-foam::before { background: repeating-conic-gradient(#bcd6e6 0 9deg, transparent 9deg 15deg); }
@@ -5955,7 +5955,8 @@ a.cl-post:hover { color: var(--accent); }
 .fr-lighthouse::before { background: conic-gradient(from 0deg, #33425f 0 70%, #ffe7a0 88%, #fffbe8 96%, #33425f 100%); animation: fr-spin 4s linear infinite; }
 /* 深海：深色的环，边上泛着荧光 */
 .fr-abyss::before { background: conic-gradient(from 200deg, #04223a, #0d4f63, #0a7a7a, #04223a 70%, #04223a); }
-.av.fr-abyss { animation: fr-glow 3.2s ease-in-out infinite; }
+.av.fr.fr-abyss { isolation: isolate; box-shadow: 0 0 6px 0 rgb(45 212 191 / .25); } /* 头像自己的阴影一律让给荧光 */
+.fr-abyss::after { inset: 0; z-index: -1; border-radius: 50%; box-shadow: 0 0 14px 2px rgb(45 212 191 / .36); animation: fr-glow 3.2s ease-in-out infinite; }
 /* 彗星：淡淡的轨道上一颗彗星拖着尾巴绕圈 */
 .fr-comet::before { --c: #5b93e6; --head: #2f6fd6; background: conic-gradient(from 0deg, color-mix(in srgb, var(--c) 22%, transparent) 0 58%, color-mix(in srgb, var(--c) 70%, transparent) 84%, var(--head) 97%, color-mix(in srgb, var(--c) 22%, transparent) 100%); animation: fr-spin 3.4s linear infinite; }
 :root[data-mode="dark"] .fr-comet::before { --c: #9cc7ff; --head: #f4f9ff; }
@@ -6007,7 +6008,7 @@ a.cl-post:hover { color: var(--accent); }
   filter: drop-shadow(0 0 2px color-mix(in srgb, var(--p-gold) 60%, transparent));
 }
 @media (prefers-reduced-motion: reduce) {
-  .av.fr::before, .av.fr::after, .av.fr-abyss { animation: none; }
+  .av.fr::before, .av.fr::after { animation: none; }
 }
 
 /* ---- 竞猜帖 ----
@@ -6660,7 +6661,7 @@ form.board-mods-add input[type=text] { flex: 1 1 auto; min-width: 0; max-width: 
   .iv-list ul { grid-template-columns: minmax(0, 1fr); }
   .admin-main .iv-new { grid-template-columns: minmax(0, 1fr); } .iv-main { padding: 17px 18px; border-radius: min(var(--r), 18px) min(var(--r), 18px) 0 0; -webkit-mask: radial-gradient(circle var(--cut) at 0 100%, transparent 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle var(--cut) at 100% 100%, transparent 97%, #000) right / 51% 100% no-repeat; mask: radial-gradient(circle var(--cut) at 0 100%, transparent 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle var(--cut) at 100% 100%, transparent 97%, #000) right / 51% 100% no-repeat; } .iv-stub { border-radius: 0 0 min(var(--r), 18px) min(var(--r), 18px); -webkit-mask: radial-gradient(circle var(--cut) at 0 0, transparent 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle var(--cut) at 100% 0, transparent 97%, #000) right / 51% 100% no-repeat; mask: radial-gradient(circle var(--cut) at 0 0, transparent 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle var(--cut) at 100% 0, transparent 97%, #000) right / 51% 100% no-repeat; } .iv-stub::before { top: 0; right: 18px; bottom: auto; left: 18px; border-top: 2px dashed rgb(168 116 26 / .45); border-left: 0; } .iv-stub > div { display: flex; align-items: center; } .iv-code span { font-size: 25px; } .iv-code small { flex: 1 0 100%; } .iv-night { right: -44px; left: auto; width: 620px; height: 220px; } .iv-night > path:not(.sc-star) { display: none; } .many-count.iv-new::before, .many-count.iv-new::after { background: var(--tip-2); }
 }
-@media (prefers-reduced-motion: no-preference) { .sc-glow { animation: es-breathe 5s ease-in-out infinite; } }
+@media (prefers-reduced-motion: no-preference) { .sc-glow { animation: es-breathe 5s steps(30) infinite; } }
 @media (prefers-reduced-motion: reduce) { .lk-up, .lk-held, .lk-tell, .cd-dome > *, .rb-wires .rb-plug, .gd-art { transition: none; } }
 /* 是不是同一个人：查两个号（用户和版主共用），帖子里的标和提醒 */
 .tw-page { max-width: 860px; margin: 0 auto; }
@@ -6736,11 +6737,11 @@ ul.tw-rest { margin: 0; padding: 16px 22px; border-top: 1px solid var(--line); }
 .tw-set > .callout { margin: 16px 22px 0; }
 .tw-two { display: grid; grid-template-columns: 1fr 1fr; } .tw-two > .dk-num { align-items: start; border: 0; } .tw-two > .dk-num + .dk-num { border-left: 1px solid var(--line); }
 @media (prefers-reduced-motion: no-preference) {
-  .tw-rip circle, .tw-rings circle { animation: tw-wave 5s ease-in-out infinite; }
-  .tw-rip circle:nth-child(2), .tw-rings circle:nth-child(2) { animation-delay: .35s; } .tw-rip circle:nth-child(3), .tw-rings circle:nth-child(3) { animation-delay: .7s; } .tw-rip circle:nth-child(4), .tw-rings circle:nth-child(4) { animation-delay: 1.05s; }
-  .tw-rip circle:nth-child(5), .tw-rings circle:nth-child(5) { animation-delay: 1.4s; } .tw-rip circle:nth-child(6), .tw-rings circle:nth-child(6) { animation-delay: 1.75s; } .tw-rip circle:nth-child(7), .tw-rings circle:nth-child(7) { animation-delay: 2.1s; } .tw-rip circle:nth-child(8), .tw-rings circle:nth-child(8) { animation-delay: 2.45s; }
+  /* 动 opacity，不动 stroke-opacity：后一种每一帧都要把整幅图重画一遍。先后错开的时间是一步（1/12 秒）的整数倍，几圈一起动 */
+  .tw-rip circle, .tw-rings circle { animation: es-breathe 5s steps(30) infinite; --dim: .45; }
+  .tw-rip circle:nth-child(2), .tw-rings circle:nth-child(2) { animation-delay: .3333s; } .tw-rip circle:nth-child(3), .tw-rings circle:nth-child(3) { animation-delay: .6667s; } .tw-rip circle:nth-child(4), .tw-rings circle:nth-child(4) { animation-delay: 1s; }
+  .tw-rip circle:nth-child(5), .tw-rings circle:nth-child(5) { animation-delay: 1.3333s; } .tw-rip circle:nth-child(6), .tw-rings circle:nth-child(6) { animation-delay: 1.6667s; } .tw-rip circle:nth-child(7), .tw-rings circle:nth-child(7) { animation-delay: 2s; } .tw-rip circle:nth-child(8), .tw-rings circle:nth-child(8) { animation-delay: 2.3333s; }
 }
-@keyframes tw-wave { 50% { stroke-opacity: .45; } }
 .duo-tag, .tr-new { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 1px 9px 1px 7px; border-radius: 99px; background: color-mix(in srgb, var(--p-gold) 18%, var(--card)); color: color-mix(in srgb, var(--p-gold) 60%, var(--ink)); font-size: 12px; font-weight: 600; line-height: 1.7; text-decoration: none; vertical-align: 1px; overflow-wrap: anywhere; }
 .tr-new { padding: 1px 9px; }
 .duo-tag svg { flex: none; }

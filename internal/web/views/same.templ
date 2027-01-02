@@ -78,7 +78,7 @@ templ ripples(kind string) {
 		for _, x := range poolX(kind) {
 			<g>
 				for _, r := range poolRings {
-					<circle cx={ itoa(x) } cy="198" r={ itoa(r.R) } opacity={ r.Op }></circle>
+					<circle cx={ itoa(x) } cy="198" r={ itoa(r.R) } stroke-opacity={ r.Op }></circle>
 				}
 			</g>
 		}
@@ -297,7 +297,7 @@ templ sameOrbit(d SameData) {
 	<div class={ "tw-orbit", templ.KV("is-many", len(near) > 4) }>
 		<svg class="tw-rings" viewBox="0 0 860 460" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
 			for _, r := range poolRings {
-				<circle cx="430" cy="230" r={ itoa(r.R) } opacity={ r.Op }></circle>
+				<circle cx="430" cy="230" r={ itoa(r.R) } stroke-opacity={ r.Op }></circle>
 			}
 		</svg>
 		<svg class="tw-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
