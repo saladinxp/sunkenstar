@@ -937,9 +937,7 @@ templ modHead(p Page, on ModTab) {
 		</a>
 		<a href="/admin/review" class={ templ.KV("on", on == TabReview) }>
 			{ i18n.T(ctx, "mod.tab.review") }
-			<span class="n-held">
-				@heldOpen(p)
-			</span>
+			@heldMark(p)
 		</a>
 		if p.SiteMod() {
 			<a href="/admin/posts" class={ templ.KV("on", on == TabPosts) }>{ i18n.T(ctx, "mod.tab.posts") }</a>

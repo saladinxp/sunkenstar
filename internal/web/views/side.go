@@ -44,9 +44,9 @@ func adminGroups(ctx context.Context, p Page) []sideGroup {
 			{Key: "", URL: "/admin", Label: t("admin.overview")},
 			{Key: "stats", URL: "/admin/stats", Label: t("stats.heading")},
 		}},
-		{Key: "mod", Title: t("admin.group.todo"), Gap: true, Mark: reportCount(p), Items: []sideItem{
+		{Key: "mod", Title: t("admin.group.todo"), Gap: true, Mark: modMark(p), Items: []sideItem{
 			{Key: "reports", URL: "/admin/reports", Label: t("mod.tab.reports"), Mark: openReports(p)},
-			{Key: "queue", URL: "/admin/review", Label: t("mod.tab.review"), Mark: heldOpen(p)},
+			{Key: "queue", URL: "/admin/review", Label: t("mod.tab.review"), Mark: heldMark(p)},
 			{Key: "bans", URL: "/admin/bans", Label: t("mod.tab.bans")},
 			{Key: "log", URL: "/admin/log", Label: t("mod.tab.log")},
 			{Key: "same", URL: "/admin/same", Label: t("mod.tab.same")},

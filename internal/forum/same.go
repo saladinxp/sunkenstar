@@ -46,7 +46,8 @@ import (
 //   - 版主看过的（same_pairs）照版主说的：是，或者不是。
 //
 // 谁能查：版主查普通成员，看得到凭什么说像（见 SameEvidence）。普通用户只看得到像不像，一天查 SameChecks 次，
-// 而且只能查有来往的：两个人在同一个帖子里说过话、都在交易版块里说过话，或者有一个找自己私信过；不能查自己、版主和机器人。
+// 而且只能查有来往的：两个人在同一个帖子里说过话，或者两个人都和自己有来往（给自己发过私信，或者在交易版块里说过话）；
+// 不能查自己、版主和机器人。
 // 匿名主题里说的话一律不算，不会把匿名的人查出来。
 //
 // 站长能只关掉普通用户查，也能整个关掉：不记、不查，记下的也删掉。
@@ -102,7 +103,7 @@ func (s *Service) SameSet(ctx context.Context) (SameSet, error) {
 	return set, nil
 }
 
-// SetSameSet 保存设置（管理员）。整个关掉时把记下的都删掉。
+// SetSameSet 保存设置（管理员）。整个关掉时把记下的都删掉，版主下过的结论留着。
 func (s *Service) SetSameSet(ctx context.Context, actor *ent.User, set SameSet) error {
 	if actor == nil || actor.Role != user.RoleAdmin {
 		return ErrForbidden
@@ -124,6 +125,9 @@ func (s *Service) SetSameSet(ctx context.Context, actor *ent.User, set SameSet) 
 		return err
 	}
 	return s.tx(ctx, func(tx *ent.Tx) error {
+		if _, err := tx.SameCheck.Delete().Exec(ctx); err != nil { // 谁查过谁
+			return err
+		}
 		_, err := tx.Footprint.Delete().Exec(ctx)
 		return err
 	})
@@ -550,12 +554,9 @@ func (s *Service) takeCheck(ctx context.Context, userID int, what string) (left 
 	return left, err
 }
 
-// dealt 表示 u 有没有理由查 a 和 b：两个人在 u 看得到的同一个帖子里说过话，或者都在交易版块里说过话，或者有一个给 u 发过私信。
+// dealt 表示 u 有没有理由查 a 和 b：两个人在 u 看得到的同一个帖子里说过话，或者两个人都和 u 有来往——给 u 发过私信，
+// 或者在 u 看得到的交易版块里说过话。只有一个给 u 发过私信的不行：不然谁找过他，他就能拿这个人和全站的人挨个比。
 func (s *Service) dealt(ctx context.Context, u *ent.User, a, b int) (bool, error) {
-	if ok, err := s.db.Message.Query().Where(message.SenderIDIn(a, b), message.HasConversationWith(
-		conversation.Or(conversation.UserA(u.ID), conversation.UserB(u.ID)))).Exist(ctx); err != nil || ok {
-		return ok, err
-	}
 	hidden, err := s.hiddenFrom(ctx, u.ID)
 	if err != nil {
 		return false, err
@@ -565,7 +566,12 @@ func (s *Service) dealt(ctx context.Context, u *ent.User, a, b int) (bool, error
 		return ok, err
 	}
 	for _, id := range []int{a, b} {
-		if ok, err := s.db.Thread.Query().Where(append(slices.Clone(open), thread.HasBoardWith(board.Trade(true)), spokeIn(id))...).Exist(ctx); err != nil || !ok {
+		ok, err := s.db.Message.Query().Where(message.SenderID(id), message.HasConversationWith(
+			conversation.Or(conversation.UserA(u.ID), conversation.UserB(u.ID)))).Exist(ctx)
+		if err == nil && !ok {
+			ok, err = s.db.Thread.Query().Where(append(slices.Clone(open), thread.HasBoardWith(board.Trade(true)), spokeIn(id))...).Exist(ctx)
+		}
+		if err != nil || !ok {
 			return false, err
 		}
 	}

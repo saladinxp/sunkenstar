@@ -1133,3 +1133,24 @@ func TestRunSurvivesOff(t *testing.T) {
 		<-done
 	}
 }
+
+// 看完能不能装、正要开始下载时，后台刚好又查到了另一份：不能照着旧的判断去装新的，要重新看。
+func TestClaimRechecks(t *testing.T) {
+	f := newFixture(t)
+	u := f.updater(nil)
+	f.publish("v0.2.0", "new-binary v0.2.0", nil)
+	if err := u.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	old := u.known()
+	f.publish("v0.4.0", "new-binary v0.4.0", func(m *Manifest) { m.MinVersion = "v0.3.0" })
+	if err := u.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := u.take(old); ok || u.Status().Progress.Phase != PhaseIdle {
+		t.Fatal("已经不是那一份了还开始装")
+	}
+	if _, _, err := u.claim(""); !errors.Is(err, ErrBlocked) || u.busy.Load() {
+		t.Fatalf("新的现在装不了：%v，占着 %v", err, u.busy.Load())
+	}
+}

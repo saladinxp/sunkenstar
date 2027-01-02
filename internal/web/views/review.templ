@@ -172,11 +172,8 @@ templ HeldDone(p Page, c HeldCard) {
 	@countNow("n-mod") {
 		@reportCount(p)
 	}
-	// 管理员那边是后台的菜单，没有这排标签
-	if !p.IsAdmin() {
-		@countNow("n-held") {
-			@heldOpen(p)
-		}
+	@countNow("n-held") {
+		@heldOpen(p)
 	}
 }
 

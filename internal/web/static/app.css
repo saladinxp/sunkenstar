@@ -6063,6 +6063,7 @@ label.wo-row { cursor: pointer; }
 .wager-amt input { width: 96px; padding: 6px 10px; font: 600 15px/1.4 var(--num); font-variant-numeric: tabular-nums; }
 .wager-go { display: inline-flex; align-items: center; gap: 5px; }
 .wager-go .coin-ico { color: color-mix(in srgb, var(--p-gold) 40%, currentColor); }
+.wager-go:disabled, .help-raise .btn:disabled { opacity: .5; cursor: not-allowed; }
 .wager-slip .hint { margin: 0; }
 .wager-msg { margin: 10px 0 0; color: var(--ink-2); font-size: 13px; }
 .wager > .wager-msg { padding: 0 16px; }

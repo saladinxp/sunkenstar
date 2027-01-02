@@ -150,12 +150,16 @@ func (s *Service) botAccount(ctx context.Context, tx *ent.Tx, name string) (*ent
 }
 
 // TokenPoster 是用这个令牌发帖、回帖的人：机器人账号，没有就是令牌的主人。
-// 机器人能在哪些版块发、要不要先审，都和主人一样，所以给它主人的身份（只在内存里，库里还是普通成员）；
-// 它自己被禁言、封禁了照样发不了。
+// 令牌是站长给自己用的：机器人能在哪些版块发、要不要先审，都和主人一样，所以给它主人的身份（只在内存里，库里还是普通成员）；
+// 它自己被禁言、封禁了照样发不了。外接应用是别人写的程序，没勾"处理别人的帖子"的就是机器人自己，普通成员：
+// 看不到的版块发不进去，敏感词、先审后发照样管。
 func TokenPoster(x *ent.APIToken) *ent.User {
 	owner, bot := x.Edges.User, x.Edges.Poster
 	if bot == nil {
 		return owner
+	}
+	if x.ID < 0 && !slices.Contains(TokenScopes(x), ScopeModerate) { // 负的是外接应用，见 AppToken
+		return bot
 	}
 	as := *bot
 	as.Role, as.ModBoards, as.SeeBoards = owner.Role, owner.ModBoards, owner.SeeBoards

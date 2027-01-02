@@ -636,14 +636,46 @@ func TestAppSees(t *testing.T) {
 		}
 	}
 
-	// 能发帖的：看自己写的不用盖，往看不到的版块发也照旧（接的时候站长答应的），发完不报错。
+	// 只能发帖的：看不到的版块里发不了主题，也回不了、评论不了、点不了表情、删不了，和没有这个东西一样说；看得到的照发。
+	if _, err := e.svc.SetWordRules(ctx, boss, forum.WordRules{Block: []string{"违禁的"}}); err != nil {
+		t.Fatal(err)
+	}
 	a := apiClient{e, post}
-	got := a.call(201, "POST", "/threads", obj{"board": "inner", "title": "同步来的", "body": "正文在这"})
-	if at(got, "thread", "board") != "inner" {
+	note, err := e.svc.AddComment(ctx, boss, mustPost(t, e, ids["inner"]).ID, "内部说的", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.call(422, "POST", "/threads", obj{"board": "inner", "title": "同步来的", "body": "正文在这"})
+	a.call(404, "POST", "/threads/"+strconv.Itoa(ids["inner"])+"/replies", obj{"body": "收到"})
+	inner := "/posts/" + strconv.Itoa(mustPost(t, e, ids["inner"]).ID)
+	a.call(404, "POST", inner+"/comments", obj{"body": "收到"})
+	a.call(404, "POST", inner+"/reactions", obj{"emoji": "like"})
+	a.call(404, "PATCH", inner, obj{"body": "改掉"})
+	a.call(404, "DELETE", inner, nil)
+	a.call(404, "DELETE", "/threads/"+strconv.Itoa(ids["inner"]), nil)
+	a.call(404, "DELETE", "/comments/"+strconv.Itoa(note.ID), nil)
+	got := a.call(201, "POST", "/threads", obj{"board": "club", "title": "同步来的", "body": "正文在这"})
+	if at(got, "thread", "board") != "club" {
 		t.Fatal(got)
 	}
 	got = a.call(201, "POST", "/threads/"+strconv.Itoa(th.ID)+"/replies", obj{"body": "收到"})
 	if at(got, "body") != "收到" {
 		t.Fatal(got)
 	}
+	a.call(422, "POST", "/threads/"+strconv.Itoa(th.ID)+"/replies", obj{"body": "这是违禁的东西"})
+	// 勾了处理他人的帖子的、站长自己的令牌，照旧。
+	for _, a := range []apiClient{{e, mod}, newToken(t, e, "阿猫", forum.ScopePost)} {
+		a.call(201, "POST", "/threads/"+strconv.Itoa(ids["inner"])+"/replies", obj{"body": "这是违禁的东西"})
+		a.call(201, "POST", inner+"/comments", obj{"body": "收到"})
+	}
+}
+
+// mustPost 是主题 id 的 1 楼。
+func mustPost(t *testing.T, e *env, id int) *ent.Post {
+	t.Helper()
+	p, err := e.svc.PostAt(context.Background(), id, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
 }

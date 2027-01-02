@@ -224,7 +224,7 @@ func TestAskSame(t *testing.T) {
 			t.Errorf("日志 %d 条", n)
 		}
 
-		// 给自己发过私信的人也能查；自己发过去、对方没回的不行。
+		// 两个都给自己发过私信的也能查；自己发过去、对方没回的不行，只有一个发过的也不行（不然能拿他和全站的人挨个比）。
 		e1, e2 := register(t, s, "erin"), register(t, s, "frank")
 		fails("erin", "frank", "form", "err.same_stranger")
 		_, _, err = s.SendMessage(ctx, me, e1, "在吗")
@@ -232,13 +232,34 @@ func TestAskSame(t *testing.T) {
 		fails("erin", "frank", "form", "err.same_stranger")
 		_, _, err = s.SendMessage(ctx, e1, me, "显卡还有，先付款")
 		w.must(err)
+		fails("erin", "frank", "form", "err.same_stranger")
+		_, _, err = s.SendMessage(ctx, me, e2, "在吗")
+		w.must(err)
+		_, _, err = s.SendMessage(ctx, e2, me, "他人很靠谱")
+		w.must(err)
 		w.step(e1, "ef", "203.0.113.77")
 		w.step(e2, "ef", "203.0.113.77")
 		if r := ask("erin", "frank"); r.Level != forum.SameLikely {
 			t.Errorf("私信过的：%+v", r)
 		}
 
+		// 一个给自己发过私信、一个在交易版块里说过话，也算都有来往。
+		g := register(t, s, "grace")
+		shop := setAccess(t, s, board, forum.BoardInput{})
+		_, err = s.Reply(ctx, g, th.ID, "收显卡", 0)
+		w.must(err)
+		fails("erin", "grace", "form", "err.same_stranger")
+		w.must(s.DB().Board.UpdateOneID(shop.ID).SetTrade(true).Exec(ctx))
+		if r := ask("erin", "grace"); r.Level != forum.SameNone {
+			t.Errorf("一个私信、一个交易版块：%+v", r)
+		}
+		w.must(s.DB().Board.UpdateOneID(shop.ID).SetTrade(false).Exec(ctx))
+
 		// 查满了。
+		for _, u := range s.DB().User.Query().Where(user.Or(user.UsernameHasPrefix("pub"), user.UsernameIn("net0", "erin"))).AllX(ctx) {
+			_, err = s.Reply(ctx, u, th.ID, "路过", 0)
+			w.must(err)
+		}
 		for i := 0; ; i++ {
 			left, err := s.ChecksLeft(ctx, me.ID)
 			w.must(err)

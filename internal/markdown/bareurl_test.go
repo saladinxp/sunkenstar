@@ -3,6 +3,7 @@ package markdown
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // 网址后面跟着的方括号、花括号不能连进网址；网址里成对的照旧。
@@ -80,6 +81,8 @@ func TestBareURLInBrackets(t *testing.T) {
 		"[来源 https://a.com/x] 后面":                       "[来源 " + u + "] 后面",
 		"[https://a.com/x]":                             "[" + u + "]",
 		"没配对的 [ 后面 https://a.com/x":                     "没配对的 [ 后面 " + u,
+		"[来源 https://a.com/x] 顺便 :-](笑)":                "[来源 " + u + "] 顺便 :-](笑)", // 后面不相干的 ](
+		"[甲 [乙 https://a.com/x] 丙](https://b.com/)":     `<a href="https://b.com/"` + a + `甲 [乙 https://a.com/x] 丙</a>`,
 		"【来源：https://a.com/x】":                          "【来源：" + u + "】",
 		"[甲 https://a.com/x](https://b.com/)":           `<a href="https://b.com/"` + a + `甲 https://a.com/x</a>`,
 		"[**甲** <https://a.com/x>](https://b.com/)":     `<a href="https://b.com/"` + a + `<strong>甲</strong> https://a.com/x</a>`,
@@ -100,6 +103,28 @@ func TestBareURLInBrackets(t *testing.T) {
 		}
 		if want = "<p>" + want + "</p>"; strings.TrimSpace(got) != want {
 			t.Errorf("%q\n得到 %s\n应为 %s", in, got, want)
+		}
+	}
+}
+
+// 方括号里写满网址、空格也不慢：每一处都往后找一遍的话，两万字要几十毫秒，再长是平方地涨。
+func TestBareURLInBracketsFast(t *testing.T) {
+	for _, one := range []string{"http ", "http://a ", "www.\n", "https://a.com/x "} {
+		took := func(n int) time.Duration {
+			in := "[" + strings.Repeat(one, n)
+			best := time.Hour
+			for range 3 {
+				start := time.Now()
+				if _, err := Render(in); err != nil {
+					t.Fatal(err)
+				}
+				best = min(best, time.Since(start))
+			}
+			return best
+		}
+		few, many := took(2000), took(16000)
+		if many > 40*few && many > 200*time.Millisecond {
+			t.Errorf("%q：2000 遍用了 %v，16000 遍用了 %v", one, few, many)
 		}
 	}
 }

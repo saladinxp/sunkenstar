@@ -2772,8 +2772,11 @@
         b.querySelectorAll(".tip-amt").forEach(function (x) { x.disabled = +x.value > most; });
       }
       b.querySelectorAll("[data-room]").forEach(function (i) {
-        i.max = Math.min(have, +i.getAttribute("data-room"));
-        say("most", i.max);
+        var top = Math.max(0, Math.min(have, +i.getAttribute("data-room"))), go = i.form && i.form.querySelector("button[type=submit]");
+        i.max = top;
+        if (top && +i.value > top) i.value = top; // 填着的比现在有的还多
+        if (go) go.disabled = !top;
+        say("most", top);
       });
     });
   });

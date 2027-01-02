@@ -3,6 +3,7 @@ package markdown
 import (
 	"bytes"
 	"regexp"
+	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -19,7 +20,7 @@ import (
 //     不然 [看这里 https://a.com/x]{red} 里的 ]{red} 也会被连进网址。编辑框的普通模式（editor.js 的 TOKEN）是同一套。
 //   - 紧跟在中文、全角标点、全角空格后面的也认（见 gluedURL）。自带的只认行首、空格和 *_~( 后面的。
 //   - 方括号里的也认：[来源 https://a.com/x]。自带的怕它是 [文字](网址) 里的文字，只要前面有个没配对的 [ 就都不认；
-//     这里往后看一眼，方括号关上以后紧跟着 ( 的才不认（见 anyURL）。
+//     这里看它所在的方括号关上以后是不是紧跟着 (，是的才不认（见 labelsOf）。
 const urlTail = `(?:[/#?](?:[-a-zA-Z0-9@:%_+.~#$!?&/=();,'">\^` + "`" + `]|\[[\w%.-]*\]|\{[\w%.-]*\})*)?`
 
 type bareURLs struct{}
@@ -40,13 +41,7 @@ type anyURL struct{ parser.InlineParser }
 
 func (a anyURL) Parse(parent ast.Node, block text.Reader, pc parser.Context) ast.Node {
 	if pc.IsInLinkLabel() {
-		line, _ := block.PeekLine()
-		if len(line) > 0 && !isASCIIAlnum(line[0]) {
-			line = line[1:] // 前面的空格、星号这些
-		}
-		// 先看像不像网址，再往后找：每个空格都会问到这里
-		if !bytes.HasPrefix(line, []byte("http")) && !bytes.HasPrefix(line, []byte("ftp:")) && !bytes.HasPrefix(line, []byte("www.")) &&
-			util.FindEmailIndex(line) < 0 || inLabel(block) {
+		if _, pos := block.Position(); labelsOf(parent, block.Source(), pc).has(pos.Start) {
 			return nil
 		}
 		pc = notInLabel{pc}
@@ -75,30 +70,52 @@ type notInLabel struct{ parser.Context }
 
 func (notInLabel) IsInLinkLabel() bool { return false }
 
-// inLabel 往后找关上外面那层方括号的 ]，后面紧跟着 ( 就是链接文字或者图片说明。
-func inLabel(block text.Reader) bool {
-	l, pos := block.Position()
-	defer block.SetPosition(l, pos)
-	for depth := 0; ; block.AdvanceLine() {
-		line, _ := block.PeekLine()
-		if line == nil {
-			return false
-		}
-		for i := 0; i < len(line); i++ {
-			switch line[i] {
+// labels 是一段里哪些地方是链接文字、图片说明：从 [ 到和它配对的 ]，后面紧跟着 ( 的。从前到后排，套在里面的不另外记。
+type labels struct {
+	block ast.Node
+	in    []text.Segment
+}
+
+var labelsKey = parser.NewContextKey()
+
+// labelsOf 整段只看一遍，记在 pc 里：方括号里每个空格都会问到这里，每次都往后找的话，写满网址的长帖子会很慢。
+func labelsOf(block ast.Node, src []byte, pc parser.Context) *labels {
+	if l, ok := pc.Get(labelsKey).(*labels); ok && l.block == block {
+		return l
+	}
+	l := &labels{block: block}
+	pc.Set(labelsKey, l)
+	var open []int // 还没配对的 [ 在哪儿
+	lines := block.Lines()
+	for i := range lines.Len() {
+		for p, end := lines.At(i).Start, lines.At(i).Stop; p < end; p++ {
+			switch src[p] {
 			case '\\':
-				i++
+				p++
 			case '[':
-				depth++
+				open = append(open, p)
 			case ']':
-				if depth > 0 {
-					depth--
-				} else if i+1 < len(line) && line[i+1] == '(' {
-					return true
+				if len(open) == 0 {
+					continue
 				}
+				from := open[len(open)-1]
+				open = open[:len(open)-1]
+				if p+1 >= end || src[p+1] != '(' {
+					continue
+				}
+				for len(l.in) > 0 && l.in[len(l.in)-1].Start > from {
+					l.in = l.in[:len(l.in)-1]
+				}
+				l.in = append(l.in, text.NewSegment(from, p))
 			}
 		}
 	}
+	return l
+}
+
+func (l *labels) has(at int) bool {
+	i := sort.Search(len(l.in), func(i int) bool { return l.in[i].Stop > at })
+	return i < len(l.in) && l.in[i].Start < at
 }
 
 // labelURLs 把链接文字、图片说明里剩下的网址（<网址>、[文字][名字] 这种写法里的）换回普通的字：

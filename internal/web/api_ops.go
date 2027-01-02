@@ -263,7 +263,7 @@ var apiOps = []apiOp{
 		doc:    bi{"删除整个主题。可用 restore_thread 恢复。删除他人的主题须有版务权限。", "Delete a whole thread. restore_thread brings it back. Other people's threads need the moderation permission."},
 		params: []apiParam{pThread, pReason},
 		run: func(s *Server, c *apiCall) (any, error) {
-			t, err := s.svc.ThreadFor(c.ctx, c.num("thread_id", 0), c.me)
+			t, err := s.svc.ThreadFor(c.ctx, c.num("thread_id", 0), c.viewer())
 			if err != nil {
 				return nil, err
 			}
@@ -303,7 +303,7 @@ var apiOps = []apiOp{
 		doc:    bi{"删除一层楼，删除 1 楼即删除整个主题。可用 restore_post 恢复。删除他人的内容须有版务权限。", "Delete a post; deleting floor 1 deletes the whole thread. restore_post brings it back. Other people's posts need the moderation permission."},
 		params: []apiParam{pPost, pReason},
 		run: func(s *Server, c *apiCall) (any, error) {
-			p, _, err := s.svc.PostFor(c.ctx, c.num("post_id", 0), c.me)
+			p, _, err := s.svc.PostFor(c.ctx, c.num("post_id", 0), c.viewer())
 			if err != nil {
 				return nil, err
 			}
@@ -352,6 +352,9 @@ var apiOps = []apiOp{
 		run: func(s *Server, c *apiCall) (any, error) {
 			x, err := s.svc.Comment(c.ctx, c.num("comment_id", 0))
 			if err != nil {
+				return nil, err
+			}
+			if _, _, err := s.svc.PostFor(c.ctx, x.PostID, c.viewer()); err != nil { // 看不到的和没有一样说
 				return nil, err
 			}
 			who, err := c.owns(x.AuthorID)
@@ -771,7 +774,7 @@ func (s *Server) hitsOf(c *apiCall, ps []*ent.Post) ([]searchHit, error) {
 
 // apiThread 重新读一遍主题再返回，改完以后用。
 func (s *Server) apiThread(c *apiCall, id int) (any, error) {
-	t, err := s.svc.ThreadFor(c.ctx, id, c.me)
+	t, err := s.svc.ThreadFor(c.ctx, id, c.viewer())
 	if err != nil {
 		return nil, err
 	}
@@ -780,7 +783,7 @@ func (s *Server) apiThread(c *apiCall, id int) (any, error) {
 
 // apiPost 重新读一遍楼层再返回。
 func (s *Server) apiPost(c *apiCall, id int) (any, error) {
-	p, t, err := s.svc.PostFor(c.ctx, id, c.me)
+	p, t, err := s.svc.PostFor(c.ctx, id, c.viewer())
 	if err != nil {
 		return nil, err
 	}
@@ -797,9 +800,8 @@ func (s *Server) apiPost(c *apiCall, id int) (any, error) {
 }
 
 // apiLivePost 是 post_id 参数说的那层楼和它的主题，删掉的当作没有：楼中楼和表情跟着楼层，楼层删了就都看不到了。
-// who 是按谁来看：只看的用 c.viewer()，发楼中楼、点表情用 c.me。
-func (s *Server) apiLivePost(c *apiCall, who *ent.User) (*ent.Post, *ent.Thread, error) {
-	p, t, err := s.svc.PostFor(c.ctx, c.num("post_id", 0), who)
+func (s *Server) apiLivePost(c *apiCall) (*ent.Post, *ent.Thread, error) {
+	p, t, err := s.svc.PostFor(c.ctx, c.num("post_id", 0), c.viewer())
 	if err == nil && (p.DeletedAt != nil || t.DeletedAt != nil) {
 		err = forum.ErrNotFound
 	}
@@ -827,7 +829,7 @@ func (s *Server) boardArg(c *apiCall, name string) (*ent.Board, error) {
 	return b, err
 }
 
-// boardSeen 和 boardArg 一样，只看的接口用：看不到的版块和没有这个版块一样说。
+// boardSeen 和 boardArg 一样，看帖、发帖的接口用：看不到的版块和没有这个版块一样说。
 func (s *Server) boardSeen(c *apiCall, name string) (*ent.Board, error) {
 	b, err := s.boardArg(c, name)
 	if err == nil && b != nil && c.guest() && !s.svc.CanView(c.viewer(), b) {
@@ -1096,7 +1098,7 @@ func held(c *apiCall, err error) (any, bool) {
 }
 
 func apiCreateThread(s *Server, c *apiCall) (any, error) {
-	b, err := s.boardArg(c, "board")
+	b, err := s.boardSeen(c, "board")
 	if err != nil {
 		return nil, err
 	}
@@ -1124,7 +1126,7 @@ func apiCreateThread(s *Server, c *apiCall) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if t, err = s.svc.ThreadFor(c.ctx, t.ID, c.me); err != nil {
+	if t, err = s.svc.ThreadFor(c.ctx, t.ID, c.viewer()); err != nil {
 		return nil, err
 	}
 	return created{newThreadJSON{Thread: s.threadOf(c, t), Post: p.ID}}, nil
@@ -1146,7 +1148,7 @@ func apiReply(s *Server, c *apiCall) (any, error) {
 }
 
 func apiListComments(s *Server, c *apiCall) (any, error) {
-	p, t, err := s.apiLivePost(c, c.viewer())
+	p, t, err := s.apiLivePost(c)
 	if err != nil {
 		return nil, err
 	}
@@ -1166,7 +1168,7 @@ func apiListComments(s *Server, c *apiCall) (any, error) {
 }
 
 func apiCreateComment(s *Server, c *apiCall) (any, error) {
-	p, t, err := s.apiLivePost(c, c.me)
+	p, t, err := s.apiLivePost(c)
 	if err != nil {
 		return nil, err
 	}
@@ -1210,7 +1212,7 @@ func (s *Server) apiReact(c *apiCall, on bool) (any, error) {
 
 func apiUpdateThread(s *Server, c *apiCall) (any, error) {
 	id := c.num("thread_id", 0)
-	t, err := s.svc.ThreadFor(c.ctx, id, c.me)
+	t, err := s.svc.ThreadFor(c.ctx, id, c.viewer())
 	if err != nil {
 		return nil, err
 	}
@@ -1295,7 +1297,7 @@ func (s *Server) apiLockTimer(c *apiCall, id int, name string) error {
 }
 
 func apiMovePosts(s *Server, c *apiCall) (any, error) {
-	t, err := s.svc.ThreadFor(c.ctx, c.num("thread_id", 0), c.me)
+	t, err := s.svc.ThreadFor(c.ctx, c.num("thread_id", 0), c.viewer())
 	if err != nil {
 		return nil, err
 	}
@@ -1319,7 +1321,7 @@ func apiMovePosts(s *Server, c *apiCall) (any, error) {
 }
 
 func apiEditPost(s *Server, c *apiCall) (any, error) {
-	p, t, err := s.svc.PostFor(c.ctx, c.num("post_id", 0), c.me)
+	p, t, err := s.svc.PostFor(c.ctx, c.num("post_id", 0), c.viewer())
 	if err != nil {
 		return nil, err
 	}

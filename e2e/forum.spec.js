@@ -247,6 +247,23 @@ test('打赏以后，同一页上别的楼层和竞猜里的余额、能点的�
   await page.click('#wager .wager-go');
   await expect(boxes.nth(1).locator('[data-sand="have"]')).toHaveText(String(have - 5 - bet));
   await expect(boxes.nth(1).locator('[data-sand="left"]')).toHaveText(String(left - 5));
+
+  // 花得只剩 3 粒、一粒不剩：填着的跟着降，没有可押的时候按钮点不了
+  const now = (n) => page.evaluate((n) => {
+    const b = document.createElement('div');
+    b.setAttribute('data-have', n);
+    document.body.append(b);
+    htmx.trigger(b, 'htmx:load', { elt: b });
+    b.remove();
+  }, n);
+  await page.fill('#wager input[name=amount]', '10');
+  await now(3);
+  await expect(page.locator('#wager input[name=amount]')).toHaveValue('3');
+  await expect(page.locator('#wager .wager-go')).toBeEnabled();
+  await now(0);
+  await expect(page.locator('#wager .wager-go')).toBeDisabled();
+  await now(50);
+  await expect(page.locator('#wager .wager-go')).toBeEnabled();
 });
 
 test('别人回了帖，开着的那页会说有新的', async ({ open }) => {

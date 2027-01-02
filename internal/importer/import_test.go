@@ -363,12 +363,14 @@ func TestImportDiscuzLocked(t *testing.T) {
 	mdb := loadFixture(t, "discuz")
 	for _, q := range []string{
 		"INSERT INTO pre_forum_forum (fid, fup, type, name, status, displayorder) VALUES (20, 0, 'group', '藏着的分区', 0, 9), (21, 20, 'forum', '分区藏着', 1, 1), (22, 21, 'sub', '再下一级', 1, 1)",
-		"INSERT INTO pre_forum_thread (tid, fid, author, authorid, subject, dateline, price, special) VALUES (60, 2, '阿猫', 1, '收费的', 1600000000, 5, 0), (61, 2, '阿猫', 1, '悬赏', 1600000000, 5, 3), (62, 2, '阿猫', 1, '密码帖', 1600000000, 0, 0), (63, 21, '阿猫', 1, '分区藏着的', 1600000000, 0, 0), (64, 2, '阿猫', 1, '收费的，不解析', 1600000000, 5, 0)",
+		"INSERT INTO pre_forum_thread (tid, fid, author, authorid, subject, dateline, price, special) VALUES (60, 2, '阿猫', 1, '收费的', 1600000000, 5, 0), (61, 2, '阿猫', 1, '悬赏', 1600000000, 5, 3), (62, 2, '阿猫', 1, '密码帖', 1600000000, 0, 0), (63, 21, '阿猫', 1, '分区藏着的', 1600000000, 0, 0), (65, 2, '阿猫', 1, '密码帖，中间有换行', 1600000000, 0, 0), (64, 2, '阿猫', 1, '收费的，不解析', 1600000000, 5, 0)",
 		`INSERT INTO pre_forum_post (pid, fid, tid, first, author, authorid, dateline, message, htmlon, bbcodeoff, attachment, position) VALUES
 			(600, 2, 60, 1, '阿猫', 1, 1600000000, '开头 1111\n[free]先看这段[/free]\n[b]后面 2222[/b]\n[hide]本来就藏着[/hide]', 0, 0, 2, 1),
 			(601, 2, 60, 0, '阿猫', 1, 1600000001, '回帖不收费', 0, 0, 0, 2),
 			(610, 2, 61, 1, '阿猫', 1, 1600000000, '悬赏的问题', 0, 0, 0, 1),
 			(620, 2, 62, 1, '阿猫', 1, 1600000000, '[password]8888[/password]藏着 3333\n[code][password]例子[/password][/code]', 0, 0, 0, 1),
+			(650, 2, 65, 1, '阿猫', 1, 1600000000, '[password]77\n77[/password]藏着 6666', 0, 0, 1, 1),
+			(651, 2, 65, 0, '阿猫', 1, 1600000001, '<p>[password]88<br>88[/password]</p><p>藏着 7777</p>', 1, 0, 0, 2),
 			(630, 21, 63, 1, '阿猫', 1, 1600000000, '分区藏着的 4444', 0, 0, 0, 1),
 			(640, 2, 64, 1, '阿猫', 1, 1600000000, '[b]5555[/b]', 0, 1, 0, 1),
 			(641, 2, 64, 0, '阿猫', 1, 1600000001, '<style>p{color:red}</style><p>看 <a class="x" href="https://a.com/?a=1&amp;b=2"><b>这里</b></a></p><img width=3 src="https://a.com/1.png">', 1, 0, 1, 2),
@@ -392,7 +394,7 @@ func TestImportDiscuzLocked(t *testing.T) {
 	if n := s.DB().Thread.Query().Where(thread.ID(63)).CountX(ctx); n != 0 {
 		t.Error("藏着的分区里的主题也导进来了")
 	}
-	if b := s.DB().Board.GetX(ctx, 2); !b.ReplyToView || rep.Hidden != 4 {
+	if b := s.DB().Board.GetX(ctx, 2); !b.ReplyToView || rep.Hidden != 6 {
 		t.Errorf("收费的、有密码的要打开回复可见：%v，%d 层", b.ReplyToView, rep.Hidden)
 	}
 	for id, want := range map[int]string{
@@ -400,6 +402,8 @@ func TestImportDiscuzLocked(t *testing.T) {
 		601: "回帖不收费",
 		610: "悬赏的问题",
 		620: ":::hide\n藏着 3333\n\n```\n[password]例子[/password]\n```\n:::",
+		650: ":::hide\n藏着 6666\n:::",
+		651: ":::hide\n藏着 7777\n:::",
 		640: ":::hide\n\\[b\\]5555\\[/b\\]\n:::",
 		641: "看 [**这里**](https://a.com/?a=1&b=2)\n![](https://a.com/1.png)\n\n[a & b.zip](https://bbs.example.com/data/attachment/forum/aa/64.zip)\n\\[附件：收费.zip\\]\n\\[附件：要权限.png\\]",
 		642: "目录甲\n目录乙\n上页\n\n下页 飞\n\n```\n[page]\n```",

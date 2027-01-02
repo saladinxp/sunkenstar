@@ -522,31 +522,42 @@ func (u *Updater) Install(ctx context.Context) error {
 // claim 检查能不能升级，能的话占住"正在升级"的标记。signed 是清单的原文和签名。
 // seen 是管理员点的版本，要装的不能当成它就返回 ErrChanged；空着不管这个。
 func (u *Updater) claim(seen string) (m *Manifest, signed [2][]byte, err error) {
-	st := u.Status()
-	switch {
-	case !st.Enabled:
-		return nil, signed, ErrDisabled
-	case !st.Available:
-		return nil, signed, ErrNoUpdate
-	case !st.CanApply:
-		return nil, signed, ErrBlocked
-	}
 	if !u.busy.CompareAndSwap(false, true) {
 		return nil, signed, ErrBusy
 	}
+	defer func() {
+		if err != nil {
+			u.busy.Store(false)
+		}
+	}()
+	for {
+		st := u.Status()
+		switch {
+		case !st.Enabled:
+			return nil, signed, ErrDisabled
+		case !st.Available:
+			return nil, signed, ErrNoUpdate
+		case !st.CanApply:
+			return nil, signed, ErrBlocked
+		case seen != "" && (Newer(seen, st.Latest.Version) || !SameMajor(seen, st.Latest.Version)):
+			return nil, signed, ErrChanged
+		}
+		if signed, ok := u.take(st.Latest); ok {
+			return st.Latest, signed, nil
+		}
+	}
+}
+
+// take 在最近查到的还是 m 时把进度设成开始下载，返回它的原文和签名。刚好又检查了一次、换成别的了就返回 false，
+// 新的那个能不能装要重新看。在 claim 返回之前就设好：后台页面拿到的第一份状态必须已经是"正在升级"，它才会开始轮询。
+func (u *Updater) take(m *Manifest) (signed [2][]byte, ok bool) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	if u.latest != st.Latest { // 刚好又检查了一次，拿的要是同一份
-		st.Latest = u.latest
+	if u.latest != m {
+		return signed, false
 	}
-	if seen != "" && (Newer(seen, st.Latest.Version) || !SameMajor(seen, st.Latest.Version)) {
-		u.busy.Store(false)
-		return nil, signed, ErrChanged
-	}
-	// 在返回之前就把进度设好：后台页面拿到的第一份状态必须已经是"正在升级"，它才会开始轮询。
-	signed = u.signed
-	u.prog = Progress{Phase: PhaseDownloading, Target: st.Latest.Version, Total: st.Latest.Assets[Platform()].Size, Started: u.opt.Now()}
-	return st.Latest, signed, nil
+	u.prog = Progress{Phase: PhaseDownloading, Target: m.Version, Total: m.Assets[Platform()].Size, Started: u.opt.Now()}
+	return u.signed, true
 }
 
 func (u *Updater) setPhase(p Phase) {

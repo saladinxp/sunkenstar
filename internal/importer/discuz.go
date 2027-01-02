@@ -502,8 +502,8 @@ var (
 	// 回复某层时的提示：[b]回复 [url=…pid=12…]2#[/url] [i]阿猫[/i] [/b]
 	dzReplyHead = regexp.MustCompile(`(?s)^\s*\[b\]\s*(?:回复|回復|Reply)\s*\[url=[^\]]*?pid=(\d+)[^\]]*\][^\[]*\[/url\]\s*\[i\](.*?)\[/i\]\s*\[/b\]\s*`)
 	dzAttachRe  = regexp.MustCompile(`\[attach(?:img)?(?:=[^\]]*)?\](\d+)\[/attach(?:img)?\]`)
-	// 密码帖：不知道密码的人只看得到一句"本帖为密码帖"。
-	dzPassword = regexp.MustCompile(`(?i)\s?\[password\].+?\[/password\]\s?`)
+	// 密码帖：不知道密码的人只看得到一句"本帖为密码帖"。中间可能有换行（开了 HTML 的帖子里的 <br> 也会变成换行）。
+	dzPassword = regexp.MustCompile(`(?is)\s?\[password\].*?\[/password\]\s?`)
 	dzRemoteRe = regexp.MustCompile(`"attachurl";s:\d+:"(https?://[^"]+)"`)
 )
 

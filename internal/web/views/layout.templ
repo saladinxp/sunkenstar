@@ -125,9 +125,7 @@ templ Layout(p Page) {
 							if p.CanMod() {
 								<a href="/admin/reports" class={ "nav-staff", templ.KV("on", navKey(p) == "mod") }>
 									{ i18n.T(ctx, "nav.mod") }
-									<span class="n-mod">
-										@reportCount(p)
-									</span>
+									@modMark(p)
 								</a>
 							}
 							if p.IsAdmin() {
@@ -150,9 +148,7 @@ templ Layout(p Page) {
 									@navAdminIcon()
 									<span class="nav-admin-text">{ i18n.T(ctx, "nav.admin") }</span>
 									if p.modCount() > 0 {
-										<span class="n-mod">
-											@reportCount(p)
-										</span>
+										@modMark(p)
 									} else {
 										@updateDot(p)
 									}
@@ -161,9 +157,7 @@ templ Layout(p Page) {
 								<a class="nav-admin" href="/admin/reports" title={ i18n.T(ctx, "nav.mod") }>
 									@navAdminIcon()
 									<span class="nav-admin-text">{ i18n.T(ctx, "nav.mod") }</span>
-									<span class="n-mod">
-										@reportCount(p)
-									</span>
+									@modMark(p)
 								</a>
 							}
 							if p.canPost() {
@@ -395,6 +389,19 @@ templ heldOpen(p Page) {
 	if p.HeldOpen > 0 {
 		<span class="nav-count" title={ i18n.T(ctx, "nav.held_open", p.HeldOpen) }>{ itoa(p.HeldOpen) }</span>
 	}
+}
+
+// modMark 和 heldMark 把数字包在一个有名字的 span 里：就地审完一条，这些地方的数字一起换掉（见 countNow）。
+templ modMark(p Page) {
+	<span class="n-mod">
+		@reportCount(p)
+	</span>
+}
+
+templ heldMark(p Page) {
+	<span class="n-held">
+		@heldOpen(p)
+	</span>
 }
 
 // label 是中文标题加一行英文等宽小字，英文界面只显示英文。

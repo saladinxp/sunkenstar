@@ -242,7 +242,7 @@ func (c *apiCall) may(scope string) bool { return slices.Contains(forum.TokenSco
 func (c *apiCall) guest() bool { return c.app != nil && !c.may(forum.ScopeModerate) }
 
 // viewer 是看帖子、看版块时按谁来算，nil 是没登录的人。外接应用勾了发帖的按它自己的机器人账号算（普通成员），没勾的按没登录算。
-// 不能用 c.as：那是拿站长的身份、用机器人的名字发帖。
+// 要改、要回的帖子也先按它找：看不到的和没有一样说，不然能挨个编号试出别的版块里有什么。
 func (c *apiCall) viewer() *ent.User {
 	switch {
 	case !c.guest():
