@@ -30,11 +30,13 @@ type Discuz struct {
 	attach   bool            // 有附件表
 	classes  bool            // 有主题分类表，导成版块标签
 	readperm bool            // 主题能设阅读权限
+	priced   bool            // 主题能收费
 	remote   string          // 远程附件的地址，结尾带斜杠；没开过的是空的
 
 	readable int          // 游客的阅读权限：主题要求的比它高，游客就看不到
 	locked   int          // 装这些主题的版块（Boards 里加的），没有时是 0
 	forums   map[int]bool // 有哪些版块，值是不是不公开
+	paid     map[int]bool // 收费的主题，Threads 里记下
 }
 
 // lockedBoard 是装"设了阅读权限的主题"的版块。阅读权限按用户组算，这边没有，放进原来的版块就谁都看得到了。
@@ -110,7 +112,7 @@ func NewDiscuz(ctx context.Context, db *sql.DB, prefix string, uc *sql.DB, ucPre
 			return nil, err
 		}
 	}
-	d.readperm = cols["readperm"]
+	d.readperm, d.priced = cols["readperm"], cols["price"] && cols["special"]
 	if d.readperm && all[prefix+"common_usergroup_field"] {
 		err := each(ctx, db, "SELECT readaccess FROM "+d.t("common_usergroup_field")+" WHERE groupid = 7", func(r *sql.Rows) error {
 			return r.Scan(&d.readable)
@@ -302,7 +304,7 @@ func (d *Discuz) Boards(ctx context.Context) ([]Board, error) {
 		}
 		for _, f := range rows {
 			if f.typ == "forum" && f.fup == g.fid {
-				addForum(f, html.UnescapeString(g.name), false)
+				addForum(f, html.UnescapeString(g.name), g.status != 1) // 整个分区隐藏起来的，首页上看不到里面的版块
 			}
 		}
 	}
@@ -350,15 +352,20 @@ func (d *Discuz) Threads(ctx context.Context, fn func(Thread) error) error {
 	if d.readperm {
 		perm = "readperm"
 	}
+	price := "0"
+	if d.priced {
+		price = "(price > 0 AND special = 0)" // 别的类型的主题里是悬赏的金额这些
+	}
+	d.paid = map[int]bool{}
 	var parts []string
 	for _, t := range d.threads {
-		parts = append(parts, "SELECT tid, fid, "+typ+", authorid, subject, dateline, displayorder, closed, digest, views, "+perm+" FROM "+quote(t))
+		parts = append(parts, "SELECT tid, fid, "+typ+", authorid, subject, dateline, displayorder, closed, digest, views, "+perm+", "+price+" FROM "+quote(t))
 	}
 	return each(ctx, d.DB, strings.Join(parts, " UNION ALL ")+" ORDER BY 1", func(r *sql.Rows) error {
 		var t Thread
 		var dateline int64
-		var order, closed, digest, perm int
-		if err := r.Scan(&t.ID, &t.BoardID, &t.Tag, &t.AuthorID, &t.Title, &dateline, &order, &closed, &digest, &t.Views, &perm); err != nil {
+		var order, closed, digest, perm, paid int
+		if err := r.Scan(&t.ID, &t.BoardID, &t.Tag, &t.AuthorID, &t.Title, &dateline, &order, &closed, &digest, &t.Views, &perm, &paid); err != nil {
 			return err
 		}
 		if order == -4 || closed > 1 {
@@ -371,6 +378,9 @@ func (d *Discuz) Threads(ctx context.Context, fn func(Thread) error) error {
 		}
 		if d.locked > 0 && perm > d.readable {
 			t.BoardID, t.Tag = d.locked, 0
+		}
+		if paid != 0 {
+			d.paid[t.ID] = true
 		}
 		t.Title = html.UnescapeString(t.Title)
 		t.Created = unix(dateline)
@@ -387,7 +397,7 @@ func (d *Discuz) Posts(ctx context.Context, body bool, fn func(Post) error) erro
 	if d.position {
 		order = "position"
 	}
-	msg, content := hideCol("message"), dzHideCol("content")
+	msg, content := "CASE WHEN LOWER(message) LIKE '%[password]%' THEN '1' ELSE "+hideCol("message")+" END", dzHideCol("content")
 	if body {
 		msg, content = "message", "COALESCE(content, '')"
 	}
@@ -397,19 +407,20 @@ func (d *Discuz) Posts(ctx context.Context, body bool, fn func(Post) error) erro
 		if !d.content[t] {
 			c = "''"
 		}
-		parts = append(parts, "SELECT pid, tid, authorid, anonymous, "+order+", dateline, invisible, status, htmlon, bbcodeoff, attachment, "+msg+", "+c+" FROM "+quote(t))
+		parts = append(parts, "SELECT pid, tid, first, authorid, anonymous, "+order+", dateline, invisible, status, htmlon, bbcodeoff, attachment, "+msg+", "+c+" FROM "+quote(t))
 	}
 	query := strings.Join(parts, " UNION ALL ") + " ORDER BY 1"
 	return each(ctx, d.DB, query, func(r *sql.Rows) error {
 		var p Post
-		var anonymous, invisible, status, htmlon, bbcodeoff, attachment int
+		var first, anonymous, invisible, status, htmlon, bbcodeoff, attachment int
 		var dateline int64
 		var content string
-		if err := r.Scan(&p.ID, &p.ThreadID, &p.AuthorID, &anonymous, &p.Order, &dateline, &invisible, &status, &htmlon, &bbcodeoff, &attachment, &p.Body, &content); err != nil {
+		if err := r.Scan(&p.ID, &p.ThreadID, &first, &p.AuthorID, &anonymous, &p.Order, &dateline, &invisible, &status, &htmlon, &bbcodeoff, &attachment, &p.Body, &content); err != nil {
 			return err
 		}
+		paid := first == 1 && d.paid[p.ThreadID]
 		if !body {
-			p.Hide, p.Body = p.Body == "1" || content == "1", ""
+			p.Hide, p.Body = paid || p.Body == "1" || content == "1", ""
 		}
 		if anonymous == 1 {
 			p.AuthorID = 0 // 匿名发的：不能把是谁带过来
@@ -426,10 +437,13 @@ func (d *Discuz) Posts(ctx context.Context, body bool, fn func(Post) error) erro
 		if attachment > 0 {
 			flags = append(flags, "attach")
 		}
+		if paid {
+			flags = append(flags, "paid")
+		}
 		// 有的插件在正文后面接三个 0 字节，再放自己的数据
 		p.Body, _, _ = strings.Cut(p.Body, "\x00\x00\x00")
 		if s, ok := dzBlocksBBCode(content); ok {
-			p.Body, flags = s, append(slices.DeleteFunc(flags, func(f string) bool { return f != "attach" }), "json")
+			p.Body, flags = s, append(slices.DeleteFunc(flags, func(f string) bool { return f != "attach" && f != "paid" }), "json")
 		}
 		p.BodyExtra = strings.Join(flags, " ")
 		return fn(p)
@@ -488,14 +502,29 @@ var (
 	// 回复某层时的提示：[b]回复 [url=…pid=12…]2#[/url] [i]阿猫[/i] [/b]
 	dzReplyHead = regexp.MustCompile(`(?s)^\s*\[b\]\s*(?:回复|回復|Reply)\s*\[url=[^\]]*?pid=(\d+)[^\]]*\][^\[]*\[/url\]\s*\[i\](.*?)\[/i\]\s*\[/b\]\s*`)
 	dzAttachRe  = regexp.MustCompile(`\[attach(?:img)?(?:=[^\]]*)?\](\d+)\[/attach(?:img)?\]`)
-	dzRemoteRe  = regexp.MustCompile(`"attachurl";s:\d+:"(https?://[^"]+)"`)
+	// 密码帖：不知道密码的人只看得到一句"本帖为密码帖"。
+	dzPassword = regexp.MustCompile(`(?i)\s?\[password\].+?\[/password\]\s?`)
+	dzRemoteRe = regexp.MustCompile(`"attachurl";s:\d+:"(https?://[^"]+)"`)
 )
 
 func (d *Discuz) Markdown(ctx context.Context, p Post, x *Index) (string, error) {
 	flags := strings.Fields(p.BodyExtra)
 	src := strings.ReplaceAll(p.Body, "\r\n", "\n")
+	plain, hide := slices.Contains(flags, "nobbcode"), slices.Contains(flags, "paid")
 	if slices.Contains(flags, "html") {
-		src = htmlToText(src)
+		if plain {
+			src = htmlToText(src)
+		} else {
+			src = htmlToBBCode(src)
+		}
+	}
+	if !plain {
+		src = outsideCode(src, func(s string) string {
+			if dzPassword.MatchString(s) {
+				s, hide = dzPassword.ReplaceAllString(s, "\n"), true
+			}
+			return dzLayout(s)
+		})
 	}
 	src = dzEditNote.ReplaceAllString(src, "")
 	src = dzSmiley.ReplaceAllString(src, "")
@@ -517,11 +546,12 @@ func (d *Discuz) Markdown(ctx context.Context, p Post, x *Index) (string, error)
 		return "", err
 	}
 	used := map[int]bool{}
-	if slices.Contains(flags, "nobbcode") {
-		md := (&Converter{}).ToMarkdown(strings.NewReplacer("[", "\x01").Replace(src))
+	if plain {
+		md := (&Converter{Hide: hide}).ToMarkdown(strings.NewReplacer("[", "\x01").Replace(src))
 		return reply + strings.ReplaceAll(md, "\x01", "\\["), nil
 	}
 	c := &Converter{
+		Hide: hide,
 		Link: x.Rewrite,
 		Attach: func(name, attr, text string) string {
 			aid, _ := strconv.Atoi(strings.TrimSpace(text))
@@ -549,7 +579,11 @@ func (d *Discuz) Markdown(ctx context.Context, p Post, x *Index) (string, error)
 		}
 	}
 	if len(rest) > 0 {
-		md += "\n\n" + strings.Join(rest, "\n")
+		list := strings.Join(rest, "\n")
+		if hide {
+			list = ":::hide\n" + list + "\n:::"
+		}
+		md += "\n\n" + list
 	}
 	return md, nil
 }
@@ -559,6 +593,7 @@ type dzFile struct {
 	name, path string
 	image      bool
 	remote     string // 存在别处的，那边的地址
+	locked     bool   // 要付积分或者有阅读权限才能下载的：不写地址，写出来就谁都能下载了
 }
 
 func (f dzFile) markdown(x *Index) string {
@@ -568,7 +603,7 @@ func (f dzFile) markdown(x *Index) string {
 	}
 	name := strings.NewReplacer("[", "", "]", "", "\n", " ").Replace(f.name)
 	switch {
-	case u == "":
+	case u == "" || f.locked:
 		return "\\[" + x.Attachment() + "：" + escapeText(name, false) + "\\]"
 	case f.image:
 		return "![](" + (&Converter{}).url(u) + ")"
@@ -594,13 +629,14 @@ func (d *Discuz) attachments(ctx context.Context, p Post, flags []string) (map[i
 		return nil, nil
 	}
 	out := map[int]dzFile{}
-	err = each(ctx, d.DB, "SELECT aid, filename, attachment, isimage, remote FROM "+d.t("forum_attachment_"+strconv.Itoa(tid))+" WHERE pid = ?", func(r *sql.Rows) error {
-		var aid, isimage, remote int
+	err = each(ctx, d.DB, "SELECT aid, filename, attachment, isimage, remote, price, readperm FROM "+d.t("forum_attachment_"+strconv.Itoa(tid))+" WHERE pid = ?", func(r *sql.Rows) error {
+		var aid, isimage, remote, price, perm int
 		var f dzFile
-		if err := r.Scan(&aid, &f.name, &f.path, &isimage, &remote); err != nil {
+		if err := r.Scan(&aid, &f.name, &f.path, &isimage, &remote, &price, &perm); err != nil {
 			return err
 		}
-		f.image = isimage != 0
+		f.name = html.UnescapeString(f.name) // 存的时候转义过
+		f.image, f.locked = isimage != 0, price > 0 || perm > d.readable
 		if remote != 0 {
 			f.remote = d.remote
 		}
@@ -652,6 +688,57 @@ var (
 func htmlToText(s string) string {
 	s = htmlBreakRe.ReplaceAllString(s, "\n")
 	return html.UnescapeString(htmlTagRe.ReplaceAllString(s, ""))
+}
+
+var (
+	htmlDropRe  = regexp.MustCompile(`(?is)<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->`)
+	htmlImgRe   = regexp.MustCompile(`(?is)<img\s[^>]*?\bsrc\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)[^>]*>`)
+	htmlLinkRe  = regexp.MustCompile(`(?is)<a\s[^>]*?\bhref\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)[^>]*>(.*?)</a>`)
+	htmlMarksRe = regexp.MustCompile(`(?i)<(/?)(b|strong|i|em|s|strike|del)(?:\s[^>]*)?>`)
+)
+
+// htmlToBBCode 和 htmlToText 一样，留着图片、链接、粗体这些。
+func htmlToBBCode(s string) string {
+	addr := func(s string) string {
+		return strings.NewReplacer("[", "%5B", "]", "%5D").Replace(strings.TrimSpace(strings.Trim(s, `"'`)))
+	}
+	s = htmlDropRe.ReplaceAllString(s, "")
+	s = htmlImgRe.ReplaceAllStringFunc(s, func(m string) string {
+		return "[img]" + addr(htmlImgRe.FindStringSubmatch(m)[1]) + "[/img]"
+	})
+	s = htmlLinkRe.ReplaceAllStringFunc(s, func(m string) string {
+		a := htmlLinkRe.FindStringSubmatch(m)
+		return "[url=" + addr(a[1]) + "]" + a[2] + "[/url]"
+	})
+	return htmlToText(htmlMarksRe.ReplaceAllString(s, "[$1$2]"))
+}
+
+var (
+	dzCodeRe  = regexp.MustCompile(`(?is)\[code\].*?\[/code\]`)
+	dzIndexRe = regexp.MustCompile(`(?is)\[index\](.*?)\[/index\]`)
+	dzIndexNo = regexp.MustCompile(`\[#\d+(?:,\d+)?\]`)
+	dzDropRe  = regexp.MustCompile(`(?is)\[postbg\].*?\[/postbg\]|\[begin(?:=[^\]]*)?\].*?\[/begin\]|\[/?(?:fly|qq)\]`)
+	dzPageRe  = regexp.MustCompile(`(?i)\[page\]`)
+)
+
+// outsideCode 用 fn 改代码块以外的部分。
+func outsideCode(s string, fn func(string) string) string {
+	var out strings.Builder
+	last := 0
+	for _, m := range dzCodeRe.FindAllStringIndex(s, -1) {
+		out.WriteString(fn(s[last:m[0]]) + s[m[0]:m[1]])
+		last = m[1]
+	}
+	out.WriteString(fn(s[last:]))
+	return out.String()
+}
+
+// dzLayout 去掉只管摆放的标签：背景图、片头动画不要，滚动字去掉标签，分页换成空行，目录留下标题。
+func dzLayout(s string) string {
+	s = dzIndexRe.ReplaceAllStringFunc(s, func(m string) string {
+		return dzIndexNo.ReplaceAllString(dzIndexRe.FindStringSubmatch(m)[1], "")
+	})
+	return dzPageRe.ReplaceAllString(dzDropRe.ReplaceAllString(s, ""), "\n\n")
 }
 
 // stripHTML 是一行纯文字（版块介绍）。

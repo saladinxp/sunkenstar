@@ -69,6 +69,14 @@ test('编辑框写出来的 Markdown', async ({ open, problems }) => {
     ['粘贴 VS Code 里的一行', async () => { await k.type('用'); await paste(vscode(['foo()']), 'foo()'); }, '用foo()'],
     ['粘贴 VS Code 里的几行', () => paste(vscode(['func a() {', '    return 1', '}']), 'func a() {\n    return 1\n}'), '```\nfunc a() {\n    return 1\n}\n```'],
     ['粘贴进代码块', async () => { await tool('code'); await paste('', 'a\n  b\nc'); }, '```\na\n  b\nc\n```'],
+    ['开头空一格再打星号', () => k.type(' *'), '\\*'],
+    ['开头空一格再打横线', () => k.type('  ---'), '\\---'],
+    ['网址里的方括号和花括号', () => k.type('见 https://a.com/?f[a]=1 和 https://a.com/{id}/x 好'), '见 <https://a.com/?f[a]=1> 和 <https://a.com/{id}/x> 好'],
+    ['网址最后的下划线', () => k.type('https://a.com/_me_ 好'), '<https://a.com/_me_> 好'],
+    ['IP 地址里的下划线', () => k.type('http://10.0.0.1/_a_/b 好'), 'http://10.0.0.1/\\_a\\_/b 好'],
+    ['行内代码里放图片', async () => { await k.type('见'); await tool('code'); await k.type('a'); await page.evaluate(() => document.querySelector('#body')._ve.drop([{ t: 'line', r: [{ img: '/static/favicon.svg', alt: '图', ti: '', m: {} }] }], false, true)); }, '见`a`![图](/static/favicon.svg)'],
+    ['粗体里最后两段空格', () => paste('<b>甲 <span><font> </font></span></b><p>乙</p>', ''), '**甲**\n\n乙'],
+    ['往上选到折叠块的标题再粘贴、回车', async () => { await page.evaluate(() => document.querySelector('#body')._ve.spoiler(true, '', '')); await press('Shift+ArrowUp'); await paste('<p>题</p>', '题'); await press('Enter'); await k.type('正文'); }, ':::spoiler 题\n正文\n:::'],
     ['字里的星号原样留着', () => k.type('2*3*4 和 _下划线_'), null],
   ];
   for (const [name, run, want] of cases) {
@@ -86,6 +94,23 @@ test('编辑框写出来的 Markdown', async ({ open, problems }) => {
     // 切到预览，看到的和打的一样
     await page.click('[data-ed-tab="preview"]');
     await expect.soft(page.locator('.ed-preview'), name).toHaveText('2*3*4 和 _下划线_');
+  }
+  // 已经写好的 Markdown 放进来、改一下别处：原来的样子不能变
+  const keeps = [
+    ['空开的列表里有换行', '1. 第一步\n   点这里\n\n2. 第二步\n   点那里'],
+    ['项目里放代码', '- 第一步\n  ```\n  go build\n  ```\n- 第二步\n  > 说明\n- 第三步'],
+    ['网址最后的下划线', '- <https://a.com/_me_>\n- <https://a.com/{id}>'],
+  ];
+  for (const [name, md] of keeps) {
+    const got = await page.evaluate(
+      m =>
+        new Promise(done => {
+          const v = document.querySelector('#body')._ve;
+          v.load(m, (ok, why) => done(ok ? v.clean : why));
+        }),
+      md,
+    );
+    expect.soft(got, name).toBe(md);
   }
   // 粘贴来的网页里带着样式，浏览器解析时会说一句"不让用"。样式本来就不要，说的不是我们的页面
   const mine = problems.filter(x => !/inline style|apply a stylesheet/.test(x));

@@ -6,6 +6,10 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
+
+	"sunkenstar/internal/markdown"
 )
 
 // 帖子内容的转换：别的论坛存的是 BBCode（Discuz、phpBB 3.0/3.1）或者 s9e TextFormatter 的 XML
@@ -83,6 +87,8 @@ type Converter struct {
 	// Quote 是引用块的第一行（谁说的，链到哪一楼），attrs 是 [quote] 的属性（"" 是等号后面的值）。
 	// 为空时有作者就写"@作者"；返回空字符串表示不要这一行。
 	Quote func(attrs map[string]string) string
+	// Hide 为 true 时整层都要回复了才能看（收费的、有密码的帖子），写在 [free] 里的除外。
+	Hide bool
 }
 
 // 认得的标签。别的方括号原样留着。
@@ -90,7 +96,7 @@ var knownTags = map[string]bool{
 	"b": true, "i": true, "u": true, "s": true, "strike": true, "del": true, "em": true, "strong": true,
 	"color": true, "size": true, "font": true, "backcolor": true, "bgcolor": true, "sup": true, "sub": true,
 	"url": true, "email": true, "img": true, "attach": true, "attachimg": true, "attachment": true,
-	"media": true, "flash": true, "video": true, "audio": true, "youtube": true,
+	"media": true, "flash": true, "video": true, "audio": true, "youtube": true, "swf": true,
 	"hide": true, "free": true, "spoiler": true, "code": true, "php": true, "quote": true,
 	"list": true, "*": true, "li": true, "hr": true, "table": true, "tr": true, "td": true, "th": true,
 	"align": true, "left": true, "center": true, "right": true, "indent": true, "p": true, "float": true,
@@ -101,7 +107,7 @@ var knownTags = map[string]bool{
 // 里面的内容原样取出、不再解析的标签。
 var rawTags = map[string]bool{
 	"code": true, "php": true, "img": true, "attach": true, "attachimg": true, "attachment": true,
-	"media": true, "flash": true, "video": true, "audio": true, "youtube": true, "upl-file": true,
+	"media": true, "flash": true, "video": true, "audio": true, "youtube": true, "swf": true, "upl-file": true,
 }
 
 // 自己就是完整的、没有结束标签的。
@@ -111,12 +117,13 @@ var voidTags = map[string]bool{"hr": true, "upl-image-preview": true}
 var lineTags = map[string]bool{"align": true, "left": true, "center": true, "right": true, "indent": true, "p": true}
 
 type node struct {
-	tag   string
-	attr  string            // 等号后面的值
-	attrs map[string]string // 全部属性，"" 是 attr
-	text  string            // 文字节点的内容，或者原样标签里的内容
-	kids  []*node
-	hides bool // 里面有 [hide]，见 markHides
+	tag    string
+	attr   string            // 等号后面的值
+	attrs  map[string]string // 全部属性，"" 是 attr
+	text   string            // 文字节点的内容，或者原样标签里的内容
+	kids   []*node
+	hides  bool // 里面有 [hide]，见 markHides
+	blocky bool // 自己或者里面有占整块的，见 simplify
 }
 
 var tagRe = regexp.MustCompile(`^\[(/?)([A-Za-z*][A-Za-z0-9*-]*)((?:=|\s)[^\]\n]*)?\]`)
@@ -157,7 +164,7 @@ func parse(src string) *node {
 		if m != nil {
 			name = strings.ToLower(m[2])
 		}
-		if m == nil || !knownTags[name] {
+		if m == nil || !knownTags[name] || notAttrs(m[3]) {
 			text("[")
 			i++
 			continue
@@ -212,6 +219,11 @@ func parse(src string) *node {
 	return root
 }
 
+// notAttrs 表示标签名后面是普通的字，不是属性：英文里写的 [i think]、[s 版] 不是标签。
+func notAttrs(s string) bool {
+	return !strings.Contains(s, "=") && strings.TrimSpace(s) != ""
+}
+
 var (
 	attrPairRe = regexp.MustCompile(`([A-Za-z_][\w-]*)=(?:"([^"]*)"|'([^']*)'|(\S*))`)
 	nextAttrRe = regexp.MustCompile(`\s+[A-Za-z_][\w-]*=`)
@@ -248,22 +260,29 @@ func newNode(tag, raw string) *node {
 // ToMarkdown 把 BBCode 转成 Markdown。
 func (c *Converter) ToMarkdown(src string) string {
 	src = strings.ReplaceAll(strings.ReplaceAll(src, "\r\n", "\n"), "\r", "\n")
-	b := &builder{conv: c, lineStart: true}
+	b := &builder{conv: c, lineStart: true, before: ' ', after: ' '}
 	root := parse(src)
+	if c.Hide {
+		root.kids = hideAll(root.kids)
+	}
+	simplify(root, map[string]bool{})
+	spread(root)
 	markHides(root)
 	b.children(root.kids)
 	return tidy(b.String())
 }
 
 // builder 是写 Markdown 的地方。lineStart 表示一开始就在行首（决定行首的 # > - 要不要转义）。
+// before、after 是写完以后紧挨着它两头的字，next 是正在写的这个节点后面的字：粗体的记号认不认要看它们。
 type builder struct {
 	strings.Builder
-	conv      *Converter
-	lineStart bool
+	conv                *Converter
+	lineStart           bool
+	before, after, next rune
 }
 
 func (b *builder) sub(lineStart bool) *builder {
-	return &builder{conv: b.conv, lineStart: lineStart}
+	return &builder{conv: b.conv, lineStart: lineStart, before: ' ', after: ' '}
 }
 
 func (b *builder) atLineStart() bool {
@@ -295,14 +314,42 @@ func (b *builder) newline() {
 }
 
 func (b *builder) children(kids []*node) {
-	for _, k := range kids {
+	for i, k := range kids {
+		b.next = b.follow(kids[i+1:])
 		b.node(k)
 	}
 }
 
+// follow 是 kids 写出来的第一个字，里面没有字时是这一段后面的字。
+func (b *builder) follow(kids []*node) rune {
+	for _, k := range kids {
+		switch {
+		case k.tag == "" && k.text == "":
+			continue
+		case k.tag == "":
+			r, _ := utf8.DecodeRuneInString(k.text)
+			return r
+		case k.blocky || lineTags[k.tag] || voidTags[k.tag]:
+			return '\n'
+		case marks[k.tag] != "":
+			t := plain(k.kids)
+			if t == "" {
+				return '['
+			}
+			if r, _ := utf8.DecodeRuneInString(t); unicode.IsSpace(r) { // 空格会挪到记号外面
+				return ' '
+			}
+			return rune(marks[k.tag][0])
+		}
+		return '[' // 链接、图片、附件
+	}
+	return b.after
+}
+
 // inline 把子节点写成一段行内内容（不能有换段的东西）。
-func (b *builder) inline(kids []*node) string {
+func (b *builder) inline(kids []*node, before, after rune) string {
 	s := b.sub(false)
+	s.before, s.after = before, after
 	s.children(kids)
 	return s.String()
 }
@@ -311,6 +358,27 @@ func (b *builder) inline(kids []*node) string {
 var oneLine = map[string]bool{
 	"url": true, "email": true, "table": true, "tr": true, "td": true, "th": true,
 	"h1": true, "h2": true, "h3": true, "h4": true, "h5": true, "h6": true,
+}
+
+// hideAll 把 kids 都放进 [hide]，[free] 留在外面。[free] 套在别的标签里的跟着藏起来：宁可多藏。
+func hideAll(kids []*node) []*node {
+	var out []*node
+	var in *node
+	for _, k := range kids {
+		if k.tag == "free" {
+			out, in = append(out, k), nil
+			continue
+		}
+		if in == nil {
+			if k.tag == "" && strings.TrimSpace(k.text) == "" {
+				continue
+			}
+			in = &node{tag: "hide"}
+			out = append(out, in)
+		}
+		in.kids = append(in.kids, k)
+	}
+	return out
 }
 
 // markHides 给里面有 [hide] 的标签都做上记号，返回 n 自己或者里面有没有。只走一遍，套很多层也不慢。
@@ -347,12 +415,8 @@ func (b *builder) hide(kids []*node) {
 func (b *builder) node(n *node) {
 	c := b.conv
 	if n.hides {
-		// 粗体、斜体里面放不下一整段，去掉粗体；链接、表格、标题也放不下，整个藏起来，宁可多藏，不能漏。
-		switch {
-		case n.tag == "b" || n.tag == "strong" || n.tag == "i" || n.tag == "em" || n.tag == "s" || n.tag == "strike" || n.tag == "del":
-			b.children(n.kids)
-			return
-		case oneLine[n.tag]:
+		// 链接、表格、标题里面放不下一整段，整个藏起来，宁可多藏，不能漏。粗体、斜体已经挪到里面去了（见 spread）。
+		if oneLine[n.tag] {
 			b.hide([]*node{n})
 			return
 		}
@@ -367,27 +431,31 @@ func (b *builder) node(n *node) {
 			b.WriteString(c.text(n.text, b.atLineStart()))
 		}
 	case "b", "strong":
-		b.WriteString(wrap(b.inline(n.kids), "**"))
+		b.mark(n.kids, "**", "b")
 	case "i", "em":
-		b.WriteString(wrap(b.inline(n.kids), "*"))
+		b.mark(n.kids, "*", "i")
 	case "s", "strike", "del":
-		b.WriteString(wrap(b.inline(n.kids), "~~"))
+		b.mark(n.kids, "~~", "s")
 	case "url":
 		b.link(n)
 	case "email":
 		addr := strings.TrimSpace(n.attr)
-		label := b.inline(n.kids)
+		label := b.inline(n.kids, '[', ']')
 		if addr == "" {
 			addr = strings.TrimSpace(plain(n.kids))
 			label = ""
 		}
 		if !strings.Contains(addr, "@") || strings.ContainsAny(addr, " <>()") {
+			if label == "" {
+				label = escapeText(addr, b.atLineStart())
+			}
 			b.WriteString(label)
 			return
 		}
 		if label == "" || label == escapeText(addr, false) {
 			b.WriteString("<" + addr + ">")
 		} else {
+			b.bracket()
 			b.WriteString("[" + label + "](mailto:" + addr + ")")
 		}
 	case "img":
@@ -406,8 +474,11 @@ func (b *builder) node(n *node) {
 		if md == "" {
 			md = "\\[附件\\]"
 		}
+		if md[0] == '[' {
+			b.bracket()
+		}
 		b.WriteString(md)
-	case "media", "flash", "video", "audio", "youtube":
+	case "media", "flash", "video", "audio", "youtube", "swf":
 		u := strings.TrimSpace(n.text)
 		if n.tag == "youtube" && !strings.Contains(u, "/") {
 			u = "https://www.youtube.com/watch?v=" + u
@@ -416,7 +487,7 @@ func (b *builder) node(n *node) {
 			return
 		}
 		b.block()
-		b.WriteString("<" + u + ">")
+		b.bareLink(u, strings.TrimSpace(n.text))
 		b.block()
 	case "code", "php":
 		code := strings.Trim(n.text, "\n")
@@ -444,7 +515,7 @@ func (b *builder) node(n *node) {
 	case "*":
 		// 不在列表里的 [*]（解析时已经处理掉了），保险起见当成一行。
 		b.newline()
-		b.WriteString("- " + strings.TrimSpace(b.inline(n.kids)))
+		b.WriteString("- " + strings.TrimSpace(b.inline(n.kids, ' ', ' ')))
 		b.newline()
 	case "hr":
 		b.block()
@@ -457,7 +528,7 @@ func (b *builder) node(n *node) {
 		b.children(n.kids)
 		b.WriteString(" ")
 	case "h1", "h2", "h3", "h4", "h5", "h6":
-		t := strings.TrimSpace(strings.ReplaceAll(b.inline(n.kids), "\n", " "))
+		t := strings.TrimSpace(strings.ReplaceAll(b.inline(n.kids, ' ', ' '), "\n", " "))
 		if t == "" {
 			return
 		}
@@ -497,22 +568,44 @@ func (b *builder) link(n *node) {
 	if raw == "" {
 		raw = strings.TrimSpace(plain(n.kids))
 		if u := c.url(raw); u != "" {
-			b.WriteString("<" + u + ">")
+			b.bareLink(u, raw)
 		} else {
 			b.WriteString(escapeText(raw, b.atLineStart()))
 		}
 		return
 	}
-	label := strings.TrimSpace(b.inline(n.kids))
+	label := strings.TrimSpace(b.inline(n.kids, '[', ']'))
 	u := c.url(raw)
 	switch {
 	case u == "":
 		b.WriteString(label)
 	case label == "" || plain(n.kids) == raw:
-		b.WriteString("<" + u + ">")
+		b.bareLink(u, raw)
 	default:
+		b.bracket()
 		b.WriteString("[" + strings.ReplaceAll(label, "\n", " ") + "](" + u + ")")
 	}
+}
+
+// bareLink 写一个显示的字就是地址的链接。站内的地址（旧站的帖子换成的 /t/12）不能写成 <地址>，那样不是链接，
+// 显示的字还用原来的 raw。
+func (b *builder) bareLink(u, raw string) {
+	if !strings.HasPrefix(u, "/") {
+		b.WriteString("<" + u + ">")
+		return
+	}
+	b.bracket()
+	b.WriteString("[" + escapePlain(raw, false) + "](" + u + ")")
+}
+
+// bracket 在写链接的 [ 以前调用：紧挨着的叹号要转义，不然 ![文字](地址) 成了图片。
+func (b *builder) bracket() {
+	s := b.String()
+	if !strings.HasSuffix(s, "!") || strings.HasSuffix(s, "\\!") {
+		return
+	}
+	b.Reset()
+	b.WriteString(s[:len(s)-1] + "\\!")
 }
 
 // url 检查并改写地址：只要 http、https、ftp、mailto 和站内的相对地址，转义 Markdown 里会出问题的字符。
@@ -591,13 +684,13 @@ func (b *builder) list(n *node) {
 			if t := strings.TrimSpace(plain([]*node{k})); t != "" {
 				s := b.sub(true)
 				s.node(k)
-				items = append(items, tidy(s.String()))
+				items = append(items, strings.TrimLeft(tidy(s.String()), " \t"))
 			}
 			continue
 		}
 		s := b.sub(true)
 		s.children(k.kids)
-		items = append(items, tidy(s.String()))
+		items = append(items, strings.TrimLeft(tidy(s.String()), " \t"))
 	}
 	if len(items) == 0 {
 		return
@@ -627,16 +720,35 @@ func (b *builder) list(n *node) {
 func (b *builder) table(n *node) {
 	var rows [][]string
 	width := 0
+	if text := plain(n.kids); len(n.kids) == 1 && n.kids[0].tag == "" && strings.Contains(text, "|") {
+		// Discuz 的简写：一行一行写，格子中间是竖线。
+		for _, l := range strings.Split(strings.TrimSpace(text), "\n") {
+			var row []string
+			for _, cell := range strings.Split(l, "|") {
+				row = append(row, escapeText(strings.TrimSpace(cell), false))
+			}
+			rows = append(rows, row)
+			width = max(width, len(row))
+		}
+		n = &node{}
+	}
 	for _, tr := range n.kids {
-		if tr.tag != "tr" {
+		if tr.tag != "tr" { // 不在哪一行里的字：放在表格前面，别丢了
+			if strings.TrimSpace(plain([]*node{tr})) != "" {
+				b.newline()
+				b.node(tr)
+			}
 			continue
 		}
 		var row []string
 		for _, td := range tr.kids {
 			if td.tag != "td" && td.tag != "th" {
-				continue
+				if strings.TrimSpace(plain([]*node{td})) == "" {
+					continue
+				}
+				td = &node{kids: []*node{td}} // 直接写在行里的字：自己算一格
 			}
-			cell := strings.TrimSpace(b.inline(td.kids))
+			cell := strings.TrimSpace(b.inline(td.kids, ' ', ' '))
 			cell = strings.Join(strings.Fields(strings.ReplaceAll(cell, "\n", " ")), " ")
 			if b.conv.Markdown {
 				cell = strings.ReplaceAll(cell, "|", "\\|")
@@ -670,9 +782,14 @@ func (b *builder) table(n *node) {
 	b.block()
 }
 
-// wrap 用 ** 之类把内容包起来。首尾的空白挪到外面（不然 Markdown 不认），空段落分开包。
-func wrap(s, mark string) string {
-	paras := parasRe.Split(s, -1)
+// mark 用一对记号把内容包起来。首尾的空白挪到外面（不然 Markdown 不认），空段落分开包。
+// "QQ:"后面紧跟着数字这样的，记号不认，写成 [QQ:]{b}。编辑框的普通模式也是这样写的。
+func (b *builder) mark(kids []*node, mark, name string) {
+	paras := parasRe.Split(b.inline(kids, rune(mark[0]), rune(mark[0])), -1)
+	before, after := b.before, b.next
+	if s := b.String(); s != "" {
+		before, _ = utf8.DecodeLastRuneInString(s)
+	}
 	for i, p := range paras {
 		t := strings.TrimSpace(p)
 		if t == "" {
@@ -680,9 +797,28 @@ func wrap(s, mark string) string {
 		}
 		lead := p[:strings.Index(p, t)]
 		trail := p[len(lead)+len(t):]
-		paras[i] = lead + mark + t + mark + trail
+		if i > 0 || b.atLineStart() || strings.Contains(lead, "\n") { // 行首的空格不要：四个就成了代码块
+			lead = lead[:strings.LastIndexByte(lead, '\n')+1]
+		}
+		out, in := before, after
+		if i > 0 || lead != "" {
+			out = ' '
+		}
+		if i < len(paras)-1 || trail != "" {
+			in = ' '
+		}
+		first, _ := utf8.DecodeRuneInString(t)
+		last, _ := utf8.DecodeLastRuneInString(t)
+		// 紧挨着另一段同样的记号，几个星号连成一串就分不清是谁的了
+		c := rune(mark[0])
+		clear := out != c && in != c && first != c && (last != c || strings.HasSuffix(t, "\\"+mark[:1]))
+		if clear && markdown.MarksFit(out, first, last, in) || b.conv.Markdown && strings.ContainsAny(t, "[]") {
+			paras[i] = lead + mark + t + mark + trail
+		} else {
+			paras[i] = lead + "[" + t + "]{" + name + "}" + trail
+		}
 	}
-	return strings.Join(paras, "\n\n")
+	b.WriteString(strings.Join(paras, "\n\n"))
 }
 
 // plain 是节点里的纯文字（不带格式）。
@@ -721,6 +857,10 @@ func (c *Converter) text(s string, atStart bool) string {
 		b.WriteString(escapePlain(s[last:loc[0]], atStart && last == 0))
 		if c != nil && c.Link != nil {
 			if to := c.url(u); to != "" && c.Link(u) != "" {
+				if out := b.String(); strings.HasSuffix(out, "!") { // 不然成了图片
+					b.Reset()
+					b.WriteString(out[:len(out)-1] + "\\!")
+				}
 				b.WriteString("[" + escapePlain(u, false) + "](" + to + ")")
 				last = loc[0] + len(u)
 				continue
@@ -771,7 +911,8 @@ func escapePlain(s string, atStart bool) string {
 	return b.String()
 }
 
-var fenceRe = regexp.MustCompile("^\\s*(`{3,}|~{3,})")
+// 代码块的头尾前面可以有引用的 > 和列表的记号。
+var fenceRe = regexp.MustCompile("^(?:[\\s>]|[-*+] |\\d{1,9}[.)] )*(`{3,}|~{3,})")
 
 // tidy 去掉首尾空白、行尾空格，代码块外面连续的空行压成一个。
 func tidy(s string) string {
@@ -782,7 +923,7 @@ func tidy(s string) string {
 	for _, line := range lines {
 		if fence != "" {
 			out = append(out, line)
-			if strings.HasPrefix(strings.TrimSpace(line), fence) && strings.Trim(strings.TrimSpace(line), fence[:1]) == "" {
+			if l := strings.Trim(line, " \t>"); strings.HasPrefix(l, fence) && strings.Trim(l, fence[:1]) == "" {
 				fence = ""
 			}
 			continue

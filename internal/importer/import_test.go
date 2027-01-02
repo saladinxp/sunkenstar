@@ -310,7 +310,7 @@ func TestImportDiscuz(t *testing.T) {
 		t.Errorf("没结束的标签：%q", md)
 	}
 	md, html = body(t, c, 7)
-	if md != "管理员发的 HTML\n第二段 & 符号" {
+	if md != "管理员发的 **HTML**\n第二段 & 符号" {
 		t.Errorf("HTML 帖子：%q", md)
 	}
 	hasNot(t, "HTML 帖子", html, "<b>")
@@ -354,6 +354,63 @@ func TestImportDiscuz(t *testing.T) {
 	}
 	if th.ID != 8 {
 		t.Errorf("新主题的 ID 是 %d", th.ID)
+	}
+}
+
+// 原来要付积分、有密码、分区藏着才看不到的，导进来不能变成谁都看得到。
+func TestImportDiscuzLocked(t *testing.T) {
+	ctx := context.Background()
+	mdb := loadFixture(t, "discuz")
+	for _, q := range []string{
+		"INSERT INTO pre_forum_forum (fid, fup, type, name, status, displayorder) VALUES (20, 0, 'group', '藏着的分区', 0, 9), (21, 20, 'forum', '分区藏着', 1, 1), (22, 21, 'sub', '再下一级', 1, 1)",
+		"INSERT INTO pre_forum_thread (tid, fid, author, authorid, subject, dateline, price, special) VALUES (60, 2, '阿猫', 1, '收费的', 1600000000, 5, 0), (61, 2, '阿猫', 1, '悬赏', 1600000000, 5, 3), (62, 2, '阿猫', 1, '密码帖', 1600000000, 0, 0), (63, 21, '阿猫', 1, '分区藏着的', 1600000000, 0, 0), (64, 2, '阿猫', 1, '收费的，不解析', 1600000000, 5, 0)",
+		`INSERT INTO pre_forum_post (pid, fid, tid, first, author, authorid, dateline, message, htmlon, bbcodeoff, attachment, position) VALUES
+			(600, 2, 60, 1, '阿猫', 1, 1600000000, '开头 1111\n[free]先看这段[/free]\n[b]后面 2222[/b]\n[hide]本来就藏着[/hide]', 0, 0, 2, 1),
+			(601, 2, 60, 0, '阿猫', 1, 1600000001, '回帖不收费', 0, 0, 0, 2),
+			(610, 2, 61, 1, '阿猫', 1, 1600000000, '悬赏的问题', 0, 0, 0, 1),
+			(620, 2, 62, 1, '阿猫', 1, 1600000000, '[password]8888[/password]藏着 3333\n[code][password]例子[/password][/code]', 0, 0, 0, 1),
+			(630, 21, 63, 1, '阿猫', 1, 1600000000, '分区藏着的 4444', 0, 0, 0, 1),
+			(640, 2, 64, 1, '阿猫', 1, 1600000000, '[b]5555[/b]', 0, 1, 0, 1),
+			(641, 2, 64, 0, '阿猫', 1, 1600000001, '<style>p{color:red}</style><p>看 <a class="x" href="https://a.com/?a=1&amp;b=2"><b>这里</b></a></p><img width=3 src="https://a.com/1.png">', 1, 0, 1, 2),
+			(642, 2, 64, 0, '阿猫', 1, 1600000002, '[index]\n[#1]目录甲\n[#2]目录乙\n[/index][postbg]bg.jpg[/postbg]上页[page]下页 [fly]飞[/fly]\n[code][page][/code]', 0, 0, 0, 3)`,
+		"INSERT INTO pre_forum_attachment (aid, tid, pid, uid, tableid) VALUES (60, 60, 600, 1, 3), (64, 64, 641, 1, 3), (65, 64, 641, 1, 3), (66, 64, 641, 1, 3)",
+		`INSERT INTO pre_forum_attachment_3 (aid, tid, pid, uid, filename, attachment, isimage, price, readperm) VALUES
+			(60, 60, 600, 1, '资料.zip', 'aa/60.zip', 0, 0, 0), (64, 64, 641, 1, 'a &amp; b.zip', 'aa/64.zip', 0, 0, 1), (65, 64, 641, 1, '收费.zip', 'aa/65.zip', 0, 3, 0), (66, 64, 641, 1, '要权限.png', 'aa/66.png', 1, 0, 50)`,
+	} {
+		if _, err := mdb.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	src, err := NewDiscuz(ctx, mdb, "", nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, rep := importInto(t, src, Options{BaseURL: "https://bbs.example.com"})
+	if !slices.Contains(rep.PrivateBoards, "分区藏着") || !slices.Contains(rep.PrivateBoards, "再下一级") {
+		t.Errorf("不公开的版块：%v", rep.PrivateBoards)
+	}
+	if n := s.DB().Thread.Query().Where(thread.ID(63)).CountX(ctx); n != 0 {
+		t.Error("藏着的分区里的主题也导进来了")
+	}
+	if b := s.DB().Board.GetX(ctx, 2); !b.ReplyToView || rep.Hidden != 4 {
+		t.Errorf("收费的、有密码的要打开回复可见：%v，%d 层", b.ReplyToView, rep.Hidden)
+	}
+	for id, want := range map[int]string{
+		600: ":::hide\n开头 1111\n:::\n\n先看这段\n\n:::hide\n**后面 2222**\n本来就藏着\n:::\n\n:::hide\n[资料.zip](https://bbs.example.com/data/attachment/forum/aa/60.zip)\n:::",
+		601: "回帖不收费",
+		610: "悬赏的问题",
+		620: ":::hide\n藏着 3333\n\n```\n[password]例子[/password]\n```\n:::",
+		640: ":::hide\n\\[b\\]5555\\[/b\\]\n:::",
+		641: "看 [**这里**](https://a.com/?a=1&b=2)\n![](https://a.com/1.png)\n\n[a & b.zip](https://bbs.example.com/data/attachment/forum/aa/64.zip)\n\\[附件：收费.zip\\]\n\\[附件：要权限.png\\]",
+		642: "目录甲\n目录乙\n上页\n\n下页 飞\n\n```\n[page]\n```",
+	} {
+		md, html := body(t, s.DB(), id)
+		if md != want {
+			t.Errorf("楼层 %d：\n%q\n应该是\n%q", id, md, want)
+		}
+		if strings.Contains(want, ":::hide") && !markdown.HasReplyOnly(html) {
+			t.Errorf("楼层 %d 没有藏起来：%s", id, html)
+		}
 	}
 }
 

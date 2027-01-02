@@ -66,7 +66,7 @@ func TestToMarkdown(t *testing.T) {
 	c := &Converter{}
 	for _, tc := range []struct{ in, want string }{
 		{"[b]粗体[/b] [i]斜体[/i] [u]下划线[/u] [s]删除[/s]", "**粗体** *斜体* 下划线 ~~删除~~"},
-		{"[B] 前后有空格 [/B]字", " **前后有空格** 字"},
+		{"[B] 前后有空格 [/B]字", "**前后有空格** 字"},
 		{"[b][/b]空的", "空的"},
 		{"[url=https://example.com/a?b=1&c=2]链接[/url] 和 [url]https://example.org[/url]", "[链接](https://example.com/a?b=1&c=2) 和 <https://example.org>"},
 		{"[url=https://example.com/a b(c)]x[/url]", "[x](https://example.com/a%20b%28c%29)"},
@@ -97,7 +97,7 @@ func TestToMarkdown(t *testing.T) {
 		{"[hide]甲[hide=20]乙[/hide]丙[/hide]丁", ":::hide\n甲乙丙\n:::\n\n丁"},
 		{"[hide]甲[b]粗[hide]乙[/hide][/b][/hide]", ":::hide\n甲**粗乙**\n:::"},
 		{strings.Repeat("[hide]", 3000) + "藏着" + strings.Repeat("[/hide]", 3000), ":::hide\n藏着\n:::"},
-		{"[b]粗[hide]藏着[/hide][/b]", "粗\n\n:::hide\n藏着\n:::"},
+		{"[b]粗[hide]藏着[/hide][/b]", "**粗**\n\n:::hide\n**藏着**\n:::"},
 		{"[size=5][color=red][hide]藏着[/hide][/color][/size]", ":::hide\n藏着\n:::"},
 		{"[url=https://example.com/x][hide]藏着[/hide][/url]", ":::hide\n[藏着](https://example.com/x)\n:::"},
 		{"[table][tr][td]甲[/td][td][hide]藏着[/hide][/td][/tr][/table]", ":::hide\n| 甲 | 藏着 |\n| --- | --- |\n:::"},
@@ -111,7 +111,7 @@ func TestToMarkdown(t *testing.T) {
 		{"[attach]12[/attach]", "\\[附件\\]"},
 		{"[unknown]x[/unknown] [b]没结束", "\\[unknown\\]x\\[/unknown\\] **没结束**"},
 		{"[/b]多余的结束", "\\[/b\\]多余的结束"},
-		{"[b]交[i]叉[/b]的[/i]", "**交*叉***的\\[/i\\]"},
+		{"[b]交[i]叉[/b]的[/i]", "**交[叉]{i}**的\\[/i\\]"},
 		// 文字里的 Markdown 字符原样显示。
 		{"# 不是标题\n> 不是引用\n- 不是列表\n1. 不是编号\n2) 也不是\n    不是代码\n===\n/roll d6", "\\# 不是标题\n\\> 不是引用\n\\- 不是列表\n1\\. 不是编号\n2\\) 也不是\n不是代码\n\\===\n\\/roll d6"},
 		{"a*b*c _d_ `e` [f](g) ~h~ |i| \\j &amp; &", "a\\*b\\*c \\_d\\_ \\`e\\` \\[f\\](g) \\~h\\~ \\|i\\| \\\\j \\&amp; &"},
@@ -119,6 +119,57 @@ func TestToMarkdown(t *testing.T) {
 	} {
 		if got := c.ToMarkdown(tc.in); got != tc.want {
 			t.Errorf("ToMarkdown(%q)\n得到 %q\n应为 %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+// 标签怎么套、怎么挨着都行，写出来的记号都要认。
+func TestToMarkdownMarks(t *testing.T) {
+	c := &Converter{}
+	for _, x := range []struct{ in, want, shows string }{
+		{"[b]标题[/b][b]内容[/b]", "**标题内容**", "<strong>标题内容</strong>"},
+		{"[color=red][b]甲[/b][/color][b][size=5]乙[/size][/b]", "**甲乙**", "<strong>甲乙</strong>"},
+		{"[b][b]甲[/b][/b]", "**甲**", "<strong>甲</strong>"},
+		{"[s][s]甲[/s][/s]", "~~甲~~", "<del>甲</del>"},
+		{"[b]QQ:[/b]123456", "[QQ:]{b}123456", "<strong>QQ:</strong>123456"},
+		{"[b]注意：[/b]这里", "**注意：**这里", "<strong>注意：</strong>这里"},
+		{"[b]甲[/b][i](乙)[/i]", "[甲]{b}*(乙)*", "<strong>甲</strong><em>(乙)</em>"},
+		{"[b]QQ:\n微信:[/b]1", "**QQ:**\n[微信:]{b}1", "<strong>微信:</strong>1"},
+		{"[b]甲[list][*]乙[*]丙[/list][/b]", "**甲**\n\n- **乙**\n- **丙**", "<li><strong>乙</strong></li>"},
+		{"[b][quote]甲[/quote]乙[/b]", "> **甲**\n\n**乙**", "<p><strong>甲</strong></p>\n</blockquote>"},
+		{"[b][code]x[/code][/b]", "```\nx\n```", "<pre><code>x\n</code></pre>"},
+		{"[b][table][tr][td]甲[/td][/tr][/table][/b]", "| **甲** |\n| --- |", "<th><strong>甲</strong></th>"},
+		{"[b]    标题[/b]", "**标题**", "<p><strong>标题</strong></p>"},
+		{"[list][*] [b]甲[/b][code]x[/code][/list]", "- **甲**\n\n  ```\n  x\n  ```", "<pre><code>x\n</code></pre>\n</li>"},
+		{"[list][*][code]a\n\n\nb[/code][/list]", "- ```\n  a\n\n\n  b\n  ```", "<code>a\n\n\nb\n</code>"},
+		{"[url=https://a.com/]甲[url=https://b.com/]乙[/url][/url]", "[甲乙](https://a.com/)", ">甲乙</a>"},
+		{"看![url=https://a.com/]这里[/url]", "看\\![这里](https://a.com/)", "看!<a "},
+		{"[table]甲|乙\n1|2*[/table]", "| 甲 | 乙 |\n| --- | --- |\n| 1 | 2\\* |", "<td>2*</td>"},
+		{"[table]说明[tr][td]甲[/td]乙[/tr][/table]", "说明\n\n| 甲 | 乙 |\n| --- | --- |", "<p>说明</p>"},
+		{"[email]没写对[/email]", "没写对", "没写对"},
+		{"[i think] so, [s 版]", "\\[i think\\] so, \\[s 版\\]", "[i think] so, [s 版]"},
+		{"[i=s] 本帖最后由 甲 编辑 [/i]", "*本帖最后由 甲 编辑*", "<em>本帖最后由 甲 编辑</em>"},
+	} {
+		got := c.ToMarkdown(x.in)
+		if got != x.want {
+			t.Errorf("ToMarkdown(%q)\n得到 %q\n应为 %q", x.in, got, x.want)
+		}
+		h, _, err := markdown.RenderWith(got, markdown.Options{})
+		if err != nil || !strings.Contains(h, x.shows) {
+			t.Errorf("%q 显示成 %q，没有 %q（%v）", x.in, h, x.shows, err)
+		}
+	}
+	// 旧站的帖子换成了站内地址：还是链接，显示原来的网址
+	c.Link = func(u string) string {
+		if strings.HasPrefix(u, "http://old/") {
+			return "/t/12"
+		}
+		return ""
+	}
+	for _, in := range []string{"[url]http://old/thread-5_1.html[/url]", "[url=http://old/thread-5_1.html]http://old/thread-5_1.html[/url]", "[url=http://old/thread-5_1.html][/url]", "!http://old/thread-5_1.html"} {
+		h, _, _ := markdown.RenderWith(c.ToMarkdown(in), markdown.Options{})
+		if !strings.Contains(h, `<a href="/t/12" rel="nofollow ugc noopener">http://old/thread-5_1.html</a>`) {
+			t.Errorf("%q 显示成 %q", in, h)
 		}
 	}
 }

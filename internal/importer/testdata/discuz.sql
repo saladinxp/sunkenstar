@@ -58,6 +58,8 @@ CREATE TABLE pre_forum_thread (
   closed mediumint(8) unsigned NOT NULL DEFAULT '0',
   digest tinyint(1) NOT NULL DEFAULT '0',
   views int(10) unsigned NOT NULL DEFAULT '0',
+  price smallint(6) NOT NULL DEFAULT '0',
+  special tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (tid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -125,6 +127,8 @@ CREATE TABLE pre_forum_attachment_3 (
   attachment varchar(255) NOT NULL DEFAULT '',
   remote tinyint(1) unsigned NOT NULL DEFAULT '0',
   isimage tinyint(1) NOT NULL DEFAULT '0',
+  readperm tinyint(3) unsigned NOT NULL DEFAULT '0',
+  price smallint(6) unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (aid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

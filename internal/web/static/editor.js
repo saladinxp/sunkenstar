@@ -110,6 +110,7 @@
     if (n.tagName === "BR") { out.push({ nl: 1 }); return; }
     if (has(n, "ve-up")) { out.push({ raw: n.getAttribute("data-md"), m: {} }); return; }
     if (n.tagName === "IMG") {
+      m = mix(m, { k: 0 }); // 行内代码里只能有字：图片放进去了也算在外面，不然存的时候就丢了
       var alt = n.getAttribute("alt") || "", src = unbase(n.getAttribute("src") || "");
       if ((has(n, "emoji") || has(n, "sticker")) && /^:[^\s:]+:$/.test(alt)) {
         out.push({ e: alt, src: n.getAttribute("src"), big: has(n, "sticker"), m: m });
@@ -221,8 +222,11 @@
       });
       items = items.map(norm).filter(function (k) { return k.length; });
       if (items.length) add({ t: "list", ol: t === "OL", from: +n.getAttribute("start") || (n.hasAttribute("start") ? 0 : 1), loose: loose, items: items });
-    } else if (t === "LI") {
-      add({ t: "list", ol: false, from: 1, items: [norm(blocks(n, m, o))] });
+    } else if (t === "LI") { // 不在列表里的一项：浏览器取消下一级列表时会这样，挨着的几项是同一个列表
+      var it = norm(blocks(n, m, o)), up = n.previousElementSibling, pl = out[out.length - 1];
+      if (!it.length) return;
+      if (up && up.tagName === "LI" && pl && pl.t === "list") pl.items.push(it);
+      else add({ t: "list", ol: false, from: 1, items: [it] });
     } else if (t === "PRE") {
       add({ t: "pre", lang: n.getAttribute("data-lang") || "", x: preText(n).replace(/\u200b/g, "").replace(/\n$/, "") });
     } else if (t === "HR") add({ t: "hr" });
@@ -328,15 +332,18 @@
 
   // 网址、邮箱、@名字、:表情: 里的下划线这些不能转义。直接贴的网址前面是空白时服务器自己认，挨着字时写成 <网址>；
   // www. 开头的和邮箱只在紧挨着记号时才要这样，不然记号会被当成地址的一部分。
-  var TOKEN = /(?:https?:\/\/|www\.)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+[A-Za-z0-9\-._~:/?#@!$&'()+,;=%]*|[A-Za-z0-9._+-]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z0-9]+|@(?:(?!https?:\/\/)[\p{L}\p{N}_-]){2,20}|:(?:(?!https?:)[\p{L}\p{N}_]){1,24}:/giu;
+  // 网址里成对的 [] {} 也算（?f[a]=1、/{id}/），单个的和 [/url] 这样的不算。
+  var TOKEN = /(?:https?:\/\/|www\.)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?:[A-Za-z0-9\-._~:/?#@!$&'()+,;=%^]|\[[\w%.-]*\]|\{[\w%.-]*\})*|[A-Za-z0-9._+-]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z0-9]+|@(?:(?!https?:\/\/)[\p{L}\p{N}_-]){2,20}|:(?:(?!https?:)[\p{L}\p{N}_]){1,24}:/giu;
   var GLUE = /[[\]*~`|_#<>\\]/;
+  // 前后是空白时服务器自己认得的网址：域名最后一截是小写字母（IP 地址不认）。
+  var SELF = /^https?:\/\/[-\w@:%.+~#=]{1,256}\.[a-z]+(?::\d+)?(?:[/#?]|$)/;
   function textMd(s, p, n, br, link) {
     var out = "", at = 0, last = function () { return out ? out.charAt(out.length - 1) : p; };
     s.replace(TOKEN, function (t, i) {
       var url = /^https?:/i.test(t), www = /^www\./i.test(t), mail = /^[^@:]+@/.test(t) && !www;
       if (url || www) {
-        t = t.replace(/[?!.,:;'~&]+$/, "");
-        while (/\)$/.test(t) && t.split(")").length > t.split("(").length) t = t.slice(0, -1).replace(/[?!.,:;'~&]+$/, "");
+        t = t.replace(/[?!.,:;'~&^]+$/, "");
+        while (/\)$/.test(t) && t.split(")").length > t.split("(").length) t = t.slice(0, -1).replace(/[?!.,:;'~&^]+$/, "");
       }
       if (link && (url || www || mail)) return "";
       out += plain(s.slice(at, i), last(), www ? "[" : t.charAt(0), br);
@@ -345,9 +352,10 @@
       var z = at < s.length ? s.charAt(at) : n;
       var y = s.slice(at).replace(/^[?!.,:;'"~&()=-]+/, "").charAt(0) || n; // 隔着标点的下一个字
       var glue = [last(), z, y].some(function (c) { return GLUE.test(c); }) || (z === "!" && at >= s.length);
-      if (url && (!isSpace(last()) || !isSpace(z) && !CJK.test(z) || /&[#\da-z]+(;|$)/i.test(t))) out += "<" + t + ">";
+      if (url && (!isSpace(last()) || !isSpace(z) && !CJK.test(z) || /&[#\da-z]+(;|$)|[[\]{}]|_$/i.test(t))) out += "<" + t + ">"; // 结尾的下划线服务器不算在网址里
+      else if (url && !SELF.test(t)) out += plain(t, last(), z, br);
       else if (mail && glue) out += "<" + t + ">";
-      else if (www && glue) out += "[" + t.replace(/[_*~`[\]]/g, "\\$&") + "](<http://" + t + ">)";
+      else if (www && (glue || /[[\]{}]|_$/.test(t))) out += "[" + t.replace(/[_*~`[\]]/g, "\\$&") + "](<http://" + t + ">)";
       else out += t;
       return "";
     });
@@ -422,11 +430,18 @@
     if (lv === 2) return "[" + runsMd(r, lv + 1, "[", "]", br || !balanced(r), link) + "]{" + g.v + "}";
     // 剩下的几种记号要紧挨着字：两头的空格挪到外面
     r = r.slice();
-    var head = "", tail = "", f = r[0], l;
-    if (f.x !== undefined) { head = f.x.match(/^\s*/)[0]; r[0] = { x: f.x.slice(head.length), m: f.m }; }
-    l = r[r.length - 1];
-    if (l.x !== undefined) { tail = l.x.match(/\s*$/)[0]; r[r.length - 1] = { x: l.x.slice(0, l.x.length - tail.length), m: l.m }; }
-    r = r.filter(function (x) { return x.x !== ""; });
+    var head = "", tail = "", sp;
+    while (r[0].x !== undefined) { // 可能连着几段：加粗的空格后面又是加粗变红的空格
+      head += sp = r[0].x.match(/^\s*/)[0];
+      if (sp.length < r[0].x.length) { r[0] = { x: r[0].x.slice(sp.length), m: r[0].m }; break; }
+      r.shift();
+    }
+    for (var l = r[r.length - 1]; l.x !== undefined; l = r[r.length - 1]) {
+      sp = l.x.match(/\s*$/)[0];
+      tail = sp + tail;
+      if (sp.length < l.x.length) { r[r.length - 1] = { x: l.x.slice(0, l.x.length - sp.length), m: l.m }; break; }
+      r.pop();
+    }
     if (head) a = " ";
     if (tail) z = " ";
     var mk = ["||", "", "", "~~", "**", "*"][lv], inner;
@@ -471,13 +486,16 @@
     return "";
   }
 
+  // 列表的一项里，这几种块前后不空行也分得开；空了行，整个列表就变成一项一项空开的了。
+  var OPENS = /^(pre|quote|h|hr|box|center)$/, ENDS = /^(pre|h|hr|box|center)$/;
   function write(bs, tight) {
     var out = "", prev = null, gap = false, alt = false;
     bs.forEach(function (b) {
       if (b.t === "gap") { gap = true; return; }
       alt = !!prev && b.t === "list" && prev.t === "list" && prev.ol === b.ol && !alt; // 挨着的两个列表换一种记号，不然会并成一个
       if (prev) {
-        var close = !gap && prev.t === "line" && (b.t === "line" || tight && b.t === "list" && (!b.ol || b.from === 1));
+        var close = !gap && prev.t === "line" && (b.t === "line" || tight && b.t === "list" && (!b.ol || b.from === 1)) ||
+          tight && (ENDS.test(prev.t) || OPENS.test(b.t) && !(prev.t === "quote" && b.t === "quote"));
         out += close ? "\n" : "\n\n";
       }
       out += one(b, alt);
@@ -486,7 +504,17 @@
     });
     return out;
   }
-  function toMd(bs) { flags(bs); return write(bs); }
+  function toMd(bs) {
+    if (bs.length && bs[0].t === "line") { // 正文最前面的空格服务器会去掉：先去掉，后面的 - > 才知道要转义
+      var r = bs[0].r.slice(), t;
+      while (r.length && r[0].x !== undefined && (t = r[0].x.replace(/^[^\S\u3000]+/, "")) !== r[0].x) {
+        if (t) r[0] = { x: t, m: r[0].m }; else r.shift();
+      }
+      bs = (r.length ? [{ t: "line", r: r }] : []).concat(bs.slice(1));
+    }
+    flags(bs);
+    return write(bs);
+  }
 
   // ---- build：模型 → 编辑器里的样子 ----
 
@@ -578,10 +606,15 @@
           b.items.forEach(function (k) {
             var li = el("li");
             if (k[0].t === "line") { inlineDom(k[0].r, li, 0); k = k.slice(1); }
-            build(b.loose ? k : k, labels).forEach(function (x) { li.appendChild(x); });
+            build(k, labels).forEach(function (x) { li.appendChild(x); });
             if (b.loose) { // 项目之间空开的列表：第一行也包一层，读回去才知道是空开的
               var first = el("p");
               while (li.firstChild && !isBlock(li.firstChild)) first.appendChild(li.firstChild);
+              for (var j = 0; first.firstChild && j < k.length && k[j].t === "line"; j++) { // 接着的几行也在这一段里
+                first.appendChild(el("br"));
+                inlineDom(k[j].r, first, 0);
+                li.firstChild.remove();
+              }
               li.insertBefore(first, li.firstChild);
             }
             n.appendChild(li);
@@ -829,6 +862,13 @@
     e.querySelectorAll("font").forEach(function (n) {
       if (n.hasAttribute("color") && !/^#0f000\d$/i.test(n.getAttribute("color"))) n.removeAttribute("color");
       if (n.hasAttribute("face") && !/^['"]?fx-/.test(n.getAttribute("face"))) n.removeAttribute("face");
+    });
+    // 从折叠块里面选到标题再删，浏览器会把标题或者正文整个删掉：补回来，不然再按回车就出错，发出去也不是折叠块了
+    e.querySelectorAll(".ve-box").forEach(function (b) {
+      var whole = boxDom(b.getAttribute("data-box") === "hide", "", v.labels), t = kidsOf(b).filter(function (n) { return has(n, "ve-bt"); })[0], k = kidsOf(b).filter(function (n) { return has(n, "ve-bb"); })[0];
+      if (!t) b.insertBefore(whole.firstChild, b.firstChild);
+      if (!k) b.appendChild(k = whole.lastChild);
+      if (!k.firstChild) k.appendChild(line());
     });
     var nested = Array.prototype.filter.call(e.querySelectorAll("div:not([class]), p"), function (d) { return kidsOf(d).some(isBlock); });
     var loose = !e.firstChild || kidsOf(e).some(function (n) { return !isBlock(n); });

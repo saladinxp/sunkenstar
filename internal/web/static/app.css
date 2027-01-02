@@ -1733,6 +1733,17 @@ img.sticker { display: block; width: auto; height: auto; max-width: min(160px, 7
 .post-body :is(th, td) { padding: 8px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .post-body tr:last-child td { border-bottom: 0; }
 .post-body th { background: var(--soft); color: var(--ink-2); font-weight: 600; }
+/* 列多的、套在好几层里面的表格在自己的框里横着滚，不然手机上整页都被撑宽；字也别挤成一列一个 */
+.post-body table:has(th:nth-child(11)), .post-body :is(li, blockquote) :is(li, blockquote) table { display: block; width: fit-content; max-width: 100%; overflow-x: auto; }
+.post-body table:has(th:nth-child(11)) :is(th, td) { min-width: calc(3.2em + 28px); max-width: 18em; overflow-wrap: break-word; }
+@media (max-width: 600px) {
+  .post-body table:has(th:nth-child(5)) { display: block; width: fit-content; max-width: 100%; overflow-x: auto; }
+  .post-body table:has(th:nth-child(5)) :is(th, td) { min-width: calc(3.2em + 20px); max-width: 18em; padding-inline: 10px; overflow-wrap: break-word; }
+}
+/* 引用、列表套到第七层就不再往里缩了：没完没了地缩，手机上也会把整页撑宽 */
+.post-body.post-body :is(ul, ol, blockquote) :is(ul, ol, blockquote) :is(ul, ol, blockquote) :is(ul, ol, blockquote) :is(ul, ol, blockquote) :is(ul, ol, blockquote) :is(ul, ol) { padding-left: 0; }
+.post-body.post-body :is(ul, ol, blockquote) :is(ul, ol, blockquote) :is(ul, ol, blockquote) :is(ul, ol, blockquote) :is(ul, ol, blockquote) :is(ul, ol, blockquote) blockquote { padding-inline: 0; border-left: 0; }
+@media (max-width: 600px) { .post-body.post-body blockquote blockquote blockquote blockquote { padding-inline: 0; border-left: 0; } } /* 引用缩得多，小屏幕上六层就只剩两个字宽 */
 .post-body hr { margin: 1.2em 0; border: 0; border-top: 1px solid var(--line); }
 .post-body del { color: var(--ink-3); }
 

@@ -35,6 +35,14 @@ func flanking(before, after rune) (left, right bool) {
 	return left, right
 }
 
+// MarksFit 表示内容从 first 开始、到 last 结束时，两头的 ** 这样的记号认不认；before、after 是记号外面紧挨着的字，没有时用空格。
+// 不认的要写成 [内容]{b}。导入别的论坛的帖子时用。
+func MarksFit(before, first, last, after rune) bool {
+	left, _ := flanking(before, first)
+	_, right := flanking(last, after)
+	return left && right
+}
+
 type markDelims byte
 
 func (c markDelims) IsDelimiter(b byte) bool { return b == byte(c) }

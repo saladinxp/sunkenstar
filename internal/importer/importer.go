@@ -904,7 +904,7 @@ func boardTags(old []Tag) (forum.BoardTags, map[int]int) {
 }
 
 // cleanName 整理用户名：一行，最多 80 字节。
-func cleanName(s string) string { return truncBytes(cleanLine(s), 80) }
+func cleanName(s string) string { return strings.TrimSpace(truncBytes(cleanLine(s), 80)) }
 
 var slugBad = regexp.MustCompile(`[^a-z0-9-]+`)
 

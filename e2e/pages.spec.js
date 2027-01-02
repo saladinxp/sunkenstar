@@ -194,3 +194,31 @@ test('手机上点开表态，整页不缩小', async ({ open }) => {
     expect(n).toBeGreaterThan(3);
   }
 });
+
+// 五十列的表格、套了几十层的引用和列表：自己横着滚，或者不再往里缩，整页不能变宽
+test('怪正文不把页面撑宽', async ({ open }) => {
+  const words = '一二三四五六七八九十'.repeat(12);
+  const row = (cell, n) => '|' + (cell + '|').repeat(n);
+  const body = [
+    row('列名', 50) + '\n' + row('-', 50) + '\n' + row('值', 50),
+    '- - 甲\n\n    ' + row('列名', 12) + '\n    ' + row('-', 12),
+    '> '.repeat(50) + words,
+    '- '.repeat(40) + words,
+    '123456. '.repeat(20) + words,
+  ].join('\n\n---\n\n');
+  for (const options of [phone, small, {}]) {
+    const page = await open(DOG, options);
+    await page.goto('/t/5');
+    await page.evaluate(async body => {
+      const html = await (await fetch('/preview', { method: 'POST', body: new URLSearchParams({ body }) })).text();
+      const box = document.createElement('div');
+      box.innerHTML = html;
+      document.querySelector('.post-body').replaceWith(box.querySelector('.post-body') || box);
+    }, body);
+    await expect(page.locator('.post-body table')).toHaveCount(2);
+    expect(await page.evaluate(look)).toEqual([]);
+    // 字不能挤成一列一个
+    const thin = await page.evaluate(() => Math.min(...[...document.querySelectorAll('.post-body :is(th, li, blockquote)')].filter(e => e.textContent.trim()).map(e => e.clientWidth)));
+    expect(thin).toBeGreaterThan(40);
+  }
+});

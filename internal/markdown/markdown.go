@@ -20,6 +20,7 @@ import (
 )
 
 var md = goldmark.New(
+	withListLimit(),
 	goldmark.WithExtensions(extension.Strikethrough, extension.Linkify, tables{}),
 	goldmark.WithParserOptions(
 		parser.WithBlockParsers(util.Prioritized(spoilerBlockParser{}, 750)),
