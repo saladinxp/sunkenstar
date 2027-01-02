@@ -1,8 +1,8 @@
 // 普通模式的编辑框：打字、点按钮、粘贴以后，存下来的 Markdown 对不对。
-const { test, expect, DOG } = require('./site.js');
+const { secs, test, expect, DOG } = require('./site.js');
 
 test('编辑框写出来的 Markdown', async ({ open, problems }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(secs(120));
   const page = await open(DOG);
   await page.goto('/new');
   await page.waitForFunction(() => document.querySelector('#body')._ve);

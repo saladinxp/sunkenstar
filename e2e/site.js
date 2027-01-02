@@ -163,4 +163,7 @@ const test = base.test.extend({
   },
 });
 
-module.exports = { test, expect: base.expect, startSite, throughProxy, watch, login, BOSS, DOG, OWL, PASSWORD };
+// secs 是一条检查最多跑几秒。CI 的机器快慢能差一倍，那边放宽一倍，免得页面没毛病也算没过。
+const secs = n => n * 1000 * (process.env.CI ? 2 : 1);
+
+module.exports = { secs, test, expect: base.expect, startSite, throughProxy, watch, login, BOSS, DOG, OWL, PASSWORD };

@@ -1,6 +1,6 @@
 // 每一页都打开看看：顺着页面上的链接走遍全站，新加的页面不用来这里登记。
 // 看的是：打得开、脚本不出错、不往右撑开、有标题、没有漏填的字。
-const { test, expect, startSite, login, BOSS, DOG, OWL } = require('./site.js');
+const { secs, test, expect, startSite, login, BOSS, DOG, OWL } = require('./site.js');
 
 const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 const small = { viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true };
@@ -56,7 +56,7 @@ const look = () => {
 for (const [name, options] of looks) {
   for (const [who, account, starts, must] of visitors) {
     test(`${who}走遍全站 ${name}`, async ({ open, site, problems }) => {
-      test.setTimeout(180_000);
+      test.setTimeout(secs(180));
       const page = await open(account, options);
       const seen = new Map();
       const queue = [...starts];
@@ -123,7 +123,7 @@ for (const skin of ['clean', 'muse', 'nano', 'tide']) {
 
 // 名字、标题、简介写到最长，中间又没有空格时，页面也不能被撑宽
 test('一长串不带空格的字撑不宽页面', async ({ browser }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(secs(120));
   const site = await startSite(); // 单开一个站，别的检查看不到这些长名字
   try {
     const options = { baseURL: site.url, locale: 'zh-CN' };
