@@ -683,6 +683,14 @@ func (s *Server) postOf(c *apiCall, t *ent.Thread, p *ent.Post) postJSON {
 	case markdown.HasReplyOnly(p.BodyHTML) && forum.ReplyOnlyOn(t) && p.AuthorID != c.viewerID() && t.AuthorID != c.viewerID():
 		out.Body = markdown.MaskReplyOnly(p.Body)
 	}
+	if out.Body != "" && s.svc.AnyVeiled() {
+		_, srcs, vs := s.svc.VeiledIn(p.BodyHTML)
+		for i, src := range srcs {
+			if !forum.CanUnveil(c.viewer(), t, p, vs[i]) {
+				out.Body = hidePic(out.Body, src, i18n.T(c.ctx, views.VeilText(vs[i])))
+			}
+		}
+	}
 	if p.ReplyToFloor != nil {
 		out.ReplyTo = *p.ReplyToFloor
 	}
@@ -1367,7 +1375,7 @@ func apiListReports(s *Server, c *apiCall) (any, error) {
 		for _, r := range g.Reports {
 			if r.Reason == report.ReasonAi {
 				x.AINote = r.Note
-			} else if n := strings.TrimSpace(r.Note); n != "" && r.Reason != report.ReasonWords && !slices.Contains(x.Notes, n) {
+			} else if n := strings.TrimSpace(reportNote(c.ctx, r)); n != "" && r.Reason != report.ReasonWords && !slices.Contains(x.Notes, n) {
 				x.Notes = append(x.Notes, n)
 			}
 		}

@@ -55,6 +55,13 @@ type aiQueue struct {
 	errAt   time.Time
 }
 
+// stuck 说明最近一次没问成，还没好。
+func (q *aiQueue) stuck() bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.lastErr != nil
+}
+
 func (s *Server) newAIConn(set config.AISettings) (*aiConn, error) {
 	c, err := set.Client()
 	return &aiConn{set: set, client: c}, err

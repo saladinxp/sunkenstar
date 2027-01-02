@@ -193,6 +193,9 @@ func hiddenNote(c *ent.AICheck) string {
 	if c.HiddenBy == aicheck.HiddenByReports {
 		return "held.reports_note"
 	}
+	if c.HiddenBy == aicheck.HiddenByImages {
+		return "held.images_note"
+	}
 	return "held.ai_note"
 }
 

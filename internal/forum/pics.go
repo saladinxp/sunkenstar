@@ -333,6 +333,15 @@ type PicTile struct {
 
 // SavePic 记下图 id 的小图；t 为 nil 表示不能放，以后不再试。别处已经放着一样的图时先不放，返回 false。
 func (s *Service) SavePic(ctx context.Context, id int, t *PicTile) (bool, error) {
+	if t != nil && s.AnyVeiled() {
+		src, err := s.db.Pic.Query().Where(pic.ID(id)).Select(pic.FieldSrc).Strings(ctx)
+		if err != nil {
+			return false, err
+		}
+		if len(src) == 0 || s.Veiled(src[0]) != nil {
+			t = nil // 图片审查盖住了，放回来时会重新做（见 picreview.go）
+		}
+	}
 	to := picBad
 	if t != nil {
 		to = picGood

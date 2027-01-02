@@ -22,6 +22,7 @@ import (
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/mail"
 	"sunkenstar/internal/oidc"
+	"sunkenstar/internal/picscan"
 	"sunkenstar/internal/s3"
 	"sunkenstar/internal/say"
 	"sunkenstar/internal/sms"
@@ -127,6 +128,11 @@ type Config struct {
 	AIURL      string // 选 other 时的接口地址
 	AIKey      string
 	AIModel    string // 留空用那一家默认的型号
+
+	PicProvider string // 接哪家图片审核服务，见 picscan.Keys
+	PicID       string // 密钥的编号，OpenAI 没有
+	PicKey      string
+	PicRegion   string // 阿里云的地域，留空是上海
 
 	SMSProvider  string // aliyun、aliyun-sms、tencent，见 sms.Providers
 	SMSKeyID     string
@@ -438,6 +444,10 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	fs.StringVar(&c.AIURL, "ai-url", env("SUNKENSTAR_AI_URL", ""), say.T("ai-provider 是 other 时的接口地址，比如 https://api.example.com/v1 (SUNKENSTAR_AI_URL)"))
 	fs.StringVar(&c.AIModel, "ai-model", env("SUNKENSTAR_AI_MODEL", ""), say.T("AI 的型号，留空用那一家默认的 (SUNKENSTAR_AI_MODEL)"))
 	c.AIKey = os.Getenv("SUNKENSTAR_AI_KEY")
+	fs.StringVar(&c.PicProvider, "image-review-provider", env("SUNKENSTAR_IMAGE_REVIEW_PROVIDER", ""), say.F("用哪家看新发的图片有没有色情内容：%s，留空表示不用。在后台的图片审查里填更方便 (SUNKENSTAR_IMAGE_REVIEW_PROVIDER)", say.List(picscan.Keys())))
+	fs.StringVar(&c.PicRegion, "image-review-region", env("SUNKENSTAR_IMAGE_REVIEW_REGION", ""), say.F("图片审查用阿里云时的地域：%s，留空是 %s (SUNKENSTAR_IMAGE_REVIEW_REGION)", say.List(picscan.Regions()), picscan.Regions()[0]))
+	c.PicID = os.Getenv("SUNKENSTAR_IMAGE_REVIEW_ID")
+	c.PicKey = os.Getenv("SUNKENSTAR_IMAGE_REVIEW_KEY")
 	c.SMSKeyID = os.Getenv("SUNKENSTAR_SMS_KEY_ID")
 	c.SMSKeySecret = os.Getenv("SUNKENSTAR_SMS_KEY_SECRET")
 	fs.StringVar(&c.TurnstileSiteKey, "turnstile-site-key", env("SUNKENSTAR_TURNSTILE_SITE_KEY", ""), say.T("Cloudflare Turnstile 的 site key，和 secret 一起设置以后能在后台打开人机验证 (SUNKENSTAR_TURNSTILE_SITE_KEY)"))
@@ -589,6 +599,9 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	if _, err := c.AI().Client(); err != nil {
 		return nil, err
 	}
+	if _, err := c.PicReview().Client(); err != nil {
+		return nil, err
+	}
 	if err := c.checkTurnstile(); err != nil {
 		return nil, err
 	}
@@ -670,6 +683,8 @@ func (c *Config) applyFile(fs *flag.FlagSet, known map[string]bool, path string)
 		"SUNKENSTAR_OAUTH_DISCORD_SECRET":        &c.OAuthDiscordSecret,
 		"SUNKENSTAR_OAUTH_OIDC_SECRET":           &c.OIDCSecret,
 		"SUNKENSTAR_AI_KEY":                      &c.AIKey,
+		"SUNKENSTAR_IMAGE_REVIEW_ID":             &c.PicID,
+		"SUNKENSTAR_IMAGE_REVIEW_KEY":            &c.PicKey,
 		"SUNKENSTAR_SMS_KEY_ID":                  &c.SMSKeyID,
 		"SUNKENSTAR_SMS_KEY_SECRET":              &c.SMSKeySecret,
 		"SUNKENSTAR_TURNSTILE_SECRET":            &c.TurnstileSecret,

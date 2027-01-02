@@ -23,6 +23,8 @@ templ ThreadPage(p Page, d ThreadData) {
 					<p>
 						if h.Reports > 0 {
 							{ i18n.T(ctx, "aihide.thread_reports", h.Reports) }
+						} else if h.Images {
+							{ i18n.T(ctx, "aihide.thread_images") }
 						} else {
 							{ i18n.T(ctx, "aihide.thread") }
 						}
@@ -695,6 +697,8 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 							<span class="post-gone-by">
 								if h.Reports > 0 {
 									<span class="ai-why">{ i18n.T(ctx, "aihide.reports", h.Reports) }</span>
+								} else if h.Images {
+									<span class="ai-why">{ i18n.T(ctx, "aihide.images") }</span>
 								}
 								@aiReason(h.Reason)
 							</span>

@@ -103,6 +103,7 @@
   }
 
   function inline(n, m, out, o) {
+    if (n.nodeType === 1 && has(n, "veil")) return; // 图片审查盖住的图：那团颜色不是图，不带进编辑框
     if (n.nodeType === 3) {
       var t = n.data.replace(/[\u200b\ufeff]/g, "");
       if (o.ed) {

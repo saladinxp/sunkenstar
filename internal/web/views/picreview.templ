@@ -1,0 +1,267 @@
+package views
+
+import (
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/picscan"
+)
+
+// PicReviewPage 是后台的"图片审查"：上面一只章鱼拿着放大镜看照片，旁边三张卡片选接哪家、填密钥，试过一张图才存；
+// 接上以后能改看哪些图、看什么、判定为色情时怎么办。
+templ PicReviewPage(p Page, d PicReviewData) {
+	@deskPage(p, "picreview", i18n.T(ctx, "picreview.heading"), i18n.T(ctx, "picreview.intro"), aiState(d.On)) {
+		switch d.Done {
+			case "tested":
+				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "picreview.saved_tested") }</p>
+			case "saved":
+				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
+			case "rules":
+				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "picreview.rules_saved") }</p>
+			case "off":
+				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "picreview.turned_off") }</p>
+		}
+		if d.SaveErr != "" {
+			<p class="callout callout-warn" role="alert">{ i18n.T(ctx, "mail.save_failed", d.File, d.SaveErr) }</p>
+		}
+		if len(d.Locked) > 0 {
+			<p class="callout">{ i18n.T(ctx, "picreview.locked", MailData{Locked: d.Locked}.locked()) }</p>
+		}
+		<div class="oc-page">
+			<section class="card dk-card">
+				if len(d.Locked) > 0 {
+					@picFig(d)
+					@picNow(d)
+				} else {
+					<form method="post" action="/admin/picreview#pic-err" class="oc-form" data-once autocomplete="off">
+						if len(d.Errors) > 0 {
+							<span id="pic-err"></span>
+						}
+						@picFig(d)
+						if d.On {
+							@picNow(d)
+							<details class="rb-edit" data-open-with="provider" open?={ len(d.Errors) > 0 || d.Fail != "" }>
+								<summary>{ i18n.T(ctx, "picreview.change") }</summary>
+								@picFields(d)
+							</details>
+						} else {
+							@picFields(d)
+						}
+					</form>
+				}
+			</section>
+			if d.On {
+				@picRules(d)
+				if len(d.Locked) == 0 {
+					@deskOff("/admin/picreview/off", i18n.T(ctx, "picreview.off_title"), i18n.T(ctx, "picreview.off_text"))
+				}
+			}
+		</div>
+	}
+}
+
+// octoWeeds 是水草长在哪里：只在两边，章鱼的触手盖不到的地方。
+var octoWeeds = []seaWeed{{20, -16, 1.15}, {250, -34, -.5}, {612, -36, .55}, {848, -16, -1.15}}
+
+// picFig 是最上面的图：三张卡片选服务商，下面海底的章鱼拿着放大镜看照片，判定有问题的那张用触手捂住。
+templ picFig(d PicReviewData) {
+	<div class={ "fig", "sc", "oc", "is-" + d.state() }>
+		<div class="oc-scene">
+			@seaBed(560, false, true, octoWeeds) {
+				@templ.Raw(octoDefs)
+			}
+			<fieldset class="oc-pick">
+				<legend class="sr-only">{ i18n.T(ctx, "ai.provider") }</legend>
+				for _, k := range picscan.Keys() {
+					<label class={ templ.KV("is-now", d.On && k == d.Provider) }>
+						if len(d.Locked) == 0 {
+							<input type="radio" name="provider" value={ k } checked?={ k == d.Form.Provider }/>
+						}
+						<span>
+							<b>{ i18n.T(ctx, "picreview.p."+k) }</b>
+							<small>
+								if free := i18n.T(ctx, "picreview.free"); k == picscan.OpenAI {
+									<span class="oc-free">{ free }</span>
+								}
+								{ i18n.T(ctx, "picreview.price."+k) }
+							</small>
+						</span>
+					</label>
+				}
+			</fieldset>
+			@fieldErr(d.Errors, "provider")
+			@templ.Raw(d.art())
+		</div>
+		switch d.state() {
+			case "bad":
+				<div role="status">
+					<h2 class="fig-say is-bad">{ i18n.T(ctx, "picreview.last_err", bakTime(ctx, d.ErrAt)) }</h2>
+				</div>
+				<p class="oc-sub">{ d.LastErr }</p>
+				<p class="oc-sub">{ i18n.T(ctx, "picreview.err_hint") }</p>
+			case "on":
+				<div role="status">
+					<h2 class="fig-say">
+						@figSay("picreview.say_on", i18n.T(ctx, "picreview.p."+d.Provider))
+					</h2>
+				</div>
+				<p class="oc-sub oc-hide">{ i18n.T(ctx, "picreview.fig_hide") }</p>
+				<p class="oc-sub oc-blur">{ i18n.T(ctx, "picreview.fig_blur") }</p>
+			default:
+				<h2 class="fig-say">{ i18n.T(ctx, "picreview.say_off") }</h2>
+				<p class="oc-sub">{ i18n.T(ctx, "picreview.off_hint") }</p>
+		}
+		if d.On && d.Stats.Open > 0 {
+			<p class="oc-sub"><a class="btn btn-primary btn-sm" href="/admin/reports">{ i18n.T(ctx, "picreview.s_open", d.Stats.Open) }</a></p>
+		}
+	</div>
+}
+
+// picNow 是接上以后的情况：最近看得怎么样、图片会发给谁。
+templ picNow(d PicReviewData) {
+	<dl class="dk-nums">
+		<div><dt>{ i18n.T(ctx, "picreview.s_checked", forum.PicStatDays) }</dt><dd>{ itoa(d.Stats.Checked) }</dd></div>
+		<div><dt>{ i18n.T(ctx, "picreview.s_caught") }</dt><dd>{ itoa(d.Stats.Caught) }</dd></div>
+		<div><dt>{ i18n.T(ctx, "picreview.s_removed") }</dt><dd>{ itoa(d.Stats.Removed) }</dd></div>
+		<div><dt>{ i18n.T(ctx, "picreview.s_cleared") }</dt><dd>{ itoa(d.Stats.Cleared) }</dd></div>
+	</dl>
+	<div class="dk-foot">
+		<p>{ d.usage(ctx) }</p>
+		<p>{ d.privacy(ctx) }</p>
+		if d.Policy != "" {
+			<details class="held-src ai-policy">
+				<summary>{ i18n.T(ctx, "ai.privacy_own") }</summary>
+				<textarea readonly rows="7" data-select spellcheck="false" aria-label={ i18n.T(ctx, "ai.privacy_own") }>{ d.Policy }</textarea>
+				<p><a href="/admin/policies">{ i18n.T(ctx, "ai.privacy_go") }</a></p>
+			</details>
+		}
+	</div>
+}
+
+// picFields 是接哪一家要填的。每家管密钥叫的名字不一样，跟着选的那家换（app.css）；OpenAI 只有一个密钥，阿里云多一个地域。
+templ picFields(d PicReviewData) {
+	<div class="dk-f dk-stack">
+		for _, k := range picscan.Keys() {
+			<p class="oc-tip" data-p={ k }>
+				{ i18n.T(ctx, "picreview.tip."+k) }
+			</p>
+		}
+		<div class="mail-login">
+			<div class={ "field", "oc-id", templ.KV("has-err", d.Errors["id"] != "") }>
+				<label for="pic-id">
+					@picKeyName("id")
+				</label>
+				<input id="pic-id" name="id" type="text" value={ d.Form.ID } maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false"/>
+				if d.Errors["id"] != "" {
+					@fieldErr(d.Errors, "id")
+				} else if d.keeps(d.Provider) {
+					<p class="hint" data-p={ d.Provider }>{ i18n.T(ctx, "mail.pass_keep") }</p>
+				}
+			</div>
+			<div class={ "field", "oc-key", templ.KV("has-err", d.Errors["key"] != "") }>
+				<label for="pic-key">
+					@picKeyName("key")
+				</label>
+				<input id="pic-key" name="key" type="password" value={ d.Form.Key } maxlength="400" autocomplete="new-password"/>
+				if d.Errors["key"] != "" {
+					@fieldErr(d.Errors, "key")
+				} else {
+					@picKeyHint(d)
+				}
+			</div>
+		</div>
+		<div class="oc-region">
+			<label class="dk-l" for="pic-region">{ i18n.T(ctx, "picreview.region") }</label>
+			<select id="pic-region" name="region">
+				for _, r := range picscan.Regions() {
+					<option value={ r } selected?={ r == d.Form.Region }>{ i18n.T(ctx, "picreview.r."+r) }</option>
+				}
+			</select>
+			@fieldErr(d.Errors, "region")
+		</div>
+		if d.Fail != "" {
+			<div class="callout callout-warn mail-fail" id="pic-err" role="alert">
+				<p><b>{ i18n.T(ctx, "picreview.try_failed") }</b></p>
+				<p>{ d.Fail }</p>
+			</div>
+		}
+	</div>
+	<div class="dk-foot dk-save">
+		<p>{ i18n.T(ctx, "picreview.save_hint") }</p>
+		<button class="btn btn-primary" type="submit" data-busy={ i18n.T(ctx, "ai.saving") }>{ i18n.T(ctx, "ai.save") }</button>
+		if d.Fail != "" {
+			<button class="btn btn-ghost" type="submit" name="force" value="1">{ i18n.T(ctx, "mail.save_anyway") }</button>
+		}
+	</div>
+}
+
+// picKeyHint 是密钥下面的一句：存着这一家的，留空就是不改；换了别家的要重新填。
+templ picKeyHint(d PicReviewData) {
+	for _, k := range picscan.Keys() {
+		<p class="hint" data-p={ k }>
+			if d.keeps(k) {
+				{ i18n.T(ctx, "mail.pass_keep") }
+			} else {
+				{ i18n.T(ctx, "picreview.key_hint") }
+			}
+		</p>
+	}
+}
+
+// picKeyName 是那一格的名字，和服务商控制台上写的一样，方便对着找。
+templ picKeyName(field string) {
+	for _, k := range picscan.Keys() {
+		if name := picKeyNames[k+"."+field]; name != "" {
+			<span data-p={ k }>{ name }</span>
+		}
+	}
+}
+
+var picKeyNames = map[string]string{
+	picscan.Tencent + ".id": "SecretId", picscan.Tencent + ".key": "SecretKey",
+	picscan.Aliyun + ".id": "AccessKey ID", picscan.Aliyun + ".key": "AccessKey Secret",
+	picscan.OpenAI + ".key": "API Key",
+}
+
+// picRules 是"怎么查"：左边哪些图、一天几张，右边看什么，下面判定为色情时怎么办（改了上面图里的话跟着变）。
+templ picRules(d PicReviewData) {
+	<form method="post" action="/admin/picreview/rules#rules" id="rules" class="rb-rules">
+		<div class="oc-two">
+			<section class="card dk-card">
+				<header>
+					<h2>{ i18n.T(ctx, "picreview.which") }</h2>
+				</header>
+				@deskRow("pic", "blue", "posts", "1", d.Rules.Posts, i18n.T(ctx, "picreview.posts"), i18n.T(ctx, "picreview.posts_hint"), false)
+				@deskRow("people", "plum", "avatars", "1", d.Rules.Avatars, i18n.T(ctx, "picreview.avatars"), i18n.T(ctx, "picreview.avatars_hint"), false)
+				@deskNum("shield", "ok", "pic-per-day", "per_day", d.Rules.PerDay, i18n.T(ctx, "ai.per_day"), i18n.T(ctx, "picreview.per_day_hint"), i18n.T(ctx, "picreview.u_per_day"), errText(ctx, d.RuleErrs, "per_day"), forum.MaxPicsPerDay, false)
+				if d.RuleErrs["posts"] != "" {
+					<div class="dk-f">
+						@fieldErr(d.RuleErrs, "posts")
+					</div>
+				}
+			</section>
+			<section class="card dk-card">
+				<header>
+					<h2>{ i18n.T(ctx, "picreview.what") }</h2>
+				</header>
+				@deskRow("eyeoff", "warn", "porn", "1", true, i18n.T(ctx, "picreview.t.porn"), i18n.T(ctx, "picreview.porn_hint"), true)
+				@deskRow("heart", "plum", "sexy", "1", d.Rules.Sexy, i18n.T(ctx, "picreview.t.sexy"), i18n.T(ctx, "picreview.sexy_hint"), false)
+				@deskRow("drop", "red", "violence", "1", d.Rules.Violence, i18n.T(ctx, "picreview.t.violence"), i18n.T(ctx, "picreview.violence_hint"), false)
+			</section>
+		</div>
+		<section class="card dk-card">
+			<header>
+				<h2>{ i18n.T(ctx, "picreview.act") }</h2>
+			</header>
+			<div class="dk-f">
+				<fieldset>
+					<legend class="sr-only">{ i18n.T(ctx, "picreview.act") }</legend>
+					<div class="dk-kinds">
+						@deskKind("act", PicHide, d.Rules.Act, "eyeoff", "warn", i18n.T(ctx, "picreview.act_hide"), i18n.T(ctx, "picreview.act_hide_hint"))
+						@deskKind("act", PicBlur, d.Rules.Act, "pic", "blue", i18n.T(ctx, "picreview.act_blur"), i18n.T(ctx, "picreview.act_blur_hint"))
+					</div>
+				</fieldset>
+			</div>
+			@deskSave(i18n.T(ctx, "picreview.who_hint"))
+		</section>
+	</form>
+}

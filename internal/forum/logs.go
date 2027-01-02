@@ -103,6 +103,8 @@ func LogActions() []modlog.Action {
 		modlog.ActionThreadAutoUnlock,
 		modlog.ActionPicsOff,
 		modlog.ActionPicsOn,
+		modlog.ActionPicClear,
+		modlog.ActionPicRemove,
 		modlog.ActionVipGive,
 		modlog.ActionVipTake,
 		modlog.ActionThreadTintOff,

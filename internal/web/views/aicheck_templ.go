@@ -2388,7 +2388,7 @@ func hiddenMineItem(c *ent.AICheck) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templ.Raw(markReplyOnly(ctx, post.BodyHTML)).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = templ.Raw(markReplyOnly(ctx, veilPics(ctx, post.BodyHTML, func(x *forum.Veil) bool { return !x.Gone }))).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

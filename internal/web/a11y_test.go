@@ -14,7 +14,7 @@ func TestReadersAndKeyboard(t *testing.T) {
 	admin, bob := e.signup(t, "alice"), e.signup(t, "bob")
 
 	heading := regexp.MustCompile(`<h[1-6][^>]* role=`)
-	for _, path := range []string{"/admin", "/admin/mail", "/admin/ai", "/admin/captcha", "/admin/review", "/admin/welcome", "/settings", "/messages"} {
+	for _, path := range []string{"/admin", "/admin/mail", "/admin/ai", "/admin/picreview", "/admin/captcha", "/admin/review", "/admin/welcome", "/settings", "/messages"} {
 		res, page := e.do(admin, "GET", path, nil, nil)
 		expect(t, res, http.StatusOK)
 		if h := heading.FindString(page); h != "" {

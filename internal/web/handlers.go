@@ -128,6 +128,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /u/{name}/avatar", s.requireUser(s.avatarPage))
 	mux.HandleFunc("POST /u/{name}/avatar", s.requireUser(s.avatarSave))
 	mux.HandleFunc("POST /u/{name}/avatar/remove", s.requireUser(s.avatarRemove))
+	mux.HandleFunc("POST /u/{name}/avatar/review", s.requireMod(s.judgeAvatar))
 	mux.HandleFunc("POST /u/{name}/follow", s.requireUser(s.follow))
 	mux.HandleFunc("POST /u/{name}/block", s.requireUser(s.block))
 	mux.HandleFunc("POST /u/{name}/coins", s.requireAdmin(s.adjustCoins))
@@ -302,6 +303,10 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/ai/rules", s.requireAdmin(s.aiRulesSave))
 	mux.HandleFunc("POST /admin/ai/test", s.requireAdmin(s.aiTest))
 	mux.HandleFunc("POST /admin/ai/off", s.requireAdmin(s.confirm("confirm.ai", s.aiOff)))
+	mux.HandleFunc("GET /admin/picreview", s.requireAdmin(s.picReviewAdmin))
+	mux.HandleFunc("POST /admin/picreview", s.requireAdmin(s.confirm("confirm.picreview", s.picReviewSave)))
+	mux.HandleFunc("POST /admin/picreview/rules", s.requireAdmin(s.picReviewRules))
+	mux.HandleFunc("POST /admin/picreview/off", s.requireAdmin(s.confirm("confirm.picreview", s.picReviewOff)))
 	mux.HandleFunc("POST /admin/sms", s.requireAdmin(s.smsLimitSave))
 	mux.HandleFunc("POST /admin/sms/test", s.requireAdmin(s.smsTest))
 	mux.HandleFunc("POST /admin/hero", s.requireAdmin(s.heroSave))
@@ -395,6 +400,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/hours", s.requireAdmin(s.hoursSave))
 	mux.HandleFunc("GET /admin/reports", s.requireAnyMod(s.reports))
 	mux.HandleFunc("POST /admin/reports/{id}/dismiss", s.requireAnyMod(s.dismissReports))
+	mux.HandleFunc("POST /p/{id}/images", s.requireAnyMod(s.judgePics))
 	mux.HandleFunc("GET /admin/users", s.requireAdmin(s.usersAdmin))
 	mux.HandleFunc("POST /admin/users", s.requireAdmin(s.usersManage))
 	mux.HandleFunc("POST /admin/users/add", s.requireAdmin(s.userAdd))
@@ -871,7 +877,7 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 	if d.OP != nil {
 		p.Desc = views.Excerpt(d.OP.BodyHTML, 120)
 		if p.Share.Image == "" {
-			p.Share.Image = views.FirstImage(d.OP.BodyHTML)
+			p.Share.Image = views.FirstImage(ctx, d.OP.BodyHTML)
 		}
 	}
 	if forum.PicsGuarded(t.Edges.Board) {

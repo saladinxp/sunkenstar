@@ -28,6 +28,7 @@ import (
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/importer"
+	"sunkenstar/internal/picscan"
 	"sunkenstar/internal/theme"
 	"sunkenstar/internal/update"
 	"sunkenstar/internal/version"
@@ -103,6 +104,10 @@ type Server struct {
 
 	aiNow atomic.Pointer[aiConn] // 现在接着哪一家 AI，同 mailNow（见 aicheck.go）
 	aiq   aiQueue                // 后台一条一条去问
+
+	picNow    atomic.Pointer[picConn] // 现在接着哪一家图片审核服务，同 aiNow（见 picreview.go）
+	picq      picQueue                // 后台一张一张去看
+	onPicScan func(*picscan.Client)   // 测试里换成假的服务
 
 	load  loadWatch     // 这台机器忙不忙（见 database.go）
 	mover *dbmove.Mover // 开着论坛换数据库（见 dbmove.go）
@@ -274,6 +279,15 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		return nil, err
 	}
 	s.useAI(ac)
+	svc.PicFile = s.ownImage
+	pc, err := s.newPicConn(cfg.PicReview())
+	if err != nil {
+		return nil, err
+	}
+	s.usePics(pc)
+	if err := svc.LoadVeils(context.Background()); err != nil {
+		return nil, err
+	}
 	if err := svc.LoadRules(context.Background()); err != nil {
 		return nil, err
 	}
@@ -334,6 +348,10 @@ func (s *Server) StartBackground(ctx context.Context) {
 	s.aiq.base = ctx
 	s.aiq.mu.Unlock()
 	s.kickAI()
+	s.picq.mu.Lock()
+	s.picq.base = ctx
+	s.picq.mu.Unlock()
+	s.kickPics()
 	go s.backfillCovers(ctx)
 	go s.mover.Run(ctx)
 	s.startPics(ctx)
@@ -419,6 +437,14 @@ func (s *Server) StartBackground(ctx context.Context) {
 					s.log.Info("提醒了快到期和到期的会员", "soon", soon, "ended", over)
 				}
 				s.kickAI()
+				s.kickPics()
+				if s.svc.Gate().Frozen() {
+					// 正在切换服务器：不删东西
+				} else if n, err := s.svc.CleanupPics(ctx); err != nil {
+					s.log.Error("清理图片审查的旧记录失败", "err", err)
+				} else if n > 0 {
+					s.log.Info("清理图片审查的旧记录", "count", n)
+				}
 				if n, err := s.svc.CleanupNotifications(ctx); err != nil {
 					s.log.Error("清理旧通知失败", "err", err)
 				} else if n > 0 {
@@ -457,6 +483,9 @@ func (s *Server) StartBackground(ctx context.Context) {
 				s.connectTokens.cleanup()
 				if err := s.svc.LoadRules(ctx); err != nil {
 					s.log.Error("读取封掉的 IP 失败", "err", err)
+				}
+				if err := s.svc.LoadVeils(ctx); err != nil {
+					s.log.Error("读取盖着的图片失败", "err", err)
 				}
 				s.proofs.cleanup(s.svc.Now())
 				go s.backfillCovers(ctx)

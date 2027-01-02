@@ -45,6 +45,7 @@ import (
 	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
 	"sunkenstar/internal/ent/pic"
+	"sunkenstar/internal/ent/piccheck"
 	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/polloption"
 	"sunkenstar/internal/ent/pollvote"
@@ -131,6 +132,7 @@ var EntityTables = map[string]string{
 	ent.TypeOldName:      oldname.Table,
 	ent.TypePasskey:      passkey.Table,
 	ent.TypePic:          pic.Table,
+	ent.TypePicCheck:     piccheck.Table,
 	ent.TypePoll:         poll.Table,
 	ent.TypePollOption:   polloption.Table,
 	ent.TypePollVote:     pollvote.Table,

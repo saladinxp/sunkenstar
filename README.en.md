@@ -78,6 +78,7 @@ There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light
 - Optional cleanup of images nobody uses, off by default. Unused uploads wait 7 days, are set aside for 30 more, and only then are deleted.
 - Per-board rules for who can read, start threads and reply.
 - An optional AI spam check with OpenAI, Claude, DeepSeek, any OpenAI-compatible API or a local Ollama. It hides suspicious posts for a moderator to decide on and never deletes anything.
+- An optional image check with OpenAI (free), Tencent Cloud or Alibaba Cloud. It looks for sexual content in new images and avatars. When it isn't sure, only the image is blurred and the post stays; nothing is deleted until a moderator decides.
 - Built-in statistics that store counts only, without cookies or outside services.
 - Members can change their username (once every 90 days by default; you can change how often or turn it off). The old name stays reserved for them, and old links and mentions still work.
 - Members can download their data or delete their account. Default privacy policy and terms pages are included.

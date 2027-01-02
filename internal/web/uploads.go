@@ -258,6 +258,17 @@ func (s *Server) uploadFile(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	veil := s.svc.VeiledKey(key)
+	if veil != nil {
+		ok, err := s.svc.CanOpenVeiled(r.Context(), currentUser(r.Context()), veil)
+		if err != nil && r.Context().Err() == nil {
+			s.log.Error("查能不能看盖着的图失败", "err", err)
+		}
+		if !ok {
+			s.picVeiled(w, r, veil)
+			return
+		}
+	}
 	if f, err := upload.Open(s.cfg.UploadDir(), key); err == nil {
 		defer f.Close()
 		st, err := f.Stat()
@@ -268,7 +279,11 @@ func (s *Server) uploadFile(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Type", upload.ContentType(key))
 		h.Set("Cache-Control", upload.CacheControl)
-		h.Set("ETag", `"`+upload.HashOf(key)+`"`)
+		if veil != nil {
+			noStore(w) // 只有他能看，以后还可能变
+		} else {
+			h.Set("ETag", `"`+upload.HashOf(key)+`"`)
+		}
 		http.ServeContent(w, r, "", st.ModTime(), f)
 		return
 	}
@@ -277,6 +292,11 @@ func (s *Server) uploadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if to := s.ext().storedURL(key); to != "" {
+		if veil != nil {
+			noStore(w)
+			http.Redirect(w, r, to, http.StatusFound)
+			return
+		}
 		w.Header().Set("Cache-Control", "public, max-age=86400")
 		http.Redirect(w, r, to, http.StatusMovedPermanently)
 		return

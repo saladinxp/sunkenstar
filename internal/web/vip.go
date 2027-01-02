@@ -225,7 +225,12 @@ func (s *Server) postPic(w http.ResponseWriter, r *http.Request) {
 		s.picErr(w, r, err)
 		return
 	}
-	s.sendPic(w, r, views.FindPic(p.BodyHTML, r.PathValue("token")))
+	src := views.FindPic(p.BodyHTML, r.PathValue("token"))
+	if v := s.svc.Veiled(src); v != nil && !forum.CanUnveil(me, t, p, v) {
+		s.picVeiled(w, r, v)
+		return
+	}
+	s.sendPic(w, r, src)
 }
 
 // threadPic 是主题的封面、缩略图 GET /t/{id}/img/{token}。

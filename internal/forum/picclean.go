@@ -22,6 +22,7 @@ import (
 	"sunkenstar/internal/ent/draft"
 	"sunkenstar/internal/ent/migrate"
 	"sunkenstar/internal/ent/modlog"
+	"sunkenstar/internal/ent/piccheck"
 	"sunkenstar/internal/ent/postrevision"
 	"sunkenstar/internal/ent/purgedfile"
 	"sunkenstar/internal/ent/upload"
@@ -35,7 +36,7 @@ import (
 //
 // 找的时候不看是哪张表、哪一列：凡是放得下一个图片地址的文字列都看，以后加了新的地方不用改这里，宁可多留，不能误删。
 // 只有几张表不算：帖子的旧版本（改掉的图就是为了清）、管理日志（记着换下来的首页大图）、上传记录自己、
-// 彻底删除时要删的那些（见 purgefiles.go）。
+// 彻底删除时要删的那些（见 purgefiles.go）、图片审查的记录（见 picreview.go）。
 // 删掉的帖子还能恢复，那一行还在，里面的图就都算用着。
 
 const (
@@ -168,7 +169,7 @@ type picText struct {
 
 // picTexts 列出所有要看的表。
 var picTexts = sync.OnceValue(func() (out []picText) {
-	skip := []string{upload.Table, postrevision.Table, modlog.Table, changelog.Table, purgedfile.Table}
+	skip := []string{upload.Table, postrevision.Table, modlog.Table, changelog.Table, purgedfile.Table, piccheck.Table}
 	for _, t := range migrate.Tables {
 		if slices.Contains(skip, t.Name) || len(t.PrimaryKey) != 1 || t.PrimaryKey[0].Name != "id" {
 			continue

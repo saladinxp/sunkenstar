@@ -14,7 +14,7 @@ var (
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "author_id", Type: field.TypeInt},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"pending", "ok", "hidden", "flagged", "removed", "restored", "skipped", "failed"}, Default: "pending"},
-		{Name: "hidden_by", Type: field.TypeEnum, Enums: []string{"ai", "reports"}, Default: "ai"},
+		{Name: "hidden_by", Type: field.TypeEnum, Enums: []string{"ai", "reports", "images"}, Default: "ai"},
 		{Name: "rev", Type: field.TypeInt, Default: 0},
 		{Name: "tries", Type: field.TypeInt, Default: 0},
 		{Name: "reason", Type: field.TypeString, Size: 600, Default: ""},
@@ -1472,7 +1472,7 @@ var (
 	// ModLogsColumns holds the columns for the "mod_logs" table.
 	ModLogsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins", "user_2fa_off", "wager_close", "wager_settle", "wager_void", "board_mod_add", "board_mod_remove", "thread_feature", "thread_unfeature", "review_approve", "review_reject", "help_open", "help_accept", "help_close", "help_drop", "thread_tag", "user_avatar", "user_avatar_off", "user_add", "user_email", "badge_give", "badge_take", "post_move", "thread_merge", "thread_slow", "thread_slow_off", "thread_timer", "thread_timer_off", "thread_auto_lock", "thread_auto_unlock", "pics_off", "pics_on", "vip_give", "vip_take", "thread_tint_off", "user_delete", "setting", "board_add", "board_edit", "board_delete", "section_add", "section_edit", "section_delete", "user_name", "notice_send", "notice_recall", "thread_purge", "post_purge", "board_guest_add", "board_guest_remove", "user_same", "user_same_no", "user_same_undo"}},
+		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins", "user_2fa_off", "wager_close", "wager_settle", "wager_void", "board_mod_add", "board_mod_remove", "thread_feature", "thread_unfeature", "review_approve", "review_reject", "help_open", "help_accept", "help_close", "help_drop", "thread_tag", "user_avatar", "user_avatar_off", "user_add", "user_email", "badge_give", "badge_take", "post_move", "thread_merge", "thread_slow", "thread_slow_off", "thread_timer", "thread_timer_off", "thread_auto_lock", "thread_auto_unlock", "pics_off", "pics_on", "pic_clear", "pic_remove", "vip_give", "vip_take", "thread_tint_off", "user_delete", "setting", "board_add", "board_edit", "board_delete", "section_add", "section_edit", "section_delete", "user_name", "notice_send", "notice_recall", "thread_purge", "post_purge", "board_guest_add", "board_guest_remove", "user_same", "user_same_no", "user_same_undo"}},
 		{Name: "thread_id", Type: field.TypeInt, Nullable: true},
 		{Name: "floor", Type: field.TypeInt, Nullable: true},
 		{Name: "target_user_id", Type: field.TypeInt, Nullable: true},
@@ -1746,6 +1746,52 @@ var (
 				Name:    "pic_board_id_state_shuffle",
 				Unique:  false,
 				Columns: []*schema.Column{PicsColumns[4], PicsColumns[7], PicsColumns[15]},
+			},
+		},
+	}
+	// PicChecksColumns holds the columns for the "pic_checks" table.
+	PicChecksColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "key", Type: field.TypeString, Size: 40},
+		{Name: "src", Type: field.TypeString, Size: 2048, Default: ""},
+		{Name: "post_id", Type: field.TypeInt, Default: 0},
+		{Name: "avatar_of", Type: field.TypeInt, Default: 0},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"pending", "ok", "veiled", "cleared", "removed", "dropped", "failed", "skipped"}, Default: "pending"},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"none", "porn", "sexy", "violence"}, Default: "none"},
+		{Name: "sure", Type: field.TypeBool, Default: false},
+		{Name: "found", Type: field.TypeString, Size: 200, Default: ""},
+		{Name: "blur", Type: field.TypeString, Size: 4000, Default: ""},
+		{Name: "width", Type: field.TypeInt, Default: 0},
+		{Name: "height", Type: field.TypeInt, Default: 0},
+		{Name: "told", Type: field.TypeBool, Default: true},
+		{Name: "tries", Type: field.TypeInt, Default: 0},
+		{Name: "handled_by", Type: field.TypeInt, Nullable: true},
+		{Name: "handled_at", Type: field.TypeTime, Nullable: true},
+		{Name: "checked_at", Type: field.TypeTime, Nullable: true},
+		{Name: "queued_at", Type: field.TypeTime},
+		{Name: "due_at", Type: field.TypeTime},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// PicChecksTable holds the schema information for the "pic_checks" table.
+	PicChecksTable = &schema.Table{
+		Name:       "pic_checks",
+		Columns:    PicChecksColumns,
+		PrimaryKey: []*schema.Column{PicChecksColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "piccheck_key",
+				Unique:  true,
+				Columns: []*schema.Column{PicChecksColumns[1]},
+			},
+			{
+				Name:    "piccheck_status_due_at",
+				Unique:  false,
+				Columns: []*schema.Column{PicChecksColumns[5], PicChecksColumns[18]},
+			},
+			{
+				Name:    "piccheck_queued_at",
+				Unique:  false,
+				Columns: []*schema.Column{PicChecksColumns[17]},
 			},
 		},
 	}
@@ -2069,7 +2115,7 @@ var (
 	// ReportsColumns holds the columns for the "reports" table.
 	ReportsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "reason", Type: field.TypeEnum, Enums: []string{"spam", "abuse", "illegal", "other", "words", "ai"}},
+		{Name: "reason", Type: field.TypeEnum, Enums: []string{"spam", "abuse", "illegal", "other", "words", "ai", "image"}},
 		{Name: "note", Type: field.TypeString, Size: 600, Default: ""},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"open", "resolved", "dismissed"}, Default: "open"},
 		{Name: "handled_by", Type: field.TypeInt, Nullable: true},
@@ -3313,6 +3359,7 @@ var (
 		OldNamesTable,
 		PasskeysTable,
 		PicsTable,
+		PicChecksTable,
 		PollsTable,
 		PollOptionsTable,
 		PollVotesTable,
@@ -3431,6 +3478,9 @@ func init() {
 	OldNamesTable.ForeignKeys[0].RefTable = UsersTable
 	PasskeysTable.ForeignKeys[0].RefTable = UsersTable
 	PicsTable.ForeignKeys[0].RefTable = PostsTable
+	PicChecksTable.Annotation = &entsql.Annotation{
+		Table: "pic_checks",
+	}
 	PollsTable.ForeignKeys[0].RefTable = ThreadsTable
 	PollOptionsTable.ForeignKeys[0].RefTable = PollsTable
 	PollVotesTable.ForeignKeys[0].RefTable = PollsTable

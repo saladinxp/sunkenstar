@@ -329,7 +329,7 @@ type (
 	}
 	hookReportData struct {
 		ID     int    `json:"id"`
-		Reason string `json:"reason"` // spam、abuse、illegal、other、words、ai
+		Reason string `json:"reason"` // spam、abuse、illegal、other、words、ai、image
 		Note   string `json:"note"`
 		URL    string `json:"url"`              // 后台处理举报的地方
 		Hidden bool   `json:"hidden,omitempty"` // 帖子先藏起来了，等版主看
@@ -503,6 +503,7 @@ func (s *Server) hookData(ctx context.Context, e forum.Event) (*hookThing, strin
 		if err != nil {
 			return nil, "", err
 		}
+		r.Note = reportNote(ctx, r)
 		d := &hookThing{Report: &hookReportData{ID: r.ID, Reason: string(r.Reason), Note: r.Note, URL: s.hookURL("/admin/reports")}}
 		line := i18n.T(ctx, "hook.text.report_hidden")
 		// 不是谁都能看的版块里的、已经删掉的，只说有新举报，不说是哪个帖子。
@@ -577,6 +578,14 @@ func (s *Server) hookPost(ctx context.Context, t *ent.Thread, p *ent.Post) *hook
 		d.AuthorID = p.AuthorID
 	}
 	return d
+}
+
+// reportNote 是举报里的那句话。图片审查的存的是哪一类，写成文字。
+func reportNote(ctx context.Context, r *ent.Report) string {
+	if r.Reason == report.ReasonImage && r.Note != "" {
+		return i18n.T(ctx, "picreview.k."+r.Note)
+	}
+	return r.Note
 }
 
 // hookComment 是 comment.created 的内容：主题、那层楼、这条楼中楼。

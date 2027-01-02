@@ -11,6 +11,7 @@ import (
 
 	"sunkenstar/internal/dbmove"
 	"sunkenstar/internal/linkcard"
+	"sunkenstar/internal/picscan"
 )
 
 // Clocks 是自动备份、自动升级看的钟：按哪个时区算几点。
@@ -26,6 +27,11 @@ func (s *Server) fake(f func(*external)) {
 		f(x)
 	}
 	f(s.ext())
+}
+
+// SetPicScan 让测试把图片审核服务的请求转到假的服务器，换设置以后也一样。
+func (s *Server) SetPicScan(rt http.RoundTripper) {
+	s.onPicScan = func(c *picscan.Client) { c.HTTP.Transport = rt }
 }
 
 // SetOAuthBase 让测试把第三方网站的接口换成假的服务器：base/{provider}/authorize、token、user、emails（QQ 还有 me）。

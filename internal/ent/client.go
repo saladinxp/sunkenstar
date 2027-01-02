@@ -54,6 +54,7 @@ import (
 	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
 	"sunkenstar/internal/ent/pic"
+	"sunkenstar/internal/ent/piccheck"
 	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/polloption"
 	"sunkenstar/internal/ent/pollvote"
@@ -191,6 +192,8 @@ type Client struct {
 	Passkey *PasskeyClient
 	// Pic is the client for interacting with the Pic builders.
 	Pic *PicClient
+	// PicCheck is the client for interacting with the PicCheck builders.
+	PicCheck *PicCheckClient
 	// Poll is the client for interacting with the Poll builders.
 	Poll *PollClient
 	// PollOption is the client for interacting with the PollOption builders.
@@ -319,6 +322,7 @@ func (c *Client) init() {
 	c.OldName = NewOldNameClient(c.config)
 	c.Passkey = NewPasskeyClient(c.config)
 	c.Pic = NewPicClient(c.config)
+	c.PicCheck = NewPicCheckClient(c.config)
 	c.Poll = NewPollClient(c.config)
 	c.PollOption = NewPollOptionClient(c.config)
 	c.PollVote = NewPollVoteClient(c.config)
@@ -491,6 +495,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		OldName:      NewOldNameClient(cfg),
 		Passkey:      NewPasskeyClient(cfg),
 		Pic:          NewPicClient(cfg),
+		PicCheck:     NewPicCheckClient(cfg),
 		Poll:         NewPollClient(cfg),
 		PollOption:   NewPollOptionClient(cfg),
 		PollVote:     NewPollVoteClient(cfg),
@@ -590,6 +595,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		OldName:      NewOldNameClient(cfg),
 		Passkey:      NewPasskeyClient(cfg),
 		Pic:          NewPicClient(cfg),
+		PicCheck:     NewPicCheckClient(cfg),
 		Poll:         NewPollClient(cfg),
 		PollOption:   NewPollOptionClient(cfg),
 		PollVote:     NewPollVoteClient(cfg),
@@ -662,13 +668,13 @@ func (c *Client) Use(hooks ...Hook) {
 		c.DiceRoll, c.Digest, c.Draft, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack,
 		c.ExpLog, c.Follow, c.Footprint, c.HeldPost, c.HookJob, c.Identity, c.Invite,
 		c.LinkCard, c.MailNote, c.Message, c.ModLog, c.ModNote, c.Notification,
-		c.OldName, c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote, c.Post,
-		c.PostRevision, c.PurgedFile, c.PushSub, c.Reaction, c.Report, c.Salvage,
-		c.SameCheck, c.SamePair, c.Section, c.Session, c.Setting, c.ShopCode,
-		c.ShopItem, c.ShopOrder, c.SiteBadge, c.SiteNote, c.SiteNoteTo, c.Thread,
-		c.ThreadRead, c.ThreadView, c.ThreadWatch, c.Tip, c.TopupBatch, c.TopupCode,
-		c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager,
-		c.WagerBet, c.WagerOption,
+		c.OldName, c.Passkey, c.Pic, c.PicCheck, c.Poll, c.PollOption, c.PollVote,
+		c.Post, c.PostRevision, c.PurgedFile, c.PushSub, c.Reaction, c.Report,
+		c.Salvage, c.SameCheck, c.SamePair, c.Section, c.Session, c.Setting,
+		c.ShopCode, c.ShopItem, c.ShopOrder, c.SiteBadge, c.SiteNote, c.SiteNoteTo,
+		c.Thread, c.ThreadRead, c.ThreadView, c.ThreadWatch, c.Tip, c.TopupBatch,
+		c.TopupCode, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame,
+		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
 	} {
 		n.Use(hooks...)
 	}
@@ -684,13 +690,13 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.DiceRoll, c.Digest, c.Draft, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack,
 		c.ExpLog, c.Follow, c.Footprint, c.HeldPost, c.HookJob, c.Identity, c.Invite,
 		c.LinkCard, c.MailNote, c.Message, c.ModLog, c.ModNote, c.Notification,
-		c.OldName, c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote, c.Post,
-		c.PostRevision, c.PurgedFile, c.PushSub, c.Reaction, c.Report, c.Salvage,
-		c.SameCheck, c.SamePair, c.Section, c.Session, c.Setting, c.ShopCode,
-		c.ShopItem, c.ShopOrder, c.SiteBadge, c.SiteNote, c.SiteNoteTo, c.Thread,
-		c.ThreadRead, c.ThreadView, c.ThreadWatch, c.Tip, c.TopupBatch, c.TopupCode,
-		c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager,
-		c.WagerBet, c.WagerOption,
+		c.OldName, c.Passkey, c.Pic, c.PicCheck, c.Poll, c.PollOption, c.PollVote,
+		c.Post, c.PostRevision, c.PurgedFile, c.PushSub, c.Reaction, c.Report,
+		c.Salvage, c.SameCheck, c.SamePair, c.Section, c.Session, c.Setting,
+		c.ShopCode, c.ShopItem, c.ShopOrder, c.SiteBadge, c.SiteNote, c.SiteNoteTo,
+		c.Thread, c.ThreadRead, c.ThreadView, c.ThreadWatch, c.Tip, c.TopupBatch,
+		c.TopupCode, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame,
+		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -785,6 +791,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Passkey.mutate(ctx, m)
 	case *PicMutation:
 		return c.Pic.mutate(ctx, m)
+	case *PicCheckMutation:
+		return c.PicCheck.mutate(ctx, m)
 	case *PollMutation:
 		return c.Poll.mutate(ctx, m)
 	case *PollOptionMutation:
@@ -7748,6 +7756,139 @@ func (c *PicClient) mutate(ctx context.Context, m *PicMutation) (Value, error) {
 		return (&PicDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Pic mutation op: %q", m.Op())
+	}
+}
+
+// PicCheckClient is a client for the PicCheck schema.
+type PicCheckClient struct {
+	config
+}
+
+// NewPicCheckClient returns a client for the PicCheck from the given config.
+func NewPicCheckClient(c config) *PicCheckClient {
+	return &PicCheckClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `piccheck.Hooks(f(g(h())))`.
+func (c *PicCheckClient) Use(hooks ...Hook) {
+	c.hooks.PicCheck = append(c.hooks.PicCheck, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `piccheck.Intercept(f(g(h())))`.
+func (c *PicCheckClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PicCheck = append(c.inters.PicCheck, interceptors...)
+}
+
+// Create returns a builder for creating a PicCheck entity.
+func (c *PicCheckClient) Create() *PicCheckCreate {
+	mutation := newPicCheckMutation(c.config, OpCreate)
+	return &PicCheckCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PicCheck entities.
+func (c *PicCheckClient) CreateBulk(builders ...*PicCheckCreate) *PicCheckCreateBulk {
+	return &PicCheckCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PicCheckClient) MapCreateBulk(slice any, setFunc func(*PicCheckCreate, int)) *PicCheckCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PicCheckCreateBulk{err: fmt.Errorf("calling to PicCheckClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PicCheckCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PicCheckCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PicCheck.
+func (c *PicCheckClient) Update() *PicCheckUpdate {
+	mutation := newPicCheckMutation(c.config, OpUpdate)
+	return &PicCheckUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PicCheckClient) UpdateOne(_m *PicCheck) *PicCheckUpdateOne {
+	mutation := newPicCheckMutation(c.config, OpUpdateOne, withPicCheck(_m))
+	return &PicCheckUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PicCheckClient) UpdateOneID(id int) *PicCheckUpdateOne {
+	mutation := newPicCheckMutation(c.config, OpUpdateOne, withPicCheckID(id))
+	return &PicCheckUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PicCheck.
+func (c *PicCheckClient) Delete() *PicCheckDelete {
+	mutation := newPicCheckMutation(c.config, OpDelete)
+	return &PicCheckDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PicCheckClient) DeleteOne(_m *PicCheck) *PicCheckDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PicCheckClient) DeleteOneID(id int) *PicCheckDeleteOne {
+	builder := c.Delete().Where(piccheck.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PicCheckDeleteOne{builder}
+}
+
+// Query returns a query builder for PicCheck.
+func (c *PicCheckClient) Query() *PicCheckQuery {
+	return &PicCheckQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePicCheck},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PicCheck entity by its id.
+func (c *PicCheckClient) Get(ctx context.Context, id int) (*PicCheck, error) {
+	return c.Query().Where(piccheck.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PicCheckClient) GetX(ctx context.Context, id int) *PicCheck {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *PicCheckClient) Hooks() []Hook {
+	return c.hooks.PicCheck
+}
+
+// Interceptors returns the client interceptors.
+func (c *PicCheckClient) Interceptors() []Interceptor {
+	return c.inters.PicCheck
+}
+
+func (c *PicCheckClient) mutate(ctx context.Context, m *PicCheckMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PicCheckCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PicCheckUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PicCheckUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PicCheckDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PicCheck mutation op: %q", m.Op())
 	}
 }
 
@@ -14968,12 +15109,12 @@ type (
 		Comment, Conversation, DayStat, DiceRoll, Digest, Draft, Draw, DrawWinner,
 		Emoji, EmojiPack, ExpLog, Follow, Footprint, HeldPost, HookJob, Identity,
 		Invite, LinkCard, MailNote, Message, ModLog, ModNote, Notification, OldName,
-		Passkey, Pic, Poll, PollOption, PollVote, Post, PostRevision, PurgedFile,
-		PushSub, Reaction, Report, Salvage, SameCheck, SamePair, Section, Session,
-		Setting, ShopCode, ShopItem, ShopOrder, SiteBadge, SiteNote, SiteNoteTo,
-		Thread, ThreadRead, ThreadView, ThreadWatch, Tip, TopupBatch, TopupCode,
-		TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
-		WagerOption []ent.Hook
+		Passkey, Pic, PicCheck, Poll, PollOption, PollVote, Post, PostRevision,
+		PurgedFile, PushSub, Reaction, Report, Salvage, SameCheck, SamePair, Section,
+		Session, Setting, ShopCode, ShopItem, ShopOrder, SiteBadge, SiteNote,
+		SiteNoteTo, Thread, ThreadRead, ThreadView, ThreadWatch, Tip, TopupBatch,
+		TopupCode, TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager,
+		WagerBet, WagerOption []ent.Hook
 	}
 	inters struct {
 		AICheck, APIToken, AnonAlias, App, AppCard, AppCoin, AppGrant, AppHide, AppNote,
@@ -14981,12 +15122,12 @@ type (
 		Comment, Conversation, DayStat, DiceRoll, Digest, Draft, Draw, DrawWinner,
 		Emoji, EmojiPack, ExpLog, Follow, Footprint, HeldPost, HookJob, Identity,
 		Invite, LinkCard, MailNote, Message, ModLog, ModNote, Notification, OldName,
-		Passkey, Pic, Poll, PollOption, PollVote, Post, PostRevision, PurgedFile,
-		PushSub, Reaction, Report, Salvage, SameCheck, SamePair, Section, Session,
-		Setting, ShopCode, ShopItem, ShopOrder, SiteBadge, SiteNote, SiteNoteTo,
-		Thread, ThreadRead, ThreadView, ThreadWatch, Tip, TopupBatch, TopupCode,
-		TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
-		WagerOption []ent.Interceptor
+		Passkey, Pic, PicCheck, Poll, PollOption, PollVote, Post, PostRevision,
+		PurgedFile, PushSub, Reaction, Report, Salvage, SameCheck, SamePair, Section,
+		Session, Setting, ShopCode, ShopItem, ShopOrder, SiteBadge, SiteNote,
+		SiteNoteTo, Thread, ThreadRead, ThreadView, ThreadWatch, Tip, TopupBatch,
+		TopupCode, TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager,
+		WagerBet, WagerOption []ent.Interceptor
 	}
 )
 

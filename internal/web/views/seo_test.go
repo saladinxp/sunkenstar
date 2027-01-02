@@ -28,7 +28,7 @@ func TestFirstImage(t *testing.T) {
 		{`<details class="spoiler-box"><summary></summary><p><img src="/uploads/secret.png" alt=""></p></details><p><img src="/uploads/ok.png" alt=""></p>`, "/uploads/ok.png"},
 		{`<p>暂无图片</p>`, ""},
 	} {
-		if got := FirstImage(c.in); got != c.want {
+		if got := FirstImage(t.Context(), c.in); got != c.want {
 			t.Errorf("FirstImage(%q) = %q，应为 %q", c.in, got, c.want)
 		}
 	}

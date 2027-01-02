@@ -49,6 +49,7 @@ import (
 	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
 	"sunkenstar/internal/ent/pic"
+	"sunkenstar/internal/ent/piccheck"
 	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/polloption"
 	"sunkenstar/internal/ent/pollvote"
@@ -146,6 +147,7 @@ const (
 	TypeOldName      = "OldName"
 	TypePasskey      = "Passkey"
 	TypePic          = "Pic"
+	TypePicCheck     = "PicCheck"
 	TypePoll         = "Poll"
 	TypePollOption   = "PollOption"
 	TypePollVote     = "PollVote"
@@ -37457,6 +37459,1566 @@ func (m *PicMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown Pic edge %s", name)
+}
+
+// PicCheckMutation represents an operation that mutates the PicCheck nodes in the graph.
+type PicCheckMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	key           *string
+	src           *string
+	post_id       *int
+	addpost_id    *int
+	avatar_of     *int
+	addavatar_of  *int
+	status        *piccheck.Status
+	kind          *piccheck.Kind
+	sure          *bool
+	found         *string
+	blur          *string
+	width         *int
+	addwidth      *int
+	height        *int
+	addheight     *int
+	told          *bool
+	tries         *int
+	addtries      *int
+	handled_by    *int
+	addhandled_by *int
+	handled_at    *time.Time
+	checked_at    *time.Time
+	queued_at     *time.Time
+	due_at        *time.Time
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*PicCheck, error)
+	predicates    []predicate.PicCheck
+}
+
+var _ ent.Mutation = (*PicCheckMutation)(nil)
+
+// piccheckOption allows management of the mutation configuration using functional options.
+type piccheckOption func(*PicCheckMutation)
+
+// newPicCheckMutation creates new mutation for the PicCheck entity.
+func newPicCheckMutation(c config, op Op, opts ...piccheckOption) *PicCheckMutation {
+	m := &PicCheckMutation{
+		config:        c,
+		op:            op,
+		typ:           TypePicCheck,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withPicCheckID sets the ID field of the mutation.
+func withPicCheckID(id int) piccheckOption {
+	return func(m *PicCheckMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *PicCheck
+		)
+		m.oldValue = func(ctx context.Context) (*PicCheck, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().PicCheck.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withPicCheck sets the old PicCheck of the mutation.
+func withPicCheck(node *PicCheck) piccheckOption {
+	return func(m *PicCheckMutation) {
+		m.oldValue = func(context.Context) (*PicCheck, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m PicCheckMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m PicCheckMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *PicCheckMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *PicCheckMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().PicCheck.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetKey sets the "key" field.
+func (m *PicCheckMutation) SetKey(s string) {
+	m.key = &s
+}
+
+// Key returns the value of the "key" field in the mutation.
+func (m *PicCheckMutation) Key() (r string, exists bool) {
+	v := m.key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKey returns the old "key" field's value of the PicCheck entity.
+// If the PicCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicCheckMutation) OldKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKey: %w", err)
+	}
+	return oldValue.Key, nil
+}
+
+// ResetKey resets all changes to the "key" field.
+func (m *PicCheckMutation) ResetKey() {
+	m.key = nil
+}
+
+// SetSrc sets the "src" field.
+func (m *PicCheckMutation) SetSrc(s string) {
+	m.src = &s
+}
+
+// Src returns the value of the "src" field in the mutation.
+func (m *PicCheckMutation) Src() (r string, exists bool) {
+	v := m.src
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSrc returns the old "src" field's value of the PicCheck entity.
+// If the PicCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicCheckMutation) OldSrc(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSrc is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSrc requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSrc: %w", err)
+	}
+	return oldValue.Src, nil
+}
+
+// ResetSrc resets all changes to the "src" field.
+func (m *PicCheckMutation) ResetSrc() {
+	m.src = nil
+}
+
+// SetPostID sets the "post_id" field.
+func (m *PicCheckMutation) SetPostID(i int) {
+	m.post_id = &i
+	m.addpost_id = nil
+}
+
+// PostID returns the value of the "post_id" field in the mutation.
+func (m *PicCheckMutation) PostID() (r int, exists bool) {
+	v := m.post_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPostID returns the old "post_id" field's value of the PicCheck entity.
+// If the PicCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicCheckMutation) OldPostID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPostID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPostID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPostID: %w", err)
+	}
+	return oldValue.PostID, nil
+}
+
+// AddPostID adds i to the "post_id" field.
+func (m *PicCheckMutation) AddPostID(i int) {
+	if m.addpost_id != nil {
+		*m.addpost_id += i
+	} else {
+		m.addpost_id = &i
+	}
+}
+
+// AddedPostID returns the value that was added to the "post_id" field in this mutation.
+func (m *PicCheckMutation) AddedPostID() (r int, exists bool) {
+	v := m.addpost_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPostID resets all changes to the "post_id" field.
+func (m *PicCheckMutation) ResetPostID() {
+	m.post_id = nil
+	m.addpost_id = nil
+}
+
+// SetAvatarOf sets the "avatar_of" field.
+func (m *PicCheckMutation) SetAvatarOf(i int) {
+	m.avatar_of = &i
+	m.addavatar_of = nil
+}
+
+// AvatarOf returns the value of the "avatar_of" field in the mutation.
+func (m *PicCheckMutation) AvatarOf() (r int, exists bool) {
+	v := m.avatar_of
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAvatarOf returns the old "avatar_of" field's value of the PicCheck entity.
+// If the PicCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicCheckMutation) OldAvatarOf(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAvatarOf is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAvatarOf requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAvatarOf: %w", err)
+	}
+	return oldValue.AvatarOf, nil
+}
+
+// AddAvatarOf adds i to the "avatar_of" field.
+func (m *PicCheckMutation) AddAvatarOf(i int) {
+	if m.addavatar_of != nil {
+		*m.addavatar_of += i
+	} else {
+		m.addavatar_of = &i
+	}
+}
+
+// AddedAvatarOf returns the value that was added to the "avatar_of" field in this mutation.
+func (m *PicCheckMutation) AddedAvatarOf() (r int, exists bool) {
+	v := m.addavatar_of
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAvatarOf resets all changes to the "avatar_of" field.
+func (m *PicCheckMutation) ResetAvatarOf() {
+	m.avatar_of = nil
+	m.addavatar_of = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *PicCheckMutation) SetStatus(pi piccheck.Status) {
+	m.status = &pi
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *PicCheckMutation) Status() (r piccheck.Status, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the PicCheck entity.
+// If the PicCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicCheckMutation) OldStatus(ctx context.Context) (v piccheck.Status, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *PicCheckMutation) ResetStatus() {
+	m.status = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *PicCheckMutation) SetKind(pi piccheck.Kind) {
+	m.kind = &pi
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *PicCheckMutation) Kind() (r piccheck.Kind, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the PicCheck entity.
+// If the PicCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicCheckMutation) OldKind(ctx context.Context) (v piccheck.Kind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *PicCheckMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetSure sets the "sure" field.
+func (m *PicCheckMutation) SetSure(b bool) {
+	m.sure = &b
+}
+
+// Sure returns the value of the "sure" field in the mutation.
+func (m *PicCheckMutation) Sure() (r bool, exists bool) {
+	v := m.sure
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSure returns the old "sure" field's value of the PicCheck entity.
+// If the PicCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicCheckMutation) OldSure(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSure is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSure requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSure: %w", err)
+	}
+	return oldValue.Sure, nil
+}
+
+// ResetSure resets all changes to the "sure" field.
+func (m *PicCheckMutation) ResetSure() {
+	m.sure = nil
+}
+
+// SetFound sets the "found" field.
+func (m *PicCheckMutation) SetFound(s string) {
+	m.found = &s
+}
+
+// Found returns the value of the "found" field in the mutation.
+func (m *PicCheckMutation) Found() (r string, exists bool) {
+	v := m.found
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFound returns the old "found" field's value of the PicCheck entity.
+// If the PicCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicCheckMutation) OldFound(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFound is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFound requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFound: %w", err)
+	}
+	return oldValue.Found, nil
+}
+
+// ResetFound resets all changes to the "found" field.
+func (m *PicCheckMutation) ResetFound() {
+	m.found = nil
+}
+
+// SetBlur sets the "blur" field.
+func (m *PicCheckMutation) SetBlur(s string) {
+	m.blur = &s
+}
+
+// Blur returns the value of the "blur" field in the mutation.
+func (m *PicCheckMutation) Blur() (r string, exists bool) {
+	v := m.blur
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBlur returns the old "blur" field's value of the PicCheck entity.
+// If the PicCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicCheckMutation) OldBlur(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBlur is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBlur requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBlur: %w", err)
+	}
+	return oldValue.Blur, nil
+}
+
+// ResetBlur resets all changes to the "blur" field.
+func (m *PicCheckMutation) ResetBlur() {
+	m.blur = nil
+}
+
+// SetWidth sets the "width" field.
+func (m *PicCheckMutation) SetWidth(i int) {
+	m.width = &i
+	m.addwidth = nil
+}
+
+// Width returns the value of the "width" field in the mutation.
+func (m *PicCheckMutation) Width() (r int, exists bool) {
+	v := m.width
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWidth returns the old "width" field's value of the PicCheck entity.
+// If the PicCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicCheckMutation) OldWidth(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWidth is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWidth requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWidth: %w", err)
+	}
+	return oldValue.Width, nil
+}
+
+// AddWidth adds i to the "width" field.
+func (m *PicCheckMutation) AddWidth(i int) {
+	if m.addwidth != nil {
+		*m.addwidth += i
+	} else {
+		m.addwidth = &i
+	}
+}
+
+// AddedWidth returns the value that was added to the "width" field in this mutation.
+func (m *PicCheckMutation) AddedWidth() (r int, exists bool) {
+	v := m.addwidth
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetWidth resets all changes to the "width" field.
+func (m *PicCheckMutation) ResetWidth() {
+	m.width = nil
+	m.addwidth = nil
+}
+
+// SetHeight sets the "height" field.
+func (m *PicCheckMutation) SetHeight(i int) {
+	m.height = &i
+	m.addheight = nil
+}
+
+// Height returns the value of the "height" field in the mutation.
+func (m *PicCheckMutation) Height() (r int, exists bool) {
+	v := m.height
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHeight returns the old "height" field's value of the PicCheck entity.
+// If the PicCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicCheckMutation) OldHeight(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHeight is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHeight requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHeight: %w", err)
+	}
+	return oldValue.Height, nil
+}
+
+// AddHeight adds i to the "height" field.
+func (m *PicCheckMutation) AddHeight(i int) {
+	if m.addheight != nil {
+		*m.addheight += i
+	} else {
+		m.addheight = &i
+	}
+}
+
+// AddedHeight returns the value that was added to the "height" field in this mutation.
+func (m *PicCheckMutation) AddedHeight() (r int, exists bool) {
+	v := m.addheight
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetHeight resets all changes to the "height" field.
+func (m *PicCheckMutation) ResetHeight() {
+	m.height = nil
+	m.addheight = nil
+}
+
+// SetTold sets the "told" field.
+func (m *PicCheckMutation) SetTold(b bool) {
+	m.told = &b
+}
+
+// Told returns the value of the "told" field in the mutation.
+func (m *PicCheckMutation) Told() (r bool, exists bool) {
+	v := m.told
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTold returns the old "told" field's value of the PicCheck entity.
+// If the PicCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicCheckMutation) OldTold(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTold is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTold requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTold: %w", err)
+	}
+	return oldValue.Told, nil
+}
+
+// ResetTold resets all changes to the "told" field.
+func (m *PicCheckMutation) ResetTold() {
+	m.told = nil
+}
+
+// SetTries sets the "tries" field.
+func (m *PicCheckMutation) SetTries(i int) {
+	m.tries = &i
+	m.addtries = nil
+}
+
+// Tries returns the value of the "tries" field in the mutation.
+func (m *PicCheckMutation) Tries() (r int, exists bool) {
+	v := m.tries
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTries returns the old "tries" field's value of the PicCheck entity.
+// If the PicCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicCheckMutation) OldTries(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTries is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTries requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTries: %w", err)
+	}
+	return oldValue.Tries, nil
+}
+
+// AddTries adds i to the "tries" field.
+func (m *PicCheckMutation) AddTries(i int) {
+	if m.addtries != nil {
+		*m.addtries += i
+	} else {
+		m.addtries = &i
+	}
+}
+
+// AddedTries returns the value that was added to the "tries" field in this mutation.
+func (m *PicCheckMutation) AddedTries() (r int, exists bool) {
+	v := m.addtries
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTries resets all changes to the "tries" field.
+func (m *PicCheckMutation) ResetTries() {
+	m.tries = nil
+	m.addtries = nil
+}
+
+// SetHandledBy sets the "handled_by" field.
+func (m *PicCheckMutation) SetHandledBy(i int) {
+	m.handled_by = &i
+	m.addhandled_by = nil
+}
+
+// HandledBy returns the value of the "handled_by" field in the mutation.
+func (m *PicCheckMutation) HandledBy() (r int, exists bool) {
+	v := m.handled_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHandledBy returns the old "handled_by" field's value of the PicCheck entity.
+// If the PicCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicCheckMutation) OldHandledBy(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHandledBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHandledBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHandledBy: %w", err)
+	}
+	return oldValue.HandledBy, nil
+}
+
+// AddHandledBy adds i to the "handled_by" field.
+func (m *PicCheckMutation) AddHandledBy(i int) {
+	if m.addhandled_by != nil {
+		*m.addhandled_by += i
+	} else {
+		m.addhandled_by = &i
+	}
+}
+
+// AddedHandledBy returns the value that was added to the "handled_by" field in this mutation.
+func (m *PicCheckMutation) AddedHandledBy() (r int, exists bool) {
+	v := m.addhandled_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearHandledBy clears the value of the "handled_by" field.
+func (m *PicCheckMutation) ClearHandledBy() {
+	m.handled_by = nil
+	m.addhandled_by = nil
+	m.clearedFields[piccheck.FieldHandledBy] = struct{}{}
+}
+
+// HandledByCleared returns if the "handled_by" field was cleared in this mutation.
+func (m *PicCheckMutation) HandledByCleared() bool {
+	_, ok := m.clearedFields[piccheck.FieldHandledBy]
+	return ok
+}
+
+// ResetHandledBy resets all changes to the "handled_by" field.
+func (m *PicCheckMutation) ResetHandledBy() {
+	m.handled_by = nil
+	m.addhandled_by = nil
+	delete(m.clearedFields, piccheck.FieldHandledBy)
+}
+
+// SetHandledAt sets the "handled_at" field.
+func (m *PicCheckMutation) SetHandledAt(t time.Time) {
+	m.handled_at = &t
+}
+
+// HandledAt returns the value of the "handled_at" field in the mutation.
+func (m *PicCheckMutation) HandledAt() (r time.Time, exists bool) {
+	v := m.handled_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHandledAt returns the old "handled_at" field's value of the PicCheck entity.
+// If the PicCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicCheckMutation) OldHandledAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHandledAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHandledAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHandledAt: %w", err)
+	}
+	return oldValue.HandledAt, nil
+}
+
+// ClearHandledAt clears the value of the "handled_at" field.
+func (m *PicCheckMutation) ClearHandledAt() {
+	m.handled_at = nil
+	m.clearedFields[piccheck.FieldHandledAt] = struct{}{}
+}
+
+// HandledAtCleared returns if the "handled_at" field was cleared in this mutation.
+func (m *PicCheckMutation) HandledAtCleared() bool {
+	_, ok := m.clearedFields[piccheck.FieldHandledAt]
+	return ok
+}
+
+// ResetHandledAt resets all changes to the "handled_at" field.
+func (m *PicCheckMutation) ResetHandledAt() {
+	m.handled_at = nil
+	delete(m.clearedFields, piccheck.FieldHandledAt)
+}
+
+// SetCheckedAt sets the "checked_at" field.
+func (m *PicCheckMutation) SetCheckedAt(t time.Time) {
+	m.checked_at = &t
+}
+
+// CheckedAt returns the value of the "checked_at" field in the mutation.
+func (m *PicCheckMutation) CheckedAt() (r time.Time, exists bool) {
+	v := m.checked_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCheckedAt returns the old "checked_at" field's value of the PicCheck entity.
+// If the PicCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicCheckMutation) OldCheckedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCheckedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCheckedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCheckedAt: %w", err)
+	}
+	return oldValue.CheckedAt, nil
+}
+
+// ClearCheckedAt clears the value of the "checked_at" field.
+func (m *PicCheckMutation) ClearCheckedAt() {
+	m.checked_at = nil
+	m.clearedFields[piccheck.FieldCheckedAt] = struct{}{}
+}
+
+// CheckedAtCleared returns if the "checked_at" field was cleared in this mutation.
+func (m *PicCheckMutation) CheckedAtCleared() bool {
+	_, ok := m.clearedFields[piccheck.FieldCheckedAt]
+	return ok
+}
+
+// ResetCheckedAt resets all changes to the "checked_at" field.
+func (m *PicCheckMutation) ResetCheckedAt() {
+	m.checked_at = nil
+	delete(m.clearedFields, piccheck.FieldCheckedAt)
+}
+
+// SetQueuedAt sets the "queued_at" field.
+func (m *PicCheckMutation) SetQueuedAt(t time.Time) {
+	m.queued_at = &t
+}
+
+// QueuedAt returns the value of the "queued_at" field in the mutation.
+func (m *PicCheckMutation) QueuedAt() (r time.Time, exists bool) {
+	v := m.queued_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQueuedAt returns the old "queued_at" field's value of the PicCheck entity.
+// If the PicCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicCheckMutation) OldQueuedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQueuedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQueuedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQueuedAt: %w", err)
+	}
+	return oldValue.QueuedAt, nil
+}
+
+// ResetQueuedAt resets all changes to the "queued_at" field.
+func (m *PicCheckMutation) ResetQueuedAt() {
+	m.queued_at = nil
+}
+
+// SetDueAt sets the "due_at" field.
+func (m *PicCheckMutation) SetDueAt(t time.Time) {
+	m.due_at = &t
+}
+
+// DueAt returns the value of the "due_at" field in the mutation.
+func (m *PicCheckMutation) DueAt() (r time.Time, exists bool) {
+	v := m.due_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDueAt returns the old "due_at" field's value of the PicCheck entity.
+// If the PicCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicCheckMutation) OldDueAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDueAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDueAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDueAt: %w", err)
+	}
+	return oldValue.DueAt, nil
+}
+
+// ResetDueAt resets all changes to the "due_at" field.
+func (m *PicCheckMutation) ResetDueAt() {
+	m.due_at = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *PicCheckMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *PicCheckMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the PicCheck entity.
+// If the PicCheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicCheckMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *PicCheckMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// Where appends a list predicates to the PicCheckMutation builder.
+func (m *PicCheckMutation) Where(ps ...predicate.PicCheck) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the PicCheckMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *PicCheckMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.PicCheck, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *PicCheckMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *PicCheckMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (PicCheck).
+func (m *PicCheckMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *PicCheckMutation) Fields() []string {
+	fields := make([]string, 0, 19)
+	if m.key != nil {
+		fields = append(fields, piccheck.FieldKey)
+	}
+	if m.src != nil {
+		fields = append(fields, piccheck.FieldSrc)
+	}
+	if m.post_id != nil {
+		fields = append(fields, piccheck.FieldPostID)
+	}
+	if m.avatar_of != nil {
+		fields = append(fields, piccheck.FieldAvatarOf)
+	}
+	if m.status != nil {
+		fields = append(fields, piccheck.FieldStatus)
+	}
+	if m.kind != nil {
+		fields = append(fields, piccheck.FieldKind)
+	}
+	if m.sure != nil {
+		fields = append(fields, piccheck.FieldSure)
+	}
+	if m.found != nil {
+		fields = append(fields, piccheck.FieldFound)
+	}
+	if m.blur != nil {
+		fields = append(fields, piccheck.FieldBlur)
+	}
+	if m.width != nil {
+		fields = append(fields, piccheck.FieldWidth)
+	}
+	if m.height != nil {
+		fields = append(fields, piccheck.FieldHeight)
+	}
+	if m.told != nil {
+		fields = append(fields, piccheck.FieldTold)
+	}
+	if m.tries != nil {
+		fields = append(fields, piccheck.FieldTries)
+	}
+	if m.handled_by != nil {
+		fields = append(fields, piccheck.FieldHandledBy)
+	}
+	if m.handled_at != nil {
+		fields = append(fields, piccheck.FieldHandledAt)
+	}
+	if m.checked_at != nil {
+		fields = append(fields, piccheck.FieldCheckedAt)
+	}
+	if m.queued_at != nil {
+		fields = append(fields, piccheck.FieldQueuedAt)
+	}
+	if m.due_at != nil {
+		fields = append(fields, piccheck.FieldDueAt)
+	}
+	if m.created_at != nil {
+		fields = append(fields, piccheck.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *PicCheckMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case piccheck.FieldKey:
+		return m.Key()
+	case piccheck.FieldSrc:
+		return m.Src()
+	case piccheck.FieldPostID:
+		return m.PostID()
+	case piccheck.FieldAvatarOf:
+		return m.AvatarOf()
+	case piccheck.FieldStatus:
+		return m.Status()
+	case piccheck.FieldKind:
+		return m.Kind()
+	case piccheck.FieldSure:
+		return m.Sure()
+	case piccheck.FieldFound:
+		return m.Found()
+	case piccheck.FieldBlur:
+		return m.Blur()
+	case piccheck.FieldWidth:
+		return m.Width()
+	case piccheck.FieldHeight:
+		return m.Height()
+	case piccheck.FieldTold:
+		return m.Told()
+	case piccheck.FieldTries:
+		return m.Tries()
+	case piccheck.FieldHandledBy:
+		return m.HandledBy()
+	case piccheck.FieldHandledAt:
+		return m.HandledAt()
+	case piccheck.FieldCheckedAt:
+		return m.CheckedAt()
+	case piccheck.FieldQueuedAt:
+		return m.QueuedAt()
+	case piccheck.FieldDueAt:
+		return m.DueAt()
+	case piccheck.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *PicCheckMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case piccheck.FieldKey:
+		return m.OldKey(ctx)
+	case piccheck.FieldSrc:
+		return m.OldSrc(ctx)
+	case piccheck.FieldPostID:
+		return m.OldPostID(ctx)
+	case piccheck.FieldAvatarOf:
+		return m.OldAvatarOf(ctx)
+	case piccheck.FieldStatus:
+		return m.OldStatus(ctx)
+	case piccheck.FieldKind:
+		return m.OldKind(ctx)
+	case piccheck.FieldSure:
+		return m.OldSure(ctx)
+	case piccheck.FieldFound:
+		return m.OldFound(ctx)
+	case piccheck.FieldBlur:
+		return m.OldBlur(ctx)
+	case piccheck.FieldWidth:
+		return m.OldWidth(ctx)
+	case piccheck.FieldHeight:
+		return m.OldHeight(ctx)
+	case piccheck.FieldTold:
+		return m.OldTold(ctx)
+	case piccheck.FieldTries:
+		return m.OldTries(ctx)
+	case piccheck.FieldHandledBy:
+		return m.OldHandledBy(ctx)
+	case piccheck.FieldHandledAt:
+		return m.OldHandledAt(ctx)
+	case piccheck.FieldCheckedAt:
+		return m.OldCheckedAt(ctx)
+	case piccheck.FieldQueuedAt:
+		return m.OldQueuedAt(ctx)
+	case piccheck.FieldDueAt:
+		return m.OldDueAt(ctx)
+	case piccheck.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown PicCheck field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PicCheckMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case piccheck.FieldKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKey(v)
+		return nil
+	case piccheck.FieldSrc:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSrc(v)
+		return nil
+	case piccheck.FieldPostID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPostID(v)
+		return nil
+	case piccheck.FieldAvatarOf:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAvatarOf(v)
+		return nil
+	case piccheck.FieldStatus:
+		v, ok := value.(piccheck.Status)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case piccheck.FieldKind:
+		v, ok := value.(piccheck.Kind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case piccheck.FieldSure:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSure(v)
+		return nil
+	case piccheck.FieldFound:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFound(v)
+		return nil
+	case piccheck.FieldBlur:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBlur(v)
+		return nil
+	case piccheck.FieldWidth:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWidth(v)
+		return nil
+	case piccheck.FieldHeight:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHeight(v)
+		return nil
+	case piccheck.FieldTold:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTold(v)
+		return nil
+	case piccheck.FieldTries:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTries(v)
+		return nil
+	case piccheck.FieldHandledBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHandledBy(v)
+		return nil
+	case piccheck.FieldHandledAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHandledAt(v)
+		return nil
+	case piccheck.FieldCheckedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCheckedAt(v)
+		return nil
+	case piccheck.FieldQueuedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQueuedAt(v)
+		return nil
+	case piccheck.FieldDueAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDueAt(v)
+		return nil
+	case piccheck.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown PicCheck field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *PicCheckMutation) AddedFields() []string {
+	var fields []string
+	if m.addpost_id != nil {
+		fields = append(fields, piccheck.FieldPostID)
+	}
+	if m.addavatar_of != nil {
+		fields = append(fields, piccheck.FieldAvatarOf)
+	}
+	if m.addwidth != nil {
+		fields = append(fields, piccheck.FieldWidth)
+	}
+	if m.addheight != nil {
+		fields = append(fields, piccheck.FieldHeight)
+	}
+	if m.addtries != nil {
+		fields = append(fields, piccheck.FieldTries)
+	}
+	if m.addhandled_by != nil {
+		fields = append(fields, piccheck.FieldHandledBy)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *PicCheckMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case piccheck.FieldPostID:
+		return m.AddedPostID()
+	case piccheck.FieldAvatarOf:
+		return m.AddedAvatarOf()
+	case piccheck.FieldWidth:
+		return m.AddedWidth()
+	case piccheck.FieldHeight:
+		return m.AddedHeight()
+	case piccheck.FieldTries:
+		return m.AddedTries()
+	case piccheck.FieldHandledBy:
+		return m.AddedHandledBy()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PicCheckMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case piccheck.FieldPostID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPostID(v)
+		return nil
+	case piccheck.FieldAvatarOf:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAvatarOf(v)
+		return nil
+	case piccheck.FieldWidth:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddWidth(v)
+		return nil
+	case piccheck.FieldHeight:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddHeight(v)
+		return nil
+	case piccheck.FieldTries:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTries(v)
+		return nil
+	case piccheck.FieldHandledBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddHandledBy(v)
+		return nil
+	}
+	return fmt.Errorf("unknown PicCheck numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *PicCheckMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(piccheck.FieldHandledBy) {
+		fields = append(fields, piccheck.FieldHandledBy)
+	}
+	if m.FieldCleared(piccheck.FieldHandledAt) {
+		fields = append(fields, piccheck.FieldHandledAt)
+	}
+	if m.FieldCleared(piccheck.FieldCheckedAt) {
+		fields = append(fields, piccheck.FieldCheckedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *PicCheckMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *PicCheckMutation) ClearField(name string) error {
+	switch name {
+	case piccheck.FieldHandledBy:
+		m.ClearHandledBy()
+		return nil
+	case piccheck.FieldHandledAt:
+		m.ClearHandledAt()
+		return nil
+	case piccheck.FieldCheckedAt:
+		m.ClearCheckedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown PicCheck nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *PicCheckMutation) ResetField(name string) error {
+	switch name {
+	case piccheck.FieldKey:
+		m.ResetKey()
+		return nil
+	case piccheck.FieldSrc:
+		m.ResetSrc()
+		return nil
+	case piccheck.FieldPostID:
+		m.ResetPostID()
+		return nil
+	case piccheck.FieldAvatarOf:
+		m.ResetAvatarOf()
+		return nil
+	case piccheck.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case piccheck.FieldKind:
+		m.ResetKind()
+		return nil
+	case piccheck.FieldSure:
+		m.ResetSure()
+		return nil
+	case piccheck.FieldFound:
+		m.ResetFound()
+		return nil
+	case piccheck.FieldBlur:
+		m.ResetBlur()
+		return nil
+	case piccheck.FieldWidth:
+		m.ResetWidth()
+		return nil
+	case piccheck.FieldHeight:
+		m.ResetHeight()
+		return nil
+	case piccheck.FieldTold:
+		m.ResetTold()
+		return nil
+	case piccheck.FieldTries:
+		m.ResetTries()
+		return nil
+	case piccheck.FieldHandledBy:
+		m.ResetHandledBy()
+		return nil
+	case piccheck.FieldHandledAt:
+		m.ResetHandledAt()
+		return nil
+	case piccheck.FieldCheckedAt:
+		m.ResetCheckedAt()
+		return nil
+	case piccheck.FieldQueuedAt:
+		m.ResetQueuedAt()
+		return nil
+	case piccheck.FieldDueAt:
+		m.ResetDueAt()
+		return nil
+	case piccheck.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown PicCheck field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *PicCheckMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *PicCheckMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *PicCheckMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *PicCheckMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *PicCheckMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *PicCheckMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *PicCheckMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown PicCheck unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *PicCheckMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown PicCheck edge %s", name)
 }
 
 // PollMutation represents an operation that mutates the Poll nodes in the graph.

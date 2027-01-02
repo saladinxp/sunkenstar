@@ -192,7 +192,7 @@ X-SunkenStar-Signature: sha256=…
 | `comment.created` | 有新的楼中楼；先审后发的，通过以后才算 | `thread`、`post`（它挂在哪层楼下面）、`comment`：`id`、`url`、`author`、`author_id`、`reply_to_author`（回复的是谁，直接评论那层楼时没有）、`excerpt`、`created_at` |
 | `comment.deleted` | 删了一条楼中楼，禁言时一起清掉的也算 | `deleted`：`thread_id`、`post_id`、`floor`、`comment_id`。不带内容。整层楼、整个主题删掉时，下面的楼中楼不再一条条说 |
 | `user.registered` | 有人注册 | `user`：`id`、`name`、`url`、`created_at` |
-| `report.created` | 有人举报，或者敏感词、AI 自动举报 | `report`：`id`、`reason`（`spam` `abuse` `illegal` `other` `words` `ai`）、`note`、`url`，帖子已经先藏起来、等版主看的还有 `hidden: true`；帖子是谁都能看的，还有 `thread`、`post` |
+| `report.created` | 有人举报，或者敏感词、AI、图片审查自动举报 | `report`：`id`、`reason`（`spam` `abuse` `illegal` `other` `words` `ai` `image`）、`note`、`url`，帖子已经先藏起来、等版主看的还有 `hidden: true`；帖子是谁都能看的，还有 `thread`、`post` |
 | `post.updated` | 改了帖子（1 楼也算）；只换标签不算 | `thread`、`post`、`by`：谁改的 |
 | `post.deleted` | 删了，或者先藏起来了 | `deleted`：`thread_id`，删的是一层楼时还有 `post_id`、`floor`。不带内容 |
 | `post.reacted` | 有人点表情，取消不算 | `thread`、`post`、`by`、`reaction`：哪个表情 |

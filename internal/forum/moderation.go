@@ -185,6 +185,10 @@ func (s *Service) EditPostIn(ctx context.Context, actor *ent.User, postID int, i
 	if err != nil {
 		return nil, err
 	}
+	watch, err := s.watchPics(ctx, actor, false)
+	if err != nil {
+		return nil, err
+	}
 	rules, err := s.Rules(ctx)
 	if err != nil {
 		return nil, err
@@ -337,7 +341,13 @@ func (s *Service) EditPostIn(ctx context.Context, actor *ent.User, postID int, i
 				return err
 			}
 		}
-		return s.autoReport(ctx, tx, p.ID, ws.flagged())
+		if err := s.autoReport(ctx, tx, p.ID, ws.flagged()); err != nil || byOther {
+			return err
+		}
+		if err := s.picsGone(ctx, tx, actor, p); err != nil {
+			return err
+		}
+		return watch.queue(ctx, s, tx, actor, t.Edges.Board, p)
 	})
 	return p, err
 }
@@ -429,8 +439,11 @@ func (s *Service) RestorePost(ctx context.Context, actor *ent.User, postID int) 
 		case p.DeletedAt == nil:
 			return nil
 		}
-		p, err = s.restorePost(ctx, tx, actor, t, p)
-		return err
+		clear := p.DeletedBy == nil || *p.DeletedBy != p.AuthorID
+		if p, err = s.restorePost(ctx, tx, actor, t, p); err != nil {
+			return err
+		}
+		return s.picsBack(ctx, tx, actor, p, clear)
 	})
 	if errors.Is(err, errFirstNow) {
 		return s.RestorePost(ctx, actor, postID)
@@ -533,20 +546,26 @@ func (s *Service) RestoreThread(ctx context.Context, actor *ent.User, threadID i
 		if t.DeletedAt == nil {
 			return nil
 		}
-		t, err = s.restoreThread(ctx, tx, actor, t)
-		return err
+		clear := t.DeletedBy == nil || *t.DeletedBy != t.AuthorID
+		if t, err = s.restoreThread(ctx, tx, actor, t); err != nil {
+			return err
+		}
+		p, err := tx.Post.Query().Where(post.ThreadID(t.ID), post.Floor(1)).Only(ctx)
+		if err != nil {
+			return err
+		}
+		return s.picsBack(ctx, tx, actor, p, clear)
 	})
 	return t, err
 }
 
 // restoreThread 恢复删掉的主题 t。t 要先锁住。
 func (s *Service) restoreThread(ctx context.Context, tx *ent.Tx, actor *ent.User, t *ent.Thread) (*ent.Thread, error) {
-	t, err := tx.Thread.UpdateOneID(t.ID).ClearDeletedAt().ClearDeletedBy().Save(ctx)
+	first, err := firstPostID(ctx, tx, t.ID)
 	if err != nil {
 		return nil, err
 	}
-	first, err := firstPostID(ctx, tx, t.ID)
-	if err != nil {
+	if t, err = tx.Thread.UpdateOneID(t.ID).ClearDeletedAt().ClearDeletedBy().Save(ctx); err != nil {
 		return nil, err
 	}
 	// 先还经验（锁用户）再改主题数（锁版块），先后见 locks.go。

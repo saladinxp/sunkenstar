@@ -8,6 +8,7 @@ import (
 
 // postBody 是一层楼的正文。回复可见的内容，看不到的人只有一张锁着的卡片，内容不在页面里（见 forum/replyonly.go）。
 // 有这种内容的带着 id，回帖以后就地换成打开的（ReplyUnlocked）。
+// 有图被图片审查盖住时，版主在下面多一条（见 admin.templ 的 picBar）。
 templ postBody(t *ent.Thread, post *ent.Post, v Viewer) {
 	if markdown.HasReplyOnly(post.BodyHTML) {
 		<div class="post-body" id={ postBodyID(post) }>
@@ -15,9 +16,10 @@ templ postBody(t *ent.Thread, post *ent.Post, v Viewer) {
 		</div>
 	} else {
 		<div class="post-body">
-			@templ.Raw(bodyHTML(ctx, t, post, post.BodyHTML))
+			@templ.Raw(bodyHTML(ctx, t, post, post.BodyHTML, v.User))
 		</div>
 	}
+	@picBar(t, post, v)
 }
 
 // PostBody 是一层楼的正文单独拿出来：里面的网址抓到了，就地换成卡片。
@@ -27,13 +29,13 @@ templ PostBody(t *ent.Thread, post *ent.Post, v Viewer) {
 
 templ replyOnlyBody(t *ent.Thread, post *ent.Post, v Viewer) {
 	if v.seesHidden(t, post) {
-		@templ.Raw(replyOnlyHTML(ctx, t, bodyHTML(ctx, t, post, post.BodyHTML)))
+		@templ.Raw(replyOnlyHTML(ctx, t, bodyHTML(ctx, t, post, post.BodyHTML, v.User)))
 	} else {
 		for _, part := range markdown.SplitReplyOnly(post.BodyHTML) {
 			if part.Hidden {
 				@replyLock(t, post, part.Title, v)
 			} else {
-				@templ.Raw(bodyHTML(ctx, t, post, part.HTML))
+				@templ.Raw(bodyHTML(ctx, t, post, part.HTML, v.User))
 			}
 		}
 	}

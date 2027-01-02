@@ -399,7 +399,7 @@ templ hiddenMineItem(c *ent.AICheck) {
 				<h2 class="held-mine-title">{ t.Title }</h2>
 			}
 			<div class="post-body held-body">
-				@templ.Raw(markReplyOnly(ctx, post.BodyHTML))
+				@templ.Raw(markReplyOnly(ctx, veilPics(ctx, post.BodyHTML, func(x *forum.Veil) bool { return !x.Gone })))
 			</div>
 			<p class={ "held-reason", templ.KV("held-reason-wait", !hiddenRemoved(c)) }>
 				if hiddenRemoved(c) {

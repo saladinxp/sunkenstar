@@ -34,7 +34,7 @@ const (
 var pastActions = []modlog.Action{
 	modlog.ActionUserMute, modlog.ActionUserBan, modlog.ActionUserUnban, modlog.ActionUserPurge,
 	modlog.ActionThreadDelete, modlog.ActionPostDelete, modlog.ActionCommentDelete, modlog.ActionReviewReject,
-	modlog.ActionUserAvatarOff,
+	modlog.ActionUserAvatarOff, modlog.ActionPicRemove,
 }
 
 // CanSeePast 表示 actor 看得到 u 以前的记录和备注：版主看普通成员的，管理员看别人的。自己的看不到，版主之间也看不到。

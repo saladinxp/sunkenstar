@@ -172,10 +172,19 @@ func (s *Server) adminChecks(r *http.Request) []views.AdminCheck {
 		add("review", t("review.heading"), "/admin/review/settings", "off", t("admin.check_off"))
 	}
 
-	if ai := s.aiNow.Load(); ai.client != nil {
+	if ai := s.aiNow.Load(); ai.client != nil && s.aiq.stuck() {
+		add("ai", t("ai.heading"), "/admin/ai", "warn", t("admin.check_stuck"))
+	} else if ai.client != nil {
 		add("ai", t("ai.heading"), "/admin/ai", "ok", ai.client.Model)
 	} else {
 		add("ai", t("ai.heading"), "/admin/ai", "off", t("admin.check_off"))
+	}
+	if c := s.picNow.Load(); c.client != nil && s.picq.stuck() {
+		add("picreview", t("picreview.heading"), "/admin/picreview", "warn", t("admin.check_stuck"))
+	} else if c.client != nil {
+		add("picreview", t("picreview.heading"), "/admin/picreview", "ok", t("picreview.p."+c.set.Provider))
+	} else {
+		add("picreview", t("picreview.heading"), "/admin/picreview", "off", t("admin.check_off"))
 	}
 	return out
 }

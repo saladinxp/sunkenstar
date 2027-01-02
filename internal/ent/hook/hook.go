@@ -524,6 +524,18 @@ func (f PicFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) 
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PicMutation", m)
 }
 
+// The PicCheckFunc type is an adapter to allow the use of ordinary
+// function as PicCheck mutator.
+type PicCheckFunc func(context.Context, *ent.PicCheckMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PicCheckFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PicCheckMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PicCheckMutation", m)
+}
+
 // The PollFunc type is an adapter to allow the use of ordinary
 // function as Poll mutator.
 type PollFunc func(context.Context, *ent.PollMutation) (ent.Value, error)

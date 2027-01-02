@@ -154,6 +154,7 @@ const DefaultHiddenBy = HiddenByAi
 const (
 	HiddenByAi      HiddenBy = "ai"
 	HiddenByReports HiddenBy = "reports"
+	HiddenByImages  HiddenBy = "images"
 )
 
 func (hb HiddenBy) String() string {
@@ -163,7 +164,7 @@ func (hb HiddenBy) String() string {
 // HiddenByValidator is a validator for the "hidden_by" field enum values. It is called by the builders before save.
 func HiddenByValidator(hb HiddenBy) error {
 	switch hb {
-	case HiddenByAi, HiddenByReports:
+	case HiddenByAi, HiddenByReports, HiddenByImages:
 		return nil
 	default:
 		return fmt.Errorf("aicheck: invalid enum value for hidden_by field: %q", hb)

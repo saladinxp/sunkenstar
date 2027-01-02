@@ -2,15 +2,14 @@ package views
 
 import (
 	"sunkenstar/internal/ent"
-	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 )
 
 // face 是头像圆圈里的东西：传过头像的是图片，没传过的是名字的第一个字，注销了的什么也没有。
-// data-i 是图片打不开时（比如恢复了一份不带图片的备份）脚本换上去的字。
+// 图片审查盖住的头像（见 veil.go）和没传过的一样。data-i 是图片打不开时（比如恢复了一份不带图片的备份）脚本换上去的字。
 templ face(u *ent.User) {
-	if u != nil && u.Avatar != "" && !forum.IsDeleted(u) {
-		<img class="av-img" src={ u.Avatar } alt="" loading="lazy" decoding="async" data-i={ userGlyph(u) }/>
+	if src := avatarOf(ctx, u); src != "" {
+		<img class="av-img" src={ src } alt="" loading="lazy" decoding="async" data-i={ userGlyph(u) }/>
 	} else {
 		{ userGlyph(u) }
 	}
@@ -45,6 +44,9 @@ templ AvatarPage(p Page, d AvatarData) {
 			}
 			if d.Done {
 				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "avatar.done") }</p>
+			}
+			if d.User.Avatar != "" && avatarOf(ctx, d.User) == "" {
+				<p class="callout" role="status">{ i18n.T(ctx, "picreview.av_self") }</p>
 			}
 			<div class="avp" data-avatar-preview aria-hidden="true">
 				<span class={ userAv(d.User) + " av-lg" + frameClass(d.User) }>

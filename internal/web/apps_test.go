@@ -137,7 +137,7 @@ func TestConnectFlow(t *testing.T) {
 	res, body := who.raw("GET", "/oauth/userinfo", "")
 	expect(t, res, http.StatusOK)
 	bob := mustUser(t, e, "bob")
-	contains(t, "userinfo", body, fmt.Sprintf(`"sub":"%d"`, bob.ID), `"name":"bob"`, `"email":"bob@example.com"`, `"picture":"https://forum.example.com/u/bob/avatar"`, `"level":1`, `"coins":`, `"allowed":["coins","email"]`)
+	contains(t, "userinfo", body, fmt.Sprintf(`"sub":"%d"`, bob.ID), `"name":"bob"`, `"email":"bob@example.com"`, `"picture":""`, `"level":1`, `"coins":`, `"allowed":["coins","email"]`)
 
 	// 站长不让它看邮箱了：早先发出去的访问令牌也看不到。
 	in := forum.AppInput{Name: "小卖部", HomeURL: "https://shop.example", Callbacks: shopCB, Scopes: []string{forum.ScopeCoins}}

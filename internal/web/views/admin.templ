@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"sunkenstar/internal/backup"
+	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
@@ -972,11 +973,14 @@ templ modFrame(p Page, on ModTab) {
 // ReportsPage 是举报队列：每层楼一张卡片，可以删除、忽略、去看看、处理作者。
 templ ReportsPage(p Page, d ReportsData) {
 	@modFrame(p, TabReports) {
-		if len(d.Groups) == 0 {
+		if len(d.Groups) == 0 && len(d.Avatars) == 0 {
 			@emptySea("card", i18n.T(ctx, "reports.empty"))
 		} else {
 			<p class="muted mod-intro">{ d.intro(ctx) }</p>
 			<ol class="report-list">
+				for _, x := range d.Avatars {
+					@avatarCard(p, x)
+				}
 				for _, g := range d.Groups {
 					@reportCard(p, d, g)
 				}
@@ -987,6 +991,8 @@ templ ReportsPage(p Page, d ReportsData) {
 }
 
 templ reportCard(p Page, d ReportsData, g forum.ReportGroup) {
+	{{ pics := veiledIn(ctx, g.Post) }}
+	{{ wait, _ := splitVeiled(pics) }}
 	<li class="card report-card">
 		<header class="report-head">
 			<span class="report-tags">
@@ -998,7 +1004,7 @@ templ reportCard(p Page, d ReportsData, g forum.ReportGroup) {
 				}
 				for _, rc := range g.Reasons() {
 					<span class="tag tag-warn">
-						{ i18n.T(ctx, reasonKey(rc.Reason)) }
+						{ reasonText(ctx, rc.Reason, wait) }
 						if rc.Count > 1 {
 							<span class="report-times">×{ itoa(rc.Count) }</span>
 						}
@@ -1027,7 +1033,8 @@ templ reportCard(p Page, d ReportsData, g forum.ReportGroup) {
 					<a class="rec-tag red" href={ templ.SafeURL(userURL(authorName(g.Post.Edges.Author)) + "#ban") }>{ punishedText(ctx, x.Mutes, x.Bans) }</a>
 				}
 			</p>
-			<p class="report-excerpt">{ postExcerpt(g.Post) }</p>
+			<p class="report-excerpt">{ postExcerpt(ctx, g.Post) }</p>
+			@veiledPics(g.Post, pics, d.Page, len(wait) > 1)
 		</div>
 		<ul class="report-who">
 			for _, r := range shownReports(g) {
@@ -1041,6 +1048,18 @@ templ reportCard(p Page, d ReportsData, g forum.ReportGroup) {
 							<span>{ r.Note }</span>
 						}
 					</li>
+				} else if r.Reason == report.ReasonImage {
+					for _, x := range wait {
+						<li class="report-auto">
+							@picTag()
+							<span>{ picVerdict(ctx, x) }</span>
+						</li>
+					}
+					if len(wait) == 0 {
+						<li class="report-auto">
+							@picTag()
+						</li>
+					}
 				} else if r.ReporterID == nil {
 					// 没有举报人的是命中标记词以后系统建的，说明里是命中的词。
 					<li class="report-auto">
@@ -1092,15 +1111,158 @@ templ reportCard(p Page, d ReportsData, g forum.ReportGroup) {
 					<button class="btn btn-ghost btn-sm" type="submit">
 						if g.Hidden() {
 							{ i18n.T(ctx, "aihide.back") }
+						} else if onlyPics(g) {
+							{ i18n.T(ctx, "picreview.clear") }
 						} else {
 							{ i18n.T(ctx, "reports.dismiss") }
 						}
 					</button>
 				</form>
+				if len(wait) > 0 {
+					@judgeForm(g.Post, "", "remove", "", d.Page, "btn btn-ghost btn-sm")
+				}
 				@deleteMenu(g.Post, true, reportDeleteReason(ctx, g), string(ReportsURL(d.Page)))
 			</span>
 		</footer>
 	</li>
+}
+
+// picTag 是队列里"图片审查"的标签：没有举报人，是系统放进来的。
+templ picTag() {
+	<span class="tag report-auto-tag report-ai-tag" title={ i18n.T(ctx, "picreview.auto_title") }>
+		@lineIcon(deskIcons["eye"], 13)
+		{ i18n.T(ctx, "picreview.bar") }
+	</span>
+}
+
+// judgeForm 是版主看过盖着的图以后的一个按钮。key 是哪一张，空的是这层楼里等着看的全部；from 是 post 时处理完回帖子里。
+templ judgeForm(post *ent.Post, key, do, from string, page int, class string) {
+	<form method="post" action={ judgeURL(post.ID) } class="inline">
+		<input type="hidden" name="do" value={ do }/>
+		if key != "" {
+			<input type="hidden" name="key" value={ key }/>
+		}
+		if from != "" {
+			<input type="hidden" name="from" value={ from }/>
+		}
+		if page > 1 {
+			<input type="hidden" name="page" value={ itoa(page) }/>
+		}
+		if do == "remove" {
+			<button class={ class } type="submit" title={ i18n.T(ctx, "picreview.remove_hint") }>{ i18n.T(ctx, "picreview.remove") }</button>
+		} else {
+			<button class={ class } type="submit">{ i18n.T(ctx, "picreview.clear") }</button>
+		}
+	</form>
+}
+
+// veiledPics 是一层楼里盖着的图，点了才看。等着看的不止一张时，每张下面各有恢复、移除。
+templ veiledPics(post *ent.Post, pics []VeiledPic, page int, each bool) {
+	if len(pics) > 0 {
+		<ul class="vp-list">
+			for _, x := range pics {
+				<li>
+					<a class="vp" href={ templ.SafeURL(x.Src) } target="_blank" rel="nofollow ugc noopener" data-veil aria-label={ i18n.T(ctx, "picreview.look_n", x.N) }>
+						@templ.Raw(veilBlur(x.Veil))
+						<span>
+							@lineIcon(eyeOff, 20)
+							<b>{ i18n.T(ctx, "picreview.look") }</b>
+							if x.Veil.Gone {
+								<small>{ i18n.T(ctx, "picreview.v_gone") }</small>
+							}
+						</span>
+					</a>
+					if each && !x.Veil.Gone {
+						<span class="vp-acts">
+							@judgeForm(post, x.Veil.Key, "clear", "", page, "act")
+							@judgeForm(post, x.Veil.Key, "remove", "", page, "act")
+						</span>
+					}
+				</li>
+			}
+		</ul>
+	}
+}
+
+// avatarCard 是举报队列里一个盖着的头像：左边原图（点了才看），右边是别人现在看到的文字头像。
+templ avatarCard(p Page, x forum.PicAvatar) {
+	<li class="card report-card" id={ "av-" + itoa(x.User.ID) }>
+		<header class="report-head">
+			<span class="report-tags">
+				<span class="tag tag-warn">{ i18n.T(ctx, "picreview.tag_avatar", i18n.T(ctx, "picreview.k."+string(x.Veil.Kind))) }</span>
+			</span>
+			<time class="report-when" datetime={ isoTime(x.Veil.At) } title={ fullTime(x.Veil.At) }>{ bakTime(ctx, x.Veil.At) }</time>
+		</header>
+		<p class="report-where">
+			<a href={ templ.SafeURL(userURL(x.User.Username)) }>{ userName(ctx, x.User) }</a>
+			<span class="muted">· { i18n.T(ctx, "picreview.av_changed") }</span>
+		</p>
+		<div class="report-quote">
+			<div class="vp-face">
+				<a class="vp" href={ templ.SafeURL(x.User.Avatar) } target="_blank" rel="noopener" data-veil aria-label={ i18n.T(ctx, "picreview.av_look", x.User.Username) }>
+					@templ.Raw(veilBlur(x.Veil))
+					<span>
+						@lineIcon(eyeOff, 18)
+					</span>
+				</a>
+				@lineIcon(dbmArrow, 22)
+				<span class={ userAv(x.User) } aria-hidden="true">{ userGlyph(x.User) }</span>
+				<p>{ i18n.T(ctx, "picreview.av_note") }</p>
+			</div>
+		</div>
+		<ul class="report-who">
+			<li class="report-auto">
+				@picTag()
+				<span>{ veilVerdict(ctx, x.Veil) }</span>
+			</li>
+		</ul>
+		<footer class="report-acts">
+			<a class="act" href={ templ.SafeURL(userURL(x.User.Username)) }>{ i18n.T(ctx, "reports.view") }</a>
+			if forum.CanRestrict(p.User, x.User) {
+				<a class="act" href={ templ.SafeURL(userURL(x.User.Username) + "#ban") }>{ i18n.T(ctx, "picreview.av_who") }</a>
+			}
+			<span class="report-btns">
+				for _, do := range []string{"clear", "remove"} {
+					<form method="post" action={ templ.SafeURL(avatarURL(x.User.Username) + "/review") } class="inline">
+						<input type="hidden" name="do" value={ do }/>
+						if do == "clear" {
+							<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "picreview.av_clear") }</button>
+						} else {
+							<button class="btn btn-danger btn-sm" type="submit">{ i18n.T(ctx, "picreview.av_remove") }</button>
+						}
+					</form>
+				}
+			</span>
+		</footer>
+	</li>
+}
+
+// picBar 是帖子里给版主的一条：这层楼哪几张图盖着、为什么，能就地恢复、移除；移除了的还能恢复。
+templ picBar(t *ent.Thread, post *ent.Post, v Viewer) {
+	if forum.CanModerateThread(v.User, t) {
+		if pics := veiledIn(ctx, post); len(pics) > 0 {
+			<ul class="vp-bar">
+				for _, x := range pics {
+					<li>
+						<span>
+							@lineIcon(eyeOff, 15)
+							if x.Veil.Gone {
+								{ i18n.T(ctx, "picreview.v_pic", x.N, i18n.T(ctx, "picreview.v_gone")) }
+							} else {
+								{ picVerdict(ctx, x) }
+							}
+						</span>
+						<span class="vp-acts">
+							@judgeForm(post, x.Veil.Key, "clear", "post", 0, "act")
+							if !x.Veil.Gone {
+								@judgeForm(post, x.Veil.Key, "remove", "post", 0, "act")
+							}
+						</span>
+					</li>
+				}
+			</ul>
+		}
+	}
 }
 
 // BansPage 是封禁名单：现在被禁言或封禁的人，可以解除。

@@ -423,7 +423,7 @@ func reportScope(viewer *ent.User) (predicate.Report, bool) {
 	return nil, false
 }
 
-// OpenReportCount 是 viewer 管得了的楼层里有几层还有没处理的举报（导航栏上的数字）。
+// OpenReportCount 是 viewer 管得了的楼层里有几层还有没处理的举报，加上等着看的头像（导航栏上的数字）。
 func (s *Service) OpenReportCount(ctx context.Context, viewer *ent.User) (int, error) {
 	where, ok := reportScope(viewer)
 	if !ok {
@@ -434,7 +434,11 @@ func (s *Service) OpenReportCount(ctx context.Context, viewer *ent.User) (int, e
 		Unique(true).
 		Select(report.FieldPostID).
 		Ints(ctx)
-	return len(ids), err
+	if err != nil {
+		return 0, err
+	}
+	av, err := s.VeiledAvatars(ctx, viewer)
+	return len(ids) + len(av), err
 }
 
 // ReportGroup 是举报队列里的一项：一层楼和它收到的所有没处理的举报。
@@ -452,10 +456,10 @@ type ReasonCount struct {
 // Hidden 表示这层楼现在是先藏起来的，等版主决定删掉还是放回去。
 func (g ReportGroup) Hidden() bool { return Hidden(g.Post.Edges.Thread, g.Post) }
 
-// Reasons 按 ReportReasons 的顺序（系统自动举报的排在最后：敏感词、AI）统计每种理由的次数，没出现的不返回。
+// Reasons 按 ReportReasons 的顺序（系统自动举报的排在最后：敏感词、AI、图片）统计每种理由的次数，没出现的不返回。
 func (g ReportGroup) Reasons() []ReasonCount {
 	var out []ReasonCount
-	for _, reason := range append(slices.Clip(ReportReasons), report.ReasonWords, report.ReasonAi) {
+	for _, reason := range append(slices.Clip(ReportReasons), report.ReasonWords, report.ReasonAi, report.ReasonImage) {
 		n := 0
 		for _, r := range g.Reports {
 			if r.Reason == reason {
@@ -561,9 +565,15 @@ func (s *Service) DismissReports(ctx context.Context, actor *ent.User, postID in
 			} else {
 				_, err = s.restorePost(ctx, tx, actor, t, p)
 			}
-			return err
+			if err != nil {
+				return err
+			}
+			return s.picsBack(ctx, tx, actor, p, true)
 		}
 		if err := s.checkHandled(ctx, tx, actor, post.ID(p.ID), aicheck.StatusRestored); err != nil {
+			return err
+		}
+		if err := s.picsBack(ctx, tx, actor, p, true); err != nil {
 			return err
 		}
 		return s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionReportDismiss, thread: t, floor: p.Floor, targetUser: p.AuthorID, detail: strconv.Itoa(n)})
@@ -573,6 +583,9 @@ func (s *Service) DismissReports(ctx context.Context, actor *ent.User, postID in
 
 // resolveReports 把这些楼层没处理的举报标成已处理：楼层被删掉之后，它的举报也就处理完了。AI 标出来的也算有结果了。
 func (s *Service) resolveReports(ctx context.Context, tx *ent.Tx, actor *ent.User, where predicate.Post) error {
+	if err := s.picsDropped(ctx, tx, actor, where); err != nil {
+		return err
+	}
 	err := tx.Report.Update().
 		Where(report.StatusEQ(report.StatusOpen), report.HasPostWith(where)).
 		SetStatus(report.StatusResolved).SetHandledBy(actor.ID).SetHandledAt(s.Now()).

@@ -442,6 +442,10 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 			return nil, err
 		}
 	}
+	watch, err := s.watchPics(ctx, author, ap != nil)
+	if err != nil {
+		return nil, err
+	}
 	rolls := s.rollDice(dice)
 	r, err := render(ctx, s.db, body, rolls)
 	if err != nil {
@@ -568,7 +572,10 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 				return err
 			}
 		}
-		return tx.Board.UpdateOneID(b.ID).AddThreadCount(1).Exec(ctx)
+		if err := tx.Board.UpdateOneID(b.ID).AddThreadCount(1).Exec(ctx); err != nil {
+			return err
+		}
+		return watch.queue(ctx, s, tx, author, b, p)
 	})
 	return t, err
 }
@@ -653,6 +660,10 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 		if check, err = s.wouldCheck(ctx, author); err != nil {
 			return nil, err
 		}
+	}
+	watch, err := s.watchPics(ctx, author, ap != nil)
+	if err != nil {
+		return nil, err
 	}
 	rolls := s.rollDice(dice)
 	r, err := render(ctx, s.db, body, rolls)
@@ -773,12 +784,16 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 			}
 		}
 		s.emit(tx, Event{Kind: EventReply, ThreadID: threadID, Floor: floor, ActorID: author.ID})
-		if err := s.notify(ctx, tx, author.ID, p.ID, t, now, to); err != nil || !solved {
+		if err := s.notify(ctx, tx, author.ID, p.ID, t, now, to); err != nil {
 			return err
 		}
-		// 放在回帖的通知后面：楼主收到的那条换成"已解决"。
-		_, err = s.accept(ctx, tx, author, t, p, now)
-		return err
+		if solved {
+			// 放在回帖的通知后面：楼主收到的那条换成"已解决"。
+			if _, err = s.accept(ctx, tx, author, t, p, now); err != nil {
+				return err
+			}
+		}
+		return watch.queue(ctx, s, tx, author, b, p)
 	})
 	if err != nil {
 		return nil, err

@@ -135,6 +135,9 @@ type Passkey func(*sql.Selector)
 // Pic is the predicate function for pic builders.
 type Pic func(*sql.Selector)
 
+// PicCheck is the predicate function for piccheck builders.
+type PicCheck func(*sql.Selector)
+
 // Poll is the predicate function for poll builders.
 type Poll func(*sql.Selector)
 

@@ -143,15 +143,10 @@ func (s *Service) hideReported(ctx context.Context, tx *ent.Tx, t *ent.Thread, p
 			return err
 		}
 	}
-	if err := s.markReportHidden(ctx, tx, p); err != nil {
+	if err := s.markHidden(ctx, tx, p, aicheck.HiddenByReports); err != nil {
 		return err
 	}
-	if p.Floor > 1 {
-		_, err = s.softDeletePost(ctx, tx, nil, t, p)
-	} else {
-		_, err = s.softDeleteThread(ctx, tx, nil, t)
-	}
-	return err
+	return s.tuck(ctx, tx, t, p)
 }
 
 // ReportRecord 是一个人半年里举报得准不准：版主处理过几次，其中几次看了没问题。
@@ -213,11 +208,11 @@ func reviewedFine(ctx context.Context, tx *ent.Tx, p *ent.Post) (bool, error) {
 	return back.Exist(ctx)
 }
 
-// markReportHidden 记下楼层 p 是因为举报多藏起来的。让 AI 看过的（或者还排着队的）改那一行：排着的不用再问了。
-func (s *Service) markReportHidden(ctx context.Context, tx *ent.Tx, p *ent.Post) error {
+// markHidden 记下楼层 p 是因为 by 先藏起来的（举报多、图片有问题）。让 AI 看过的（或者还排着队的）改那一行：排着的不用再问了。
+func (s *Service) markHidden(ctx context.Context, tx *ent.Tx, p *ent.Post, by aicheck.HiddenBy) error {
 	now := s.Now()
 	n, err := tx.AICheck.Update().Where(aicheck.PostID(p.ID)).
-		SetStatus(aicheck.StatusHidden).SetHiddenBy(aicheck.HiddenByReports).SetCheckedAt(now).
+		SetStatus(aicheck.StatusHidden).SetHiddenBy(by).SetCheckedAt(now).
 		ClearSeenAt().ClearHandledBy().ClearHandledAt().
 		Save(ctx)
 	if err != nil || n > 0 {
@@ -225,7 +220,7 @@ func (s *Service) markReportHidden(ctx context.Context, tx *ent.Tx, p *ent.Post)
 	}
 	return tx.AICheck.Create().
 		SetPostID(p.ID).SetAuthorID(p.AuthorID).
-		SetStatus(aicheck.StatusHidden).SetHiddenBy(aicheck.HiddenByReports).SetCheckedAt(now).
+		SetStatus(aicheck.StatusHidden).SetHiddenBy(by).SetCheckedAt(now).
 		SetQueuedAt(now).SetDueAt(now).SetCreatedAt(now).
 		Exec(ctx)
 }

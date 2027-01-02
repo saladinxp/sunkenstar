@@ -170,6 +170,9 @@ func (s *Server) policyDefault(r *http.Request, name string) string {
 	if c := s.aiNow.Load(); c.client != nil {
 		more = append(more, i18n.T(ctx, "policy.privacy_ai", aiCompany(ctx, c.set)))
 	}
+	if c := s.picNow.Load(); c.client != nil {
+		more = append(more, i18n.T(ctx, "policy.privacy_picreview", i18n.T(ctx, "picreview.company."+c.set.Provider)))
+	}
 	if len(more) == 0 {
 		return src
 	}

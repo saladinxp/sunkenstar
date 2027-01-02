@@ -905,6 +905,38 @@
    "user_id": "users"
   }
  },
+ "pic_checks": {
+  "Columns": {
+   "avatar_of": "int default",
+   "blur": "string default",
+   "checked_at": "time.Time null",
+   "created_at": "time.Time",
+   "due_at": "time.Time",
+   "found": "string default",
+   "handled_at": "time.Time null",
+   "handled_by": "int null",
+   "height": "int default",
+   "id": "int",
+   "key": "string",
+   "kind": "string default",
+   "post_id": "int default",
+   "queued_at": "time.Time",
+   "src": "string default",
+   "status": "string default",
+   "sure": "bool default",
+   "told": "bool default",
+   "tries": "int default",
+   "width": "int default"
+  },
+  "Unique": {
+   "piccheck_key": "key"
+  },
+  "Indexes": {
+   "piccheck_queued_at": "queued_at",
+   "piccheck_status_due_at": "status, due_at"
+  },
+  "Foreign": {}
+ },
  "pics": {
   "Columns": {
    "author_id": "int default",

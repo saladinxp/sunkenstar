@@ -561,6 +561,12 @@ func (s *Server) reports(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.Skip = set.SkipWrong && set.People > 0
+	if page == 1 {
+		if d.Avatars, err = s.svc.VeiledAvatars(ctx, currentUser(ctx)); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+	}
 	s.render(w, r, http.StatusOK, views.ReportsPage(s.page(r, i18n.T(ctx, "mod.tab.reports")), d))
 }
 

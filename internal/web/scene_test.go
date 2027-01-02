@@ -48,7 +48,7 @@ func TestSceneIDs(t *testing.T) {
 		checkScene(t, path, html, seas)
 		return html
 	}
-	for _, path := range []string{"/admin/review/settings", "/admin/captcha", "/admin/ai", "/admin/invites", "/admin/ip", "/admin/words", "/admin/mail", "/admin/badges", "/settings/security"} {
+	for _, path := range []string{"/admin/review/settings", "/admin/captcha", "/admin/ai", "/admin/picreview", "/admin/invites", "/admin/ip", "/admin/words", "/admin/mail", "/admin/badges", "/settings/security"} {
 		get(path, 1)
 	}
 	// 填错了重新显示的那一页也一样

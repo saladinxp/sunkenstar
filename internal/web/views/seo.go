@@ -113,8 +113,8 @@ var imgSrcRe = regexp.MustCompile(`<img\s([^>]*)>`)
 var srcAttrRe = regexp.MustCompile(`\ssrc="([^"]+)"`)
 
 // FirstImage 是楼层里第一张普通图片（帖子里贴的图，不是表情、贴纸、视频封面）的地址，没有时返回空。
-// 渲染出来的 HTML 里只有表情这些带 class，普通图片没有。剧透里的图片不算：分享卡片上点不开。
-func FirstImage(bodyHTML string) string {
+// 渲染出来的 HTML 里只有表情这些带 class，普通图片没有。剧透里的图片不算：分享卡片上点不开。图片审查盖住的也不算。
+func FirstImage(ctx context.Context, bodyHTML string) string {
 	bodyHTML = markdown.HideSpoilers(bodyHTML)
 	for _, m := range imgSrcRe.FindAllStringSubmatch(bodyHTML, 8) {
 		attrs := " " + m[1]
@@ -122,7 +122,9 @@ func FirstImage(bodyHTML string) string {
 			continue
 		}
 		if s := srcAttrRe.FindStringSubmatch(attrs); s != nil {
-			return html.UnescapeString(s[1])
+			if src := html.UnescapeString(s[1]); veilOf(ctx, src) == nil {
+				return src
+			}
 		}
 	}
 	return ""

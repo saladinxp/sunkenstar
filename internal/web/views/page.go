@@ -8,6 +8,7 @@ import (
 	"html"
 	"math"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -1043,6 +1044,7 @@ type ReportsData struct {
 	Punished map[int]forum.Punished     // 作者以前被处罚过几次，没有过的、看的人管不着的不在里面
 	Wrong    map[int]forum.ReportRecord // 老是报错的举报人
 	Skip     bool                       // 老是报错的人不算人数（后台"多人举报"开着）
+	Avatars  []forum.PicAvatar          // 图片审查盖住的头像，只有全站版主、管理员有，放在第一页最上面
 }
 
 // ReportsURL 是举报队列第 page 页的地址。
@@ -1091,6 +1093,22 @@ func reportReasons() []report.Reason { return forum.ReportReasons }
 
 func reasonKey(r report.Reason) string { return "report.reason." + string(r) }
 
+// reasonText 是队列里一种理由的标签。图片审查的写出是哪一类，pics 是这层楼里等着看的图。
+func reasonText(ctx context.Context, r report.Reason, pics []VeiledPic) string {
+	if k := picKindOf(pics); r == report.ReasonImage && k != "" {
+		return i18n.T(ctx, "picreview.tag_pic", i18n.T(ctx, "picreview.k."+k))
+	}
+	return i18n.T(ctx, reasonKey(r))
+}
+
+// onlyPics 表示这层楼在队列里只因为图片：没有别的举报，"忽略"就是把图放回来。
+func onlyPics(g forum.ReportGroup) bool {
+	return !slices.ContainsFunc(g.Reports, func(r *ent.Report) bool { return r.Reason != report.ReasonImage })
+}
+
+// judgeURL 是版主处理楼层里盖着的图的地址。
+func judgeURL(postID int) string { return fmt.Sprintf("/p/%d/images", postID) }
+
 // reportDeleteReason 是在举报队列里删除时预填的原因：最多的那种举报理由。
 func reportDeleteReason(ctx context.Context, g forum.ReportGroup) string {
 	rc := g.Reasons()
@@ -1106,9 +1124,12 @@ func reportDeleteReason(ctx context.Context, g forum.ReportGroup) string {
 	return i18n.T(ctx, "reports.delete_reason", i18n.T(ctx, reasonKey(best.Reason)))
 }
 
+// ownPicRe 是贴在帖子里的本站的图：地址没什么好看的，举报队列里写成"[图片]"。别的网站的照原样，可能就是要看它。
+var ownPicRe = regexp.MustCompile(`!\[[^\]\n]*\]\(/uploads/[\w./-]+\)`)
+
 // postExcerpt 是队列里显示的楼层摘要：Markdown 原文去掉多余空白，截取前 240 个字。
-func postExcerpt(p *ent.Post) string {
-	s := strings.Join(strings.Fields(p.Body), " ")
+func postExcerpt(ctx context.Context, p *ent.Post) string {
+	s := strings.Join(strings.Fields(ownPicRe.ReplaceAllLiteralString(p.Body, i18n.T(ctx, "quote.image"))), " ")
 	if utf8.RuneCountInString(s) <= 240 {
 		return s
 	}

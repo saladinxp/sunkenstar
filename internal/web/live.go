@@ -163,6 +163,8 @@ func (s *Server) onEvent(e forum.Event) {
 		s.settlePics(strings.Fields(e.Text))
 	case forum.EventCheck:
 		s.kickAI()
+	case forum.EventPicCheck:
+		s.kickPics()
 	}
 	s.hooks.offer(e)
 }

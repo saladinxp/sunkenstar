@@ -1,0 +1,10 @@
+<linearGradient id="oc-a" gradientUnits="userSpaceOnUse" x1="0" y1="90" x2="0" y2="420"><stop class="oc-c1" offset="0"/><stop class="oc-c2" offset=".45"/><stop class="oc-c3" offset="1"/></linearGradient>
+<linearGradient id="oc-b" gradientUnits="userSpaceOnUse" x1="0" y1="120" x2="0" y2="420"><stop class="oc-c2" offset="0"/><stop class="oc-c4" offset="1"/></linearGradient>
+<radialGradient id="oc-h" cx=".36" cy=".24" r=".95"><stop class="oc-c0" offset="0"/><stop class="oc-c1" offset=".3"/><stop class="oc-c2" offset=".68"/><stop class="oc-c3" offset="1"/></radialGradient>
+<radialGradient id="oc-lens" cx=".4" cy=".34" r=".75"><stop offset="0" stop-color="#fffdf0" stop-opacity=".85"/><stop offset=".7" stop-color="#ffe9a0" stop-opacity=".34"/><stop offset="1" stop-color="#ffd56a" stop-opacity=".6"/></radialGradient>
+<linearGradient id="oc-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0bd"/><stop offset=".5" stop-color="#eebb4b"/><stop offset="1" stop-color="#a96f1c"/></linearGradient>
+<radialGradient id="oc-halo"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".5"/><stop offset="1" stop-color="#ffe9a0" stop-opacity="0"/></radialGradient>
+<linearGradient id="oc-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b4f8f"/><stop offset=".5" stop-color="#e58e78"/><stop offset=".72" stop-color="#ffd9a0"/><stop offset="1" stop-color="#ffe7b8"/></linearGradient>
+<linearGradient id="oc-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe6dd"/><stop offset="1" stop-color="#8fbfb4"/></linearGradient>
+<linearGradient id="oc-fur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7c98b"/><stop offset="1" stop-color="#d98d4a"/></linearGradient>
+<clipPath id="oc-p"><rect x="-86" y="-60" width="172" height="120" rx="3"/></clipPath><filter id="oc-sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="9" stdDeviation="9" flood-color="#00101f" flood-opacity=".42"/></filter><filter id="oc-bl"><feGaussianBlur stdDeviation="9"/></filter>

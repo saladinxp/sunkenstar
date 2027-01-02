@@ -362,7 +362,7 @@ type memberJSON struct {
 	ID        int       `json:"id"`
 	Name      string    `json:"name"`
 	URL       string    `json:"url"`
-	Avatar    string    `json:"avatar"`
+	Avatar    string    `json:"avatar"` // 图片的地址，没传过头像（或者被图片审查盖住）时是空的
 	Level     int       `json:"level"`
 	Title     string    `json:"title"` // 头衔
 	Role      string    `json:"role"`  // member、moderator、admin
@@ -375,9 +375,18 @@ type memberJSON struct {
 	VIPUntil *time.Time `json:"vip_until,omitempty"` // 会员到什么时候，应用能给会员天数的才写
 }
 
+// picURL 是 u 的头像图片的完整地址，没有时是空的。
+func (s *Server) picURL(ctx context.Context, r *http.Request, u *ent.User) string {
+	src := views.AvatarImage(ctx, u)
+	if strings.HasPrefix(src, "/") {
+		return s.absURL(r, src)
+	}
+	return src
+}
+
 func (s *Server) memberOf(ctx context.Context, r *http.Request, u *ent.User) memberJSON {
 	return memberJSON{
-		ID: u.ID, Name: u.Username, URL: s.absURL(r, views.UserURL(u.Username)), Avatar: s.absURL(r, views.AvatarURL(u.Username)),
+		ID: u.ID, Name: u.Username, URL: s.absURL(r, views.UserURL(u.Username)), Avatar: s.picURL(ctx, r, u),
 		Level: forum.LevelOf(u.Exp).N, Title: views.TitleOf(ctx, u), Role: string(u.Role),
 		CreatedAt: u.CreatedAt, VIP: forum.IsVIP(u, s.svc.Now()), Muted: s.svc.Restriction(u) != nil, Allowed: []string{},
 	}

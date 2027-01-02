@@ -36,6 +36,7 @@ func (ModLog) Fields() []ent.Field {
 			"post_move", "thread_merge",
 			"thread_slow", "thread_slow_off", "thread_timer", "thread_timer_off", "thread_auto_lock", "thread_auto_unlock",
 			"pics_off", "pics_on",
+			"pic_clear", "pic_remove",
 			"vip_give", "vip_take",
 			"thread_tint_off",
 			"user_delete",

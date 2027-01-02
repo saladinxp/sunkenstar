@@ -100,6 +100,8 @@ type Tx struct {
 	Passkey *PasskeyClient
 	// Pic is the client for interacting with the Pic builders.
 	Pic *PicClient
+	// PicCheck is the client for interacting with the PicCheck builders.
+	PicCheck *PicCheckClient
 	// Poll is the client for interacting with the Poll builders.
 	Poll *PollClient
 	// PollOption is the client for interacting with the PollOption builders.
@@ -348,6 +350,7 @@ func (tx *Tx) init() {
 	tx.OldName = NewOldNameClient(tx.config)
 	tx.Passkey = NewPasskeyClient(tx.config)
 	tx.Pic = NewPicClient(tx.config)
+	tx.PicCheck = NewPicCheckClient(tx.config)
 	tx.Poll = NewPollClient(tx.config)
 	tx.PollOption = NewPollOptionClient(tx.config)
 	tx.PollVote = NewPollVoteClient(tx.config)

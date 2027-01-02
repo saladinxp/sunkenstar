@@ -50,6 +50,7 @@ import (
 	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
 	"sunkenstar/internal/ent/pic"
+	"sunkenstar/internal/ent/piccheck"
 	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/polloption"
 	"sunkenstar/internal/ent/pollvote"
@@ -195,6 +196,7 @@ func checkColumn(t, c string) error {
 			oldname.Table:      oldname.ValidColumn,
 			passkey.Table:      passkey.ValidColumn,
 			pic.Table:          pic.ValidColumn,
+			piccheck.Table:     piccheck.ValidColumn,
 			poll.Table:         poll.ValidColumn,
 			polloption.Table:   polloption.ValidColumn,
 			pollvote.Table:     pollvote.ValidColumn,

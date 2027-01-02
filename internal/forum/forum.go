@@ -49,6 +49,12 @@ type Service struct {
 	VerifyEmail atomic.Bool
 	// AIOn 表示后台接了 AI，新人发的帖子要排队让它看（见 aicheck.go）。网页层启动时、后台改设置时设。
 	AIOn atomic.Bool
+	// PicsOn 表示后台接了图片审核服务，新发的图要排队去看（见 picreview.go）。也由网页层设。
+	PicsOn atomic.Bool
+	// PicFile 说明一个图片地址是不是论坛自己存的、是哪个文件。由网页层设：本站的域名、外部图床只有它知道。
+	PicFile func(src string) (key string, own bool)
+	veils   atomic.Pointer[map[string]*Veil] // 盖着的图，键是 PicKey
+	veilMu  sync.Mutex
 	// BuiltinTopics 是自带的每日话题，后台没写过话题时用它。网页层启动时设，用站点的语言；空着就是没有。
 	BuiltinTopics func() []string
 	// Loc 是站点时区，签到和"每天的经验上限"按它换日。为空时用服务器的时区。
@@ -126,6 +132,7 @@ const (
 	EventCover                         // 主题有了（或者换了）视频、图片，要去做列表里的封面：ThreadID
 	EventBadge                         // 有人拿到了新勋章（铃铛上的数字变了）：Users
 	EventCheck                         // 有新的帖子排着队等 AI 看（见 aicheck.go）
+	EventPicCheck                      // 有新的图排着队等看，或者有图刚被版主看过（见 picreview.go）
 	EventThread                        // 有新主题：ThreadID、ActorID
 	EventUser                          // 有人注册：Users
 	EventReport                        // 有新举报（人举报的，或者系统自动举报的）：ID 是举报的编号

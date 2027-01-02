@@ -250,7 +250,7 @@ templ editorPreview() {
 // PreviewBody 是预览的正文。
 templ PreviewBody(html string) {
 	<div class="post-body">
-		@templ.Raw(markReplyOnly(ctx, withCards(ctx, html, 0)))
+		@templ.Raw(markReplyOnly(ctx, withCards(ctx, veilPics(ctx, html, nil), 0)))
 	</div>
 }
 

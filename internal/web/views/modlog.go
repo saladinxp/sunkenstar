@@ -429,7 +429,7 @@ func logLook(a modlog.Action) (color, icon string) {
 	case modlog.ActionThreadLock, modlog.ActionThreadUnlock, modlog.ActionThreadTimer, modlog.ActionThreadTimerOff, modlog.ActionThreadAutoLock,
 		modlog.ActionThreadAutoUnlock, modlog.ActionUser2faOff, modlog.ActionUserResetLink:
 		icon = "lock"
-	case modlog.ActionPicsOff, modlog.ActionPicsOn, modlog.ActionUserAvatar, modlog.ActionUserAvatarOff:
+	case modlog.ActionPicsOff, modlog.ActionPicsOn, modlog.ActionPicClear, modlog.ActionPicRemove, modlog.ActionUserAvatar, modlog.ActionUserAvatarOff:
 		icon = "pic"
 	case modlog.ActionBadgeGive, modlog.ActionBadgeTake, modlog.ActionUserCoins, modlog.ActionVipGive, modlog.ActionVipTake,
 		modlog.ActionThreadFeature, modlog.ActionThreadUnfeature:
@@ -558,6 +558,12 @@ func logDetail(ctx context.Context, l *ent.ModLog) string {
 		if n, err := strconv.Atoi(l.Detail); err == nil {
 			return i18n.T(ctx, "log.dismissed", n)
 		}
+	case modlog.ActionPicClear, modlog.ActionPicRemove:
+		kinds := strings.Fields(l.Detail)
+		for i, k := range kinds {
+			kinds[i] = i18n.T(ctx, "picreview.k."+k)
+		}
+		return joinNames(ctx, kinds)
 	case modlog.ActionNoticeSend:
 		// 发给谁记的是代号，指定几个人时后面接着名字。
 		to, names, _ := strings.Cut(l.Detail, " ")

@@ -171,6 +171,9 @@ func (s *Service) SetImageThumb(ctx context.Context, threadID int, imageURL, thu
 	if imageURL == "" {
 		return false, nil
 	}
+	if s.Veiled(imageURL) != nil {
+		thumb = "" // 做的时候刚好被图片审查盖住了，放回来时会重新做
+	}
 	n := 0
 	err := s.tx(ctx, func(tx *ent.Tx) (err error) {
 		n, err = tx.Thread.Update().Where(thread.ID(threadID), thread.ImageURL(imageURL)).

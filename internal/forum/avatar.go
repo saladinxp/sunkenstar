@@ -28,6 +28,10 @@ func CanClearAvatar(actor, target *ent.User) bool {
 
 // SetAvatar 把 userID 的头像换成 image（存好的图片地址），为空是去掉。动别人的头像写管理日志。
 func (s *Service) SetAvatar(ctx context.Context, actor *ent.User, userID int, image string) error {
+	watch, err := s.watchPics(ctx, actor, false)
+	if err != nil {
+		return err
+	}
 	return s.tx(ctx, func(tx *ent.Tx) error {
 		cur, err := tx.User.Get(ctx, userID)
 		if ent.IsNotFound(err) {
@@ -42,8 +46,11 @@ func (s *Service) SetAvatar(ctx context.Context, actor *ent.User, userID int, im
 		if cur.Avatar == image {
 			return nil
 		}
-		if err := tx.User.UpdateOneID(userID).SetAvatar(image).Exec(ctx); err != nil || actor.ID == userID {
+		if err := tx.User.UpdateOneID(userID).SetAvatar(image).Exec(ctx); err != nil {
 			return err
+		}
+		if actor.ID == userID {
+			return s.queueAvatar(ctx, tx, watch, cur, image)
 		}
 		action := modlog.ActionUserAvatar
 		if image == "" {

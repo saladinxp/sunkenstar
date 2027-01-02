@@ -384,31 +384,44 @@ func (s *Service) judge(ctx context.Context, tx *ent.Tx, t *ent.Thread, p *ent.P
 	if v.Kind != ai.Spam || set.Act != AIHide {
 		return aicheck.StatusFlagged, nil
 	}
-	if p.Floor > 1 {
-		if t.AnswerID != nil && *t.AnswerID == p.ID {
-			return aicheck.StatusFlagged, nil // 已经被采纳成答案了
-		}
-		_, err = s.softDeletePost(ctx, tx, nil, t, p)
-		return aicheck.StatusHidden, err
+	if ok, err := canTuck(ctx, tx, t, p); err != nil || !ok {
+		return aicheck.StatusFlagged, err
 	}
-	others, err := othersReplied(ctx, tx.Client(), t)
-	if err != nil {
-		return "", err
-	}
-	if others || t.Bounty > 0 {
-		return aicheck.StatusFlagged, nil
-	}
-	_, err = s.softDeleteThread(ctx, tx, nil, t)
-	return aicheck.StatusHidden, err
+	return aicheck.StatusHidden, s.tuck(ctx, tx, t, p)
 }
 
-// countCheck 把今天问的次数加一。后台一条一条问，不会有两个同时来加。提交以后要 forgetSetting(aiUsedKey)。
+// canTuck 说明楼层 p 能不能由系统先藏起来：已经被采纳成答案的、有别人回过的主题、挂着悬赏的求助不能，
+// 藏掉会连别人的话一起不见，悬赏也要退。t 要先锁住。
+func canTuck(ctx context.Context, tx *ent.Tx, t *ent.Thread, p *ent.Post) (bool, error) {
+	if p.Floor > 1 {
+		return t.AnswerID == nil || *t.AnswerID != p.ID, nil
+	}
+	others, err := othersReplied(ctx, tx.Client(), t)
+	return !others && t.Bounty == 0, err
+}
+
+// tuck 先把楼层 p（1 楼就是整个主题 t）藏起来，等版主看。t 要先锁住。
+func (s *Service) tuck(ctx context.Context, tx *ent.Tx, t *ent.Thread, p *ent.Post) (err error) {
+	if p.Floor > 1 {
+		_, err = s.softDeletePost(ctx, tx, nil, t, p)
+	} else {
+		_, err = s.softDeleteThread(ctx, tx, nil, t)
+	}
+	return err
+}
+
+// countCheck 把今天问的次数加一。提交以后要 forgetSetting(aiUsedKey)。
 func (s *Service) countCheck(ctx context.Context, tx *ent.Tx) error {
-	if err := s.lockSettings(ctx, tx, aiUsedKey); err != nil {
+	return s.countUse(ctx, tx, aiUsedKey)
+}
+
+// countUse 把 key 这一项今天用的次数加一。后台一条一条问，不会有两个同时来加。
+func (s *Service) countUse(ctx context.Context, tx *ent.Tx, key string) error {
+	if err := s.lockSettings(ctx, tx, key); err != nil {
 		return err
 	}
 	raw := ""
-	row, err := tx.Setting.Query().Where(setting.Key(aiUsedKey)).Only(ctx)
+	row, err := tx.Setting.Query().Where(setting.Key(key)).Only(ctx)
 	switch {
 	case err == nil:
 		raw = row.Value
@@ -416,7 +429,7 @@ func (s *Service) countCheck(ctx context.Context, tx *ent.Tx) error {
 		return err
 	}
 	day := s.day(s.Now())
-	return s.putSetting(ctx, tx, aiUsedKey, day+" "+strconv.Itoa(aiUsed(raw, day)+1))
+	return s.putSetting(ctx, tx, key, day+" "+strconv.Itoa(aiUsed(raw, day)+1))
 }
 
 // ---- 版主处理以后 ----
@@ -430,7 +443,7 @@ func (s *Service) checkHandled(ctx context.Context, tx *ent.Tx, actor *ent.User,
 }
 
 // putBack 是恢复一层楼时的收尾：先藏起来的（或者藏起来以后确认删了、现在又恢复的）记成没问题，以后不再查，
-// AI 那条举报也算处理了（因为举报多藏的，那些举报都算处理了），再告诉作者一声。没藏过的什么也不做。
+// AI 那条举报也算处理了（因为图片藏的是图片那条；因为举报多藏的，那些举报都算处理了），再告诉作者一声。没藏过的什么也不做。
 func (s *Service) putBack(ctx context.Context, tx *ent.Tx, actor *ent.User, postID int) error {
 	c, err := tx.AICheck.Query().
 		Where(aicheck.PostID(postID), aicheck.StatusIn(aicheck.StatusHidden, aicheck.StatusRemoved)).
@@ -449,8 +462,11 @@ func (s *Service) putBack(ctx context.Context, tx *ent.Tx, actor *ent.User, post
 		return err
 	}
 	open := []predicate.Report{report.PostID(postID), report.StatusEQ(report.StatusOpen)}
-	if c.HiddenBy == aicheck.HiddenByAi {
+	switch c.HiddenBy {
+	case aicheck.HiddenByAi:
 		open = append(open, report.ReasonEQ(report.ReasonAi))
+	case aicheck.HiddenByImages:
+		open = append(open, report.ReasonEQ(report.ReasonImage))
 	}
 	err = tx.Report.Update().
 		Where(open...).
@@ -518,7 +534,8 @@ func (s *Service) IsHidden(ctx context.Context, postID int) (bool, error) {
 type HiddenCheck struct {
 	PostID  int
 	Reason  string // AI 说的理由
-	Reports int    // 几个人举报以后藏的，0 就是 AI 藏的
+	Reports int    // 几个人举报以后藏的，0 就是 AI、图片审查藏的
+	Images  bool   // 因为图片藏的
 }
 
 // HiddenIn 是主题 t 里现在藏着的楼层，键是楼层号（1 就是整个主题）。帖子页上给版主看。
@@ -554,6 +571,9 @@ func (s *Service) HiddenIn(ctx context.Context, t *ent.Thread) (map[int]HiddenCh
 		h := HiddenCheck{PostID: c.PostID, Reason: c.Reason}
 		if c.HiddenBy == aicheck.HiddenByReports {
 			h.Reason, h.Reports = "", max(reps[c.PostID], 1) // AI 看过、觉得没事的也写着理由，不给版主看
+		}
+		if c.HiddenBy == aicheck.HiddenByImages {
+			h.Reason, h.Images = "", true
 		}
 		out[c.Edges.Post.Floor] = h
 	}

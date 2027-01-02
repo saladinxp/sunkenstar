@@ -45,6 +45,7 @@ import (
 	"sunkenstar/internal/ent/oldname"
 	"sunkenstar/internal/ent/passkey"
 	"sunkenstar/internal/ent/pic"
+	"sunkenstar/internal/ent/piccheck"
 	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/polloption"
 	"sunkenstar/internal/ent/pollvote"
@@ -1618,6 +1619,84 @@ func init() {
 	picDescCreatedAt := picFields[16].Descriptor()
 	// pic.DefaultCreatedAt holds the default value on creation for the created_at field.
 	pic.DefaultCreatedAt = picDescCreatedAt.Default.(func() time.Time)
+	piccheckFields := schema.PicCheck{}.Fields()
+	_ = piccheckFields
+	// piccheckDescKey is the schema descriptor for key field.
+	piccheckDescKey := piccheckFields[0].Descriptor()
+	// piccheck.KeyValidator is a validator for the "key" field. It is called by the builders before save.
+	piccheck.KeyValidator = func() func(string) error {
+		validators := piccheckDescKey.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(key string) error {
+			for _, fn := range fns {
+				if err := fn(key); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// piccheckDescSrc is the schema descriptor for src field.
+	piccheckDescSrc := piccheckFields[1].Descriptor()
+	// piccheck.DefaultSrc holds the default value on creation for the src field.
+	piccheck.DefaultSrc = piccheckDescSrc.Default.(string)
+	// piccheck.SrcValidator is a validator for the "src" field. It is called by the builders before save.
+	piccheck.SrcValidator = piccheckDescSrc.Validators[0].(func(string) error)
+	// piccheckDescPostID is the schema descriptor for post_id field.
+	piccheckDescPostID := piccheckFields[2].Descriptor()
+	// piccheck.DefaultPostID holds the default value on creation for the post_id field.
+	piccheck.DefaultPostID = piccheckDescPostID.Default.(int)
+	// piccheckDescAvatarOf is the schema descriptor for avatar_of field.
+	piccheckDescAvatarOf := piccheckFields[3].Descriptor()
+	// piccheck.DefaultAvatarOf holds the default value on creation for the avatar_of field.
+	piccheck.DefaultAvatarOf = piccheckDescAvatarOf.Default.(int)
+	// piccheckDescSure is the schema descriptor for sure field.
+	piccheckDescSure := piccheckFields[6].Descriptor()
+	// piccheck.DefaultSure holds the default value on creation for the sure field.
+	piccheck.DefaultSure = piccheckDescSure.Default.(bool)
+	// piccheckDescFound is the schema descriptor for found field.
+	piccheckDescFound := piccheckFields[7].Descriptor()
+	// piccheck.DefaultFound holds the default value on creation for the found field.
+	piccheck.DefaultFound = piccheckDescFound.Default.(string)
+	// piccheck.FoundValidator is a validator for the "found" field. It is called by the builders before save.
+	piccheck.FoundValidator = piccheckDescFound.Validators[0].(func(string) error)
+	// piccheckDescBlur is the schema descriptor for blur field.
+	piccheckDescBlur := piccheckFields[8].Descriptor()
+	// piccheck.DefaultBlur holds the default value on creation for the blur field.
+	piccheck.DefaultBlur = piccheckDescBlur.Default.(string)
+	// piccheck.BlurValidator is a validator for the "blur" field. It is called by the builders before save.
+	piccheck.BlurValidator = piccheckDescBlur.Validators[0].(func(string) error)
+	// piccheckDescWidth is the schema descriptor for width field.
+	piccheckDescWidth := piccheckFields[9].Descriptor()
+	// piccheck.DefaultWidth holds the default value on creation for the width field.
+	piccheck.DefaultWidth = piccheckDescWidth.Default.(int)
+	// piccheckDescHeight is the schema descriptor for height field.
+	piccheckDescHeight := piccheckFields[10].Descriptor()
+	// piccheck.DefaultHeight holds the default value on creation for the height field.
+	piccheck.DefaultHeight = piccheckDescHeight.Default.(int)
+	// piccheckDescTold is the schema descriptor for told field.
+	piccheckDescTold := piccheckFields[11].Descriptor()
+	// piccheck.DefaultTold holds the default value on creation for the told field.
+	piccheck.DefaultTold = piccheckDescTold.Default.(bool)
+	// piccheckDescTries is the schema descriptor for tries field.
+	piccheckDescTries := piccheckFields[12].Descriptor()
+	// piccheck.DefaultTries holds the default value on creation for the tries field.
+	piccheck.DefaultTries = piccheckDescTries.Default.(int)
+	// piccheckDescQueuedAt is the schema descriptor for queued_at field.
+	piccheckDescQueuedAt := piccheckFields[16].Descriptor()
+	// piccheck.DefaultQueuedAt holds the default value on creation for the queued_at field.
+	piccheck.DefaultQueuedAt = piccheckDescQueuedAt.Default.(func() time.Time)
+	// piccheckDescDueAt is the schema descriptor for due_at field.
+	piccheckDescDueAt := piccheckFields[17].Descriptor()
+	// piccheck.DefaultDueAt holds the default value on creation for the due_at field.
+	piccheck.DefaultDueAt = piccheckDescDueAt.Default.(func() time.Time)
+	// piccheckDescCreatedAt is the schema descriptor for created_at field.
+	piccheckDescCreatedAt := piccheckFields[18].Descriptor()
+	// piccheck.DefaultCreatedAt holds the default value on creation for the created_at field.
+	piccheck.DefaultCreatedAt = piccheckDescCreatedAt.Default.(func() time.Time)
 	pollFields := schema.Poll{}.Fields()
 	_ = pollFields
 	// pollDescQuestion is the schema descriptor for question field.

@@ -1268,6 +1268,23 @@
     });
   });
 
+  // ---- 图片审查盖住的图 ----
+  // 发帖的人自己和版主能点开（views/veil.go、举报队列）：就地换成原图，再点就是看大图。按着 Ctrl 这些键点，在新标签页打开。
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a[data-veil]");
+    if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    var img = document.createElement("img");
+    img.alt = "";
+    img.src = a.href;
+    a.textContent = "";
+    a.appendChild(img);
+    a.removeAttribute("data-veil");
+    a.removeAttribute("aria-label");
+    a.classList.remove("veil");
+    a.classList.add("is-open");
+  });
+
   // ---- 点图片看大图 ----
   // 正文里的图片都包着一层指向原图的链接（a.img-link）。点开以后放在 <dialog> 里看，左右键翻这一页上别的图；
   // 滚轮、双指、双击放大，拖着看。按着 Ctrl、⌘、Shift 点，或者浏览器没有 <dialog>，还是在新标签页打开原图。
@@ -1459,7 +1476,7 @@
       var a = e.target.closest && e.target.closest("a.img-link");
       if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !visible(a)) return;
       e.preventDefault();
-      list = Array.prototype.filter.call(document.querySelectorAll("a.img-link"), visible);
+      list = Array.prototype.filter.call(document.querySelectorAll("a.img-link:not([data-veil])"), visible);
       show(Math.max(0, list.indexOf(a)));
       box.showModal();
       box.focus(); // 不然焦点在第一个链接"打开原图"上，按方向键时它外面会出现一个框
